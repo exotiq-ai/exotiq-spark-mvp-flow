@@ -34,7 +34,7 @@ export const STUDIO_HERO_CORRECTIONS: Record<string, string> = {
   wrong_orientation:
     "CRITICAL: output must be landscape orientation (wider than tall), with the full car visible and generous padding on all sides.",
   wrong_framing:
-    "CRITICAL: the car must fill 75-80% of the frame width, centered lower-middle, fully visible with padding around it.",
+    "CRITICAL: the car must fill 75-80% of the frame width, centered lower-middle, fully visible with padding around it. If the last render showed the car small in a large room, move the camera closer: the car is larger than the car in the style reference.",
   detail_mismatch:
     "CRITICAL: preserve the exact wheels, badges, grille, body kit, paint color, calipers and interior from the source photo. Do not invent or restyle any vehicle detail.",
   paint_mismatch:

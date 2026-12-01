@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { REVIEW_ITEMS, validateStudioReview } from '../../supabase/functions/_shared/studioReview.ts';
+
+const allTrue = Object.fromEntries(REVIEW_ITEMS.map((item) => [item, true]));
+const review = (extra: Record<string, unknown> = {}) => ({
+  pass: true, fidelity: 9, studio: 8, checks: { ...allTrue }, failures: [], notes: 'ok', ...extra,
+});
+
+describe('validateStudioReview framing (v2.5)', () => {
+  it('passes a car that fills 75-80% of the frame width', () => {
+    expect(validateStudioReview(review({ car_width_percent: 78 }))?.pass).toBe(true);
+  });
+
+  it('fails a car that is too small, even when the reviewer said pass', () => {
+    const r = validateStudioReview(review({ car_width_percent: 60 }))!;
+    expect(r.pass).toBe(false);
+    expect(r.checks.framing).toBe(false);
+    expect(r.failures).toContain('wrong_framing');
+  });
+
+  it('fails a car that is cropped too tight', () => {
+    const r = validateStudioReview(review({ car_width_percent: 92 }))!;
+    expect(r.pass).toBe(false);
+    expect(r.failures).toContain('wrong_framing');
+  });
+
+  it('does not add wrong_framing twice', () => {
+    const r = validateStudioReview(review({ pass: false, car_width_percent: 50, failures: ['wrong_framing'], checks: { ...allTrue, framing: false } }))!;
+    expect(r.failures.filter((f) => f === 'wrong_framing')).toHaveLength(1);
+  });
+
+  it('keeps reviews without a width measurement working as before', () => {
+    expect(validateStudioReview(review())?.pass).toBe(true);
+  });
+
+  it('rejects a width that is not a real percentage', () => {
+    expect(validateStudioReview(review({ car_width_percent: 'big' }))).toBeNull();
+    expect(validateStudioReview(review({ car_width_percent: 140 }))).toBeNull();
+  });
+});
+
+describe('studio recipe v2.5 text', () => {
+  const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
+
+  it('is version v2.5', () => {
+    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.5"');
+  });
+
+  it('tells the render not to copy the style image car size or its ceiling edge', () => {
+    expect(v2).toMatch(/larger than the car in the style reference/i);
+    expect(v2).toMatch(/ceiling edge/i);
+  });
+
+  it('asks the review to measure the car width and not to call the floor line a ceiling seam', () => {
+    expect(v2).toContain('"car_width_percent": number');
+    expect(v2).toMatch(/where the back wall meets the floor/i);
+  });
+});
