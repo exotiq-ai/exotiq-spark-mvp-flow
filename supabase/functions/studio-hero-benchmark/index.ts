@@ -10,7 +10,7 @@ import {
 } from "../_shared/studioHeroV2.ts";
 import { validateStudioReview, mergeIdentity, identityRevision } from '../_shared/studioReview.ts';
 import {
-  differentCarsUnresolved, keepSameCar, labelledParts, listedPaintNote, pickRenderReferences, renderImageLabels, reviewImageLabels, SAME_CAR_PROMPT, sourceViewNote,
+  differentCarCount, differentCarsUnresolved, keepSameCar, labelledParts, listedPaintNote, pickRenderReferences, renderImageLabels, reviewImageLabels, SAME_CAR_PROMPT, sourceViewNote,
   type ClassifiedPhoto,
 } from '../_shared/studioHeroPlan.ts';
 import { croppedStyleReference, padToLandscape } from '../_shared/studioImages.ts';
@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
           const all = [main, ...extras];
           const answer = parseJson((await chat(KEY, [{ type: 'text', text: SAME_CAR_PROMPT }, ...labelledParts(all.map((_, i) => `PHOTO ${i + 1}`), all.map((r) => r.photo.dataUrl))], null, telemetry))?.content);
           const kept = keepSameCar(extras, answer);
-          if (differentCarsUnresolved(main, extras.length - kept.length, { idOf, heroId })) {
+          if (differentCarsUnresolved(main, differentCarCount(extras, answer), { idOf, heroId })) {
             return json({ error: "This car's photos show more than one car. Set its hero photo (or its colour) first." }, 409);
           }
           extras = kept;

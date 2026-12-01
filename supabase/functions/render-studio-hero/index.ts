@@ -27,6 +27,7 @@ import { validateStudioReview, mergeIdentity, identityRevision } from "../_share
 import { croppedStyleReference, padToLandscape } from "../_shared/studioImages.ts";
 import {
   correctionsFor,
+  differentCarCount,
   differentCarsUnresolved,
   isRealVehiclePhoto,
   isValidIdentitySheet,
@@ -598,12 +599,13 @@ async function renderV2(
     }, 409);
   }
   // Same-car check: mixed stock photos of different cars make the render copy the wrong one (v2.6 benchmark).
-  const sameCar = extras.length ? keepSameCar(extras, parseJson(await visionText(apiKey, [
+  const sameCarAnswer = extras.length ? parseJson(await visionText(apiKey, [
     { type: "text", text: SAME_CAR_PROMPT },
     ...labelledParts([main, ...extras].map((_, i) => `PHOTO ${i + 1}`), [main, ...extras].map((r) => r.photo.dataUrl)),
-  ]) ?? "")) : [];
+  ]) ?? "") : null;
+  const sameCar = keepSameCar(extras, sameCarAnswer);
   if (sameCar.length < extras.length) console.warn("render-studio-hero: dropped photos of a different car", { kept: sameCar.length, of: extras.length });
-  if (!sourcePhotoId && differentCarsUnresolved(main, extras.length - sameCar.length, { idOf, heroId })) {
+  if (!sourcePhotoId && differentCarsUnresolved(main, differentCarCount(extras, sameCarAnswer), { idOf, heroId })) {
     return sourceFailure("different_cars", counts);
   }
   const refs = [main, ...sameCar].map((r) => r.photo);

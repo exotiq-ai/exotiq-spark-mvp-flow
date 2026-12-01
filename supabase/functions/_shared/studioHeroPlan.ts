@@ -243,3 +243,14 @@ export function listedPaintNote(listedColor: string | null | undefined): string 
   if (!color) return null;
   return `LISTED PAINT COLOUR: ${color}. Photos taken under coloured or warm light can shift how the paint looks. Render the paint as it would look under neutral white light, within the ${color} colour family, matching its finish (gloss, matte, metallic) from the photos.`;
 }
+
+/**
+ * How many extra photos are clearly a different car: full exterior views (front three-quarter or other) that a
+ * valid same-car answer marks false. Close-ups, rear shots, collages and unclear answers are not evidence of a
+ * different car (the check is unsure about them), so they never trigger the "more than one car" stop.
+ */
+export function differentCarCount<T>(extras: ClassifiedPhoto<T>[], answer: unknown): number {
+  const same = (answer as { same_car?: unknown } | null)?.same_car;
+  if (!Array.isArray(same) || same.length !== extras.length || same.some((v) => typeof v !== "boolean")) return 0;
+  return extras.filter((c, i) => same[i] === false && MAIN_KINDS.includes(c.kind)).length;
+}

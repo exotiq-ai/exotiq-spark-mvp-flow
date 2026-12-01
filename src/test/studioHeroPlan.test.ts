@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   correctionsFor,
+  differentCarCount,
   differentCarsUnresolved,
   keepSameCar,
   listedPaintNote,
@@ -335,5 +336,20 @@ describe('listedPaintNote (v2.9)', () => {
   it('adds nothing without a listed colour', () => {
     expect(listedPaintNote(null)).toBeNull();
     expect(listedPaintNote('  ')).toBeNull();
+  });
+});
+
+describe('differentCarCount (v2.9 fix)', () => {
+  const x = (id: string, kind: string): ClassifiedPhoto<{ id: string }> => ({ photo: { id }, kind, facing: null, paint: null, matchesListedColor: null });
+  const extras = [x('side', 'exterior_other'), x('wheel', 'detail'), x('grid', 'collage'), x('back', 'rear')];
+
+  it('counts only full exterior views the check clearly calls a different car', () => {
+    expect(differentCarCount(extras, { same_car: [false, false, false, false] })).toBe(1);
+    expect(differentCarCount(extras, { same_car: [true, false, false, false] })).toBe(0);
+  });
+
+  it('treats an unclear answer as no evidence of a different car', () => {
+    expect(differentCarCount(extras, null)).toBe(0);
+    expect(differentCarCount(extras, { same_car: [false] })).toBe(0);
   });
 });
