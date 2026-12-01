@@ -27,10 +27,12 @@ import { validateStudioReview, mergeIdentity, identityRevision } from "../_share
 import { croppedStyleReference, padToLandscape } from "../_shared/studioImages.ts";
 import {
   correctionsFor,
+  differentCarsUnresolved,
   isRealVehiclePhoto,
   isValidIdentitySheet,
   keepSameCar,
   labelledParts,
+  listedPaintNote,
   pickRenderReferences,
   renderImageLabels,
   renderReferenceSplit,
@@ -580,9 +582,12 @@ async function renderV2(
   const checkFailure = sourceCheckFailure(counts);
   if (checkFailure) return sourceFailure(checkFailure, counts);
 
+  // The operator's own hero photo helps decide which car is theirs when the photos disagree (v2.9).
+  const heroId = pool.find((p) => p.photo_type === "hero")?.id ?? null;
+  const idOf = (p: Photo) => p.id;
   const { main, extras } = pickRenderReferences(
     classified,
-    sourcePhotoId ? { mainId: sourcePhotoId, idOf: (p) => p.id } : {},
+    sourcePhotoId ? { mainId: sourcePhotoId, idOf } : { idOf, heroId },
   );
   if (!main) return sourceFailure("no_exterior", counts);
   if (!sourcePhotoId && main.matchesListedColor === false && main.paint && vehicle.color) {
@@ -598,6 +603,9 @@ async function renderV2(
     ...labelledParts([main, ...extras].map((_, i) => `PHOTO ${i + 1}`), [main, ...extras].map((r) => r.photo.dataUrl)),
   ]) ?? "")) : [];
   if (sameCar.length < extras.length) console.warn("render-studio-hero: dropped photos of a different car", { kept: sameCar.length, of: extras.length });
+  if (!sourcePhotoId && differentCarsUnresolved(main, extras.length - sameCar.length, { idOf, heroId })) {
+    return sourceFailure("different_cars", counts);
+  }
   const refs = [main, ...sameCar].map((r) => r.photo);
 
   const sheet = await loadIdentitySheet(supabase, apiKey, vehicle, refs);
@@ -608,8 +616,10 @@ async function renderV2(
   if (!style) return json({ success: false, error: 'Studio reference is unavailable. No image was generated.' }, 422);
 
   const viewNote = sourceViewNote(main);
+  const paintNote = listedPaintNote(vehicle.color);
   const prompt = buildV2Prompt(sheet, [
     ...(viewNote ? [viewNote] : []),
+    ...(paintNote ? [paintNote] : []),
     ...correctionsFor(priorFailures, V2_CORRECTIONS, STUDIO_HERO_CORRECTIONS),
   ]);
   const { data: job, error: jobErr } = await supabase.rpc('studio_reserve_attempt', { _vehicle_id: vehicle.id, _source_id: main.photo.id, _actor_id: userId, _prompt: prompt, _version: STUDIO_RECIPE_VERSION, _model: RENDER_MODEL });

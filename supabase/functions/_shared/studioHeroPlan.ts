@@ -31,15 +31,25 @@ export const MAX_REFERENCE_PHOTOS = 4;
  */
 export function pickRenderReferences<T>(
   classified: ClassifiedPhoto<T>[],
-  opts: { mainId?: string; idOf?: (photo: T) => string } = {},
+  opts: { mainId?: string; idOf?: (photo: T) => string; heroId?: string | null } = {},
 ): { main: ClassifiedPhoto<T> | null; extras: ClassifiedPhoto<T>[] } {
   let main: ClassifiedPhoto<T> | null = null;
   if (opts.mainId && opts.idOf) {
     main = classified.find((c) => opts.idOf!(c.photo) === opts.mainId) ?? null;
   } else {
-    main = classified.find((c) => c.kind === MAIN_KINDS[0]) ??
-      classified.find((c) => c.kind === MAIN_KINDS[1]) ??
-      null;
+    // v2.9: when photos may show different cars, the operator's car comes first: a photo matching the listed
+    // colour, then the current hero photo; only then the best angle (front three-quarter before other views).
+    const colourRank = (c: ClassifiedPhoto<T>) => (c.matchesListedColor === true ? 0 : c.matchesListedColor === false ? 2 : 1);
+    const heroRank = (c: ClassifiedPhoto<T>) => (opts.heroId && opts.idOf && opts.idOf(c.photo) === opts.heroId ? 0 : 1);
+    main = classified
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => MAIN_KINDS.includes(c.kind))
+      .sort((a, b) =>
+        colourRank(a.c) - colourRank(b.c) ||
+        heroRank(a.c) - heroRank(b.c) ||
+        MAIN_KINDS.indexOf(a.c.kind) - MAIN_KINDS.indexOf(b.c.kind) ||
+        a.i - b.i
+      )[0]?.c ?? null;
   }
   if (!main) return { main: null, extras: [] };
   const extras = classified
@@ -91,7 +101,7 @@ export function isValidIdentitySheet(value: unknown): value is Record<string, un
   return Boolean(v.wheels) && Boolean(v.paint) && Array.isArray(v.evidence);
 }
 
-export type SourceFailure = "no_photos" | "photos_unavailable" | "check_unavailable" | "no_exterior";
+export type SourceFailure = "no_photos" | "photos_unavailable" | "check_unavailable" | "no_exterior" | "different_cars";
 
 /**
  * Why no main photo could be chosen before any classification result exists, or null to carry on.
@@ -120,6 +130,8 @@ export function sourceFailureResponse(reason: SourceFailure): {
       return { status: 502, body: { success: false, reason, error: `This car's photos could not be loaded. ${RETRY}` } };
     case "check_unavailable":
       return { status: 503, body: { success: false, reason, error: `The photo check is unavailable right now. ${RETRY}` } };
+    case "different_cars":
+      return { status: 409, body: { success: false, reason, error: "This car's photos show more than one car. Set its hero photo in Photos (or its colour in Details) so we render the right one, then render again. Nothing was rendered and no render was used." } };
   }
 }
 
@@ -206,4 +218,28 @@ export function keepSameCar<T>(extras: T[], answer: unknown): T[] {
   const same = (answer as { same_car?: unknown } | null)?.same_car;
   if (!Array.isArray(same) || same.length !== extras.length || same.some((x) => typeof x !== "boolean")) return [];
   return extras.filter((_, i) => same[i] === true);
+}
+
+// ---- v2.9 ----------------------------------------------------------------------------------------------------
+
+/**
+ * True when the same-car check dropped photos of a different car and nothing says the main photo is the
+ * operator's car (it neither matches the listed colour nor is their hero photo). The render then stops and asks.
+ */
+export function differentCarsUnresolved<T>(
+  main: ClassifiedPhoto<T>,
+  droppedCount: number,
+  opts: { idOf?: (photo: T) => string; heroId?: string | null } = {},
+): boolean {
+  if (droppedCount === 0) return false;
+  if (main.matchesListedColor === true) return false;
+  if (opts.heroId && opts.idOf && opts.idOf(main.photo) === opts.heroId) return false;
+  return true;
+}
+
+/** Prompt paragraph naming the listed paint colour, so coloured light in a photo can't shift the paint. */
+export function listedPaintNote(listedColor: string | null | undefined): string | null {
+  const color = (listedColor ?? "").trim();
+  if (!color) return null;
+  return `LISTED PAINT COLOUR: ${color}. Photos taken under coloured or warm light can shift how the paint looks. Render the paint as it would look under neutral white light, within the ${color} colour family, matching its finish (gloss, matte, metallic) from the photos.`;
 }

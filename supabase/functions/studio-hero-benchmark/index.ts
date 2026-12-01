@@ -10,7 +10,7 @@ import {
 } from "../_shared/studioHeroV2.ts";
 import { validateStudioReview, mergeIdentity, identityRevision } from '../_shared/studioReview.ts';
 import {
-  keepSameCar, labelledParts, pickRenderReferences, renderImageLabels, reviewImageLabels, SAME_CAR_PROMPT, sourceViewNote,
+  differentCarsUnresolved, keepSameCar, labelledParts, listedPaintNote, pickRenderReferences, renderImageLabels, reviewImageLabels, SAME_CAR_PROMPT, sourceViewNote,
   type ClassifiedPhoto,
 } from '../_shared/studioHeroPlan.ts';
 import { croppedStyleReference, padToLandscape } from '../_shared/studioImages.ts';
@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
       const checked = await Promise.all((requested as typeof real).slice(0, sourcePhotoIds ? 4 : 6).map(async (photo) => {
         const image = await toDataUrl(photo.url);
         if (!image) return null;
-        const c = parseJson((await chat(KEY, [{ type: 'text', text: STUDIO_HERO_SOURCE_CLASSIFIER }, img(image)], null, telemetry))?.content);
+        const c = parseJson((await chat(KEY, [{ type: 'text', text: STUDIO_HERO_SOURCE_CLASSIFIER + `\nListed exterior paint color: ${v.color ?? 'none'}` }, img(image)], null, telemetry))?.content);
         if (!c) return null;
         const entry: ClassifiedPhoto<Real> = {
           photo: { ...photo, dataUrl: image }, kind: String(c.kind ?? ''),
@@ -128,12 +128,19 @@ Deno.serve(async (req) => {
         }
         [main, ...extras] = classified;
       } else {
-        ({ main, extras } = pickRenderReferences(classified));
+        // Same main-photo rules as live (v2.9): listed colour, then the operator's hero photo, then the angle.
+        const heroId = real.find((p) => p.photo_type === 'hero')?.id ?? null;
+        const idOf = (p: Real) => p.id;
+        ({ main, extras } = pickRenderReferences(classified, { idOf, heroId }));
         if (!main) return json({ error: 'No photo shows the whole car from the front or side.' }, 422);
         if (extras.length) {
           const all = [main, ...extras];
           const answer = parseJson((await chat(KEY, [{ type: 'text', text: SAME_CAR_PROMPT }, ...labelledParts(all.map((_, i) => `PHOTO ${i + 1}`), all.map((r) => r.photo.dataUrl))], null, telemetry))?.content);
-          extras = keepSameCar(extras, answer);
+          const kept = keepSameCar(extras, answer);
+          if (differentCarsUnresolved(main, extras.length - kept.length, { idOf, heroId })) {
+            return json({ error: "This car's photos show more than one car. Set its hero photo (or its colour) first." }, 409);
+          }
+          extras = kept;
         }
       }
       if (main) {
@@ -166,7 +173,8 @@ Deno.serve(async (req) => {
     const renderInputs = [(await padToLandscape(refData[0])).dataUrl, ...refData.slice(1, 3), ...(style ? [style] : [])];
     // Same viewpoint paragraph as the live render, so the benchmark tests what goes live.
     const viewNote = mainView ? sourceViewNote(mainView) : null;
-    const prompt = buildV2Prompt(sheet, [...(viewNote ? [viewNote] : []), ...(correction ? [correction] : [])]);
+    const paintNote = listedPaintNote(v.color);
+    const prompt = buildV2Prompt(sheet, [...(viewNote ? [viewNote] : []), ...(paintNote ? [paintNote] : []), ...(correction ? [correction] : [])]);
     let renderUrl: string | null = null, storagePath: string | null = null, error: string | null = null, qc: ReturnType<typeof validateStudioReview> = null, upstreamStatus: number | null = null;
     try {
       const m = await chat(KEY, [{ type: "text", text: prompt }, ...renderInputs.map(img)], directImageModel(model), telemetry);

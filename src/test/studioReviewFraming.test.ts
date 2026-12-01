@@ -61,11 +61,7 @@ describe('studio recipe v2.8', () => {
   const shared = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHero.ts'), 'utf8');
   const render = readFileSync(resolve(process.cwd(), 'supabase/functions/render-studio-hero/index.ts'), 'utf8');
 
-  it('is version v2.8', () => {
-    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.8"');
-  });
-
-  it('v2 has its own wrong_direction correction that never mirrors, and v2 corrections win on a retry', () => {
+    it('v2 has its own wrong_direction correction that never mirrors, and v2 corrections win on a retry', () => {
     const block = v2.slice(v2.indexOf('export const V2_CORRECTIONS'));
     expect(block).toMatch(/wrong_direction:/);
     expect(block).toMatch(/Never mirror or flip/i);
@@ -84,5 +80,31 @@ describe('studio recipe v2.8', () => {
 
   it('the review fails a room tinted by the paint colour', () => {
     expect(v2).toMatch(/paint colou?r cast/i);
+  });
+});
+
+describe('studio recipe v2.9', () => {
+  const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
+  const render = readFileSync(resolve(process.cwd(), 'supabase/functions/render-studio-hero/index.ts'), 'utf8');
+  const bench = readFileSync(resolve(process.cwd(), 'supabase/functions/studio-hero-benchmark/index.ts'), 'utf8');
+
+  it('is version v2.9', () => {
+    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.9"');
+  });
+
+  it('always renders doors, boot and bonnet closed, and the review checks it', () => {
+    expect(v2).toMatch(/CLOSED CAR/);
+    expect(v2).toContain('"closed": boolean');
+    expect(REVIEW_ITEMS).toContain('closed');
+    const r = validateStudioReview(review({ checks: { ...allTrue, closed: false } }))!;
+    expect(r.pass).toBe(false);
+  });
+
+  it('live and benchmark pass the hero photo, the listed paint note and the different-cars stop', () => {
+    for (const src of [render, bench]) {
+      expect(src).toContain('heroId');
+      expect(src).toContain('listedPaintNote(');
+      expect(src).toContain('differentCarsUnresolved(');
+    }
   });
 });

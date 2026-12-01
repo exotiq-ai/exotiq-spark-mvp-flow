@@ -14,3 +14,17 @@ export function studioVehicleLabel(v: { year: number | null; make: string; model
   const photos = photoCount === 0 ? 'no photos' : `${photoCount} photo${photoCount === 1 ? '' : 's'}`;
   return `${name} · ${photos}`;
 }
+
+/**
+ * The image shown beside a studio test render: the photo the render actually used (first of its
+ * source_photo_ids) when it is known, otherwise the screen's own guess, labelled as such.
+ */
+export function renderSourcePhoto(
+  candidate: { source_photo_ids?: string[] | null } | null | undefined,
+  photos: Array<{ id: string; url: string }>,
+  guessUrl?: string,
+): { url: string | undefined; label: string } {
+  const used = candidate?.source_photo_ids?.[0];
+  const photo = used ? photos.find((p) => p.id === used) : undefined;
+  return photo ? { url: photo.url, label: 'Photo used' } : { url: guessUrl, label: 'Original reference' };
+}

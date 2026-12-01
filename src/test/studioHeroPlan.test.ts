@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   correctionsFor,
+  differentCarsUnresolved,
   keepSameCar,
+  listedPaintNote,
   labelledParts,
   renderImageLabels,
   reviewImageLabels,
@@ -284,5 +286,54 @@ describe('keepSameCar (v2.7)', () => {
 
   it('has nothing to check without extra photos', () => {
     expect(keepSameCar([], null)).toEqual([]);
+  });
+});
+
+describe('main photo choice when photos disagree (v2.9)', () => {
+  const p = (id: string, kind: string, matchesListedColor: boolean | null): ClassifiedPhoto<{ id: string }> =>
+    ({ photo: { id }, kind, facing: 'left', paint: null, matchesListedColor });
+  const idOf = (x: { id: string }) => x.id;
+
+  it('prefers a photo that matches the listed colour over a better angle of a different-colour car', () => {
+    const picked = pickRenderReferences([p('orange-fq', 'exterior_front_quarter', false), p('blue-side', 'exterior_other', true)], { idOf });
+    expect(picked.main?.photo.id).toBe('blue-side');
+  });
+
+  it('otherwise prefers the operator\'s current hero photo', () => {
+    const picked = pickRenderReferences([p('orange-fq', 'exterior_front_quarter', null), p('blue-hero', 'exterior_front_quarter', null)], { idOf, heroId: 'blue-hero' });
+    expect(picked.main?.photo.id).toBe('blue-hero');
+  });
+
+  it('keeps the old order when nothing tells the photos apart', () => {
+    const picked = pickRenderReferences([p('side', 'exterior_other', null), p('fq', 'exterior_front_quarter', null)], { idOf });
+    expect(picked.main?.photo.id).toBe('fq');
+  });
+
+  it('stops only when different cars were found and neither the colour nor the hero settles which is the operator\'s', () => {
+    const main = p('orange-fq', 'exterior_front_quarter', null);
+    expect(differentCarsUnresolved(main, 1, { idOf })).toBe(true);
+    expect(differentCarsUnresolved(main, 0, { idOf })).toBe(false);
+    expect(differentCarsUnresolved(p('x', 'exterior_other', true), 1, { idOf })).toBe(false);
+    expect(differentCarsUnresolved(main, 1, { idOf, heroId: 'orange-fq' })).toBe(false);
+  });
+
+  it('says so without using a render', () => {
+    const r = sourceFailureResponse('different_cars');
+    expect(r.status).toBe(409);
+    expect(r.body.error).toMatch(/more than one car/);
+    expect(r.body.error).toMatch(/no render was used/i);
+  });
+});
+
+describe('listedPaintNote (v2.9)', () => {
+  it('names the listed colour and asks for the paint under neutral white light', () => {
+    const note = listedPaintNote('Ice Blue')!;
+    expect(note).toMatch(/Ice Blue/);
+    expect(note).toMatch(/neutral white light/);
+  });
+
+  it('adds nothing without a listed colour', () => {
+    expect(listedPaintNote(null)).toBeNull();
+    expect(listedPaintNote('  ')).toBeNull();
   });
 });
