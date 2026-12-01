@@ -81,6 +81,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { describeError } from '@/lib/describeError';
+import { signingDocumentFromFill } from '@/lib/signing/rentalSigning';
 import type { Database } from "@/integrations/supabase/types";
 
 type CustomerNote = Database["public"]["Tables"]["customer_notes"]["Row"];
@@ -371,24 +372,24 @@ export const EnhancedBookingDialog = ({
   const fillTemplateAndOpen = async (doc: { id: string; name: string; file_url: string; doc_ref?: string | null; team_id?: string | null }) => {
     if (!booking) return;
     setPreparingDocument(true);
+    let outcome: ReturnType<typeof signingDocumentFromFill<typeof doc>>;
     try {
       const { data: result, error } = await supabase.functions.invoke("fill-rental-template", {
         body: { templateDocumentId: doc.id, bookingId: booking.id },
       });
-      if (error || result?.error) {
-        console.warn("Auto-fill unavailable, using raw template:", error || result?.error);
-        setSigningDocument(doc);
-      } else {
-        // Use the filled PDF URL
-        setSigningDocument({ ...doc, file_url: result.filledPdfUrl });
-      }
+      outcome = signingDocumentFromFill(doc, result, error);
     } catch (e) {
-      console.warn("Auto-fill failed, using raw template:", e);
-      setSigningDocument(doc);
+      outcome = signingDocumentFromFill(doc, null, e);
     } finally {
       setPreparingDocument(false);
-      setShowSigningCeremony(true);
     }
+    // Never hand the renter the blank template to sign: say why the agreement could not be prepared.
+    if (!outcome.ok) {
+      toast({ title: "Could not prepare the agreement", description: outcome.message, variant: "destructive" });
+      return;
+    }
+    setSigningDocument(outcome.document);
+    setShowSigningCeremony(true);
   };
 
   const handleSignDocument = async () => {

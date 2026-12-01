@@ -32,6 +32,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { RENTAL_ACKNOWLEDGEMENTS } from "@/lib/signing/rentalSigning";
 
 interface BookingInfo {
   id: string;
@@ -62,16 +63,7 @@ interface SigningCeremonyProps {
   onComplete: (signedDocRef: string) => void;
 }
 
-const ACKNOWLEDGEMENTS = [
-  "I have read and understand all terms and conditions of this Agreement.",
-  "I confirm that I hold a valid driver's license and am legally authorized to operate a motor vehicle.",
-  "I confirm that my insurance policy covers exotic/high-value vehicles and have provided proof of coverage.",
-  "I have inspected the Vehicle and acknowledge its current condition as documented.",
-  "I understand that I am personally liable for any damage, loss, or violation occurring during the rental period.",
-  "I understand that the Vehicle is equipped with GPS tracking and I consent to location monitoring.",
-  "I have been informed of the Vehicle's fuel requirements (91+ octane premium fuel).",
-  "I understand that this Vehicle may not be operated by anyone not listed on this Agreement.",
-];
+const ACKNOWLEDGEMENTS = RENTAL_ACKNOWLEDGEMENTS;
 
 type Step = "review" | "acknowledge" | "sign" | "complete";
 
@@ -269,6 +261,7 @@ export const SigningCeremony = ({
         screenWidth: window.screen.width,
         screenHeight: window.screen.height,
         signedAt: timestamp,
+        signedPdfSha256: result.signedPdfSha256 || null,
         acknowledgements: ACKNOWLEDGEMENTS.map((text, i) => ({
           text,
           acknowledged: acknowledgements[i],

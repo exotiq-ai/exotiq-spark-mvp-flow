@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { PDFDocument } from "https://esm.sh/pdf-lib@1.17.1";
+import { type AgreementTeam, buildRentalAgreementFields } from "../_shared/rentalAgreementFields.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -119,84 +120,36 @@ serve(async (req) => {
       vehicle = data;
     }
 
-    // Fetch team name
-    let teamName = "";
+    // Team details for the operator block and the time zone dates are shown in
+    let team: AgreementTeam | null = null;
     if (booking.team_id) {
       const { data } = await supabase
         .from("teams")
-        .select("name")
+        .select("name, business_address, support_phone, support_email, timezone")
         .eq("id", booking.team_id)
         .single();
-      teamName = data?.name || "";
+      team = data;
     }
 
-    // Format date helper
-    const formatDate = (dateStr: string | null): string => {
-      if (!dateStr) return "";
-      try {
-        return new Date(dateStr).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        });
-      } catch {
-        return dateStr;
-      }
-    };
+    // The pickup location's time zone, used when the team has none set
+    let locationTimezone: string | null = null;
+    if (booking.pickup_location_id) {
+      const { data } = await supabase
+        .from("locations")
+        .select("timezone")
+        .eq("id", booking.pickup_location_id)
+        .maybeSingle();
+      locationTimezone = data?.timezone ?? null;
+    }
 
-    const formatCurrency = (val: number | null): string => {
-      if (val === null || val === undefined) return "";
-      return `$${Number(val).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
-    };
-
-    // Build field mapping
-    const fieldMap: Record<string, string> = {
-      // Customer fields
-      customer_name: customer?.full_name || booking.customer_name || "",
-      customer_email: customer?.email || booking.customer_email || "",
-      customer_phone: customer?.phone || booking.customer_phone || "",
-      customer_address: customer?.address || "",
-      drivers_license: customer?.drivers_license || "",
-      license_expiry: formatDate(customer?.license_expiry),
-      date_of_birth: formatDate(customer?.date_of_birth),
-      insurance_provider: customer?.insurance_provider || "",
-      insurance_policy: customer?.insurance_policy || "",
-
-      // Vehicle fields
-      vehicle_name: vehicle?.name || booking.vehicle_name || "",
-      vehicle_year: vehicle?.year ? String(vehicle.year) : "",
-      vehicle_make: vehicle?.make || "",
-      vehicle_model: vehicle?.model || "",
-      vehicle_vin: vehicle?.vin || "",
-      vehicle_plate: vehicle?.license_plate || "",
-      vehicle_color: vehicle?.color || "",
-
-      // Booking fields
-      rental_start: formatDate(booking.start_date),
-      rental_end: formatDate(booking.end_date),
-      daily_rate: formatCurrency(booking.daily_rate),
-      total_value: formatCurrency(booking.total_value),
-      deposit_amount: formatCurrency(booking.deposit_amount || booking.security_deposit_amount),
-      pickup_location: booking.pickup_location || "",
-      delivery_address: booking.delivery_address || "",
-      dropoff_location: booking.dropoff_location || "",
-      mileage_limit: booking.mileage_limit ? String(booking.mileage_limit) : "",
-
-      // Meta
-      agreement_date: new Date().toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      }),
-      today_date: new Date().toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      }),
-      operator_name: teamName,
-      booking_id: bookingId,
-      booking_ref: booking.booking_ref || "",
-    };
+    const fieldMap = buildRentalAgreementFields({
+      booking: { ...booking, id: bookingId },
+      customer,
+      vehicle,
+      team,
+      locationTimezone,
+      now: new Date(),
+    });
 
     // Extract storage path from file_url
     const getStoragePath = (fileUrl: string): string => {
