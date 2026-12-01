@@ -3,7 +3,7 @@
 // benchmarking at least as well as the current one (studio-hero-benchmark).
 import { STUDIO_HERO_MASTER_PROMPT } from "./studioHero.ts";
 
-export const STUDIO_RECIPE_VERSION = "v2.6";
+export const STUDIO_RECIPE_VERSION = "v2.7";
 
 export const IDENTITY_SHEET_PROMPT = `You are an automotive expert cataloguing ONE specific vehicle from several photos of it. Describe only what is visible; use null when unsure. Ignore surroundings and interior color when describing exterior paint. Respond ONLY with JSON:
 {
@@ -38,7 +38,7 @@ export function buildV2Prompt(sheet: Record<string, unknown>, corrections: strin
   return [master, LOCKED_RECIPE, identitySheetToText(sheet), ...corrections].join("\n\n");
 }
 
-export const QC_V2_PROMPT = `You are a strict automotive photography QC reviewer. You get: the VEHICLE IDENTITY SHEET (text), one or more SOURCE photos of the real car, then the RENDER, then the STUDIO STYLE REFERENCE (last image).
+export const QC_V2_PROMPT = `You are a strict automotive photography QC reviewer. You get: the VEHICLE IDENTITY SHEET (text), one or more SOURCE photos of the real car, then the RENDER, then the STUDIO STYLE REFERENCE (last image). Each image is preceded by a label naming it. Judge the studio, lighting, floor, framing and direction on the RENDER only; the surroundings in the source photos never count against the render.
 Check the RENDER item by item against the identity sheet and source photos: wheel spoke count/style/finish, calipers, badges, grille, headlights, mirrors, body kit/aero, paint color/finish, roof state. Then check studio match to the style reference (dark charcoal room, faint masonry, dark concrete floor with soft sheen, no colored glow, no visible lights), direction (front points LEFT, 45-degree front three-quarter), landscape, car fully in frame ~75-80% width.
 Measure car_width_percent: the car's width from its front-most to its rear-most visible point as a percentage of the frame width (0-100). Framing passes only between 70 and 85 with the whole car in frame.
 Scores 0-10: fidelity (vehicle matches) and studio (environment/lighting/composition match).

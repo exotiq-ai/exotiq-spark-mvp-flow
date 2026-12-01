@@ -9,8 +9,11 @@ import {
   buildV2Prompt, identitySheetToText,
 } from "../_shared/studioHeroV2.ts";
 import { validateStudioReview, mergeIdentity, identityRevision } from '../_shared/studioReview.ts';
-import { sourceViewNote } from '../_shared/studioHeroPlan.ts';
-import { croppedStyleReference } from '../_shared/studioStyleReference.ts';
+import {
+  keepSameCar, labelledParts, pickRenderReferences, renderImageLabels, reviewImageLabels, SAME_CAR_PROMPT, sourceViewNote,
+  type ClassifiedPhoto,
+} from '../_shared/studioHeroPlan.ts';
+import { croppedStyleReference, padToLandscape } from '../_shared/studioImages.ts';
 import { aiChatUrl, aiModel, aiRequestParams } from "../_shared/aiProvider.ts";
 import { geminiImageResponse } from "../_shared/geminiImage.ts";
 
@@ -36,6 +39,8 @@ async function chat(key: string, content: unknown[], imageModel: string | null =
     ? await geminiImageResponse({
         prompt: (content[0] as { text: string }).text,
         referenceDataUrls: content.slice(1).map((c) => (c as { image_url: { url: string } }).image_url.url),
+        labels: renderImageLabels(Math.max(0, content.length - 3)),
+        aspectRatio: "3:2",
         model: imageModel,
       })
     : await fetch(aiChatUrl(), { method: "POST",
@@ -54,7 +59,7 @@ async function chat(key: string, content: unknown[], imageModel: string | null =
   }
   return message;
 }
-const parseJson = (t: string) => { const m = (t ?? "").match(/\{[\s\S]*\}/); return m ? JSON.parse(m[0]) : null; };
+const parseJson = (t: string) => { const m = (t ?? "").match(/\{[\s\S]*\}/); if (!m) return null; try { return JSON.parse(m[0]); } catch { return null; } };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -98,20 +103,43 @@ Deno.serve(async (req) => {
     const refs: typeof real = [];
     const refData: string[] = referenceImages ?? [];
     let mainView: { kind: string; facing: string | null } | null = null;
-    if (!referenceImages) for (const photo of requested) {
-      if (!photo) continue;
-      const image = await toDataUrl(photo.url);
-      if (!image) continue;
-      const classification = parseJson((await chat(KEY, [{ type: 'text', text: STUDIO_HERO_SOURCE_CLASSIFIER }, img(image)], null, telemetry))?.content);
-      const kind = classification?.kind;
-      if (!['exterior_front_quarter', 'exterior_other', 'rear', 'detail'].includes(kind)) {
-        if (sourcePhotoIds) return json({ error: 'Selected references include an interior or unsuitable photo. Choose genuine exterior or detail references.' }, 422);
-        continue;
+    if (!referenceImages) {
+      // Same photo choice as the live render (v2.7): check the photos in parallel, then pickRenderReferences.
+      type Real = (typeof real)[number] & { dataUrl: string };
+      const checked = await Promise.all((requested as typeof real).slice(0, sourcePhotoIds ? 4 : 6).map(async (photo) => {
+        const image = await toDataUrl(photo.url);
+        if (!image) return null;
+        const c = parseJson((await chat(KEY, [{ type: 'text', text: STUDIO_HERO_SOURCE_CLASSIFIER }, img(image)], null, telemetry))?.content);
+        if (!c) return null;
+        const entry: ClassifiedPhoto<Real> = {
+          photo: { ...photo, dataUrl: image }, kind: String(c.kind ?? ''),
+          facing: typeof c.facing === 'string' ? c.facing : null, paint: typeof c.paint === 'string' ? c.paint : null,
+          matchesListedColor: typeof c.matches_listed_color === 'boolean' ? c.matches_listed_color : null,
+        };
+        return entry;
+      }));
+      const classified = checked.filter((x): x is ClassifiedPhoto<Real> => x !== null);
+      let main: ClassifiedPhoto<Real> | null = null;
+      let extras: ClassifiedPhoto<Real>[] = [];
+      if (sourcePhotoIds) {
+        // Support chose these photos: keep their order and skip the same-car check.
+        if (classified.length !== requested.length || classified.some((c) => !['exterior_front_quarter', 'exterior_other', 'rear', 'detail'].includes(c.kind))) {
+          return json({ error: 'Selected references include an interior or unsuitable photo. Choose genuine exterior or detail references.' }, 422);
+        }
+        [main, ...extras] = classified;
+      } else {
+        ({ main, extras } = pickRenderReferences(classified));
+        if (!main) return json({ error: 'No photo shows the whole car from the front or side.' }, 422);
+        if (extras.length) {
+          const all = [main, ...extras];
+          const answer = parseJson((await chat(KEY, [{ type: 'text', text: SAME_CAR_PROMPT }, ...labelledParts(all.map((_, i) => `PHOTO ${i + 1}`), all.map((r) => r.photo.dataUrl))], null, telemetry))?.content);
+          extras = keepSameCar(extras, answer);
+        }
       }
-      if (refs.length === 0 && !['exterior_front_quarter', 'exterior_other', 'rear'].includes(kind)) continue;
-      if (refs.length === 0) mainView = { kind, facing: typeof classification?.facing === 'string' ? classification.facing : null };
-      refs.push(photo); refData.push(image);
-      if (refs.length >= 4) break;
+      if (main) {
+        mainView = { kind: main.kind, facing: main.facing };
+        for (const r of [main, ...extras]) { refs.push(r.photo); refData.push(r.photo.dataUrl); }
+      }
     }
     if (!refData.length) return json({ error: "Could not load photos" }, 422);
 
@@ -120,7 +148,7 @@ Deno.serve(async (req) => {
     let { data: sheetRow } = await db.from("vehicle_identity_sheets").select("sheet,source_revision,reviewed_overrides").eq("vehicle_id", vehicleId).maybeSingle();
     const overrides = sheetRow?.reviewed_overrides as Record<string, unknown> ?? {};
     if (!sheetRow || rebuildSheet === true || referenceImages || sheetRow.source_revision !== revision) {
-      const msg = await chat(KEY, [{ type: "text", text: `${IDENTITY_SHEET_PROMPT}\nListing: ${v.year ?? ""} ${v.make} ${v.model}, listed color ${v.color ?? "unknown"}.` }, ...refData.map(img)], null, telemetry);
+      const msg = await chat(KEY, [{ type: "text", text: `${IDENTITY_SHEET_PROMPT}\nListing: ${v.year ?? ""} ${v.make} ${v.model}, listed color ${v.color ?? "unknown"}.` }, ...labelledParts(refData.map((_, i) => `PHOTO ${i + 1} of the car`), refData)], null, telemetry);
       const sheet = parseJson(msg?.content);
       if (!sheet || typeof sheet !== 'object' || Array.isArray(sheet) || !sheet.wheels || !sheet.paint || !Array.isArray(sheet.evidence)) return json({ error: "Identity sheet failed validation; no render was started." }, 422);
       // Ad-hoc uploaded examples must not overwrite the vehicle's saved identity sheet.
@@ -135,7 +163,7 @@ Deno.serve(async (req) => {
     // Stage 2: locked studio render
     const style = await croppedStyleReference(await toDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL));
     if (!style) return json({ error: 'Studio reference could not be loaded; no render was started.' }, 422);
-    const renderInputs = [refData[0], ...refData.slice(1, 3), ...(style ? [style] : [])];
+    const renderInputs = [(await padToLandscape(refData[0])).dataUrl, ...refData.slice(1, 3), ...(style ? [style] : [])];
     // Same viewpoint paragraph as the live render, so the benchmark tests what goes live.
     const viewNote = mainView ? sourceViewNote(mainView) : null;
     const prompt = buildV2Prompt(sheet, [...(viewNote ? [viewNote] : []), ...(correction ? [correction] : [])]);
@@ -152,7 +180,8 @@ Deno.serve(async (req) => {
       if (upErr) throw new Error("upload_failed");
       renderUrl = db.storage.from("vehicle-photos").getPublicUrl(path).data.publicUrl;
       // Strict QC — fail closed
-      const q = await chat(KEY, [{ type: "text", text: `${QC_V2_PROMPT}\n\n${identitySheetToText(sheet)}` }, ...refData.slice(0, 3).map(img), img(out), ...(style ? [img(style)] : [])], null, telemetry);
+      const reviewSources = refData.slice(0, 3);
+      const q = await chat(KEY, [{ type: "text", text: `${QC_V2_PROMPT}\n\n${identitySheetToText(sheet)}` }, ...labelledParts(reviewImageLabels(reviewSources.length), [...reviewSources, out, style])], null, telemetry);
       qc = validateStudioReview(parseJson(q?.content));
       if (!qc) error = "Quality review is incomplete or invalid; candidate is not approved.";
     } catch (e) {

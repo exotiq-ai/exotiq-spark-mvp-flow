@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   correctionsFor,
+  keepSameCar,
+  labelledParts,
+  renderImageLabels,
+  reviewImageLabels,
   isRealVehiclePhoto,
   isValidIdentitySheet,
   pickRenderReferences,
@@ -233,5 +237,52 @@ describe('styleReferenceCrop', () => {
     expect(crop.y + crop.h).toBeGreaterThan(0.87 * 844);
     expect(crop.x).toBeLessThan(0.22 * 1536);
     expect(crop.x + crop.w).toBeGreaterThan(0.75 * 1536);
+  });
+});
+
+describe('image labels (v2.7)', () => {
+  it('labels the render inputs: main photo, extra photos of the same car, then the studio style image', () => {
+    const labels = renderImageLabels(2);
+    expect(labels).toHaveLength(4);
+    expect(labels[0]).toMatch(/^IMAGE 1 — MAIN SOURCE PHOTO/);
+    expect(labels[1]).toMatch(/^IMAGE 2 — EXTRA PHOTO of the same car/);
+    expect(labels[3]).toMatch(/^IMAGE 4 — STUDIO STYLE REFERENCE/);
+    expect(labels[3]).toMatch(/different vehicle/);
+  });
+
+  it('labels the review inputs so the room is judged on the render only', () => {
+    const labels = reviewImageLabels(2);
+    expect(labels).toHaveLength(4);
+    expect(labels[0]).toMatch(/SOURCE PHOTO 1 of the real car/);
+    expect(labels[0]).toMatch(/NOT the studio being reviewed/);
+    expect(labels[2]).toMatch(/^IMAGE 3 — RENDER TO REVIEW/);
+    expect(labels[3]).toMatch(/STUDIO STYLE REFERENCE/);
+  });
+
+  it('puts each label right before its image', () => {
+    expect(labelledParts(['A', 'B'], ['data:1', 'data:2'])).toEqual([
+      { type: 'text', text: 'A' },
+      { type: 'image_url', image_url: { url: 'data:1' } },
+      { type: 'text', text: 'B' },
+      { type: 'image_url', image_url: { url: 'data:2' } },
+    ]);
+  });
+});
+
+describe('keepSameCar (v2.7)', () => {
+  const extras = ['side', 'rear', 'other-car'];
+
+  it('keeps only the extra photos that show the same car as the main photo', () => {
+    expect(keepSameCar(extras, { same_car: [true, true, false] })).toEqual(['side', 'rear']);
+  });
+
+  it('drops every extra photo when the answer is missing or unclear, so the render uses the main photo only', () => {
+    expect(keepSameCar(extras, null)).toEqual([]);
+    expect(keepSameCar(extras, { same_car: [true, false] })).toEqual([]);
+    expect(keepSameCar(extras, { same_car: [true, 'yes', false] })).toEqual([]);
+  });
+
+  it('has nothing to check without extra photos', () => {
+    expect(keepSameCar([], null)).toEqual([]);
   });
 });

@@ -159,3 +159,51 @@ export function styleReferenceCrop(width: number, height: number): { x: number; 
   const y = Math.max(0, bottom - h);
   return { x, y, w, h };
 }
+
+// ---- v2.7: label every image, and keep only photos of the same car -------------------------------------------
+
+/** One label per render input, in order: main photo, extra photos of the same car, then the studio style image. */
+export function renderImageLabels(extraCount: number): string[] {
+  const labels = ["IMAGE 1 — MAIN SOURCE PHOTO of the exact car to render. Use it for the car only; its background, lighting and camera angle are not part of the result."];
+  for (let i = 0; i < extraCount; i++) {
+    labels.push(`IMAGE ${i + 2} — EXTRA PHOTO of the same car, for details (wheels, badges, trim). Ignore its background.`);
+  }
+  labels.push(`IMAGE ${extraCount + 2} — STUDIO STYLE REFERENCE. Copy only the room, floor, light and car size from it; its car is a different vehicle.`);
+  return labels;
+}
+
+/** One label per review input, in order: source photos of the real car, the render, then the studio style image. */
+export function reviewImageLabels(sourceCount: number): string[] {
+  const labels: string[] = [];
+  for (let i = 0; i < sourceCount; i++) {
+    labels.push(`IMAGE ${i + 1} — SOURCE PHOTO ${i + 1} of the real car: evidence for the car's details only. Its surroundings are NOT the studio being reviewed.`);
+  }
+  labels.push(`IMAGE ${sourceCount + 1} — RENDER TO REVIEW: every studio, lighting, floor, framing and direction check is about this image only.`);
+  labels.push(`IMAGE ${sourceCount + 2} — STUDIO STYLE REFERENCE: the target room. Its car is a different vehicle.`);
+  return labels;
+}
+
+/** Chat-completions content with each label as a text part right before its image. */
+export function labelledParts(
+  labels: string[],
+  urls: string[],
+): Array<{ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }> {
+  return urls.flatMap((url, i) => [
+    { type: "text" as const, text: labels[i] ?? `IMAGE ${i + 1}` },
+    { type: "image_url" as const, image_url: { url } },
+  ]);
+}
+
+/** Asks whether each extra photo shows the same individual car as PHOTO 1 (the main photo). */
+export const SAME_CAR_PROMPT = `PHOTO 1 is the main photo of one specific car. For each other photo, decide whether it shows the SAME individual car: the same paint colour and finish, the same body style (coupe, convertible, sedan, SUV), the same roof and the same wheel design. A different colour, or a convertible where PHOTO 1 is a coupe, is a different car even if the model is the same. Close-ups count as the same car when nothing visible contradicts PHOTO 1.
+Respond ONLY with JSON: {"same_car": [true|false for PHOTO 2, PHOTO 3, ... in order]}`;
+
+/**
+ * The extra photos the same-car check confirmed. A missing, short or malformed answer keeps none, so the render
+ * falls back to the main photo alone (which works) rather than mixing two different cars.
+ */
+export function keepSameCar<T>(extras: T[], answer: unknown): T[] {
+  const same = (answer as { same_car?: unknown } | null)?.same_car;
+  if (!Array.isArray(same) || same.length !== extras.length || same.some((x) => typeof x !== "boolean")) return [];
+  return extras.filter((_, i) => same[i] === true);
+}

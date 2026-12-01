@@ -24,13 +24,18 @@ import {
   identitySheetToText,
 } from "../_shared/studioHeroV2.ts";
 import { validateStudioReview, mergeIdentity, identityRevision } from "../_shared/studioReview.ts";
-import { croppedStyleReference } from "../_shared/studioStyleReference.ts";
+import { croppedStyleReference, padToLandscape } from "../_shared/studioImages.ts";
 import {
   correctionsFor,
   isRealVehiclePhoto,
   isValidIdentitySheet,
+  keepSameCar,
+  labelledParts,
   pickRenderReferences,
+  renderImageLabels,
   renderReferenceSplit,
+  reviewImageLabels,
+  SAME_CAR_PROMPT,
   sourceCheckFailure,
   sourceFailureResponse,
   sourceViewNote,
@@ -106,25 +111,6 @@ async function mirrorDataUrl(dataUrl: string): Promise<{ dataUrl: string; mirror
 
 // Pad a portrait (taller-than-wide) image onto a 3:2 landscape charcoal canvas
 // so the render model never inherits a portrait frame. No-op for landscape. v1 only.
-async function padToLandscape(dataUrl: string): Promise<{ dataUrl: string; padded: boolean }> {
-  try {
-    const { Image } = await import("https://deno.land/x/imagescript@1.2.15/mod.ts");
-    const b64 = dataUrl.split(",")[1];
-    const img = await Image.decode(base64ToBytes(b64));
-    if (img.width >= img.height) return { dataUrl, padded: false };
-    const h = img.height;
-    const w = Math.round(h * 1.5);
-    const canvas = new Image(w, h);
-    canvas.fill(Image.rgbaToColor(28, 28, 30, 255));
-    canvas.composite(img, Math.round((w - img.width) / 2), 0);
-    const out = new Uint8Array(await canvas.encodeJPEG(92));
-    return { dataUrl: `data:image/jpeg;base64,${bytesToBase64(out)}`, padded: true };
-  } catch (e) {
-    console.warn("pad failed, using original:", e);
-    return { dataUrl, padded: false };
-  }
-}
-
 interface QcResult {
   pass: boolean;
   failures: string[];
@@ -251,11 +237,10 @@ async function runQcV2(
   renderDataUrl: string,
   styleRefDataUrl: string,
 ): Promise<QcResult> {
+  const images = [...reviewRefs, renderDataUrl, styleRefDataUrl];
   const text = await visionText(apiKey, [
     { type: "text", text: `${QC_V2_PROMPT}\n\n${identitySheetToText(sheet)}` },
-    ...reviewRefs.map(imagePart),
-    imagePart(renderDataUrl),
-    imagePart(styleRefDataUrl),
+    ...labelledParts(reviewImageLabels(reviewRefs.length), images),
   ]);
   if (text === null) return { pass: false, failures: [], notes: 'Quality review is unavailable. The current hero is unchanged.', pending: true };
   const review = validateStudioReview(parseJson(text));
@@ -286,7 +271,7 @@ async function loadIdentitySheet(
   if (!row || row.source_revision !== revision || !isValidIdentitySheet(sheet)) {
     const text = await visionText(apiKey, [
       { type: "text", text: `${IDENTITY_SHEET_PROMPT}\nListing: ${vehicle.year ?? ""} ${vehicle.make} ${vehicle.model}, listed color ${vehicle.color ?? "unknown"}.` },
-      ...refs.map((r) => imagePart(r.dataUrl)),
+      ...labelledParts(refs.map((_, i) => `PHOTO ${i + 1} of the car`), refs.map((r) => r.dataUrl)),
     ]);
     const parsed = text ? parseJson(text) : null;
     if (!isValidIdentitySheet(parsed)) return null;
@@ -607,7 +592,13 @@ async function renderV2(
       error: `Check paint color: the listing says ${vehicle.color} but the photo shows ${main.paint}. Update the listing color, then render again.`,
     }, 409);
   }
-  const refs = [main, ...extras].map((r) => r.photo);
+  // Same-car check: mixed stock photos of different cars make the render copy the wrong one (v2.6 benchmark).
+  const sameCar = extras.length ? keepSameCar(extras, parseJson(await visionText(apiKey, [
+    { type: "text", text: SAME_CAR_PROMPT },
+    ...labelledParts([main, ...extras].map((_, i) => `PHOTO ${i + 1}`), [main, ...extras].map((r) => r.photo.dataUrl)),
+  ]) ?? "")) : [];
+  if (sameCar.length < extras.length) console.warn("render-studio-hero: dropped photos of a different car", { kept: sameCar.length, of: extras.length });
+  const refs = [main, ...sameCar].map((r) => r.photo);
 
   const sheet = await loadIdentitySheet(supabase, apiKey, vehicle, refs);
   if (!sheet) {
@@ -627,7 +618,11 @@ async function renderV2(
 
   // Image order matters to the prompt: FIRST = main photo, then extra photos of the same car, LAST = studio reference.
   const split = renderReferenceSplit(refs.map((r) => r.dataUrl));
-  const renderRes = await geminiImageResponse({ prompt, sourceDataUrl: split.source, referenceDataUrls: [...split.extras, style] });
+  const source = (await padToLandscape(split.source)).dataUrl;
+  const renderRes = await geminiImageResponse({
+    prompt, sourceDataUrl: source, referenceDataUrls: [...split.extras, style],
+    labels: renderImageLabels(split.extras.length), aspectRatio: "3:2",
+  });
   return await saveAndReview(ctx, job, prompt, renderRes, false, (renderImageUrl) =>
     runQcV2(apiKey, sheet, split.review, renderImageUrl, style));
 }

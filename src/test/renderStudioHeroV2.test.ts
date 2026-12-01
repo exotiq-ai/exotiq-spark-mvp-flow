@@ -85,3 +85,33 @@ describe('studio style reference (v2.6)', () => {
     expect(bench).toContain('croppedStyleReference(');
   });
 });
+
+describe('v2.7 setup fixes', () => {
+  const bench = readFileSync(resolve(process.cwd(), 'supabase/functions/studio-hero-benchmark/index.ts'), 'utf8');
+  const qcV2 = source.slice(source.indexOf('async function runQcV2('), source.indexOf('async function loadIdentitySheet('));
+
+  it('A: the live v2 render and the benchmark ask for a 3:2 image and pad a portrait main photo', () => {
+    expect(v2Body).toContain('aspectRatio: "3:2"');
+    expect(v2Body).toContain('padToLandscape(');
+    expect(bench).toContain('aspectRatio: "3:2"');
+    expect(bench).toContain('padToLandscape(');
+  });
+
+  it('B: the benchmark picks photos exactly like the live render', () => {
+    expect(bench).toContain('pickRenderReferences(');
+  });
+
+  it('C: both check that extra photos show the same car before the identity sheet and render', () => {
+    expect(v2Body.indexOf('keepSameCar(')).toBeGreaterThan(0);
+    expect(v2Body.indexOf('keepSameCar(')).toBeLessThan(v2Body.indexOf('loadIdentitySheet('));
+    expect(bench.indexOf('keepSameCar(')).toBeGreaterThan(0);
+    expect(bench.indexOf('keepSameCar(')).toBeLessThan(bench.indexOf('identityRevision('));
+  });
+
+  it('D: render and review label every image', () => {
+    expect(v2Body).toContain('renderImageLabels(');
+    expect(qcV2).toContain('reviewImageLabels(');
+    expect(bench).toContain('renderImageLabels(');
+    expect(bench).toContain('reviewImageLabels(');
+  });
+});
