@@ -34,7 +34,7 @@ export const STUDIO_HERO_CORRECTIONS: Record<string, string> = {
   wrong_orientation:
     "CRITICAL: output must be landscape orientation (wider than tall), with the full car visible and generous padding on all sides.",
   wrong_framing:
-    "CRITICAL: the car must fill 75-80% of the frame width, centered lower-middle, fully visible with padding around it.",
+    "CRITICAL: the car must fill 75-80% of the frame width, centered lower-middle, fully visible with padding around it. If the last render showed the car small in a large room, move the camera closer: the car is the same size in the frame as the car in the style reference.",
   detail_mismatch:
     "CRITICAL: preserve the exact wheels, badges, grille, body kit, paint color, calipers and interior from the source photo. Do not invent or restyle any vehicle detail.",
   paint_mismatch:
@@ -43,11 +43,12 @@ export const STUDIO_HERO_CORRECTIONS: Record<string, string> = {
 
 // Pre-render source check (no attempt consumed). Rejects interior/detail/rear shots.
 export const STUDIO_HERO_SOURCE_CLASSIFIER = `Classify this vehicle photo for use as a studio hero render source. Respond ONLY with JSON:
-{"kind": "exterior_front_quarter"|"exterior_other"|"interior"|"detail"|"rear"|"collage"|"other", "facing": "left"|"right"|null, "paint": "the car's exterior body paint color in one or two words, or null", "matches_listed_color": true|false|null}
-- exterior_front_quarter: the whole car exterior is visible from a front three-quarter angle.
-- exterior_other: the whole car exterior is visible from the front or side (not mainly the rear).
-- interior: seats, dashboard or cabin. detail: close-up of wheels, badges or parts. rear: mainly the back of the car. collage: multiple images combined.
+{"kind": "exterior_front_quarter"|"exterior_other"|"interior"|"detail"|"rear"|"collage"|"other", "facing": "left"|"right"|null, "paint": "the car's exterior body paint color in one or two words, or null", "matches_listed_color": true|false|null, "doors_open": true|false|null}
+- exterior_front_quarter: the whole (or nearly whole) car exterior is visible from a front three-quarter angle, front and one side both in view, facing either direction, even if not exactly 45 degrees. A busy background or a slightly cropped bumper still counts.
+- exterior_other: the whole (or nearly whole) car exterior is visible from straight in front or from the side (not mainly the rear).
+- interior: seats, dashboard or cabin. detail: close-up of wheels, badges or parts. rear: mainly the back of the car. collage: two or more separate photos combined into one image (stacked, side by side or in a grid), even when each part shows the whole car; a screenshot with app or website text also counts.
 - facing: which edge of the frame the FRONT of the car points toward, or null.
+- doors_open: true if any door, the boot/trunk or the bonnet/hood is open; null if you can't tell.
 - matches_listed_color: whether the exterior paint is the same color family as the listed color; null if no listed color or no exterior visible. Ignore interior/upholstery color.`;
 
 export const STUDIO_HERO_QC_CHECKLIST = `You are an automotive photography QC reviewer. Compare the RENDERED image against the SOURCE photo for vehicle fidelity; assess the rendered environment against the fixed ARK STYLE REFERENCE and the standard below, NOT against the source environment. Answer in JSON only. A broad subtle charcoal tonal transition is acceptable; a concentrated spotlight halo is not. Judge obvious visual defects, not tiny pixel differences.

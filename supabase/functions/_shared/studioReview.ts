@@ -1,5 +1,8 @@
-export const REVIEW_ITEMS = ['direction', 'wheels', 'bumper_materials', 'badges', 'paint', 'roof', 'framing', 'wall', 'lighting', 'reflection'] as const;
-const failures = new Set(['wrong_wheels', 'detail_mismatch', 'paint_mismatch', 'wrong_direction', 'wrong_backdrop', 'wrong_lighting', 'wrong_floor', 'wrong_orientation', 'wrong_framing']);
+export const REVIEW_ITEMS = ['direction', 'wheels', 'bumper_materials', 'badges', 'paint', 'roof', 'closed', 'framing', 'wall', 'lighting', 'reflection'] as const;
+const failures = new Set(['doors_open', 'wrong_wheels', 'detail_mismatch', 'paint_mismatch', 'wrong_direction', 'wrong_backdrop', 'wrong_lighting', 'wrong_floor', 'wrong_orientation', 'wrong_framing']);
+
+/** Share of the frame width the car may fill (the recipe asks for 75-80%). */
+export const CAR_WIDTH_RANGE = [70, 85] as const;
 
 export function validateStudioReview(value: unknown) {
   if (!value || typeof value !== 'object') return null;
@@ -9,8 +12,19 @@ export function validateStudioReview(value: unknown) {
   if (!checks || typeof checks !== 'object') return null;
   const c = checks as Record<string, unknown>;
   if (REVIEW_ITEMS.some((item) => typeof c[item] !== 'boolean')) return null;
-  const allPassed = REVIEW_ITEMS.every((item) => c[item] === true);
-  return { pass: v.pass && v.fidelity >= 8 && v.studio >= 7 && v.failures.length === 0 && allPassed, fidelity: v.fidelity, studio: v.studio, failures: v.failures as string[], notes: v.notes, checks: c };
+  // v2.5: the reviewer measures how much of the frame width the car fills; outside the range fails framing.
+  const width = v.car_width_percent;
+  if (width !== undefined && (typeof width !== 'number' || !Number.isFinite(width) || width < 0 || width > 100)) return null;
+  let failed = v.failures as string[];
+  let checksOut: Record<string, unknown> = c;
+  if (typeof width === 'number' && (width < CAR_WIDTH_RANGE[0] || width > CAR_WIDTH_RANGE[1])) {
+    checksOut = { ...c, framing: false };
+    if (!failed.includes('wrong_framing')) failed = [...failed, 'wrong_framing'];
+  }
+  // v2.10: an open door, boot or bonnet always carries its own failure code, so the retry gets the doors correction.
+  if (checksOut.closed === false && !failed.includes('doors_open')) failed = [...failed, 'doors_open'];
+  const allPassed = REVIEW_ITEMS.every((item) => checksOut[item] === true);
+  return { pass: v.pass && v.fidelity >= 8 && v.studio >= 7 && failed.length === 0 && allPassed, fidelity: v.fidelity, studio: v.studio, failures: failed, notes: v.notes, checks: checksOut, ...(typeof width === 'number' ? { car_width_percent: width } : {}) };
 }
 
 export function mergeIdentity(base: Record<string, unknown>, overrides: Record<string, unknown>): Record<string, unknown> {

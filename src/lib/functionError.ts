@@ -40,3 +40,18 @@ export async function describeFunctionError(
 
   return message || fallback;
 }
+
+/**
+ * The optional `detail` string a function sent with its error (for example the AI provider's refusal), or null.
+ * Reads a copy of the response so `describeFunctionError` can still read the body afterwards.
+ */
+export async function functionErrorDetail(error: unknown): Promise<string | null> {
+  const res = (error as { context?: unknown } | null)?.context as { clone?: () => { json: () => Promise<unknown> } } | undefined;
+  if (!res || typeof res.clone !== "function") return null;
+  try {
+    const body = (await res.clone().json()) as { detail?: unknown } | null;
+    return typeof body?.detail === "string" && body.detail.trim() ? body.detail : null;
+  } catch {
+    return null;
+  }
+}

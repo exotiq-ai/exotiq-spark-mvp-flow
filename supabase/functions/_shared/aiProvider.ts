@@ -9,6 +9,8 @@
 //   AI_MODEL_VISION   optional  model id for calls that include images (falls back to AI_MODEL_TEXT)
 //   AI_BASE_URL       optional  defaults to https://api.openai.com/v1
 //   AI_REASONING_EFFORT optional e.g. "none". Some models refuse tool calls unless this is "none".
+//   AI_REASONING_EFFORT_VISION optional effort for calls with images (e.g. "low"); "off" sends none.
+//                     Falls back to AI_REASONING_EFFORT. Needed when the vision model refuses the text value.
 //
 // Model ids are deliberately NOT hard-coded: pick them from your provider's current model list.
 
@@ -42,9 +44,15 @@ export function aiProviderLabel(): string {
 // Spread into every chat-completions request body: model + optional reasoning_effort.
 export function aiRequestParams(tier: AiTier = "text"): Record<string, unknown> {
   const params: Record<string, unknown> = { model: aiModel(tier) };
-  const effort = Deno.env.get("AI_REASONING_EFFORT");
-  if (effort) params.reasoning_effort = effort;
+  const shared = Deno.env.get("AI_REASONING_EFFORT");
+  const effort = tier === "vision" ? (Deno.env.get("AI_REASONING_EFFORT_VISION") || shared) : shared;
+  if (effort && effort.toLowerCase() !== "off") params.reasoning_effort = effort;
   return params;
+}
+
+/** True when a chat-completions error says the model refused the reasoning_effort value. */
+export function rejectsReasoningEffort(status: number, body: string): boolean {
+  return status === 400 && /reasoning[_ .]?effort/i.test(body);
 }
 
 // ---- Web search (OpenAI Responses API) -------------------------------------------------------
