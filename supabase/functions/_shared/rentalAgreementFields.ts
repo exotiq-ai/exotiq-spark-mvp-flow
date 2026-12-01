@@ -59,9 +59,19 @@ export interface AgreementVehicle {
   license_plate?: Str;
 }
 
+/** teams.business_address as Settings → Business profile saves it. */
+export interface BusinessAddressParts {
+  line1?: Str;
+  line2?: Str;
+  city?: Str;
+  region?: Str;
+  postal_code?: Str;
+}
+
 export interface AgreementTeam {
   name?: Str;
-  business_address?: Str;
+  /** Saved as parts by Settings; a plain string is accepted too. */
+  business_address?: BusinessAddressParts | string | null;
   support_phone?: Str;
   support_email?: Str;
   timezone?: Str;
@@ -136,6 +146,14 @@ const dateTimeInZone = (iso: Str, zone: string, labelUtc: boolean): string => {
     new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(d),
   );
   return `${dateInZone(iso, zone)}, ${time}${labelUtc ? " UTC" : ""}`;
+};
+
+/** "line1, line2, city, region postal_code" with empty parts left out. */
+const oneLineAddress = (a: AgreementTeam["business_address"]): string => {
+  if (!a) return "";
+  if (typeof a === "string") return text(a);
+  const regionZip = [text(a.region), text(a.postal_code)].filter(Boolean).join(" ");
+  return [text(a.line1), text(a.line2), text(a.city), regionZip].filter(Boolean).join(", ");
 };
 
 /** Calendar days from pickup to return in the zone, at least one (same rule as calculateRentalDays). */
@@ -222,7 +240,7 @@ export function buildRentalAgreementFields(input: AgreementFieldInput): Record<s
 
     // Operator and agreement
     operator_name: text(team.name),
-    operator_address: text(team.business_address),
+    operator_address: oneLineAddress(team.business_address),
     operator_contact: contact,
     agreement_date: longDate,
     today_date: longDate,

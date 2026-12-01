@@ -83,6 +83,16 @@ describe("buildRentalAgreementFields", () => {
     expect(f.booking_ref).toBe("BK-00042");
   });
 
+  test("the team's business address is stored as parts (Settings → Business profile) and printed on one line", () => {
+    const f = build({
+      team: { ...team, business_address: { line1: "100 Harbor Way", line2: "Suite 2", city: "Testville", region: "FL", postal_code: "00000" } },
+    });
+    expect(f.operator_address).toBe("100 Harbor Way, Suite 2, Testville, FL 00000");
+    const partial = build({ team: { ...team, business_address: { city: "Testville", region: "FL" } } });
+    expect(partial.operator_address).toBe("Testville, FL");
+    expect(build({ team: { ...team, business_address: {} } }).operator_address).toBe("");
+  });
+
   test("dates of birth and licence expiry are calendar dates, not shifted by a time zone", () => {
     const f = build();
     expect(f.date_of_birth).toBe("Jan 31, 1990");
