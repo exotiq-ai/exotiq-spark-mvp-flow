@@ -12,6 +12,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { Check, X, ZoomIn, Save, Sparkles, RotateCcw, Loader2 } from 'lucide-react';
 import { describeFunctionError } from '@/lib/functionError';
 import { toast } from 'sonner';
+import { studioVehicleLabel } from '@/lib/studioPhotoCounts';
 
 type Vehicle = { id: string; make: string; model: string; year: number | null; image_url: string | null };
 type Photo = { id: string; vehicle_id: string; url: string; enhanced_url: string | null; source: string | null; photo_type: string | null; original_filename: string | null; detected_angle?: string | null };
@@ -100,7 +101,7 @@ export function StudioHeroReviewDialog({ teamId, open, onClose }: { teamId: stri
         <DialogHeader><DialogTitle>Studio photo review</DialogTitle></DialogHeader>
         {isLoading ? <div className="py-12 text-center"><Loader2 className="mx-auto animate-spin" /></div> : error ? <div role="alert" className="text-destructive">{error instanceof Error ? error.message : 'Could not load photo review'}<Button variant="outline" onClick={() => refetch()}>Try again</Button></div> : <div className="space-y-6">
           <div className="flex flex-wrap items-center gap-3">
-            <Select value={vehicleId} onValueChange={setVehicleId}><SelectTrigger className="w-full sm:w-80" aria-label="Review vehicle"><SelectValue placeholder="Select vehicle" /></SelectTrigger><SelectContent>{data?.vehicles.map((v) => <SelectItem key={v.id} value={v.id}>{[v.year, v.make, v.model].filter(Boolean).join(' ')}</SelectItem>)}</SelectContent></Select>
+            <Select value={vehicleId} onValueChange={setVehicleId}><SelectTrigger className="w-full sm:w-80" aria-label="Review vehicle"><SelectValue placeholder="Select vehicle" /></SelectTrigger><SelectContent>{data?.vehicles.map((v) => <SelectItem key={v.id} value={v.id}>{studioVehicleLabel(v, data.photos.filter((p) => p.vehicle_id === v.id).length)}</SelectItem>)}</SelectContent></Select>
             <Badge variant="outline">{used} of 3 attempts used</Badge>
             <Button variant="outline" size="sm" disabled={!!busy || !vehicle} onClick={() => setReset('vehicle')}><RotateCcw className="mr-2 h-4 w-4" />Reset vehicle</Button>
             <Button variant="outline" size="sm" disabled={!!busy} onClick={() => setReset('fleet')}><RotateCcw className="mr-2 h-4 w-4" />Reset fleet</Button>

@@ -610,7 +610,7 @@ async function renderV2(
   const viewNote = sourceViewNote(main);
   const prompt = buildV2Prompt(sheet, [
     ...(viewNote ? [viewNote] : []),
-    ...correctionsFor(priorFailures, STUDIO_HERO_CORRECTIONS, V2_CORRECTIONS),
+    ...correctionsFor(priorFailures, V2_CORRECTIONS, STUDIO_HERO_CORRECTIONS),
   ]);
   const { data: job, error: jobErr } = await supabase.rpc('studio_reserve_attempt', { _vehicle_id: vehicle.id, _source_id: main.photo.id, _actor_id: userId, _prompt: prompt, _version: STUDIO_RECIPE_VERSION, _model: RENDER_MODEL });
   if (jobErr || !job) return json({ success: false, error: jobErr?.message ?? 'Could not reserve a render attempt.' }, 409);

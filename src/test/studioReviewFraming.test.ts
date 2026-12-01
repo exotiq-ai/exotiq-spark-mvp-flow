@@ -44,10 +44,6 @@ describe('validateStudioReview framing (v2.5)', () => {
 describe('studio recipe v2.5 text', () => {
   const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
 
-  it('is version v2.7', () => {
-    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.7"');
-  });
-
   it('tells the render to match the cropped style image car size and leave out any ceiling edge', () => {
     expect(v2).toMatch(/same size in the frame as the car in the style reference/i);
     expect(v2).toMatch(/never zoom out/i);
@@ -57,5 +53,36 @@ describe('studio recipe v2.5 text', () => {
   it('asks the review to measure the car width and not to call the floor line a ceiling seam', () => {
     expect(v2).toContain('"car_width_percent": number');
     expect(v2).toMatch(/where the back wall meets the floor/i);
+  });
+});
+
+describe('studio recipe v2.8', () => {
+  const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
+  const shared = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHero.ts'), 'utf8');
+  const render = readFileSync(resolve(process.cwd(), 'supabase/functions/render-studio-hero/index.ts'), 'utf8');
+
+  it('is version v2.8', () => {
+    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.8"');
+  });
+
+  it('v2 has its own wrong_direction correction that never mirrors, and v2 corrections win on a retry', () => {
+    const block = v2.slice(v2.indexOf('export const V2_CORRECTIONS'));
+    expect(block).toMatch(/wrong_direction:/);
+    expect(block).toMatch(/Never mirror or flip/i);
+    expect(render).toContain('correctionsFor(priorFailures, V2_CORRECTIONS, STUDIO_HERO_CORRECTIONS)');
+  });
+
+  it('the photo check calls two stacked or side-by-side photos a collage even when each shows the whole car', () => {
+    expect(shared).toMatch(/stacked/);
+    expect(shared).toMatch(/even when each part shows the whole car/);
+  });
+
+  it('keeps details no photo shows plain and dark, never a bright accent', () => {
+    expect(v2).toMatch(/UNKNOWN DETAILS/);
+    expect(v2).toMatch(/never a bright accent colou?r/i);
+  });
+
+  it('the review fails a room tinted by the paint colour', () => {
+    expect(v2).toMatch(/paint colou?r cast/i);
   });
 });

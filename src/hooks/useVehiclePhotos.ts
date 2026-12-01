@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { countsTowardPhotos } from '@/lib/studioPhotoCounts';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTeam } from '@/contexts/TeamContext';
@@ -160,6 +161,7 @@ export function useVehiclePhotos(options: UseVehiclePhotosOptions = {}) {
   const photoCountByVehicle = useMemo(() => {
     const counts: Record<string, number> = {};
     photos.forEach(photo => {
+      if (!countsTowardPhotos(photo)) return;
       counts[photo.vehicle_id] = (counts[photo.vehicle_id] || 0) + 1;
     });
     return counts;
