@@ -44,12 +44,13 @@ describe('validateStudioReview framing (v2.5)', () => {
 describe('studio recipe v2.5 text', () => {
   const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
 
-  it('is version v2.5', () => {
-    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.5"');
+  it('is version v2.6 (v2.5 text plus the cropped style image)', () => {
+    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.6"');
   });
 
-  it('tells the render not to copy the style image car size or its ceiling edge', () => {
-    expect(v2).toMatch(/larger than the car in the style reference/i);
+  it('tells the render to match the cropped style image car size and leave out any ceiling edge', () => {
+    expect(v2).toMatch(/same size in the frame as the car in the style reference/i);
+    expect(v2).toMatch(/never zoom out/i);
     expect(v2).toMatch(/ceiling edge/i);
   });
 

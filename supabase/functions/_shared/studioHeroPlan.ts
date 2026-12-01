@@ -138,3 +138,24 @@ export function sourceViewNote(main: { kind: string; facing: string | null }): s
     : "from a different angle";
   return `SOURCE VIEWPOINT: the FIRST image shows the car ${seen}, not the final composition. Treat it as evidence of the car's design, not as the camera position. Rebuild the same car at the locked true 45-degree front driver-side three-quarter view described above, using every reference photo and the identity sheet; badges and lettering must read correctly, so never produce a mirror image of the photo. Any surface no photo shows must follow the car's visible design and the identity sheet, kept plain and consistent; never add vents, badges, trim, colors or parts that no photo shows. The photo's location, lighting, reflections and lens distortion belong to where it was taken, not to the car: replace them with the studio.`;
 }
+
+// Where the car sits in the fixed ARK style image (ark-studio-reference-v1.jpg), as fractions of its size.
+const STYLE_REFERENCE_CAR_BOX = { left: 0.22, right: 0.75, top: 0.30, bottom: 0.87 };
+const TARGET_CAR_WIDTH = 0.78;
+
+/**
+ * Crop box for the style image so its car fills ~78% of the width in a 3:2 frame. Image models copy the
+ * reference's car size and its ceiling edge whatever the prompt says; this crop removes both.
+ */
+export function styleReferenceCrop(width: number, height: number): { x: number; y: number; w: number; h: number } {
+  const car = STYLE_REFERENCE_CAR_BOX;
+  let w = Math.round(((car.right - car.left) * width) / TARGET_CAR_WIDTH);
+  let h = Math.round(w / 1.5);
+  if (h > height) { h = height; w = Math.round(h * 1.5); }
+  const centerX = ((car.left + car.right) / 2) * width;
+  const x = Math.min(Math.max(0, Math.round(centerX - w / 2)), width - w);
+  // Keep floor below the tyres: the car's bottom sits ~12% above the crop's bottom edge.
+  const bottom = Math.min(height, Math.round(car.bottom * height + 0.12 * h));
+  const y = Math.max(0, bottom - h);
+  return { x, y, w, h };
+}

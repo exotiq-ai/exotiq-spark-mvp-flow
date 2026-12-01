@@ -24,6 +24,7 @@ import {
   identitySheetToText,
 } from "../_shared/studioHeroV2.ts";
 import { validateStudioReview, mergeIdentity, identityRevision } from "../_shared/studioReview.ts";
+import { croppedStyleReference } from "../_shared/studioStyleReference.ts";
 import {
   correctionsFor,
   isRealVehiclePhoto,
@@ -375,10 +376,12 @@ serve(async (req) => {
       const sourceUrl = pair?.find((p) => p.id === pendingJob.source_photo_id)?.url;
       const renderUrl = pair?.find((p) => p.id === pendingJob.render_photo_id)?.url;
       if (!sourceUrl || !renderUrl) return json({ success: false, error: 'Review photos could not be found.' }, 422);
-      const [sourceData, renderData, styleData] = await Promise.all([fetchAsDataUrl(sourceUrl), fetchAsDataUrl(renderUrl), fetchAsDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL)]);
+      const isV2Job = String(pendingJob.recipe_version ?? '').startsWith('v2');
+      const [sourceData, renderData, styleOriginal] = await Promise.all([fetchAsDataUrl(sourceUrl), fetchAsDataUrl(renderUrl), fetchAsDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL)]);
+      const styleData = isV2Job ? await croppedStyleReference(styleOriginal) : styleOriginal;
       if (!sourceData || !renderData || !styleData) return json({ success: false, error: 'Review photos could not be loaded.' }, 422);
       let qc: QcResult;
-      if (String(pendingJob.recipe_version ?? '').startsWith('v2')) {
+      if (isV2Job) {
         const v2 = await reviewContextV2(supabase, vehicleId, pendingJob.source_photo_id, sourceData);
         if (!v2) return json({ success: false, error: 'The vehicle description for this render could not be found.' }, 422);
         qc = await runQcV2(OPENAI_API_KEY, v2.sheet, v2.reviewRefs, renderData, styleData);
@@ -610,7 +613,7 @@ async function renderV2(
   if (!sheet) {
     return json({ success: false, error: "Could not describe this vehicle from its photos. Nothing was rendered and no render was used — try again shortly." }, 502);
   }
-  const style = await fetchAsDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL);
+  const style = await croppedStyleReference(await fetchAsDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL));
   if (!style) return json({ success: false, error: 'Studio reference is unavailable. No image was generated.' }, 422);
 
   const viewNote = sourceViewNote(main);

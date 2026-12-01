@@ -8,6 +8,7 @@ import {
   sourceCheckFailure,
   sourceFailureResponse,
   sourceViewNote,
+  styleReferenceCrop,
   studioPipeline,
   type ClassifiedPhoto,
 } from '../../supabase/functions/_shared/studioHeroPlan.ts';
@@ -205,5 +206,32 @@ describe('sourceViewNote', () => {
 
   it('treats a three-quarter of unknown direction as imperfect too', () => {
     expect(sourceViewNote({ kind: 'exterior_front_quarter', facing: null })).toMatch(/three-quarter/);
+  });
+});
+
+describe('styleReferenceCrop', () => {
+  // The fixed ARK style image is 1536x844; its car spans 22%-75% of the width (about 53%).
+  const crop = styleReferenceCrop(1536, 844);
+
+  it('crops so the reference car fills about 78% of the width, the size the render must match', () => {
+    const carWidth = (0.75 - 0.22) * 1536;
+    expect(carWidth / crop.w).toBeGreaterThan(0.75);
+    expect(carWidth / crop.w).toBeLessThan(0.81);
+  });
+
+  it('keeps a 3:2 landscape frame inside the image', () => {
+    expect(crop.w / crop.h).toBeCloseTo(1.5, 1);
+    expect(crop.x).toBeGreaterThanOrEqual(0);
+    expect(crop.y).toBeGreaterThanOrEqual(0);
+    expect(crop.x + crop.w).toBeLessThanOrEqual(1536);
+    expect(crop.y + crop.h).toBeLessThanOrEqual(844);
+  });
+
+  it('cuts off the ceiling edge at the top and keeps the whole car with floor below it', () => {
+    expect(crop.y).toBeGreaterThan(0.1 * 844);
+    expect(crop.y).toBeLessThan(0.30 * 844);
+    expect(crop.y + crop.h).toBeGreaterThan(0.87 * 844);
+    expect(crop.x).toBeLessThan(0.22 * 1536);
+    expect(crop.x + crop.w).toBeGreaterThan(0.75 * 1536);
   });
 });

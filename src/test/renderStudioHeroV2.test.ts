@@ -75,3 +75,13 @@ describe('render-studio-hero vision calls', () => {
     expect(source).toContain('lastVisionFailure = null;');
   });
 });
+
+describe('studio style reference (v2.6)', () => {
+  const bench = readFileSync(resolve(process.cwd(), 'supabase/functions/studio-hero-benchmark/index.ts'), 'utf8');
+
+  it('the v2 render, its re-review and the benchmark send the cropped style image', () => {
+    expect(v2Body).toContain('croppedStyleReference(');
+    expect(source.slice(source.indexOf('if (reviewJobId)'), source.indexOf('// Enforce the 3-render cap'))).toContain('croppedStyleReference(');
+    expect(bench).toContain('croppedStyleReference(');
+  });
+});

@@ -10,6 +10,7 @@ import {
 } from "../_shared/studioHeroV2.ts";
 import { validateStudioReview, mergeIdentity, identityRevision } from '../_shared/studioReview.ts';
 import { sourceViewNote } from '../_shared/studioHeroPlan.ts';
+import { croppedStyleReference } from '../_shared/studioStyleReference.ts';
 import { aiChatUrl, aiModel, aiRequestParams } from "../_shared/aiProvider.ts";
 import { geminiImageResponse } from "../_shared/geminiImage.ts";
 
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
     const sheet = referenceImages ? sheetRow.sheet as Record<string, unknown> : mergeIdentity(sheetRow.sheet as Record<string, unknown>, overrides);
 
     // Stage 2: locked studio render
-    const style = await toDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL);
+    const style = await croppedStyleReference(await toDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL));
     if (!style) return json({ error: 'Studio reference could not be loaded; no render was started.' }, 422);
     const renderInputs = [refData[0], ...refData.slice(1, 3), ...(style ? [style] : [])];
     // Same viewpoint paragraph as the live render, so the benchmark tests what goes live.
