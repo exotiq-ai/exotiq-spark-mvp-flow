@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "https://esm.sh/resend@4.0.0";
 import { logTransfer } from "../_shared/transferGuard.ts";
 import { geminiImageModel, geminiImageResponse } from "../_shared/geminiImage.ts";
-import { aiChatUrl, aiModel, aiProviderLabel, aiRequestParams } from "../_shared/aiProvider.ts";
+import { aiChatUrl, aiModel, aiProviderLabel, aiRequestParams, rejectsReasoningEffort } from "../_shared/aiProvider.ts";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
   STUDIO_HERO_PROMPT_VERSION,
@@ -148,21 +148,50 @@ const parseJson = (text: string) => {
   try { return JSON.parse(m[0]); } catch { return null; }
 };
 
-// One vision call to the OpenAI-compatible provider; returns the text reply, or null on any failure.
-async function visionText(apiKey: string, content: unknown[]): Promise<string | null> {
+// The provider's last refusal of a vision call ("400: <message>"), returned with "photo check unavailable"
+// so the cause is visible without opening the function log. Never contains keys or request content.
+let lastVisionFailure: string | null = null;
+
+// One vision call to the OpenAI-compatible provider. If the model refuses the configured reasoning effort,
+// it is retried once without one (set AI_REASONING_EFFORT_VISION to fix it for good).
+async function postVision(apiKey: string, content: unknown[]): Promise<{ text: string | null; failed: boolean }> {
+  const send = (params: Record<string, unknown>) => fetch(aiChatUrl(), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ ...params, messages: [{ role: "user", content }] }),
+  });
   try {
-    const res = await fetch(aiChatUrl(), {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...aiRequestParams("vision"), messages: [{ role: "user", content }] }),
-    });
-    if (!res.ok) { console.error("vision call failed:", res.status, (await res.text()).slice(0, 200)); return null; }
+    const params = aiRequestParams("vision");
+    let res = await send(params);
+    if (!res.ok && "reasoning_effort" in params) {
+      const body = await res.text();
+      if (rejectsReasoningEffort(res.status, body)) {
+        console.warn("vision model refused reasoning_effort; retrying without it");
+        const { reasoning_effort: _dropped, ...rest } = params;
+        res = await send(rest);
+      } else {
+        lastVisionFailure = `${res.status}: ${body.slice(0, 200)}`;
+        console.error("vision call failed:", lastVisionFailure);
+        return { text: null, failed: true };
+      }
+    }
+    if (!res.ok) {
+      lastVisionFailure = `${res.status}: ${(await res.text()).slice(0, 200)}`;
+      console.error("vision call failed:", lastVisionFailure);
+      return { text: null, failed: true };
+    }
     const data = await res.json();
-    return data.choices?.[0]?.message?.content ?? null;
+    return { text: data.choices?.[0]?.message?.content ?? "", failed: false };
   } catch (e) {
+    lastVisionFailure = e instanceof Error ? e.message.slice(0, 200) : "network error";
     console.warn("vision call error:", e);
-    return null;
+    return { text: null, failed: true };
   }
+}
+
+// Returns the text reply, or null on any failure.
+async function visionText(apiKey: string, content: unknown[]): Promise<string | null> {
+  return (await postVision(apiKey, content)).text;
 }
 
 // Classify a candidate source photo. Returns null on any failure (candidate skipped).
@@ -187,30 +216,16 @@ async function runQc(
   renderDataUrl: string,
   styleRefDataUrl: string | null = null
 ): Promise<QcResult> {
-  const res = await fetch(aiChatUrl(), {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      ...aiRequestParams("vision"),
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: STUDIO_HERO_QC_CHECKLIST + "\n\nFirst image is the SOURCE photo, second image is the RENDER, third image (if present) is the STYLE REFERENCE studio." },
-            { type: "image_url", image_url: { url: sourceDataUrl } },
-            { type: "image_url", image_url: { url: renderDataUrl } },
-            ...(styleRefDataUrl ? [{ type: "image_url", image_url: { url: styleRefDataUrl } }] : []),
-          ],
-        },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    console.error("QC call failed:", res.status, await res.text());
+  const reply = await postVision(apiKey, [
+    { type: "text", text: STUDIO_HERO_QC_CHECKLIST + "\n\nFirst image is the SOURCE photo, second image is the RENDER, third image (if present) is the STYLE REFERENCE studio." },
+    { type: "image_url", image_url: { url: sourceDataUrl } },
+    { type: "image_url", image_url: { url: renderDataUrl } },
+    ...(styleRefDataUrl ? [{ type: "image_url", image_url: { url: styleRefDataUrl } }] : []),
+  ]);
+  if (reply.failed) {
     return { pass: false, failures: [], notes: 'Quality review is unavailable. The current hero is unchanged.', pending: true };
   }
-  const data = await res.json();
-  const text: string = data.choices?.[0]?.message?.content ?? "";
+  const text: string = reply.text ?? "";
   try {
     const match = text.match(/\{[\s\S]*\}/);
     if (!match) return { pass: false, failures: [], notes: 'Quality review is incomplete.', pending: true };
@@ -302,6 +317,7 @@ serve(async (req) => {
     if (!vehicleId) return json({ success: false, error: "vehicleId is required" }, 400);
 
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
+    lastVisionFailure = null;
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
     const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -529,7 +545,8 @@ serve(async (req) => {
 function sourceFailure(reason: SourceFailure, counts?: { candidates: number; loaded: number; classified: number }): Response {
   console.warn("render-studio-hero: no source photo", { reason, ...counts });
   const r = sourceFailureResponse(reason);
-  return json(r.body, r.status);
+  const detail = reason === "check_unavailable" && lastVisionFailure ? { detail: `AI provider: ${lastVisionFailure}` } : {};
+  return json({ ...r.body, ...detail }, r.status);
 }
 
 interface RenderContext {

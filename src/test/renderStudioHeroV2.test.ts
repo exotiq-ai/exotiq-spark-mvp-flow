@@ -63,3 +63,15 @@ describe('studio-hero-benchmark', () => {
     expect(bench).toContain('sourceViewNote(mainView)');
   });
 });
+
+describe('render-studio-hero vision calls', () => {
+  it('go through one helper that retries without a refused reasoning effort', () => {
+    expect(source.match(/fetch\(aiChatUrl\(\)/g)?.length).toBe(1);
+    expect(source).toContain('rejectsReasoningEffort(res.status, body)');
+  });
+
+  it("return the provider's refusal with \"photo check unavailable\"", () => {
+    expect(source).toContain('reason === "check_unavailable" && lastVisionFailure');
+    expect(source).toContain('lastVisionFailure = null;');
+  });
+});
