@@ -2,6 +2,8 @@
 
 One line per shipped change, newest first: date (UTC) — what changed — why.
 
+- 2026-12-01 — Published to app.exotiq.ai: main 6269c20e (#73) — the agreement changes below needed the new front end; rollback is re-publishing deploy 6b0764f68d266c9d9c785532 (main 4df2be07).
+- 2026-12-01 — Rental agreements signed on the tablet fill the whole front page from the booking, customer, vehicle and team (times in the team's zone, mileage as check-in charges it, operator address and contact); the tablet no longer opens a blank template when filling fails; acknowledgements point to the agreement's own fuel rule instead of "91+ octane"; the signed PDF's SHA-256 is kept with the signature (#73; `fill-rental-template` and `generate-signed-pdf` v4 deployed) — a team's own agreement needed every field mapped, and a failed fill let a renter sign an empty form.
 - 2026-11-26 — When someone accepts an invitation, only the active owners and admins of the team they joined are told (or, with no team, only the inviter); the email greets the recipient by name and says "Exotiq" (#71; `accept-invite` v4 deployed) — every platform admin of every team was emailed the new member's name and email.
 - 2026-11-25 — Published to app.exotiq.ai: main 4df2be07 (#65–#67) — the production front end was still on the 11-19 build.
 - 2026-11-25 — No more invented hero images (#67): Add Vehicle no longer generates an AI picture from make, model and colour, the empty Photos card offers only Upload Photos, and the `generate-hero-image` edge function is removed from the repository and deleted from production — the generated image showed a car that was not the operator's as if it were the real one.
