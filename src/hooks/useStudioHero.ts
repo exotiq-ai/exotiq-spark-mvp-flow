@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { describeFunctionError } from '@/lib/functionError';
+import { describeFunctionError, functionErrorDetail } from '@/lib/functionError';
 
 export const STUDIO_HERO_MAX_ATTEMPTS = 3;
 
@@ -66,8 +66,10 @@ export const useStudioHero = (vehicleId: string | undefined) => {
       });
 
       if (error) {
+        // `detail` names the cause when the photo check is down (e.g. the AI provider's refusal).
+        const detail = await functionErrorDetail(error);
         const msg = data?.error || await describeFunctionError(error, 'Studio render failed');
-        toast.error(msg);
+        toast.error(msg, detail ? { description: detail } : undefined);
         await refetch();
         return { success: false, error: msg, ...(data ?? {}) };
       }
