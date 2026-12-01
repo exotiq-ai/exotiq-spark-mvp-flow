@@ -37,3 +37,29 @@ describe('render-studio-hero v2', () => {
     expect(source).toContain('.filter(isRealVehiclePhoto)');
   });
 });
+
+describe('render-studio-hero source photo checks', () => {
+  const shared = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHero.ts'), 'utf8');
+
+  it('never blames a missing 45° photo when the real problem is loading or checking the photos', () => {
+    expect(source).not.toContain('Add a front 45° exterior photo first');
+    expect(source.match(/sourceCheckFailure\(/g)?.length).toBeGreaterThanOrEqual(2); // v2 and the v1 rollback path
+    expect(source).toContain('sourceFailureResponse(');
+  });
+
+  it('tells the render when the main photo is not the final angle', () => {
+    expect(v2Body).toContain('sourceViewNote(main)');
+  });
+
+  it('classifies any front three-quarter as one, whichever way it faces and even if not exactly 45°', () => {
+    expect(shared).toMatch(/facing either direction/);
+    expect(shared).toMatch(/not exactly 45 degrees/);
+  });
+});
+
+describe('studio-hero-benchmark', () => {
+  it('tests the same viewpoint paragraph the live render uses', () => {
+    const bench = readFileSync(resolve(process.cwd(), 'supabase/functions/studio-hero-benchmark/index.ts'), 'utf8');
+    expect(bench).toContain('sourceViewNote(mainView)');
+  });
+});

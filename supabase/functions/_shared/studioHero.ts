@@ -44,8 +44,8 @@ export const STUDIO_HERO_CORRECTIONS: Record<string, string> = {
 // Pre-render source check (no attempt consumed). Rejects interior/detail/rear shots.
 export const STUDIO_HERO_SOURCE_CLASSIFIER = `Classify this vehicle photo for use as a studio hero render source. Respond ONLY with JSON:
 {"kind": "exterior_front_quarter"|"exterior_other"|"interior"|"detail"|"rear"|"collage"|"other", "facing": "left"|"right"|null, "paint": "the car's exterior body paint color in one or two words, or null", "matches_listed_color": true|false|null}
-- exterior_front_quarter: the whole car exterior is visible from a front three-quarter angle.
-- exterior_other: the whole car exterior is visible from the front or side (not mainly the rear).
+- exterior_front_quarter: the whole (or nearly whole) car exterior is visible from a front three-quarter angle, front and one side both in view, facing either direction, even if not exactly 45 degrees. A busy background or a slightly cropped bumper still counts.
+- exterior_other: the whole (or nearly whole) car exterior is visible from straight in front or from the side (not mainly the rear).
 - interior: seats, dashboard or cabin. detail: close-up of wheels, badges or parts. rear: mainly the back of the car. collage: multiple images combined.
 - facing: which edge of the frame the FRONT of the car points toward, or null.
 - matches_listed_color: whether the exterior paint is the same color family as the listed color; null if no listed color or no exterior visible. Ignore interior/upholstery color.`;

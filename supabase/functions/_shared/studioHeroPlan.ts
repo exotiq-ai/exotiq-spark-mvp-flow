@@ -90,3 +90,51 @@ export function isValidIdentitySheet(value: unknown): value is Record<string, un
   const v = value as Record<string, unknown>;
   return Boolean(v.wheels) && Boolean(v.paint) && Array.isArray(v.evidence);
 }
+
+export type SourceFailure = "no_photos" | "photos_unavailable" | "check_unavailable" | "no_exterior";
+
+/**
+ * Why no main photo could be chosen before any classification result exists, or null to carry on.
+ * Loading and checking failures are ours, not the operator's: they must never read as "add a photo".
+ */
+export function sourceCheckFailure(counts: { candidates: number; loaded: number; classified: number }): SourceFailure | null {
+  if (counts.candidates === 0) return "no_photos";
+  if (counts.loaded === 0) return "photos_unavailable";
+  if (counts.classified === 0) return "check_unavailable";
+  return null;
+}
+
+const RETRY = "Nothing was rendered and no render was used — try again shortly.";
+
+/** The response for each reason a render cannot start. Only a car that truly lacks a usable photo is asked for one. */
+export function sourceFailureResponse(reason: SourceFailure): {
+  status: number;
+  body: { success: false; error: string; reason: SourceFailure; needsSourcePhoto?: true };
+} {
+  switch (reason) {
+    case "no_photos":
+      return { status: 400, body: { success: false, reason, needsSourcePhoto: true, error: "Add a photo of the outside of the car first. Any angle that shows the front or side works; a front three-quarter view works best." } };
+    case "no_exterior":
+      return { status: 400, body: { success: false, reason, needsSourcePhoto: true, error: "None of this car's photos shows the whole car from the front or side. Add one (any angle from the front or side works), then render again." } };
+    case "photos_unavailable":
+      return { status: 502, body: { success: false, reason, error: `This car's photos could not be loaded. ${RETRY}` } };
+    case "check_unavailable":
+      return { status: 503, body: { success: false, reason, error: `The photo check is unavailable right now. ${RETRY}` } };
+  }
+}
+
+/**
+ * Extra prompt paragraph when the main photo is not already the final composition (a left-facing front
+ * three-quarter). The car is rebuilt at the locked angle from all references; nothing no photo shows is invented.
+ */
+export function sourceViewNote(main: { kind: string; facing: string | null }): string | null {
+  if (main.kind === "exterior_front_quarter" && main.facing === "left") return null;
+  const seen = main.kind === "exterior_front_quarter"
+    ? (main.facing === "right" ? "from a front three-quarter angle with its front pointing RIGHT" : "from a front three-quarter angle")
+    : main.kind === "exterior_other"
+    ? "from the front or side rather than a three-quarter angle"
+    : main.kind === "rear"
+    ? "mainly from the rear"
+    : "from a different angle";
+  return `SOURCE VIEWPOINT: the FIRST image shows the car ${seen}, not the final composition. Treat it as evidence of the car's design, not as the camera position. Rebuild the same car at the locked true 45-degree front driver-side three-quarter view described above, using every reference photo and the identity sheet; badges and lettering must read correctly, so never produce a mirror image of the photo. Any surface no photo shows must follow the car's visible design and the identity sheet, kept plain and consistent; never add vents, badges, trim, colors or parts that no photo shows. The photo's location, lighting, reflections and lens distortion belong to where it was taken, not to the car: replace them with the studio.`;
+}

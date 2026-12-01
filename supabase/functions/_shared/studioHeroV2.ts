@@ -3,7 +3,7 @@
 // benchmarking at least as well as the current one (studio-hero-benchmark).
 import { STUDIO_HERO_MASTER_PROMPT } from "./studioHero.ts";
 
-export const STUDIO_RECIPE_VERSION = "v2.3";
+export const STUDIO_RECIPE_VERSION = "v2.4";
 
 export const IDENTITY_SHEET_PROMPT = `You are an automotive expert cataloguing ONE specific vehicle from several photos of it. Describe only what is visible; use null when unsure. Ignore surroundings and interior color when describing exterior paint. Respond ONLY with JSON:
 {

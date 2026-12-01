@@ -5,6 +5,9 @@ import {
   isValidIdentitySheet,
   pickRenderReferences,
   renderReferenceSplit,
+  sourceCheckFailure,
+  sourceFailureResponse,
+  sourceViewNote,
   studioPipeline,
   type ClassifiedPhoto,
 } from '../../supabase/functions/_shared/studioHeroPlan.ts';
@@ -141,5 +144,66 @@ describe('isValidIdentitySheet', () => {
     expect(isValidIdentitySheet({ paint: {}, evidence: [] })).toBe(false);
     expect(isValidIdentitySheet([{ wheels: {}, paint: {}, evidence: [] }])).toBe(false);
     expect(isValidIdentitySheet(null)).toBe(false);
+  });
+});
+
+describe('sourceCheckFailure', () => {
+  it('says there are no photos only when there are none', () => {
+    expect(sourceCheckFailure({ candidates: 0, loaded: 0, classified: 0 })).toBe('no_photos');
+  });
+
+  it('says the photos could not be loaded when none of them downloads', () => {
+    expect(sourceCheckFailure({ candidates: 2, loaded: 0, classified: 0 })).toBe('photos_unavailable');
+  });
+
+  it('says the photo check is unavailable when photos load but none can be checked', () => {
+    expect(sourceCheckFailure({ candidates: 1, loaded: 1, classified: 0 })).toBe('check_unavailable');
+  });
+
+  it('lets the render go on once at least one photo was checked', () => {
+    expect(sourceCheckFailure({ candidates: 3, loaded: 2, classified: 1 })).toBeNull();
+  });
+});
+
+describe('sourceFailureResponse', () => {
+  it('asks for a photo only when the car truly lacks one, and never for an exact 45°', () => {
+    for (const reason of ['no_photos', 'no_exterior'] as const) {
+      const r = sourceFailureResponse(reason);
+      expect(r.status).toBe(400);
+      expect(r.body.needsSourcePhoto).toBe(true);
+      expect(r.body.error).not.toMatch(/45/);
+    }
+  });
+
+  it('blames our side, not the photo, when loading or checking fails, and says no render was used', () => {
+    for (const reason of ['photos_unavailable', 'check_unavailable'] as const) {
+      const r = sourceFailureResponse(reason);
+      expect(r.status).toBeGreaterThanOrEqual(500);
+      expect(r.body.needsSourcePhoto).toBeUndefined();
+      expect(r.body.error).toMatch(/no render was used/i);
+    }
+  });
+});
+
+describe('sourceViewNote', () => {
+  it('adds nothing when the main photo is already a left-facing front three-quarter', () => {
+    expect(sourceViewNote({ kind: 'exterior_front_quarter', facing: 'left' })).toBeNull();
+  });
+
+  it('tells the model to rebuild the locked angle from a right-facing three-quarter without mirroring', () => {
+    const note = sourceViewNote({ kind: 'exterior_front_quarter', facing: 'right' })!;
+    expect(note).toMatch(/pointing RIGHT/);
+    expect(note).toMatch(/never produce a mirror image/i);
+    expect(note).toMatch(/45-degree/);
+  });
+
+  it('handles a side or straight-front photo and forbids inventing what no photo shows', () => {
+    const note = sourceViewNote({ kind: 'exterior_other', facing: null })!;
+    expect(note).toMatch(/front or side/);
+    expect(note).toMatch(/never add/i);
+  });
+
+  it('treats a three-quarter of unknown direction as imperfect too', () => {
+    expect(sourceViewNote({ kind: 'exterior_front_quarter', facing: null })).toMatch(/three-quarter/);
   });
 });

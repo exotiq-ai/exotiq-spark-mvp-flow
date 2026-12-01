@@ -30,8 +30,12 @@ import {
   isValidIdentitySheet,
   pickRenderReferences,
   renderReferenceSplit,
+  sourceCheckFailure,
+  sourceFailureResponse,
+  sourceViewNote,
   studioPipeline,
   type ClassifiedPhoto,
+  type SourceFailure,
 } from "../_shared/studioHeroPlan.ts";
 
 // Pipelines (see _shared/studioHeroPlan.ts):
@@ -175,11 +179,6 @@ async function classifyDataUrl(apiKey: string, dataUrl: string, listedColor: str
     paint: typeof p.paint === "string" ? p.paint : null,
     matches_listed_color: typeof p.matches_listed_color === "boolean" ? p.matches_listed_color : null,
   };
-}
-
-async function classifySource(apiKey: string, url: string, listedColor: string | null): Promise<SourceClass | null> {
-  const dataUrl = await fetchAsDataUrl(url);
-  return dataUrl ? classifyDataUrl(apiKey, dataUrl, listedColor) : null;
 }
 
 async function runQc(
@@ -450,9 +449,14 @@ serve(async (req) => {
       let fallbackFacing: string | null = null;
       let paintConflict: string | null = null;
       let fallbackConflict: string | null = null;
+      const counts = { candidates: Math.min(pool.length, 6), loaded: 0, classified: 0 };
       for (const cand of pool.slice(0, 6)) {
-        const c = await classifySource(OPENAI_API_KEY, cand.url, vehicle.color ?? null);
+        const candData = await fetchAsDataUrl(cand.url);
+        if (!candData) continue;
+        counts.loaded++;
+        const c = await classifyDataUrl(OPENAI_API_KEY, candData, vehicle.color ?? null);
         if (!c) continue;
+        counts.classified++;
         if (c.kind === "exterior_front_quarter") {
           chosen = cand; classifiedFacing = c.facing;
           paintConflict = c.matches_listed_color === false ? c.paint : null;
@@ -465,7 +469,7 @@ serve(async (req) => {
       }
       if (!chosen && fallback) { chosen = fallback; classifiedFacing = fallbackFacing; paintConflict = fallbackConflict; }
       if (!chosen) {
-        return json({ success: false, error: "Add a front 45° exterior photo first", needsSourcePhoto: true }, 400);
+        return sourceFailure(sourceCheckFailure(counts) ?? "no_exterior", counts);
       }
       if (paintConflict && vehicle.color) {
         return json({
@@ -476,12 +480,7 @@ serve(async (req) => {
       }
       source = chosen;
     }
-    if (!source?.url) {
-      return json(
-        { success: false, error: "Add a front 45° exterior photo first", needsSourcePhoto: true },
-        400
-      );
-    }
+    if (!source?.url) return sourceFailure("no_photos");
 
     let prompt = STUDIO_HERO_MASTER_PROMPT;
     if (vehicle.color) {
@@ -527,6 +526,12 @@ serve(async (req) => {
   }
 });
 
+function sourceFailure(reason: SourceFailure, counts?: { candidates: number; loaded: number; classified: number }): Response {
+  console.warn("render-studio-hero: no source photo", { reason, ...counts });
+  const r = sourceFailureResponse(reason);
+  return json(r.body, r.status);
+}
+
 interface RenderContext {
   supabase: Db;
   vehicle: Vehicle;
@@ -550,33 +555,31 @@ async function renderV2(
     ? [pool.find((p) => p.id === sourcePhotoId)!, ...pool.filter((p) => p.id !== sourcePhotoId)]
     : pool;
   const candidates = ordered.filter(Boolean).slice(0, 6);
-  if (!candidates.length) {
-    return json({ success: false, error: "Add a front 45° exterior photo first", needsSourcePhoto: true }, 400);
-  }
+  if (!candidates.length) return sourceFailure("no_photos");
 
   // Load and classify the candidates in parallel (no attempt used).
+  const counts = { candidates: candidates.length, loaded: 0, classified: 0 };
   const loaded = await Promise.all(candidates.map(async (photo) => {
     const dataUrl = await fetchAsDataUrl(photo.url);
     if (!dataUrl) return null;
+    counts.loaded++;
     const c = await classifyDataUrl(apiKey, dataUrl, vehicle.color ?? null);
     if (!c) return null;
+    counts.classified++;
     const entry: ClassifiedPhoto<Photo & { dataUrl: string }> = {
       photo: { ...photo, dataUrl }, kind: c.kind, facing: c.facing, paint: c.paint, matchesListedColor: c.matches_listed_color,
     };
     return entry;
   }));
   const classified = loaded.filter((x): x is ClassifiedPhoto<Photo & { dataUrl: string }> => x !== null);
-  if (!classified.length) {
-    return json({ success: false, error: "The photo check is unavailable right now. Nothing was rendered and no render was used — try again shortly." }, 503);
-  }
+  const checkFailure = sourceCheckFailure(counts);
+  if (checkFailure) return sourceFailure(checkFailure, counts);
 
   const { main, extras } = pickRenderReferences(
     classified,
     sourcePhotoId ? { mainId: sourcePhotoId, idOf: (p) => p.id } : {},
   );
-  if (!main) {
-    return json({ success: false, error: "Add a front 45° exterior photo first", needsSourcePhoto: true }, 400);
-  }
+  if (!main) return sourceFailure("no_exterior", counts);
   if (!sourcePhotoId && main.matchesListedColor === false && main.paint && vehicle.color) {
     return json({
       success: false,
@@ -593,7 +596,11 @@ async function renderV2(
   const style = await fetchAsDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL);
   if (!style) return json({ success: false, error: 'Studio reference is unavailable. No image was generated.' }, 422);
 
-  const prompt = buildV2Prompt(sheet, correctionsFor(priorFailures, STUDIO_HERO_CORRECTIONS, V2_CORRECTIONS));
+  const viewNote = sourceViewNote(main);
+  const prompt = buildV2Prompt(sheet, [
+    ...(viewNote ? [viewNote] : []),
+    ...correctionsFor(priorFailures, STUDIO_HERO_CORRECTIONS, V2_CORRECTIONS),
+  ]);
   const { data: job, error: jobErr } = await supabase.rpc('studio_reserve_attempt', { _vehicle_id: vehicle.id, _source_id: main.photo.id, _actor_id: userId, _prompt: prompt, _version: STUDIO_RECIPE_VERSION, _model: RENDER_MODEL });
   if (jobErr || !job) return json({ success: false, error: jobErr?.message ?? 'Could not reserve a render attempt.' }, 409);
   await supabase.from("hero_render_jobs").update({ recipe_version: STUDIO_RECIPE_VERSION, mirrored_source: false }).eq("id", job.id);

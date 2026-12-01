@@ -9,6 +9,7 @@ import {
   buildV2Prompt, identitySheetToText,
 } from "../_shared/studioHeroV2.ts";
 import { validateStudioReview, mergeIdentity, identityRevision } from '../_shared/studioReview.ts';
+import { sourceViewNote } from '../_shared/studioHeroPlan.ts';
 import { aiChatUrl, aiModel, aiRequestParams } from "../_shared/aiProvider.ts";
 import { geminiImageResponse } from "../_shared/geminiImage.ts";
 
@@ -95,6 +96,7 @@ Deno.serve(async (req) => {
     if (requested.some((p) => !p)) return json({ error: 'Reference photos must belong to this vehicle and cannot be generated or interior photos.' }, 400);
     const refs: typeof real = [];
     const refData: string[] = referenceImages ?? [];
+    let mainView: { kind: string; facing: string | null } | null = null;
     if (!referenceImages) for (const photo of requested) {
       if (!photo) continue;
       const image = await toDataUrl(photo.url);
@@ -106,6 +108,7 @@ Deno.serve(async (req) => {
         continue;
       }
       if (refs.length === 0 && !['exterior_front_quarter', 'exterior_other', 'rear'].includes(kind)) continue;
+      if (refs.length === 0) mainView = { kind, facing: typeof classification?.facing === 'string' ? classification.facing : null };
       refs.push(photo); refData.push(image);
       if (refs.length >= 4) break;
     }
@@ -132,7 +135,9 @@ Deno.serve(async (req) => {
     const style = await toDataUrl(STUDIO_HERO_STYLE_REFERENCE_URL);
     if (!style) return json({ error: 'Studio reference could not be loaded; no render was started.' }, 422);
     const renderInputs = [refData[0], ...refData.slice(1, 3), ...(style ? [style] : [])];
-    const prompt = buildV2Prompt(sheet, correction ? [correction] : []);
+    // Same viewpoint paragraph as the live render, so the benchmark tests what goes live.
+    const viewNote = mainView ? sourceViewNote(mainView) : null;
+    const prompt = buildV2Prompt(sheet, [...(viewNote ? [viewNote] : []), ...(correction ? [correction] : [])]);
     let renderUrl: string | null = null, storagePath: string | null = null, error: string | null = null, qc: ReturnType<typeof validateStudioReview> = null, upstreamStatus: number | null = null;
     try {
       const m = await chat(KEY, [{ type: "text", text: prompt }, ...renderInputs.map(img)], directImageModel(model), telemetry);
