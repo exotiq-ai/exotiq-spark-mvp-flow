@@ -88,10 +88,6 @@ describe('studio recipe v2.9', () => {
   const render = readFileSync(resolve(process.cwd(), 'supabase/functions/render-studio-hero/index.ts'), 'utf8');
   const bench = readFileSync(resolve(process.cwd(), 'supabase/functions/studio-hero-benchmark/index.ts'), 'utf8');
 
-  it('is version v2.9', () => {
-    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.9"');
-  });
-
   it('always renders doors, boot and bonnet closed, and the review checks it', () => {
     expect(v2).toMatch(/CLOSED CAR/);
     expect(v2).toContain('"closed": boolean');
@@ -106,5 +102,34 @@ describe('studio recipe v2.9', () => {
       expect(src).toContain('listedPaintNote(');
       expect(src).toContain('differentCarsUnresolved(');
     }
+  });
+});
+
+describe('studio recipe v2.10', () => {
+  const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
+  const shared = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHero.ts'), 'utf8');
+  const render = readFileSync(resolve(process.cwd(), 'supabase/functions/render-studio-hero/index.ts'), 'utf8');
+  const bench = readFileSync(resolve(process.cwd(), 'supabase/functions/studio-hero-benchmark/index.ts'), 'utf8');
+
+  it('is version v2.10', () => {
+    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.10"');
+  });
+
+  it('an open door in the render is its own failure with its own retry correction', () => {
+    const r = validateStudioReview(review({ checks: { ...allTrue, closed: false } }))!;
+    expect(r.pass).toBe(false);
+    expect(r.failures).toContain('doors_open');
+    expect(v2.slice(v2.indexOf('export const V2_CORRECTIONS'))).toMatch(/doors_open:/);
+    expect(v2).toContain('"doors_open"');
+  });
+
+  it('the photo check reports open doors, and live and benchmark use the note', () => {
+    expect(shared).toContain('"doors_open": true|false|null');
+    for (const src of [render, bench]) expect(src).toContain('closedCarNote(');
+  });
+
+  it('the review ignores text too small to read at hero size', () => {
+    expect(v2).toMatch(/tyre-wall lettering/);
+    expect(v2).toMatch(/too small to read/);
   });
 });

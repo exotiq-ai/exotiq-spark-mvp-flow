@@ -1,5 +1,5 @@
 export const REVIEW_ITEMS = ['direction', 'wheels', 'bumper_materials', 'badges', 'paint', 'roof', 'closed', 'framing', 'wall', 'lighting', 'reflection'] as const;
-const failures = new Set(['wrong_wheels', 'detail_mismatch', 'paint_mismatch', 'wrong_direction', 'wrong_backdrop', 'wrong_lighting', 'wrong_floor', 'wrong_orientation', 'wrong_framing']);
+const failures = new Set(['doors_open', 'wrong_wheels', 'detail_mismatch', 'paint_mismatch', 'wrong_direction', 'wrong_backdrop', 'wrong_lighting', 'wrong_floor', 'wrong_orientation', 'wrong_framing']);
 
 /** Share of the frame width the car may fill (the recipe asks for 75-80%). */
 export const CAR_WIDTH_RANGE = [70, 85] as const;
@@ -21,6 +21,8 @@ export function validateStudioReview(value: unknown) {
     checksOut = { ...c, framing: false };
     if (!failed.includes('wrong_framing')) failed = [...failed, 'wrong_framing'];
   }
+  // v2.10: an open door, boot or bonnet always carries its own failure code, so the retry gets the doors correction.
+  if (checksOut.closed === false && !failed.includes('doors_open')) failed = [...failed, 'doors_open'];
   const allPassed = REVIEW_ITEMS.every((item) => checksOut[item] === true);
   return { pass: v.pass && v.fidelity >= 8 && v.studio >= 7 && failed.length === 0 && allPassed, fidelity: v.fidelity, studio: v.studio, failures: failed, notes: v.notes, checks: checksOut, ...(typeof width === 'number' ? { car_width_percent: width } : {}) };
 }

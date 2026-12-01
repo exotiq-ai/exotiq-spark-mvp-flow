@@ -26,6 +26,7 @@ import {
 import { validateStudioReview, mergeIdentity, identityRevision } from "../_shared/studioReview.ts";
 import { croppedStyleReference, padToLandscape } from "../_shared/studioImages.ts";
 import {
+  closedCarNote,
   correctionsFor,
   differentCarCount,
   differentCarsUnresolved,
@@ -129,6 +130,7 @@ interface SourceClass {
   facing: string | null;
   paint: string | null;
   matches_listed_color: boolean | null;
+  doors_open: boolean | null;
 }
 
 const imagePart = (url: string) => ({ type: "image_url", image_url: { url } });
@@ -197,6 +199,7 @@ async function classifyDataUrl(apiKey: string, dataUrl: string, listedColor: str
     facing: typeof p.facing === "string" ? p.facing : null,
     paint: typeof p.paint === "string" ? p.paint : null,
     matches_listed_color: typeof p.matches_listed_color === "boolean" ? p.matches_listed_color : null,
+    doors_open: typeof p.doors_open === "boolean" ? p.doors_open : null,
   };
 }
 
@@ -575,7 +578,7 @@ async function renderV2(
     if (!c) return null;
     counts.classified++;
     const entry: ClassifiedPhoto<Photo & { dataUrl: string }> = {
-      photo: { ...photo, dataUrl }, kind: c.kind, facing: c.facing, paint: c.paint, matchesListedColor: c.matches_listed_color,
+      photo: { ...photo, dataUrl }, kind: c.kind, facing: c.facing, paint: c.paint, matchesListedColor: c.matches_listed_color, doorsOpen: c.doors_open,
     };
     return entry;
   }));
@@ -619,9 +622,11 @@ async function renderV2(
 
   const viewNote = sourceViewNote(main);
   const paintNote = listedPaintNote(vehicle.color);
+  const doorsNote = closedCarNote(main);
   const prompt = buildV2Prompt(sheet, [
     ...(viewNote ? [viewNote] : []),
     ...(paintNote ? [paintNote] : []),
+    ...(doorsNote ? [doorsNote] : []),
     ...correctionsFor(priorFailures, V2_CORRECTIONS, STUDIO_HERO_CORRECTIONS),
   ]);
   const { data: job, error: jobErr } = await supabase.rpc('studio_reserve_attempt', { _vehicle_id: vehicle.id, _source_id: main.photo.id, _actor_id: userId, _prompt: prompt, _version: STUDIO_RECIPE_VERSION, _model: RENDER_MODEL });

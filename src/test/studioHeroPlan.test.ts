@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  closedCarNote,
   correctionsFor,
   differentCarCount,
   differentCarsUnresolved,
@@ -351,5 +352,22 @@ describe('differentCarCount (v2.9 fix)', () => {
   it('treats an unclear answer as no evidence of a different car', () => {
     expect(differentCarCount(extras, null)).toBe(0);
     expect(differentCarCount(extras, { same_car: [false] })).toBe(0);
+  });
+});
+
+describe('closedCarNote (v2.10)', () => {
+  const main = (doorsOpen: boolean | null): ClassifiedPhoto<{ id: string }> =>
+    ({ photo: { id: 'm' }, kind: 'exterior_front_quarter', facing: 'left', paint: null, matchesListedColor: null, doorsOpen });
+
+  it('tells the render to close what the main photo shows open', () => {
+    const note = closedCarNote(main(true))!;
+    expect(note).toMatch(/OPEN IN THE PHOTO/);
+    expect(note).toMatch(/closed and flush/);
+    expect(note).toMatch(/do not copy the open position/i);
+  });
+
+  it('adds nothing when the photo shows the car closed or it is unknown', () => {
+    expect(closedCarNote(main(false))).toBeNull();
+    expect(closedCarNote(main(null))).toBeNull();
   });
 });

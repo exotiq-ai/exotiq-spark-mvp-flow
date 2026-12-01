@@ -10,7 +10,7 @@ import {
 } from "../_shared/studioHeroV2.ts";
 import { validateStudioReview, mergeIdentity, identityRevision } from '../_shared/studioReview.ts';
 import {
-  differentCarCount, differentCarsUnresolved, keepSameCar, labelledParts, listedPaintNote, pickRenderReferences, renderImageLabels, reviewImageLabels, SAME_CAR_PROMPT, sourceViewNote,
+  closedCarNote, differentCarCount, differentCarsUnresolved, keepSameCar, labelledParts, listedPaintNote, pickRenderReferences, renderImageLabels, reviewImageLabels, SAME_CAR_PROMPT, sourceViewNote,
   type ClassifiedPhoto,
 } from '../_shared/studioHeroPlan.ts';
 import { croppedStyleReference, padToLandscape } from '../_shared/studioImages.ts';
@@ -103,6 +103,7 @@ Deno.serve(async (req) => {
     const refs: typeof real = [];
     const refData: string[] = referenceImages ?? [];
     let mainView: { kind: string; facing: string | null } | null = null;
+    let mainDoorsOpen: boolean | null = null;
     if (!referenceImages) {
       // Same photo choice as the live render (v2.7): check the photos in parallel, then pickRenderReferences.
       type Real = (typeof real)[number] & { dataUrl: string };
@@ -115,6 +116,7 @@ Deno.serve(async (req) => {
           photo: { ...photo, dataUrl: image }, kind: String(c.kind ?? ''),
           facing: typeof c.facing === 'string' ? c.facing : null, paint: typeof c.paint === 'string' ? c.paint : null,
           matchesListedColor: typeof c.matches_listed_color === 'boolean' ? c.matches_listed_color : null,
+          doorsOpen: typeof c.doors_open === 'boolean' ? c.doors_open : null,
         };
         return entry;
       }));
@@ -145,6 +147,7 @@ Deno.serve(async (req) => {
       }
       if (main) {
         mainView = { kind: main.kind, facing: main.facing };
+        mainDoorsOpen = main.doorsOpen ?? null;
         for (const r of [main, ...extras]) { refs.push(r.photo); refData.push(r.photo.dataUrl); }
       }
     }
@@ -174,7 +177,8 @@ Deno.serve(async (req) => {
     // Same viewpoint paragraph as the live render, so the benchmark tests what goes live.
     const viewNote = mainView ? sourceViewNote(mainView) : null;
     const paintNote = listedPaintNote(v.color);
-    const prompt = buildV2Prompt(sheet, [...(viewNote ? [viewNote] : []), ...(paintNote ? [paintNote] : []), ...(correction ? [correction] : [])]);
+    const doorsNote = mainView ? closedCarNote({ photo: null, kind: mainView.kind, facing: mainView.facing, paint: null, matchesListedColor: null, doorsOpen: mainDoorsOpen }) : null;
+    const prompt = buildV2Prompt(sheet, [...(viewNote ? [viewNote] : []), ...(paintNote ? [paintNote] : []), ...(doorsNote ? [doorsNote] : []), ...(correction ? [correction] : [])]);
     let renderUrl: string | null = null, storagePath: string | null = null, error: string | null = null, qc: ReturnType<typeof validateStudioReview> = null, upstreamStatus: number | null = null;
     try {
       const m = await chat(KEY, [{ type: "text", text: prompt }, ...renderInputs.map(img)], directImageModel(model), telemetry);

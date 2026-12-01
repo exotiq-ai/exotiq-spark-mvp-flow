@@ -15,6 +15,8 @@ export interface ClassifiedPhoto<T> {
   facing: string | null;
   paint: string | null;
   matchesListedColor: boolean | null;
+  /** v2.10: the photo shows a door, the boot or the bonnet open (null when unknown). */
+  doorsOpen?: boolean | null;
 }
 
 // Kinds that may be the main source (the car the render is built from).
@@ -253,4 +255,12 @@ export function differentCarCount<T>(extras: ClassifiedPhoto<T>[], answer: unkno
   const same = (answer as { same_car?: unknown } | null)?.same_car;
   if (!Array.isArray(same) || same.length !== extras.length || same.some((v) => typeof v !== "boolean")) return 0;
   return extras.filter((c, i) => same[i] === false && MAIN_KINDS.includes(c.kind)).length;
+}
+
+// ---- v2.10 ---------------------------------------------------------------------------------------------------
+
+/** Explicit instruction when the main photo shows a door, boot or bonnet open (the closed-car rule alone was ignored). */
+export function closedCarNote<T>(main: ClassifiedPhoto<T>): string | null {
+  if (main.doorsOpen !== true) return null;
+  return "DOORS OPEN IN THE PHOTO: the main photo shows a door, the boot or the bonnet open. In the render every door, the boot and the bonnet are closed and flush with the body, with their shut lines visible as on a parked car. Do not copy the open position, even for scissor, butterfly or gull-wing doors.";
 }
