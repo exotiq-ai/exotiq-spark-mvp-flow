@@ -58,7 +58,7 @@ const vehicle = {
 
 const team = {
   name: "Test Fleet",
-  business_address: "100 Harbor Way, Tampa, FL 33602",
+  business_address: "100 Harbor Way, Testville, FL 00000",
   support_phone: "(813) 555-0100",
   support_email: "rentals@example.test",
   timezone: "America/New_York",
@@ -78,7 +78,7 @@ describe("buildRentalAgreementFields", () => {
     expect(f.vehicle_plate).toBe("TST 001");
     expect(f.vehicle_year).toBe("2024");
     expect(f.operator_name).toBe("Test Fleet");
-    expect(f.operator_address).toBe("100 Harbor Way, Tampa, FL 33602");
+    expect(f.operator_address).toBe("100 Harbor Way, Testville, FL 00000");
     expect(f.operator_contact).toBe("(813) 555-0100 · rentals@example.test");
     expect(f.booking_ref).toBe("BK-00042");
   });
