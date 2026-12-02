@@ -10,6 +10,9 @@ import { useToast } from "@/hooks/use-toast";
 import { describeError } from "@/lib/describeError";
 import { cn, formatCurrency } from "@/lib/utils";
 import { applyTierRule, rateRowChanges, rateRowFrom, teamRateFloor, type RateRow, type RateTier } from "@/lib/rateRules";
+import { SHOW_MORE_STEP, showMoreSlice } from "@/lib/showMore";
+import { vehicleSubtitle } from "@/lib/fleetCardStatus";
+import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
 
 const TIERS: { key: RateTier; label: string }[] = [
   { key: "h3", label: "3-hour" },
@@ -51,6 +54,7 @@ export const RateRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: stri
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [ruleTier, setRuleTier] = useState<RateTier>("multiday");
   const [rulePercent, setRulePercent] = useState("85");
+  const [visibleCount, setVisibleCount] = useState(SHOW_MORE_STEP);
 
   // Start each row from the saved car; keep what the operator typed in rows that changed.
   useEffect(() => {
@@ -72,11 +76,16 @@ export const RateRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: stri
     return r.ok === false || Object.keys(r.updates).length > 0;
   });
 
-  const visible = query.trim()
+  const matching = query.trim()
     ? fleet.filter((v) =>
         `${v.name} ${v.make ?? ""} ${v.model ?? ""} ${v.license_plate ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()),
       )
     : fleet;
+
+  // 24 rows, then "Show 24 more". A row with unsaved edits or an error is never left out: what the
+  // Save button counts is always on screen.
+  const changedIds = new Set([...changed.map((v) => v.id), ...Object.keys(errors)]);
+  const { shown: visible, nextStep } = showMoreSlice(matching, visibleCount, { keep: (v) => changedIds.has(v.id) });
 
   const setField = (id: string, key: keyof Omit<RateRow, "id">, value: string) => {
     setRows((prev) => ({ ...prev, [id]: { ...prev[id], [key]: value } }));
@@ -156,7 +165,7 @@ export const RateRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: stri
       </p>
 
       {canEdit && (
-        <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/30 p-3">
+        <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
             <span className="text-xs text-muted-foreground">Fill for every car</span>
             <Select value={ruleTier} onValueChange={(v) => setRuleTier(v as RateTier)}>
@@ -193,7 +202,13 @@ export const RateRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: stri
       <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
         <div className="relative sm:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${fleet.length} cars`} aria-label="Search cars" className="pl-9" />
+          <Input
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setVisibleCount(SHOW_MORE_STEP); }}
+            placeholder={`Search ${fleet.length} cars`}
+            aria-label="Search cars"
+            className="pl-9"
+          />
         </div>
         {canEdit && (
           <div className="flex gap-2">
@@ -208,35 +223,36 @@ export const RateRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: stri
         )}
       </div>
 
-      <div className={cn("hidden lg:grid gap-3 px-3 text-xs font-medium text-muted-foreground", GRID)}>
+      {/* Column names, then flat rows on hairlines: one surface, no box per car. */}
+      <div className={cn("hidden lg:grid gap-3 px-3 pb-2 text-xs font-medium text-muted-foreground", GRID)}>
         <span>Car</span>
         {FIELDS.map((f) => (
           <span key={f.key}>{f.label}</span>
         ))}
       </div>
 
-      <ul className="space-y-2" aria-label="Rates and deposit per car">
+      <ul className="lg:!mt-0 divide-y divide-border/60 border-y border-border/60" aria-label="Rates and deposit per car">
         {visible.map((v) => {
           const row = rows[v.id];
           if (!row) return null;
           const isChanged = changed.some((c) => c.id === v.id);
           const error = errors[v.id];
+          // The second line only says what the name does not: often just the plate.
+          const detail = [vehicleSubtitle(v.name, v), v.license_plate].filter(Boolean).join(" · ");
           return (
             <li
               key={v.id}
               className={cn(
-                "rounded-lg border p-3 grid gap-3 items-center grid-cols-2 sm:grid-cols-3",
+                "px-3 py-3 grid gap-3 items-center grid-cols-2 sm:grid-cols-3",
                 GRID,
-                isChanged && "border-primary/50 bg-primary/5",
-                error && "border-destructive bg-destructive/5",
+                isChanged && "bg-primary/5",
+                error && "bg-destructive/5",
               )}
             >
               <div className="col-span-2 sm:col-span-3 lg:col-span-1 min-w-0">
                 <p className="font-medium truncate">{v.name}</p>
-                <p className="text-xs text-muted-foreground truncate">
-                  {[v.year, v.make, v.model].filter(Boolean).join(" ")}
-                  {v.license_plate ? ` · ${v.license_plate}` : ""}
-                </p>
+                {detail && <p className="text-xs text-muted-foreground truncate">{detail}</p>}
+                {isChanged && !error && <p className="text-xs text-primary-text mt-0.5">Not saved yet</p>}
                 {error && <p className="text-xs text-destructive-text mt-1">{error}</p>}
               </div>
               {FIELDS.map((f) => (
@@ -261,8 +277,16 @@ export const RateRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: stri
             </li>
           );
         })}
-        {visible.length === 0 && <li className="text-sm text-muted-foreground px-3">No car matches “{query}”.</li>}
+        {visible.length === 0 && <li className="text-sm text-muted-foreground px-3 py-3">No car matches “{query}”.</li>}
       </ul>
+
+      <ShowMoreRow
+        nextStep={nextStep}
+        shown={visible.length}
+        total={matching.length}
+        noun="cars"
+        onShowMore={() => setVisibleCount((c) => c + SHOW_MORE_STEP)}
+      />
 
       {/* With unsaved edits, Save follows the screen so a change far down the list does not mean
           scrolling back to the top. Fixed, not sticky: the page's main area clips sticky children.

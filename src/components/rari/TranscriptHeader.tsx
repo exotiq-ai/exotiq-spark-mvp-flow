@@ -71,9 +71,10 @@ export const TranscriptHeader = ({
           variant="ghost" 
           size="sm"
           onClick={() => setSearchOpen(true)}
-          className="h-8 md:h-9"
+          aria-label="Search the transcript"
+          className="h-10 min-w-10 lg:h-9 lg:min-w-0"
         >
-          <Search className="h-3 w-3 md:mr-1" />
+          <Search className="h-3.5 w-3.5 md:mr-1" aria-hidden="true" />
           <span className="hidden md:inline">Search</span>
         </Button>
 
@@ -90,9 +91,10 @@ export const TranscriptHeader = ({
               variant="ghost" 
               size="sm"
               disabled={messageCount === 0}
-              className="h-8 md:h-9"
+              aria-label="Export the transcript"
+              className="h-10 min-w-10 lg:h-9 lg:min-w-0"
             >
-              <Download className="h-3 w-3 md:mr-1" />
+              <Download className="h-3.5 w-3.5 md:mr-1" aria-hidden="true" />
               <span className="hidden md:inline">Export</span>
             </Button>
           </DropdownMenuTrigger>
@@ -115,9 +117,10 @@ export const TranscriptHeader = ({
             size="sm"
             onClick={onClear}
             disabled={messageCount === 0}
-            className="h-8 md:h-9"
+            aria-label="Clear the transcript"
+            className="h-10 min-w-10 lg:h-9 lg:min-w-0"
           >
-            <Trash2 className="h-3 w-3" />
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         )}
       </div>

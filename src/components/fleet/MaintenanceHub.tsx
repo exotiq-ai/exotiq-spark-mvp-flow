@@ -30,9 +30,9 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: 'bg-muted text-muted-foreground border-border',
 };
 
+// Normal is the default and gets no badge: a badge is for a priority that stands out.
 const PRIORITY_COLORS: Record<string, string> = {
   low: 'bg-muted text-muted-foreground',
-  normal: 'bg-secondary text-secondary-foreground',
   urgent: 'bg-destructive/10 text-destructive-text',
 };
 
@@ -153,7 +153,7 @@ export const MaintenanceHub = () => {
               aria-pressed={statusFilter === tab.key}
               onClick={() => setStatusFilter(tab.key)}
               className={cn(
-                'gap-1.5 h-10 sm:h-9 tabular-nums',
+                'gap-1.5 h-10 lg:h-9 tabular-nums',
                 statusFilter === tab.key && 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
               )}
             >
@@ -164,7 +164,7 @@ export const MaintenanceHub = () => {
         </div>
         <Button onClick={() => { setCreatePrefill(undefined); setShowCreate(true); }}>
           <Plus className="h-4 w-4 mr-2" />
-          New Work Order
+          New work order
         </Button>
       </div>
 
@@ -186,7 +186,7 @@ export const MaintenanceHub = () => {
           icon={Wrench}
           title={search ? 'No matching work orders' : 'No work orders yet'}
           description={search ? 'Try adjusting your search' : 'Create your first work order to start tracking maintenance'}
-          action={!search ? { label: 'Create Work Order', onClick: () => setShowCreate(true) } : undefined}
+          action={!search ? { label: 'Create work order', onClick: () => setShowCreate(true) } : undefined}
         />
       ) : (
         // One surface, flat rows. The list scrolls with the page: the old fixed-height box clipped
@@ -203,9 +203,11 @@ export const MaintenanceHub = () => {
                   <Badge variant="outline" className={cn('text-xs', STATUS_COLORS[order.status] || '')}>
                     {statusLabel}
                   </Badge>
-                  <Badge variant="outline" className={cn('text-xs', PRIORITY_COLORS[order.priority] || '')}>
-                    {workOrderPriorityLabel(order.priority)}
-                  </Badge>
+                  {PRIORITY_COLORS[order.priority] && (
+                    <Badge variant="outline" className={cn('text-xs border-transparent', PRIORITY_COLORS[order.priority])}>
+                      {workOrderPriorityLabel(order.priority)}
+                    </Badge>
+                  )}
                 </>
               );
 
@@ -242,7 +244,7 @@ export const MaintenanceHub = () => {
                         {order.out_of_rotation && (
                           <Badge variant="outline" className="text-xs border-warning/50 text-warning-text flex-shrink-0">
                             <Ban className="h-3 w-3 mr-1" />
-                            Out of Service
+                            Out of service
                           </Badge>
                         )}
                       </div>

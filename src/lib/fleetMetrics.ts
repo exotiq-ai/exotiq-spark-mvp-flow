@@ -110,11 +110,16 @@ export const sumCollectedOnDay = (payments: PaymentLike[], day: Date): number =>
 //
 //   • Out now      — on rent at this instant (isOnRentAt): the rental has started
 //                    and its end has not passed.
-//   • Late return  — an un-closed rental whose end HAS passed. It is not "out
-//                    now" and not a pickup; it gets its own heading and count.
+//   • Late return  — a car that actually went out (checked out, status `active`)
+//                    and whose return time HAS passed. It is not "out now" and not
+//                    a pickup; it gets its own heading and count.
+//   • Never picked up — a `confirmed` booking whose dates have passed without a
+//                    check-out. No car is out, so it is not a late return (round 2:
+//                    "Vehicles out 0 of 54" beside "Late returns 465"); it is a
+//                    booking to close or cancel.
 //   • Awaiting check-out — a confirmed pickup due earlier today that has not
 //                    been checked out (`active` is set at check-out).
-// A booking is in at most one of "late return" and "awaiting check-out".
+// A booking is in at most one of these four.
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface VehicleLike {
@@ -126,16 +131,22 @@ interface VehicleLike {
 export const onRentBookingsAt = <T extends BookingLike>(bookings: readonly T[], at: Date): T[] =>
   bookings.filter((b) => isOnRentAt(b, at));
 
+const newestEndFirst = <T extends BookingLike>(a: T, b: T): number =>
+  asDate(b.end_date).getTime() - asDate(a.end_date).getTime();
+
 /**
- * Late returns at `at`: started, not closed (`confirmed | active`), end passed.
+ * Late returns at `at`: checked out (`active`) and the return time has passed.
  * Most recently due first, so the newest problem leads the list.
  */
 export const lateReturnsAt = <T extends BookingLike>(bookings: readonly T[], at: Date): T[] =>
-  bookings
-    .filter(
-      (b) => isOnRentStatus(b.status) && asDate(b.start_date) <= at && asDate(b.end_date) < at,
-    )
-    .sort((a, b) => asDate(b.end_date).getTime() - asDate(a.end_date).getTime());
+  bookings.filter((b) => b.status === 'active' && asDate(b.end_date) < at).sort(newestEndFirst);
+
+/**
+ * Never picked up at `at`: still `confirmed` (no check-out was recorded) and the rental dates have
+ * passed. The car did not go out; the booking needs closing or cancelling. Most recent first.
+ */
+export const neverPickedUpAt = <T extends BookingLike>(bookings: readonly T[], at: Date): T[] =>
+  bookings.filter((b) => b.status === 'confirmed' && asDate(b.end_date) < at).sort(newestEndFirst);
 
 /** Confirmed pickups due earlier today that have not been checked out yet. */
 export const pickupsAwaitingCheckoutAt = <T extends BookingLike>(bookings: readonly T[], at: Date): T[] =>

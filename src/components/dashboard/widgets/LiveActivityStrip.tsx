@@ -64,7 +64,7 @@ export const LiveActivityStrip = () => {
   return (
     <section className="space-y-3" aria-label="Recent team activity">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold tracking-normal [word-spacing:0.08em] text-foreground">
+        <h2 className="text-sm font-semibold text-foreground">
           Recent activity
         </h2>
       </div>
@@ -113,10 +113,12 @@ export const LiveActivityStrip = () => {
                   >
                     <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                   </span>
-                  {/* Phone: the line wraps to two rows with the time beneath, so six rows do not
-                      all truncate to the same few words. From 640 px: one line, time on the right. */}
-                  <span className="flex-1 min-w-0 block sm:flex sm:items-baseline sm:gap-2">
-                    <span className="block text-sm text-foreground line-clamp-2 sm:line-clamp-none sm:truncate">
+                  {/* Phone and tablet: the line wraps to two rows with the time beneath, so six rows
+                      do not all truncate to the same few words before the booking reference (beside
+                      the sidebar a tablet row is about 300 px wide). From 1024 px: one line, time on
+                      the right. */}
+                  <span className="flex-1 min-w-0 block lg:flex lg:items-baseline lg:gap-2">
+                    <span className="block text-sm text-foreground line-clamp-2 lg:line-clamp-none lg:truncate">
                       {line.actor && <span className="font-medium">{line.actor} </span>}
                       <span className={line.actor ? "text-muted-foreground" : "font-medium"}>
                         {line.text}
@@ -125,7 +127,7 @@ export const LiveActivityStrip = () => {
                         <span className="text-muted-foreground tabular-nums"> · {line.detail}</span>
                       )}
                     </span>
-                    <span className="block text-xs text-muted-foreground tabular-nums whitespace-nowrap sm:ml-auto">
+                    <span className="block text-xs text-muted-foreground tabular-nums whitespace-nowrap lg:ml-auto">
                       {when}
                     </span>
                   </span>

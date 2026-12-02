@@ -379,23 +379,8 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
     // No outer card: this already sits inside the "Demand Forecast" tab, and the panels below are cards
     // themselves (a card of cards left about 285px of content on a phone).
     <section aria-label="Demand forecast">
-      {/* Header: the tab names the page, so no second "Demand Forecast" title */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <p className="text-sm text-muted-foreground">AI-powered rental demand prediction</p>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
-                <Sparkles className="h-3 w-3 text-accent-text" aria-hidden="true" />
-                MotorIQ Intelligence
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>AI-powered event data from MotorIQ Intelligence engine</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
+      {/* No header: the page tab names this view. The lines that used to sit here ("AI-powered rental demand
+          prediction", a "MotorIQ Intelligence" tag) described the product, not the data, so they are gone. */}
 
       {/* Controls */}
       <div className="flex flex-wrap gap-3 mb-4">
@@ -419,7 +404,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
         </Select>
         
         <Select value={quickRange} onValueChange={handleQuickRangeChange}>
-          <SelectTrigger className="w-[130px]" aria-label="Date range">
+          <SelectTrigger className="min-w-[130px] flex-1 sm:w-[130px] sm:flex-none" aria-label="Date range">
             <CalendarDays className="h-4 w-4 mr-2 text-muted-foreground" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
@@ -470,6 +455,8 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
           </PopoverContent>
         </Popover>
 
+        {/* The two icon buttons wrap as a pair: on a phone the info button used to drop to a row of its own. */}
+        <div className="flex gap-3">
         <Button 
           variant="outline" 
           size="icon"
@@ -490,6 +477,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
         >
           <Info className="h-4 w-4" aria-hidden="true" />
         </Button>
+        </div>
       </div>
 
       {/* Event intelligence error */}
@@ -500,7 +488,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
             <p className="font-medium">Event intelligence unavailable</p>
             <p className="text-xs text-muted-foreground">{eventsError}</p>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchEvents} className="gap-1.5 min-h-10 sm:min-h-9">
+          <Button variant="outline" size="sm" onClick={fetchEvents} className="gap-1.5 min-h-10 lg:min-h-9">
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
           </Button>
@@ -545,11 +533,11 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-4">
         <TabsList className="grid h-auto w-full grid-cols-2">
           {/* Named for what they show, so the first one does not repeat the page tab "Demand Forecast". */}
-          <TabsTrigger value="forecast" className="gap-2 min-h-10 sm:min-h-0">
+          <TabsTrigger value="forecast" className="gap-2 min-h-10 lg:min-h-0">
             <BarChart3 className="h-4 w-4" aria-hidden="true" />
             <span>Event outlook</span>
           </TabsTrigger>
-          <TabsTrigger value="ai-pricing" className="gap-2 min-h-10 sm:min-h-0">
+          <TabsTrigger value="ai-pricing" className="gap-2 min-h-10 lg:min-h-0">
             <Brain className="h-4 w-4" aria-hidden="true" />
             <span>AI pricing</span>
           </TabsTrigger>

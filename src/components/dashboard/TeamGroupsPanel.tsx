@@ -118,7 +118,7 @@ export const TeamGroupsPanel = () => {
         action={
           <Dialog open={showCreate} onOpenChange={setShowCreate}>
             <DialogTrigger asChild>
-              <Button variant="outline" size="sm" className="w-full gap-2 min-h-[40px] shrink-0 sm:w-auto md:min-h-0">
+              <Button variant="outline" size="sm" className="w-full gap-2 min-h-[40px] shrink-0 sm:w-auto lg:min-h-0">
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New group
               </Button>
@@ -207,7 +207,7 @@ export const TeamGroupsPanel = () => {
                     {g.member_ids.length} {g.member_ids.length === 1 ? "member" : "members"}
                   </p>
                 </div>
-                <Button variant="outline" size="sm" className="shrink-0 min-h-[40px] md:min-h-0" onClick={() => setEditing(g)}>
+                <Button variant="outline" size="sm" className="shrink-0 min-h-[40px] lg:min-h-0" onClick={() => setEditing(g)}>
                   Members
                 </Button>
                 <AlertDialog>

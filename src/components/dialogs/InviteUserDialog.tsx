@@ -46,15 +46,15 @@ const ROLE_CONFIG: Record<AppRole, {
 };
 
 const ALL_PERMISSIONS = [
-  { id: 'full_access', label: 'Full Access' },
+  { id: 'full_access', label: 'Full access' },
   { id: 'billing', label: 'Billing' },
-  { id: 'user_management', label: 'User Management' },
-  { id: 'fleet_management', label: 'Fleet Management' },
+  { id: 'user_management', label: 'User management' },
+  { id: 'fleet_management', label: 'Fleet management' },
   { id: 'bookings', label: 'Bookings' },
   { id: 'reports', label: 'Reports' },
   { id: 'customers', label: 'Customers' },
   { id: 'inspections', label: 'Inspections' },
-  { id: 'dashboard_view', label: 'Dashboard View' },
+  { id: 'dashboard_view', label: 'Dashboard view' },
 ];
 
 export function InviteUserDialog({ open, onOpenChange, onSuccess }: InviteUserDialogProps) {
@@ -133,7 +133,7 @@ export function InviteUserDialog({ open, onOpenChange, onSuccess }: InviteUserDi
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UserPlus className="h-5 w-5 text-primary" />
-            Invite New User
+            Invite new user
           </DialogTitle>
           <DialogDescription>
             Send an email invitation to add a new team member
@@ -143,7 +143,7 @@ export function InviteUserDialog({ open, onOpenChange, onSuccess }: InviteUserDi
         <div className="space-y-6 py-4">
           {/* Email Input */}
           <div className="space-y-2">
-            <Label htmlFor="email">Email Address</Label>
+            <Label htmlFor="email">Email address</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
@@ -223,7 +223,7 @@ export function InviteUserDialog({ open, onOpenChange, onSuccess }: InviteUserDi
             ) : (
               <>
                 <Mail className="mr-2 h-4 w-4" />
-                Send Invitation
+                Send invitation
               </>
             )}
           </Button>

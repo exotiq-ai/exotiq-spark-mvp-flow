@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import {
-  Briefcase, CalendarCheck, ChevronDown, CircleDot, CircleHelp, ExternalLink, Gauge, Info, MapPin, PartyPopper, ShieldCheck,
+  Briefcase, CalendarCheck, ChevronDown, ChevronRight, CircleDot, CircleHelp, ExternalLink, Gauge, MapPin, PartyPopper, ShieldCheck,
   Star, Trophy, Users, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -84,7 +84,7 @@ const EVIDENCE_ICON: Record<Evidence, typeof ShieldCheck> = {
   unconfirmed: CircleHelp,
 };
 const EVIDENCE_TONE: Record<Evidence, string> = {
-  curated: "text-primary",
+  curated: "text-primary-text",
   verified: "text-success-text",
   listed: "text-muted-foreground",
   unconfirmed: "text-warning-text",
@@ -175,32 +175,35 @@ const Attendance = ({ e, className }: { e: ImpactEvent; className?: string }) =>
   );
 };
 
-/** Four meters: how much the window's events lift each vehicle class, as 5-point ranges. */
-const SegmentMeters = ({ segments }: { segments: SegmentMap | null }) => {
-  const scale = 35; // a +35% lift fills the bar (it is also the ceiling)
-  return (
-    <div className="grid gap-x-6 gap-y-3 [grid-template-columns:repeat(auto-fit,minmax(140px,1fr))]">
-      {SEGMENT_KEYS.map((k) => {
-        const p = pct(segments?.[k]);
-        const style = SEGMENT_STYLE[k];
-        return (
-          <div key={k} className="min-w-0">
-            {/* Wraps instead of truncating: at tablet width the label was cut to "Exot…" and the range broke in two. */}
-            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-              <span className="text-xs text-muted-foreground">{SEGMENT_LABELS[k]}</span>
-              <span className={cn("whitespace-nowrap text-lg font-semibold tabular-nums", p > 0 ? style.text : "text-muted-foreground")}>
-                {p > 0 ? `+${pctRange(p)}` : "0%"}
-              </span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted/50">
-              <div className={cn("h-full rounded-full transition-all duration-700", style.bar)} style={{ width: `${Math.min(100, (Math.max(p, 0) / scale) * 100)}%` }} />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
+/**
+ * How much the window's events lift each vehicle class, as 5-point ranges: four figures on one line.
+ * They used to sit over bars scaled to the +35% ceiling, so four classes at the ceiling drew four identical
+ * full-width bars that said nothing the figures did not.
+ */
+const SegmentMeters = ({ segments }: { segments: SegmentMap | null }) => (
+  <dl className="grid gap-x-6 gap-y-3 [grid-template-columns:repeat(auto-fit,minmax(120px,1fr))]">
+    {SEGMENT_KEYS.map((k) => {
+      const p = pct(segments?.[k]);
+      return (
+        <div key={k} className="min-w-0">
+          <dd className={cn("m-0 whitespace-nowrap text-lg font-semibold leading-none tabular-nums", p > 0 ? "text-foreground" : "text-muted-foreground")}>
+            {p > 0 ? `+${pctRange(p)}` : "0%"}
+          </dd>
+          <dt className="mt-1 text-xs text-muted-foreground">{SEGMENT_LABELS[k]}</dt>
+        </div>
+      );
+    })}
+  </dl>
+);
+
+/** The house disclosure: a chevron that turns, never the browser's triangle (same as InsightCard). */
+const DISCLOSURE = "flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground lg:min-h-8 [&::-webkit-details-marker]:hidden";
+const DisclosureSummary = ({ children }: { children: ReactNode }) => (
+  <summary className={DISCLOSURE}>
+    <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+    <span>{children}</span>
+  </summary>
+);
 
 const SegmentPills = ({ e }: { e: ImpactEvent }) => {
   const top = strongest(e);
@@ -235,10 +238,10 @@ const SourceLink = ({ e }: { e: ImpactEvent }) => {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-8 items-center gap-0.5 px-1 text-xs text-muted-foreground hover:text-foreground"
+      className="inline-flex min-h-10 items-center gap-0.5 px-1 text-xs text-muted-foreground hover:text-foreground lg:min-h-8"
       aria-label={`Source page for ${e.name}`}
     >
-      source <ExternalLink className="h-3 w-3" />
+      source <ExternalLink className="h-3 w-3" aria-hidden="true" />
     </a>
   );
 };
@@ -273,8 +276,8 @@ const MajorCard = ({ e }: { e: ImpactEvent }) => {
         )}
       </div>
       {top && (
-        <details className="mt-2 text-xs text-muted-foreground">
-          <summary className="min-h-8 cursor-pointer select-none py-1.5 hover:text-foreground">How is this calculated?</summary>
+        <details className="group mt-2 text-xs text-muted-foreground">
+          <DisclosureSummary>How is this calculated?</DisclosureSummary>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {explainImpact(e, top.key).map((line, i) => <li key={i}>{line}</li>)}
           </ul>
@@ -383,13 +386,13 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
           );
         })}
         {ordered.length > 3 && (
-          <Button variant="ghost" size="sm" className="h-9 w-full gap-1 text-xs" onClick={() => setOpen((v) => !v)}>
+          <Button variant="ghost" size="sm" className="h-10 w-full gap-1 text-xs lg:h-9" onClick={() => setOpen((v) => !v)}>
             {open ? "Show fewer" : `Show all ${ordered.length}`}
-            <ChevronDown className={cn("h-3 w-3 transition-transform", open && "rotate-180")} />
+            <ChevronDown className={cn("h-3 w-3 transition-transform", open && "rotate-180")} aria-hidden="true" />
           </Button>
         )}
-        <details className="text-xs text-muted-foreground">
-          <summary className="min-h-8 cursor-pointer select-none py-1.5 hover:text-foreground">How this is measured</summary>
+        <details className="group text-xs text-muted-foreground">
+          <DisclosureSummary>How this is measured</DisclosureSummary>
           <p className="mt-1">
             For each past event we compare your bookings during it with your bookings in the 28 days before and after (leaving out other events). Rates are compared to what each car normally charges, so a mix of cheap and expensive cars does not distort it. The brackets are a 90% range: we only say "clear lift" when the whole range is above zero, and we need at least 3 cars of a type and 8 bookings around the event.
           </p>
@@ -400,7 +403,7 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
 
   return (
     <div className="rounded-xl border bg-card p-3.5">
-      <h3 className="mb-2 text-sm font-medium">Your results, last time</h3>
+      <h3 className="mb-2 text-sm font-semibold">Your results, last time</h3>
       {body}
     </div>
   );
@@ -477,7 +480,19 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
   const notableShown = showAllNotable ? notable : notable.slice(0, 6);
 
   const today = format(new Date(), "yyyy-MM-dd");
-  const scrollTimeline = timeline.length > 14;
+  // "Scroll" is said only when the day row really is wider than its box (15 days fit on a desktop).
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const [timelineScrolls, setTimelineScrolls] = useState(false);
+  useEffect(() => {
+    const box = timelineRef.current;
+    if (!box) return;
+    const measure = () => setTimelineScrolls(box.scrollWidth > box.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [timeline.length]);
 
   if (loading && allEvents.length === 0) {
     return (
@@ -497,38 +512,32 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
         {headline.detail && <p className="mt-0.5 text-sm text-muted-foreground">{headline.detail}</p>}
         <div className="mt-4">
           <SegmentMeters segments={segmentMultipliers} />
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" className="mt-2 inline-flex min-h-8 items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground">
-                  <Info className="h-3 w-3 shrink-0" /> Modeled ranges: event size, who attends, how long, how well confirmed
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-[270px]">
-                <p className="text-xs">These premiums are modeled and capped at +35%. They are not yet calibrated on your results (see "Your results" below). Verified and curated events count in full, listed events at half, unconfirmed events not at all.</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          {/* A disclosure, not a tooltip: a tooltip never opens on a phone or tablet. */}
+          <details className="group mt-2 text-xs text-muted-foreground">
+            <DisclosureSummary>Modeled ranges: event size, who attends, how long, how well confirmed</DisclosureSummary>
+            <p className="mt-1 max-w-prose">
+              These premiums are modeled and capped at +35%. They are not yet calibrated on your results (see "Your results" below). Verified and curated events count in full, listed events at half, unconfirmed events not at all.
+            </p>
+          </details>
         </div>
-        <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2 border-t border-border/60 pt-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-2xl font-semibold leading-none tabular-nums sm:text-[1.75rem]">
-              <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-              {compactNumber(totalAttendance)}
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">expected attendees across {events.length} events</div>
-          </div>
+        {/* Attendance as plain sentences: a "483K" hero figure made an estimate look like the headline. */}
+        {totalAttendance > 0 && (
+        <div className="mt-3 space-y-0.5 border-t border-border/60 pt-3 text-sm text-muted-foreground">
+          <p>
+            About <span className="font-medium tabular-nums text-foreground">{compactNumber(totalAttendance)}</span> people expected across{" "}
+            <span className="tabular-nums">{events.length}</span> {events.length === 1 ? "event" : "events"} (estimate).
+          </p>
           {events.some((e) => e.attendance > 0) && (() => {
             const biggest = [...events].sort((a, b) => b.attendance - a.attendance)[0];
             return (
-              <div className="min-w-0 text-xs text-muted-foreground">
-                Biggest draw
-                <div className="truncate text-sm font-medium text-foreground">{biggest.name}</div>
-                <div className="tabular-nums">{biggest.attendance.toLocaleString()} {biggest.attendanceBasis === "capacity" ? "venue capacity" : "expected"} · {fmtRange(biggest)}</div>
-              </div>
+              <p className="[overflow-wrap:anywhere]">
+                Biggest draw: <span className="font-medium text-foreground">{biggest.name}</span>,{" "}
+                <span className="tabular-nums">{biggest.attendance.toLocaleString("en-US")} {biggest.attendanceBasis === "capacity" ? "venue capacity" : "expected"} · {fmtRange(biggest)}</span>
+              </p>
             );
           })()}
         </div>
+        )}
       </div>
 
       {/* How sure are we */}
@@ -549,7 +558,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
           role="switch"
           aria-checked={confirmedOnly}
           onClick={() => { setConfirmedOnly((v) => !v); setSelectedDay(null); }}
-          className="inline-flex min-h-9 items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-10 items-center gap-2 rounded-md text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className={cn("relative inline-block h-5 w-9 rounded-full border transition-colors", confirmedOnly ? "border-primary bg-primary/30" : "bg-muted/40")}>
             <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-foreground transition-all", confirmedOnly ? "left-[18px]" : "left-0.5")} />
@@ -561,10 +570,10 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       {/* Who is coming: audience filter */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-sm font-medium">Who is coming to town</span>
+          <h3 className="text-sm font-semibold">Who is coming to town</h3>
           {activeGroups.length > 0 && (
-            <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={() => { setActiveGroups([]); setSelectedDay(null); }}>
-              <X className="h-3 w-3" /> Everyone
+            <Button variant="ghost" size="sm" className="h-10 gap-1 px-2 text-xs lg:h-8" onClick={() => { setActiveGroups([]); setSelectedDay(null); }}>
+              <X className="h-3 w-3" aria-hidden="true" /> Everyone
             </Button>
           )}
         </div>
@@ -603,10 +612,10 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       {/* Timeline */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-sm font-medium">Day by day</span>
-          <span className="text-xs text-muted-foreground">{selectedDay ? "Showing one day" : scrollTimeline ? "Scroll, then pick a day" : "Pick a day to see what is on"}</span>
+          <h3 className="text-sm font-semibold">Day by day</h3>
+          <span className="text-xs text-muted-foreground">{selectedDay ? "Showing one day" : timelineScrolls ? "Scroll, then pick a day" : "Pick a day to see what is on"}</span>
         </div>
-        <div className={cn(scrollTimeline && "-mx-1 overflow-x-auto px-1 pb-1")}>
+        <div ref={timelineRef} className="-mx-1 overflow-x-auto px-1 pb-1">
           <div
             className="grid items-end gap-1"
             style={{
@@ -642,7 +651,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                             <div className={cn("w-full max-w-[22px] rounded-full", unpriced ? "h-1.5 bg-muted-foreground/40" : "h-0.5 bg-muted/60")} />
                           )}
                         </div>
-                        <span className={cn("text-xs leading-none tabular-nums", d.date === today ? "font-semibold text-primary" : weekend ? "text-foreground/80" : "text-muted-foreground")}>
+                        <span className={cn("text-xs leading-none tabular-nums", d.date === today ? "font-semibold text-primary-text" : weekend ? "text-foreground/80" : "text-muted-foreground")}>
                           {format(date, "d")}
                         </span>
                         <span className="text-xs leading-none text-muted-foreground">{format(date, "EEEEE")}</span>
@@ -679,10 +688,10 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       {/* What is driving it */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium">{selectedDay ? `On ${fmtDay(selectedDay)}` : "What is driving it"}</span>
+          <h3 className="text-sm font-semibold">{selectedDay ? `On ${fmtDay(selectedDay)}` : "What is driving it"}</h3>
           {selectedDay && (
-            <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={() => setSelectedDay(null)}>
-              <X className="h-3 w-3" /> All days
+            <Button variant="ghost" size="sm" className="h-10 gap-1 px-2 text-xs lg:h-8" onClick={() => setSelectedDay(null)}>
+              <X className="h-3 w-3" aria-hidden="true" /> All days
             </Button>
           )}
         </div>
@@ -697,12 +706,14 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
 
         {notable.length > 0 && (
           <div className="rounded-xl border p-1.5">
-            <h3 className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">Notable · {notable.length}</h3>
+            <h4 className="px-2.5 pb-1 pt-1.5 text-sm font-medium">
+              Notable events <span className="font-normal text-muted-foreground tabular-nums">· {notable.length}</span>
+            </h4>
             {notableShown.map((e) => <NotableRow key={e.id} e={e} />)}
             {notable.length > 6 && (
-              <Button variant="ghost" size="sm" className="mt-1 h-9 w-full gap-1 text-xs" onClick={() => setShowAllNotable((v) => !v)}>
+              <Button variant="ghost" size="sm" className="mt-1 h-10 w-full gap-1 text-xs lg:h-9" aria-expanded={showAllNotable} onClick={() => setShowAllNotable((v) => !v)}>
                 {showAllNotable ? "Show fewer" : `Show all ${notable.length}`}
-                <ChevronDown className={cn("h-3 w-3 transition-transform", showAllNotable && "rotate-180")} />
+                <ChevronDown className={cn("h-3 w-3 transition-transform", showAllNotable && "rotate-180")} aria-hidden="true" />
               </Button>
             )}
           </div>
@@ -710,7 +721,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
 
         {routine.length > 0 && (
           <div className="rounded-xl border border-dashed p-1.5">
-            <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-2.5 text-left text-xs text-muted-foreground" onClick={() => setShowRoutine((v) => !v)}>
+            <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-2.5 text-left text-xs text-muted-foreground" aria-expanded={showRoutine} onClick={() => setShowRoutine((v) => !v)}>
               <span>Routine events · {routine.length} <span className="hidden sm:inline">(regular games, ordinary concerts; small effect)</span></span>
               <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", showRoutine && "rotate-180")} />
             </Button>
@@ -720,7 +731,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
 
         {unconfirmed.length > 0 && !confirmedOnly && (
           <div className="rounded-xl border border-dashed border-warning/40 p-1.5">
-            <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-2.5 text-left text-xs text-muted-foreground" onClick={() => setShowUnconfirmed((v) => !v)}>
+            <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-2.5 text-left text-xs text-muted-foreground" aria-expanded={showUnconfirmed} onClick={() => setShowUnconfirmed((v) => !v)}>
               <span>Unconfirmed · {unconfirmed.length} <span className="hidden sm:inline">(shown for context, never used for pricing)</span></span>
               <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", showUnconfirmed && "rotate-180")} />
             </Button>

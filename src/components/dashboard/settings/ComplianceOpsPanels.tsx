@@ -16,6 +16,9 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTeam } from "@/contexts/TeamContext";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
+import { formatTeamDateTime } from "@/lib/teamDateTime";
 
 interface SweepRow {
   id: string;
@@ -92,7 +95,7 @@ export const RetentionSweepsPanel = () => {
       .eq("id", row.id);
     setSavingId(null);
     if (error) {
-      toast({ title: "Could not update policy", description: error.message, variant: "destructive" });
+      toast({ title: "Could not update policy", description: describeError(error), variant: "destructive" });
       return;
     }
     toast({
@@ -141,7 +144,7 @@ export const RetentionSweepsPanel = () => {
                       </div>
                       {latest && (
                         <p className="text-xs text-muted-foreground mt-1 tabular-nums">
-                          Last sweep {new Date(latest.ran_at).toLocaleString()}:{" "}
+                          Last sweep {formatTeamDateTime(latest.ran_at)}:{" "}
                           {latest.would_delete_count} rows past window
                           {latest.deleted_count > 0
                             ? ` · ${latest.deleted_count} deleted`
@@ -192,7 +195,7 @@ export const DsrRequestsPanel = () => {
     });
     setBusyId(null);
     if (error) {
-      toast({ title: "Export failed", description: error.message, variant: "destructive" });
+      toast({ title: "Export failed", description: await describeFunctionError(error), variant: "destructive" });
       return;
     }
     toast({
@@ -234,9 +237,9 @@ export const DsrRequestsPanel = () => {
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 tabular-nums">
-                    Opened {new Date(r.created_at).toLocaleString()}
+                    Opened {formatTeamDateTime(r.created_at)}
                     {r.fulfilled_at
-                      ? ` · fulfilled ${new Date(r.fulfilled_at).toLocaleString()}`
+                      ? ` · fulfilled ${formatTeamDateTime(r.fulfilled_at)}`
                       : ""}
                   </p>
                 </div>
@@ -309,7 +312,7 @@ export const AccessLogPanel = () => {
             {rows.map((r) => (
               <li key={r.id} className="flex items-center gap-2 px-4 py-2 sm:px-5">
                 <span className="text-muted-foreground shrink-0 w-36 tabular-nums">
-                  {new Date(r.created_at).toLocaleString()}
+                  {formatTeamDateTime(r.created_at)}
                 </span>
                 <span className="shrink-0 w-12 uppercase text-xs text-muted-foreground">
                   {r.action}

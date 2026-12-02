@@ -84,7 +84,7 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
   return (
     <section className="space-y-4" aria-labelledby="team-defaults-heading">
       <div>
-        <h3 id="team-defaults-heading" className="text-sm font-semibold">Team defaults</h3>
+        <h2 id="team-defaults-heading" className="text-sm font-semibold">Team defaults</h2>
         <p className="text-xs text-muted-foreground">
           {canEdit
             ? "The same for everyone on the team."
@@ -107,7 +107,8 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
         </div>
       </div>
 
-      <div className="rounded-lg border p-3 space-y-3">
+      {/* A plain settings row under a hairline, not a box inside the card. */}
+      <div className="border-t border-border/60 pt-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Fuel className="h-4 w-4 text-muted-foreground" />

@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import { useOnboardingProgress, OnboardingFormData } from '@/hooks/useOnboardingProgress';
 import { AddressAutocomplete, AddressData } from '@/components/ui/address-autocomplete';
@@ -44,6 +44,8 @@ import { ImportWizard } from '@/components/import/ImportWizard';
 import { Badge } from '@/components/ui/badge';
 import { AddVehicleFromPhotoWizard } from '@/components/photos/AddVehicleFromPhotoWizard';
 import { CompanyLogoUpload } from '@/components/shared/CompanyLogoUpload';
+import { onboardingStep1Valid, onboardingStep1Writes, onboardingTaxWrite } from '@/lib/onboardingEditWrites';
+import { BUSINESS_SETTINGS_PATH } from '@/lib/accountBusinessName';
 
 /** teams.business_address shape used by invoices / business settings. */
 interface TeamBusinessAddress {
@@ -290,50 +292,44 @@ export default function Onboarding() {
         ...formData.businessAddress
       } : null;
 
+      // What this step may write differs by mode (src/lib/onboardingEditWrites.ts): in edit mode the business
+      // name, region and tax belong to Settings → Business and are left alone here.
+      const countryCode = (formData.countryCode || detectCountryFromBrowser()).toUpperCase();
+      const writes = onboardingStep1Writes({
+        isEditMode,
+        companyName: formData.companyName,
+        phone: formData.phone,
+        website: formData.website,
+        profileBusinessAddress: businessAddressJson,
+        teamBusinessAddress: formAddressToTeam(formData.businessAddress),
+        countryDefaults: getCountryDefaults(countryCode),
+        currentTeamName: currentTeam?.name,
+        currentSupportPhone: (currentTeam as any)?.support_phone,
+      });
+
       const { error } = await supabase
         .from('profiles')
-        .update({
-          company_name: formData.companyName,
-          phone: formData.phone,
-          website: formData.website,
-          business_address: businessAddressJson as any,
-        })
+        .update(writes.profile as any)
         .eq('id', user.id);
 
       if (error) throw error;
 
-      // Propagate country / currency / locale / tax defaults to the tenant team
-      const countryCode = (formData.countryCode || detectCountryFromBrowser()).toUpperCase();
-      const defaults = getCountryDefaults(countryCode);
       if (currentTeam?.id) {
-        const { error: teamError } = await supabase
-          .from('teams')
-          .update({
-            country_code: defaults.country_code,
-            currency: defaults.currency,
-            locale: defaults.locale,
-            tax_label: defaults.tax_label,
-            tax_rate_percent: defaults.tax_rate_percent,
-            tax_inclusive: defaults.tax_inclusive,
-            // Same address the owner just typed — this is the copy used on tax
-            // invoices, receipts, and the marketplace readiness check, so it never
-            // has to be entered a second time in Settings → Business.
-            ...(formData.businessAddress
-              ? { business_address: formAddressToTeam(formData.businessAddress) }
-              : {}),
-            ...(formData.phone?.trim() && !((currentTeam as any)?.support_phone || '').trim()
-              ? { support_phone: formData.phone.trim() }
-              : {}),
-          } as any)
-          .eq('id', currentTeam.id);
-        if (teamError) console.warn('[Onboarding] team region update failed:', teamError.message);
+        // First run: country / currency / locale / tax defaults, plus the address the owner just typed (the
+        // copy used on tax invoices, receipts and the marketplace readiness check). Edit mode: the address only.
+        if (writes.team) {
+          const { error: teamError } = await supabase
+            .from('teams')
+            .update(writes.team as any)
+            .eq('id', currentTeam.id);
+          if (teamError) console.warn('[Onboarding] team region update failed:', teamError.message);
+        }
 
-        // Keep teams.name in sync with the business name the owner just entered
-        const trimmedCompany = (formData.companyName || '').trim();
-        if (trimmedCompany.length >= 2 && trimmedCompany !== (currentTeam.name ?? '').trim()) {
+        // First run only: keep teams.name in sync with the business name the owner just entered
+        if (writes.renameTeamTo) {
           const { error: renameError } = await supabase.rpc('rename_team', {
             _team_id: currentTeam.id,
-            _new_name: trimmedCompany,
+            _new_name: writes.renameTeamTo,
           });
           if (renameError) console.warn('[Onboarding] rename_team failed:', renameError.message);
         }
@@ -422,30 +418,30 @@ export default function Onboarding() {
           .eq('id', primaryLocation.id);
       }
 
-      // Tax: blank falls back to the country default so quotes always total correctly
-      const parsedRate = parseFloat((formData.taxRatePercent ?? '').trim());
-      const taxRate = Number.isFinite(parsedRate) ? parsedRate : selectedCountryDefaults.tax_rate_percent;
-      const taxLabel = (formData.taxLabel ?? '').trim() || selectedCountryDefaults.tax_label;
-      const taxInclusive = formData.taxInclusive ?? selectedCountryDefaults.tax_inclusive;
+      // Tax: blank falls back to the country default so quotes always total correctly. Not written in edit
+      // mode, where the fields are not shown (the team's tax is set in Settings → Business).
+      const taxPayload = onboardingTaxWrite({
+        isEditMode,
+        taxRatePercent: formData.taxRatePercent,
+        taxLabel: formData.taxLabel,
+        taxInclusive: formData.taxInclusive,
+        countryDefaults: selectedCountryDefaults,
+      });
 
-      const taxPayload = {
-        tax_rate_percent: taxRate,
-        tax_label: taxLabel,
-        tax_inclusive: taxInclusive,
-      };
-
-      const { error: teamTaxError } = await supabase
-        .from('teams')
-        .update(taxPayload)
-        .eq('id', currentTeam.id);
-      if (teamTaxError) console.warn('[Onboarding] team tax update failed:', teamTaxError.message);
-
-      if (primaryLocation) {
-        const { error: locTaxError } = await supabase
-          .from('locations')
+      if (taxPayload) {
+        const { error: teamTaxError } = await supabase
+          .from('teams')
           .update(taxPayload)
-          .eq('id', primaryLocation.id);
-        if (locTaxError) console.warn('[Onboarding] location tax update failed:', locTaxError.message);
+          .eq('id', currentTeam.id);
+        if (teamTaxError) console.warn('[Onboarding] team tax update failed:', teamTaxError.message);
+
+        if (primaryLocation) {
+          const { error: locTaxError } = await supabase
+            .from('locations')
+            .update(taxPayload)
+            .eq('id', primaryLocation.id);
+          if (locTaxError) console.warn('[Onboarding] location tax update failed:', locTaxError.message);
+        }
       }
 
       await refreshTeam();
@@ -579,11 +575,13 @@ export default function Onboarding() {
   };
 
   // Validation
-  const isStep1Valid = 
-    formData.companyName.trim().length >= 2 &&
-    formData.businessAddress?.formatted &&
-    formData.phone.trim().length >= 7 &&
-    (formData.website.trim() === '' || formData.website.match(/^https?:\/\/.+/));
+  const isStep1Valid = onboardingStep1Valid({
+    isEditMode,
+    companyName: formData.companyName,
+    hasBusinessAddress: !!formData.businessAddress?.formatted,
+    phone: formData.phone,
+    website: formData.website,
+  });
   
   const isStep2Valid = 
     formData.fleetSize !== '' &&
@@ -691,51 +689,77 @@ export default function Onboarding() {
                 </div>
 
                 <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="country" className="flex items-center gap-2">
-                      <Globe className="w-4 h-4 text-muted-foreground" />
-                      Country / Region *
-                    </Label>
-                    <Select
-                      value={formData.countryCode || detectCountryFromBrowser()}
-                      onValueChange={(value) => updateFormData('countryCode', value)}
-                    >
-                      <SelectTrigger id="country">
-                        <SelectValue placeholder="Select your country" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SUPPORTED_COUNTRIES.map((c) => (
-                          <SelectItem key={c.country_code} value={c.country_code}>
-                            {c.country_name} — {c.currency} · {c.tax_label} {c.tax_rate_percent}%
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {(() => {
-                      const code = (formData.countryCode || detectCountryFromBrowser()).toUpperCase();
-                      const def = getCountryDefaults(code);
-                      return (
-                        <p className="text-xs text-muted-foreground">
-                          We'll set your currency to <span className="font-semibold text-foreground">{def.currency}</span>
-                          {def.tax_rate_percent > 0 && (
-                            <> and tax to <span className="font-semibold text-foreground">{def.tax_rate_percent}% {def.tax_label}</span></>
-                          )}
-                          . You can change this anytime in Settings.
-                        </p>
-                      );
-                    })()}
-                  </div>
+                  {/* Region, currency and tax are seeded here on first run only; afterwards they are edited in
+                      Settings → Business, so edit mode neither shows nor writes them. */}
+                  {!isEditMode && (
+                    <div className="space-y-2">
+                      <Label htmlFor="country" className="flex items-center gap-2">
+                        <Globe className="w-4 h-4 text-muted-foreground" />
+                        Country / Region *
+                      </Label>
+                      <Select
+                        value={formData.countryCode || detectCountryFromBrowser()}
+                        onValueChange={(value) => updateFormData('countryCode', value)}
+                      >
+                        <SelectTrigger id="country">
+                          <SelectValue placeholder="Select your country" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {SUPPORTED_COUNTRIES.map((c) => (
+                            <SelectItem key={c.country_code} value={c.country_code}>
+                              {c.country_name} — {c.currency} · {c.tax_label} {c.tax_rate_percent}%
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {(() => {
+                        const code = (formData.countryCode || detectCountryFromBrowser()).toUpperCase();
+                        const def = getCountryDefaults(code);
+                        return (
+                          <p className="text-xs text-muted-foreground">
+                            We'll set your currency to <span className="font-semibold text-foreground">{def.currency}</span>
+                            {def.tax_rate_percent > 0 && (
+                              <> and tax to <span className="font-semibold text-foreground">{def.tax_rate_percent}% {def.tax_label}</span></>
+                            )}
+                            . You can change this anytime in Settings.
+                          </p>
+                        );
+                      })()}
+                    </div>
+                  )}
 
-                  <div className="space-y-2">
-                    <Label htmlFor="companyName">Company Name *</Label>
-                    <Input
-                      id="companyName"
-                      placeholder="Your Rental Company"
-                      value={formData.companyName}
-                      onChange={(e) => updateFormData('companyName', e.target.value)}
-                      required
-                    />
-                  </div>
+                  {isEditMode ? (
+                    // The business name has one editor, Settings → Business: shown here, not typed.
+                    <div className="space-y-2">
+                      <Label htmlFor="companyName">Company Name</Label>
+                      <Input
+                        id="companyName"
+                        aria-describedby="companyName-hint"
+                        value={(currentTeam?.name ?? '').trim() || formData.companyName || 'Not set yet'}
+                        disabled
+                        className="bg-muted/50"
+                      />
+                      <p id="companyName-hint" className="text-xs text-muted-foreground">
+                        <Link
+                          to={BUSINESS_SETTINGS_PATH}
+                          className="inline-flex min-h-[40px] items-center text-primary-text underline underline-offset-2 lg:min-h-0"
+                        >
+                          Change in Settings → Business
+                        </Link>
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label htmlFor="companyName">Company Name *</Label>
+                      <Input
+                        id="companyName"
+                        placeholder="Your Rental Company"
+                        value={formData.companyName}
+                        onChange={(e) => updateFormData('companyName', e.target.value)}
+                        required
+                      />
+                    </div>
+                  )}
 
                   <CompanyLogoUpload compact label="Company Logo" />
 
@@ -897,45 +921,48 @@ export default function Onboarding() {
                   />
 
 
-                  {/* Tax at the pickup location — prefilled from the country you chose */}
-                  <div className="rounded-lg border border-border p-4 space-y-4">
-                    <div>
-                      <h3 className="text-sm font-medium">Tax on rentals</h3>
-                      <p className="text-xs text-muted-foreground">
-                        Applied to quotes and invoices. You can change this per location later.
-                      </p>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="taxRatePercent">Tax rate (%)</Label>
-                        <Input
-                          id="taxRatePercent"
-                          inputMode="decimal"
-                          placeholder={String(selectedCountryDefaults.tax_rate_percent)}
-                          value={formData.taxRatePercent ?? ''}
-                          onChange={(e) => updateFormData('taxRatePercent', e.target.value)}
-                        />
+                  {/* Tax at the pickup location — prefilled from the country you chose. First run only: in edit
+                      mode the team's tax is not loaded here, so it is neither shown nor written (Settings → Business) */}
+                  {!isEditMode && (
+                    <div className="rounded-lg border border-border p-4 space-y-4">
+                      <div>
+                        <h3 className="text-sm font-medium">Tax on rentals</h3>
+                        <p className="text-xs text-muted-foreground">
+                          Applied to quotes and invoices. You can change this per location later.
+                        </p>
                       </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="taxLabel">What it's called</Label>
-                        <Input
-                          id="taxLabel"
-                          placeholder={selectedCountryDefaults.tax_label}
-                          value={formData.taxLabel ?? ''}
-                          onChange={(e) => updateFormData('taxLabel', e.target.value)}
-                        />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="taxRatePercent">Tax rate (%)</Label>
+                          <Input
+                            id="taxRatePercent"
+                            inputMode="decimal"
+                            placeholder={String(selectedCountryDefaults.tax_rate_percent)}
+                            value={formData.taxRatePercent ?? ''}
+                            onChange={(e) => updateFormData('taxRatePercent', e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="taxLabel">What it's called</Label>
+                          <Input
+                            id="taxLabel"
+                            placeholder={selectedCountryDefaults.tax_label}
+                            value={formData.taxLabel ?? ''}
+                            onChange={(e) => updateFormData('taxLabel', e.target.value)}
+                          />
+                        </div>
                       </div>
+                      <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-border accent-primary"
+                          checked={formData.taxInclusive ?? selectedCountryDefaults.tax_inclusive}
+                          onChange={(e) => updateFormData('taxInclusive', e.target.checked)}
+                        />
+                        My daily rates already include tax
+                      </label>
                     </div>
-                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-border accent-primary"
-                        checked={formData.taxInclusive ?? selectedCountryDefaults.tax_inclusive}
-                        onChange={(e) => updateFormData('taxInclusive', e.target.checked)}
-                      />
-                      My daily rates already include tax
-                    </label>
-                  </div>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-3">

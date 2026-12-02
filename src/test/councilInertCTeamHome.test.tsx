@@ -102,7 +102,7 @@ describe('Settings → Team', () => {
     settingsAt('?tab=team');
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByText('body:activity')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Invite Member/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Invite member/ })).toBeNull();
     // One page heading: Settings.
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Settings']);
   });

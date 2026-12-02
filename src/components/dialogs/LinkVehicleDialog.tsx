@@ -135,7 +135,7 @@ export function LinkVehicleDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Car className="h-5 w-5 text-primary" />
-            Link Vehicle
+            Link vehicle
           </DialogTitle>
           <DialogDescription>
             Select an available vehicle to link to this booking.

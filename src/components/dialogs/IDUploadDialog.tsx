@@ -157,7 +157,7 @@ export const IDUploadDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <IdCard className="h-5 w-5" />
-            Upload ID Document
+            Upload ID document
           </DialogTitle>
           <DialogDescription>
             Upload a government-issued ID for {customer?.full_name}
@@ -182,7 +182,7 @@ export const IDUploadDialog = ({
             
             {preview ? (
               <div className="relative">
-                <img src={preview} alt="ID Preview" className="max-h-40 mx-auto rounded" />
+                <img src={preview} alt="ID preview" className="max-h-40 mx-auto rounded" />
                 <Button
                   size="icon"
                   variant="destructive"
@@ -223,7 +223,7 @@ export const IDUploadDialog = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="license-expiry">License Expiry Date</Label>
+              <Label htmlFor="license-expiry">License expiry date</Label>
               <Input
                 id="license-expiry"
                 type="date"
@@ -247,7 +247,7 @@ export const IDUploadDialog = ({
             ) : (
               <>
                 <Upload className="h-4 w-4 mr-2" />
-                Upload & Verify
+                Upload & verify
               </>
             )}
           </Button>

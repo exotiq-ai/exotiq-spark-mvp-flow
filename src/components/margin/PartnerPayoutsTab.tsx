@@ -20,6 +20,9 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { toast } from "sonner";
 import { describeError } from "@/lib/describeError";
 import { useConfirmDialog } from "./useConfirmDialog";
+import { useIsDesktop } from "@/hooks/use-mobile";
+import { PAYOUT_PAGE_SIZE, defaultPayoutStatusFilter } from "@/lib/marginSummary";
+import { formatDay, payoutMethodLabel, payoutStatusBadge } from "@/lib/statusLabels";
 
 const PAYOUT_METHODS = ["ACH", "Check", "Wire", "Stripe", "Cash", "Other"];
 
@@ -46,12 +49,9 @@ interface Payout {
   reconcile_note?: string | null;
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  pending: "bg-warning/10 text-warning-text border-warning/20",
-  scheduled: "bg-primary/10 text-primary border-primary/20",
-  paid: "bg-success/10 text-success-text border-success/20",
-  voided: "bg-muted text-muted-foreground",
-};
+/** Compact control sizes start at lg: a 768 px tablet is a touch device. */
+const TOUCH_ICON = "h-10 w-10 lg:h-8 lg:w-8";
+const TOUCH_CONTROL = "min-h-10 lg:min-h-9";
 
 const startOfMonth = () => { const d = new Date(); d.setDate(1); d.setHours(0,0,0,0); return d; };
 const startOfYear = () => { const d = new Date(); d.setMonth(0,1); d.setHours(0,0,0,0); return d; };
@@ -67,7 +67,11 @@ export function PartnerPayoutsTab() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [filterPartner, setFilterPartner] = useState<string>("all");
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  // Until the operator picks a status, the list opens on what still has to be paid (when there is any).
+  const [pickedStatus, setPickedStatus] = useState<string | null>(null);
+  const filterStatus = pickedStatus ?? defaultPayoutStatusFilter(rows);
+  const [visibleCount, setVisibleCount] = useState(PAYOUT_PAGE_SIZE);
+  const isDesktop = useIsDesktop();
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkDate, setBulkDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [bulkRef, setBulkRef] = useState("");
@@ -116,6 +120,11 @@ export function PartnerPayoutsTab() {
       return true;
     });
   }, [rows, filterPartner, filterStatus]);
+
+  // A year of payouts is one row each; mount a page at a time.
+  useEffect(() => { setVisibleCount(PAYOUT_PAGE_SIZE); }, [filterPartner, filterStatus]);
+  const visible = filtered.slice(0, visibleCount);
+  const remaining = filtered.length - visible.length;
 
   const summary = useMemo(() => {
     const som = startOfMonth().getTime();
@@ -279,6 +288,81 @@ export function PartnerPayoutsTab() {
   };
 
   const selectedCount = selected.size;
+  const pendingInView = filtered.filter((r) => r.status === "pending");
+  const allPendingSelected = pendingInView.length > 0 && pendingInView.every((r) => selected.has(r.id));
+  const bookingRef = (r: Payout) => bookings[r.booking_id]?.reference || r.booking_id.slice(0, 8);
+
+  // The pieces of a payout row, shared by the desktop table and the stacked rows below lg.
+  const selectBox = (r: Payout) =>
+    r.status === "pending" ? (
+      // A 40 px label around the 16 px box: the box alone is too small to hit with a thumb.
+      <label className={`grid cursor-pointer place-items-center rounded-md hover:bg-muted/60 ${TOUCH_ICON}`}>
+        <Checkbox
+          checked={selected.has(r.id)}
+          onCheckedChange={() => toggleSelect(r.id)}
+          aria-label={`Select payout for ${partners[r.partner_id] || "partner"}, ${vehicles[r.vehicle_id] || "vehicle"}, booking ${bookingRef(r)}`}
+        />
+      </label>
+    ) : null;
+
+  const detailToggle = (r: Payout, isOpen: boolean) => (
+    <button
+      type="button"
+      onClick={() => toggleExpand(r.id)}
+      aria-expanded={isOpen}
+      aria-label={`${isOpen ? "Hide" : "Show"} payout details for booking ${bookingRef(r)}`}
+      className={`grid place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${TOUCH_ICON}`}
+    >
+      {isOpen ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
+    </button>
+  );
+
+  const statusCell = (r: Payout) => {
+    const badge = payoutStatusBadge(r.status);
+    const note = r.reconcile_note || "Booking changed after payout — review required";
+    return (
+      <div className="flex items-center gap-2">
+        <Badge variant={badge.variant} className="whitespace-nowrap">{badge.label}</Badge>
+        {r.reconcile_flag && (
+          <span role="img" aria-label={note} title={note}>
+            <AlertTriangle className="h-3.5 w-3.5 text-warning-text" aria-hidden="true" />
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  const rowActions = (r: Payout) => (
+    <RowActions
+      payout={r}
+      label={`Actions for payout to ${partners[r.partner_id] || "partner"}, booking ${bookingRef(r)}`}
+      isOwnerOrAdmin={isOwnerOrAdmin}
+      busy={busy}
+      onMarkPaid={() => { setSelected(new Set([r.id])); setBulkOpen(true); }}
+      onVoid={() => openVoid(r)}
+      onReopen={() => reopen(r)}
+      onRecompute={() => recompute(r)}
+    />
+  );
+
+  const payoutDetail = (r: Payout) => {
+    const bk = bookings[r.booking_id];
+    return (
+      <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+        <Stat label="Gross base" value={formatCurrency(r.gross_rental_base)} />
+        <Stat label="Platform fee" value={formatCurrency(r.platform_fee_amount)} />
+        <Stat label="Net after fee" value={formatCurrency(r.net_after_fee)} />
+        <Stat label="Adjustments" value={formatCurrency(r.operator_adjustments)} />
+        <Stat label="Split" value={r.split_type === "percentage" ? `${r.split_value_snapshot}% to partner` : `${formatCurrency(r.split_value_snapshot)}/day`} />
+        <Stat label="To partner" value={formatCurrency(r.net_to_partner)} highlight />
+        <Stat label="Method" value={payoutMethodLabel(r.payout_method)} />
+        <Stat label="Reference" value={r.payout_reference || "—"} />
+        {r.paid_at && <Stat label="Paid" value={formatDay(r.paid_at)} />}
+        {r.status === "voided" && r.void_reason && <Stat label="Void reason" value={r.void_reason} />}
+        {bk?.start_date && <Stat label="Booking dates" value={`${formatDay(bk.start_date.slice(0, 10))} to ${bk.end_date ? formatDay(bk.end_date.slice(0, 10)) : "?"}`} />}
+      </dl>
+    );
+  };
   const partnerOptions = Object.entries(partners).sort((a, b) => a[1].localeCompare(b[1]));
 
   return (
@@ -301,21 +385,28 @@ export function PartnerPayoutsTab() {
       />
 
 
-      <Card variant="flat">
-        <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <CardTitle className="text-base">Partner Payouts</CardTitle>
+      <Card variant="flat" className="overflow-hidden">
+        <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <CardTitle className="text-base">
+            Partner payouts
+            {!loading && filtered.length > 0 && (
+              <span className="font-normal text-muted-foreground tabular-nums">
+                {" "}· {visible.length === filtered.length ? filtered.length : `${visible.length} of ${filtered.length}`}
+              </span>
+            )}
+          </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={filterPartner} onValueChange={setFilterPartner}>
-              <SelectTrigger className="h-9 w-[180px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-10 w-full sm:w-[180px] lg:h-9" aria-label="Filter by partner"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Partners</SelectItem>
+                <SelectItem value="all">All partners</SelectItem>
                 {partnerOptions.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="h-9 w-[140px]"><SelectValue /></SelectTrigger>
+            <Select value={filterStatus} onValueChange={setPickedStatus}>
+              <SelectTrigger className="h-10 min-w-0 flex-1 sm:w-[150px] sm:flex-none lg:h-9" aria-label="Filter by payout status"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="scheduled">Scheduled</SelectItem>
                 <SelectItem value="paid">Paid</SelectItem>
@@ -323,129 +414,142 @@ export function PartnerPayoutsTab() {
               </SelectContent>
             </Select>
             {selectedCount > 0 && (
-              <Button size="sm" onClick={() => setBulkOpen(true)}>
-                <Check className="h-4 w-4 mr-2" /> Mark {selectedCount} Paid
+              <Button size="sm" className={TOUCH_CONTROL} onClick={() => setBulkOpen(true)}>
+                <Check className="h-4 w-4 mr-2" aria-hidden="true" /> Mark {selectedCount} paid
               </Button>
             )}
-            <Button size="sm" variant="outline" onClick={handleExport} disabled={!filtered.length}>
-              <Download className="h-4 w-4 mr-2" /> CSV
+            <Button size="sm" variant="outline" className={TOUCH_CONTROL} onClick={handleExport} disabled={!filtered.length}>
+              <Download className="h-4 w-4 mr-2" aria-hidden="true" /> CSV
             </Button>
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8">
-                    <Checkbox
-                      checked={filtered.filter((r) => r.status === "pending").length > 0 && filtered.filter((r) => r.status === "pending").every((r) => selected.has(r.id))}
-                      onCheckedChange={togglePending}
-                      aria-label="Select all pending"
-                    />
-                  </TableHead>
-                  <TableHead className="w-8"></TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Partner</TableHead>
-                  <TableHead>Vehicle</TableHead>
-                  <TableHead>Booking</TableHead>
-                  <TableHead className="text-right">Net</TableHead>
-                  <TableHead className="text-right">To Partner</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-8"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-8">Loading…</TableCell></TableRow>
-                ) : filtered.length === 0 ? (
-                  <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground py-8">No partner payouts match the current filters.</TableCell></TableRow>
-                ) : (
-                  filtered.flatMap((r) => {
+          {/* Loading and empty states sit outside the table: inside it they were as wide as the table and
+              started off-screen on a phone. */}
+          {loading ? (
+            <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
+          ) : filtered.length === 0 ? (
+            <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
+              {rows.length === 0 ? "No partner payouts yet." : "No partner payouts match these filters."}
+            </p>
+          ) : isDesktop ? (
+            <div className="overflow-x-auto border-t border-border/60">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-10 px-1">
+                      {pendingInView.length > 0 && (
+                        <label className={`grid cursor-pointer place-items-center rounded-md hover:bg-muted/60 ${TOUCH_ICON}`}>
+                          <Checkbox
+                            checked={allPendingSelected}
+                            onCheckedChange={togglePending}
+                            aria-label="Select all pending payouts"
+                          />
+                        </label>
+                      )}
+                    </TableHead>
+                    <TableHead className="w-10 px-1"><span className="sr-only">Details</span></TableHead>
+                    <TableHead>Created</TableHead>
+                    <TableHead>Partner</TableHead>
+                    <TableHead>Vehicle</TableHead>
+                    <TableHead>Booking</TableHead>
+                    <TableHead className="text-right">Net</TableHead>
+                    <TableHead className="text-right">To partner</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="w-10 px-1"><span className="sr-only">Actions</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visible.flatMap((r) => {
                     const isOpen = expanded.has(r.id);
-                    const bk = bookings[r.booking_id];
                     const nodes = [
                       <TableRow key={`${r.id}-row`}>
-                        <TableCell>
-                          {r.status === "pending" && (
-                            <Checkbox
-                              checked={selected.has(r.id)}
-                              onCheckedChange={() => toggleSelect(r.id)}
-                              aria-label={`Select payout for ${partners[r.partner_id] || "partner"}, ${vehicles[r.vehicle_id] || "vehicle"}, booking ${bk?.reference || r.booking_id.slice(0, 8)}`}
-                            />
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <button
-                            type="button"
-                            onClick={() => toggleExpand(r.id)}
-                            aria-expanded={isOpen}
-                            aria-label={`${isOpen ? "Hide" : "Show"} payout details for booking ${bk?.reference || r.booking_id.slice(0, 8)}`}
-                            className="grid h-10 w-10 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:w-8"
-                          >
-                            {isOpen ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
-                          </button>
-                        </TableCell>
-                        <TableCell className="text-sm">{new Date(r.created_at).toLocaleDateString()}</TableCell>
+                        <TableCell className="px-1">{selectBox(r)}</TableCell>
+                        <TableCell className="px-1">{detailToggle(r, isOpen)}</TableCell>
+                        <TableCell className="whitespace-nowrap text-sm tabular-nums">{formatDay(r.created_at)}</TableCell>
                         <TableCell>{partners[r.partner_id] || "—"}</TableCell>
                         <TableCell className="text-sm">{vehicles[r.vehicle_id] || "—"}</TableCell>
-                        <TableCell className="text-sm font-mono">{bk?.reference || r.booking_id.slice(0, 8)}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(r.net_after_fee)}</TableCell>
-                        <TableCell className="text-right font-semibold">{formatCurrency(r.net_to_partner)}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline" className={STATUS_STYLES[r.status] || ""}>{r.status}</Badge>
-                            {r.reconcile_flag && (
-                              <span
-                                role="img"
-                                aria-label={r.reconcile_note || "Booking changed after payout — review required"}
-                                title={r.reconcile_note || "Booking changed after payout — review required"}
-                              >
-                                <AlertTriangle className="h-3.5 w-3.5 text-warning-text" aria-hidden="true" />
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <RowActions
-                            payout={r}
-                            isOwnerOrAdmin={isOwnerOrAdmin}
-                            busy={busy}
-                            onMarkPaid={() => { setSelected(new Set([r.id])); setBulkOpen(true); }}
-                            onVoid={() => openVoid(r)}
-                            onReopen={() => reopen(r)}
-                            onRecompute={() => recompute(r)}
-                          />
-                        </TableCell>
+                        <TableCell className="whitespace-nowrap font-mono text-sm">{bookingRef(r)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatCurrency(r.net_after_fee)}</TableCell>
+                        <TableCell className="text-right font-semibold tabular-nums">{formatCurrency(r.net_to_partner)}</TableCell>
+                        <TableCell>{statusCell(r)}</TableCell>
+                        <TableCell className="px-1">{rowActions(r)}</TableCell>
                       </TableRow>,
                     ];
                     if (isOpen) {
                       nodes.push(
-                        <TableRow key={`${r.id}-detail`} className="bg-muted/30">
-                          <TableCell colSpan={10} className="p-4">
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                              <Stat label="Gross Base" value={formatCurrency(r.gross_rental_base)} />
-                              <Stat label="Platform Fee" value={formatCurrency(r.platform_fee_amount)} />
-                              <Stat label="Net After Fee" value={formatCurrency(r.net_after_fee)} />
-                              <Stat label="Adjustments" value={formatCurrency(r.operator_adjustments)} />
-                              <Stat label="Split" value={r.split_type === "percentage" ? `${r.split_value_snapshot}% to partner` : `${formatCurrency(r.split_value_snapshot)}/day`} />
-                              <Stat label="To Partner" value={formatCurrency(r.net_to_partner)} highlight />
-                              <Stat label="Method" value={r.payout_method || "—"} />
-                              <Stat label="Reference" value={r.payout_reference || "—"} />
-                              {r.status === "voided" && r.void_reason && <Stat label="Void Reason" value={r.void_reason} />}
-                              {bk?.start_date && <Stat label="Booking Window" value={`${bk.start_date.slice(0,10)} → ${bk.end_date?.slice(0,10) || "?"}`} />}
-                            </div>
-                          </TableCell>
-                        </TableRow>
+                        <TableRow key={`${r.id}-detail`} className="bg-muted/30 hover:bg-muted/30">
+                          <TableCell colSpan={10} className="p-4">{payoutDetail(r)}</TableCell>
+                        </TableRow>,
                       );
                     }
                     return nodes;
-                  })
-                )}
-
-              </TableBody>
-            </Table>
-          </div>
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            // Phone and tablet: one stacked row per payout. Who, which car and booking on the left; the
+            // amount owed and its status on the right; details and actions underneath. Nothing scrolls sideways.
+            <div className="border-t border-border/60">
+              {pendingInView.length > 0 && (
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-border/60 px-4 text-sm">
+                  <Checkbox
+                    checked={allPendingSelected}
+                    onCheckedChange={togglePending}
+                    aria-label="Select all pending payouts"
+                  />
+                  <span aria-hidden="true">
+                    Select all pending <span className="tabular-nums text-muted-foreground">({pendingInView.length})</span>
+                  </span>
+                </label>
+              )}
+              <ul className="divide-y divide-border/60">
+                {visible.map((r) => {
+                  const isOpen = expanded.has(r.id);
+                  return (
+                    <li key={r.id} className="px-4 py-3">
+                      <div className="flex items-start gap-2">
+                        {r.status === "pending" && <div className="-ml-2 -mt-2 shrink-0">{selectBox(r)}</div>}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium [overflow-wrap:anywhere]">{partners[r.partner_id] || "—"}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {vehicles[r.vehicle_id] || "—"} ·{" "}
+                            <span className="whitespace-nowrap font-mono">{bookingRef(r)}</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground tabular-nums">Created {formatDay(r.created_at)}</p>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <span className="text-sm font-semibold tabular-nums">{formatCurrency(r.net_to_partner)}</span>
+                          {statusCell(r)}
+                        </div>
+                      </div>
+                      <div className="-mb-1 -ml-2 mt-1 flex items-center justify-between gap-2">
+                        <div className="flex items-center text-xs text-muted-foreground">
+                          {detailToggle(r, isOpen)}
+                          <span aria-hidden="true">{isOpen ? "Hide details" : "Details"}</span>
+                        </div>
+                        {rowActions(r)}
+                      </div>
+                      {isOpen && <div className="mt-2 rounded-md bg-muted/30 p-3">{payoutDetail(r)}</div>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+          {!loading && remaining > 0 && (
+            <div className="flex justify-center border-t border-border/60 py-3">
+              <Button
+                variant="outline"
+                className="min-h-10"
+                onClick={() => setVisibleCount((n) => n + PAYOUT_PAGE_SIZE)}
+              >
+                Show {Math.min(PAYOUT_PAGE_SIZE, remaining)} more
+                <span className="ml-1 font-normal text-muted-foreground tabular-nums">({remaining} left)</span>
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -456,13 +560,13 @@ export function PartnerPayoutsTab() {
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-2">
-              <Label>Payout Date</Label>
+              <Label>Payout date</Label>
               <Input type="date" value={bulkDate} onChange={(e) => setBulkDate(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>Method</Label>
               <Select value={bulkMethod} onValueChange={setBulkMethod}>
-                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-10 lg:h-9"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {PAYOUT_METHODS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                 </SelectContent>
@@ -510,6 +614,7 @@ export function PartnerPayoutsTab() {
 
 function RowActions({
   payout,
+  label,
   isOwnerOrAdmin,
   busy,
   onMarkPaid,
@@ -518,6 +623,8 @@ function RowActions({
   onRecompute,
 }: {
   payout: Payout;
+  /** Names the menu button with the payout it belongs to. */
+  label: string;
   isOwnerOrAdmin: boolean;
   busy: boolean;
   onMarkPaid: () => void;
@@ -531,13 +638,13 @@ function RowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-10 w-10 md:h-8 md:w-8" disabled={busy} aria-label="Payout actions">
+        <Button variant="ghost" size="icon" className={TOUCH_ICON} disabled={busy} aria-label={label}>
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {actions.includes("mark_paid") && (
-          <DropdownMenuItem onClick={onMarkPaid}><Check className="h-4 w-4 mr-2" /> Mark Paid</DropdownMenuItem>
+          <DropdownMenuItem onClick={onMarkPaid}><Check className="h-4 w-4 mr-2" aria-hidden="true" /> Mark paid</DropdownMenuItem>
         )}
         {canRecompute && (
           <DropdownMenuItem onClick={onRecompute}><RefreshCw className="h-4 w-4 mr-2" /> Recompute from booking</DropdownMenuItem>
@@ -557,9 +664,9 @@ function RowActions({
 
 function Stat({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <div>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={`font-medium ${highlight ? "text-primary" : ""}`}>{value}</div>
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={`m-0 tabular-nums [overflow-wrap:anywhere] ${highlight ? "font-semibold" : "font-medium"}`}>{value}</dd>
     </div>
   );
 }

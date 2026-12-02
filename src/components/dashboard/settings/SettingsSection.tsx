@@ -135,7 +135,40 @@ export const SettingsBlock = ({ className, children, ...rest }: React.HTMLAttrib
   </div>
 );
 
-/** A row of buttons closing a form block: right-aligned from `sm` up, full width on a phone. */
-export const SettingsActions = ({ className, children }: { className?: string; children: ReactNode }) => (
-  <div className={cn("flex flex-col gap-2 sm:flex-row sm:justify-end", className)}>{children}</div>
+/**
+ * A row of buttons closing a form block: right-aligned from `sm` up, full width on a phone. Every Settings
+ * form ends with this as the last block of its surface, so Save is in one place from section to section.
+ * Pass `unsaved` on a form that is written only by its Save button: "Unsaved changes" then shows beside the
+ * button while the form differs from what is stored (and is announced, as a polite live region).
+ */
+export const SettingsActions = ({
+  className,
+  children,
+  unsaved,
+}: {
+  className?: string;
+  children: ReactNode;
+  unsaved?: boolean;
+}) => (
+  <div className={cn("flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3", className)}>
+    {unsaved !== undefined && (
+      <p aria-live="polite" className={cn("text-sm text-muted-foreground", !unsaved && "sr-only")}>
+        {unsaved ? "Unsaved changes" : ""}
+      </p>
+    )}
+    {children}
+  </div>
+);
+
+/**
+ * The Save of a form that spans several sections (Business, Notifications): a closing surface of its own, so
+ * the button sits where it does in a one-section form (last block of a surface, at the right) instead of
+ * floating under the page.
+ */
+export const SettingsFormActions = ({ children, unsaved }: { children: ReactNode; unsaved?: boolean }) => (
+  <SettingsSurface>
+    <SettingsBlock className="py-4">
+      <SettingsActions unsaved={unsaved}>{children}</SettingsActions>
+    </SettingsBlock>
+  </SettingsSurface>
 );

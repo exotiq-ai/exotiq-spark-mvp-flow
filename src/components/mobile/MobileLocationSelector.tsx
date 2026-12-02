@@ -27,10 +27,10 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
   // Get display name for current selection
   const getDisplayName = () => {
     if (selectedLocationId === "all") {
-      return `All Locations (${accessibleLocations.length})`;
+      return `All locations (${accessibleLocations.length})`;
     }
     const location = locations.find((l) => l.id === selectedLocationId);
-    return location?.name || "Select Location";
+    return location?.name || "Select location";
   };
 
   const handleLocationSelect = (locationId: string) => {
@@ -119,7 +119,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
                     <MapPin className="h-5 w-5" />
                   </div>
                   <div className="text-left">
-                    <p className="font-medium text-sm">All Locations</p>
+                    <p className="font-medium text-sm">All locations</p>
                     <p className="text-xs text-muted-foreground">
                       {accessibleLocations.length} locations
                     </p>

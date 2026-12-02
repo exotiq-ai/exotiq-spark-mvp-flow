@@ -55,12 +55,15 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
       <div className="max-w-7xl mx-auto flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-4">
         {/* The exotiq mark lives in the sidebar, which is always beside this header; here it was a
             second copy 60 px away. The header carries the team's own logo instead, once. */}
-        <div className="flex flex-row items-center gap-2 sm:gap-3 min-w-0">
+        {/* This group is the one that gives way when the row is tight: the logo keeps its size, the
+            location picker shrinks and truncates its label. It used to overflow instead, and ran
+            under the search button on a tablet. */}
+        <div className="flex flex-1 lg:flex-none flex-row items-center gap-2 sm:gap-3 min-w-0">
           {currentTeam?.logo_url && (
             <img
               src={currentTeam.logo_url}
               alt={currentTeam.name || "Company logo"}
-              className="h-7 sm:h-8 w-auto object-contain max-w-[96px] lg:max-w-[160px]"
+              className="h-7 sm:h-8 w-auto shrink-0 object-contain max-w-[96px] lg:max-w-[160px]"
             />
           )}
           <LocationSwitcher onAddLocation={() => setAddLocationOpen(true)} />
@@ -71,7 +74,8 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
           <EnhancedGlobalSearch onOpenRari={onOpenRari} />
         </div>
 
-        <div className="flex items-center space-x-2">
+        {/* Never shrinks: five 40 px controls keep their size and their gaps at every width. */}
+        <div className="flex shrink-0 items-center space-x-2">
           {/* Below 1024 px the search box is hidden; this opens the same dialog. */}
           <Button
             variant="ghost"
@@ -80,7 +84,7 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
             onClick={requestGlobalSearch}
             aria-label="Search"
           >
-            <Search className="h-5 w-5" />
+            <Search className="h-5 w-5" aria-hidden="true" />
           </Button>
 
           <UnifiedNotificationCenter />
@@ -96,7 +100,7 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
                   onClick={onOpenChat}
                   aria-label={totalUnread > 0 ? `Team messages, ${totalUnread} unread` : 'Team messages'}
                 >
-                  <MessageSquare className="h-5 w-5" />
+                  <MessageSquare className="h-5 w-5" aria-hidden="true" />
                   {totalUnread > 0 && (
                     <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] font-bold min-w-[16px] h-4 rounded-full flex items-center justify-center px-1">
                       {totalUnread > 99 ? '99+' : totalUnread}
@@ -104,7 +108,7 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
                   )}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Team Messages{totalUnread > 0 ? ` (${totalUnread > 99 ? '99+' : totalUnread})` : ''}</TooltipContent>
+              <TooltipContent>Team messages{totalUnread > 0 ? ` (${totalUnread > 99 ? '99+' : totalUnread})` : ''}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
           

@@ -97,7 +97,7 @@ export const DriverPerformanceTrend = ({ driverName, currentScore, vehicle, stat
             size="sm"
             onClick={() => setExpanded(false)}
             aria-label={`Hide performance history for ${driverName}`}
-            className="h-10 w-10 p-0 sm:h-8 sm:w-8"
+            className="h-10 w-10 p-0 lg:h-8 lg:w-8"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -110,7 +110,7 @@ export const DriverPerformanceTrend = ({ driverName, currentScore, vehicle, stat
           variant={timeRange === '7' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setTimeRange('7')}
-          className="min-h-10 text-xs sm:min-h-9"
+          className="min-h-10 text-xs lg:min-h-9"
         >
           7 days
         </Button>
@@ -118,7 +118,7 @@ export const DriverPerformanceTrend = ({ driverName, currentScore, vehicle, stat
           variant={timeRange === '30' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setTimeRange('30')}
-          className="min-h-10 text-xs sm:min-h-9"
+          className="min-h-10 text-xs lg:min-h-9"
           disabled
         >
           30 days
@@ -127,7 +127,7 @@ export const DriverPerformanceTrend = ({ driverName, currentScore, vehicle, stat
           variant={timeRange === '90' ? 'default' : 'outline'}
           size="sm"
           onClick={() => setTimeRange('90')}
-          className="min-h-10 text-xs sm:min-h-9"
+          className="min-h-10 text-xs lg:min-h-9"
           disabled
         >
           90 days

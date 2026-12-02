@@ -64,7 +64,7 @@ export const EntityLink = ({ entity, isOwnMessage = false }: EntityLinkProps) =>
   // bubbles, the bubble's own text colour on the user's blue bubble.
   const getColorClasses = () =>
     cn(
-      "inline-flex items-center gap-1 transition-colors rounded px-1.5 py-0.5 -mx-1 min-h-[32px] md:min-h-0 underline underline-offset-2",
+      "inline-flex items-center gap-1 transition-colors rounded px-1.5 py-0.5 -mx-1 min-h-[32px] lg:min-h-0 underline underline-offset-2",
       isOwnMessage
         ? "text-primary-foreground decoration-primary-foreground/60 hover:bg-primary-foreground/15"
         : "text-primary-text decoration-primary-text/50 hover:bg-muted",

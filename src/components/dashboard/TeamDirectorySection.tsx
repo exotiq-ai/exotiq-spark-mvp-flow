@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { SettingsSurface } from "@/components/dashboard/settings/SettingsSection";
+import { FilterChips } from "@/components/dashboard/settings/FilterChips";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +46,7 @@ interface TeamMember {
 // A role is a label, not a state: green, amber and red are kept for status. The owner is picked out in the
 // primary tint; every other role is the quiet neutral badge.
 const roleConfig: Record<AppRole, { variant: "neutral" | "outline"; className?: string; label: string }> = {
-  owner: { variant: "outline", className: "border-transparent bg-primary/10 text-primary", label: "Owner" },
+  owner: { variant: "outline", className: "border-transparent bg-primary/10 text-primary-text", label: "Owner" },
   admin: { variant: "neutral", label: "Admin" },
   manager: { variant: "neutral", label: "Manager" },
   operator: { variant: "neutral", label: "Operator" },
@@ -196,33 +197,17 @@ export const TeamDirectorySection = () => {
           </div>
 
           {/* Both groups are always named, so it is clear that inactive members exist. The chosen one is
-              marked with the primary tint: the one filled button on this page is Invite Member. */}
-          <div role="group" aria-label="Show members" className="flex items-center gap-2 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                "flex-1 min-h-[40px] sm:flex-none md:min-h-0 tabular-nums",
-                !showInactive ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary" : "text-muted-foreground",
-              )}
-              aria-pressed={!showInactive}
-              onClick={() => setShowInactive(false)}
-            >
-              Active {activeCount}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                "flex-1 min-h-[40px] sm:flex-none md:min-h-0 tabular-nums",
-                showInactive ? "border-primary/40 bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary" : "text-muted-foreground",
-              )}
-              aria-pressed={showInactive}
-              onClick={() => setShowInactive(true)}
-            >
-              Inactive {inactiveCount}
-            </Button>
-          </div>
+              marked with the primary tint: the one filled button on this page is Invite member. */}
+          <FilterChips<"active" | "inactive">
+            label="Show members"
+            className="shrink-0 [&>button]:flex-1 sm:[&>button]:flex-none"
+            options={[
+              { value: "active", label: "Active", count: activeCount },
+              { value: "inactive", label: "Inactive", count: inactiveCount },
+            ]}
+            value={showInactive ? "inactive" : "active"}
+            onChange={(value) => setShowInactive(value === "inactive")}
+          />
         </div>
 
         {/* Team list */}
@@ -285,7 +270,7 @@ export const TeamDirectorySection = () => {
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => setEditUser(member)}>
                           <Edit className="w-4 h-4 mr-2" />
-                          Edit Role
+                          Edit role
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         {member.is_active ? (

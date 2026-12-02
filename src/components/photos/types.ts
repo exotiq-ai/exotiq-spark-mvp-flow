@@ -172,7 +172,7 @@ export interface PhotoStats {
 
 // Constants for UI
 export const PHOTO_TYPE_LABELS: Record<PhotoType, string> = {
-  hero: 'Hero Photo',
+  hero: 'Hero photo',
   exterior: 'Exterior',
   interior: 'Interior',
   detail: 'Detail',
@@ -188,22 +188,22 @@ export const PHOTO_TYPE_ICONS: Record<PhotoType, string> = {
 };
 
 export const ANGLE_LABELS: Record<DetectedAngle, string> = {
-  front: 'Front View',
-  rear: 'Rear View',
-  left_side: 'Left Side',
-  right_side: 'Right Side',
-  front_quarter: 'Front Quarter',
-  rear_quarter: 'Rear Quarter',
+  front: 'Front view',
+  rear: 'Rear view',
+  left_side: 'Left side',
+  right_side: 'Right side',
+  front_quarter: 'Front quarter',
+  rear_quarter: 'Rear quarter',
   interior: 'Interior',
-  detail: 'Detail Shot',
-  unknown: 'Unknown Angle',
+  detail: 'Detail shot',
+  unknown: 'Unknown angle',
 };
 
 export const QUALITY_ISSUE_LABELS: Record<string, string> = {
-  too_dark: 'Too Dark',
+  too_dark: 'Too dark',
   overexposed: 'Overexposed',
-  possibly_blurry: 'Possibly Blurry',
-  inappropriate_content: 'Inappropriate Content',
+  possibly_blurry: 'Possibly blurry',
+  inappropriate_content: 'Inappropriate content',
 };
 
 // Recommended photo angles for complete vehicle coverage
@@ -211,11 +211,11 @@ export const RECOMMENDED_ANGLES: { angle: DetectedAngle; label: string; required
   { angle: 'front_quarter', label: '45° Front (Hero)', required: true },
   { angle: 'front', label: 'Front', required: true },
   { angle: 'rear', label: 'Rear', required: true },
-  { angle: 'left_side', label: 'Left Side', required: true },
-  { angle: 'right_side', label: 'Right Side', required: true },
+  { angle: 'left_side', label: 'Left side', required: true },
+  { angle: 'right_side', label: 'Right side', required: true },
   { angle: 'rear_quarter', label: '45° Rear', required: false },
   { angle: 'interior', label: 'Interior - Dashboard', required: true },
   { angle: 'interior', label: 'Interior - Seats', required: false },
   { angle: 'detail', label: 'Wheels', required: false },
-  { angle: 'detail', label: 'Engine Bay', required: false },
+  { angle: 'detail', label: 'Engine bay', required: false },
 ];

@@ -13,6 +13,9 @@ import { formatCurrency } from "@/lib/marginCsv";
 import { toast } from "sonner";
 import { describeError } from "@/lib/describeError";
 import { useConfirmDialog } from "./useConfirmDialog";
+import { useIsDesktop } from "@/hooks/use-mobile";
+import { payoutMethodLabel } from "@/lib/statusLabels";
+import { cn } from "@/lib/utils";
 
 interface PartnerStats {
   activeVehicles: number;
@@ -29,6 +32,7 @@ export function PartnersTab() {
   const [statementOpen, setStatementOpen] = useState(false);
   const [statementPartner, setStatementPartner] = useState<VehiclePartner | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const isDesktop = useIsDesktop();
 
   useEffect(() => {
     if (!currentTeam?.id) return;
@@ -78,90 +82,142 @@ export function PartnersTab() {
     }
   };
 
+  const statsFor = (p: VehiclePartner) => stats[p.id] || { activeVehicles: 0, lifetimePaid: 0, outstanding: 0 };
+  const openStatement = (p: VehiclePartner) => { setStatementPartner(p); setStatementOpen(true); };
+
+  const statusBadge = (p: VehiclePartner) => (
+    <Badge variant={p.is_active ? "success" : "neutral"}>{p.is_active ? "Active" : "Inactive"}</Badge>
+  );
+
+  // Edit and deactivate, shared by the table and the stacked rows. Compact sizes start at lg.
+  const rowActions = (p: VehiclePartner) => (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-10 w-10 p-0 lg:h-9 lg:w-9"
+        aria-label={`Edit partner ${p.name}`}
+        title="Edit partner"
+        onClick={() => { setEditing(p); setDialogOpen(true); }}
+      >
+        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+      </Button>
+      {p.is_active && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-10 w-10 p-0 lg:h-9 lg:w-9"
+          aria-label={`Deactivate partner ${p.name}`}
+          title="Deactivate partner"
+          onClick={() => handleDeactivate(p)}
+        >
+          <PowerOff className="h-3.5 w-3.5" aria-hidden="true" />
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <>
-      <Card variant="flat">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">Vehicle Partners</CardTitle>
-          <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
-            <Plus className="h-4 w-4 mr-2" /> New Partner
+      <Card variant="flat" className="overflow-hidden">
+        <CardHeader className="flex flex-row items-center justify-between gap-3">
+          <CardTitle className="text-base">Vehicle partners</CardTitle>
+          <Button size="sm" className="min-h-10 lg:min-h-9" onClick={() => { setEditing(null); setDialogOpen(true); }}>
+            <Plus className="h-4 w-4 mr-2" aria-hidden="true" /> New partner
           </Button>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Payout Method</TableHead>
-                  <TableHead className="text-right">Vehicles</TableHead>
-                  <TableHead className="text-right">Lifetime Paid</TableHead>
-                  <TableHead className="text-right">Outstanding</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">Loading…</TableCell></TableRow>
-                ) : sorted.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="text-center text-muted-foreground py-8">No partners yet. Add one to start tracking vehicle splits.</TableCell></TableRow>
-                ) : (
-                  sorted.map((p) => {
-                    const s = stats[p.id] || { activeVehicles: 0, lifetimePaid: 0, outstanding: 0 };
+          {/* Loading and empty states sit outside the table, so they centre in the visible card. */}
+          {loading ? (
+            <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
+          ) : sorted.length === 0 ? (
+            <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
+              No partners yet. Add one to start tracking vehicle splits.
+            </p>
+          ) : isDesktop ? (
+            <div className="overflow-x-auto border-t border-border/60">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Contact</TableHead>
+                    <TableHead>Payout method</TableHead>
+                    <TableHead className="text-right">Vehicles</TableHead>
+                    <TableHead className="text-right">Lifetime paid</TableHead>
+                    <TableHead className="text-right">Outstanding</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead><span className="sr-only">Actions</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sorted.map((p) => {
+                    const s = statsFor(p);
                     return (
-                      <TableRow
-                        key={p.id}
-                        className="cursor-pointer hover:bg-muted/40"
-                        onClick={() => { setStatementPartner(p); setStatementOpen(true); }}
-                      >
-                        <TableCell className="font-medium">{p.name}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {p.email || p.phone || "—"}
-                        </TableCell>
-                        <TableCell className="text-sm capitalize">{p.payout_method?.replace("_", " ") || "—"}</TableCell>
-                        <TableCell className="text-right">{s.activeVehicles}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(s.lifetimePaid)}</TableCell>
-                        <TableCell className="text-right text-warning-text tabular-nums">{formatCurrency(s.outstanding)}</TableCell>
-                        <TableCell>
-                          {p.is_active ? (
-                            <Badge variant="outline" className="bg-success/10 text-success-text border-success/20">Active</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-muted-foreground">Inactive</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-10 w-10 p-0 md:h-9 md:w-9"
-                            aria-label={`Edit partner ${p.name}`}
-                            title="Edit partner"
-                            onClick={() => { setEditing(p); setDialogOpen(true); }}
+                      <TableRow key={p.id} className="cursor-pointer hover:bg-muted/40" onClick={() => openStatement(p)}>
+                        <TableCell className="font-medium">
+                          {/* The row click is a mouse shortcut; this button is the keyboard and screen-reader way in. */}
+                          <button
+                            type="button"
+                            className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            aria-label={`Open statement for ${p.name}`}
+                            onClick={(e) => { e.stopPropagation(); openStatement(p); }}
                           >
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                          {p.is_active && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-10 w-10 p-0 md:h-9 md:w-9"
-                              aria-label={`Deactivate partner ${p.name}`}
-                              title="Deactivate partner"
-                              onClick={() => handleDeactivate(p)}
-                            >
-                              <PowerOff className="h-3.5 w-3.5" aria-hidden="true" />
-                            </Button>
-                          )}
+                            {p.name}
+                          </button>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{p.email || p.phone || "—"}</TableCell>
+                        <TableCell className="text-sm">{payoutMethodLabel(p.payout_method)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{s.activeVehicles}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatCurrency(s.lifetimePaid)}</TableCell>
+                        {/* Amber only while something is owed; $0.00 is not a warning. */}
+                        <TableCell className={cn("text-right tabular-nums", s.outstanding > 0 && "font-medium text-warning-text")}>
+                          {formatCurrency(s.outstanding)}
+                        </TableCell>
+                        <TableCell>{statusBadge(p)}</TableCell>
+                        <TableCell className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          {rowActions(p)}
                         </TableCell>
                       </TableRow>
                     );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            // Phone and tablet: one stacked row per partner, with what is owed and the actions in view.
+            <ul className="divide-y divide-border/60 border-t border-border/60">
+              {sorted.map((p) => {
+                const s = statsFor(p);
+                return (
+                  <li key={p.id} className="flex items-start gap-2 px-4 py-3">
+                    <button
+                      type="button"
+                      className="min-h-11 min-w-0 flex-1 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={`Open statement for ${p.name}`}
+                      onClick={() => openStatement(p)}
+                    >
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-sm font-medium [overflow-wrap:anywhere]">{p.name}</span>
+                        {statusBadge(p)}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        {[p.email || p.phone, p.payout_method ? payoutMethodLabel(p.payout_method) : null]
+                          .filter(Boolean)
+                          .join(" · ") || "No contact details"}
+                      </span>
+                      <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+                        {s.activeVehicles} {s.activeVehicles === 1 ? "vehicle" : "vehicles"} · {formatCurrency(s.lifetimePaid)} paid ·{" "}
+                        <span className={cn(s.outstanding > 0 && "font-semibold text-warning-text")}>
+                          {formatCurrency(s.outstanding)} outstanding
+                        </span>
+                      </span>
+                    </button>
+                    <div className="flex shrink-0">{rowActions(p)}</div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </CardContent>
       </Card>
       <PartnerDialog open={dialogOpen} onOpenChange={setDialogOpen} partner={editing} />

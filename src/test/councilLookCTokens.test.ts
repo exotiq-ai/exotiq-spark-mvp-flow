@@ -53,11 +53,14 @@ describe('area C uses colour tokens only', () => {
     const accentClass = /\b(?:text|bg|ring|from|to|via|fill|stroke)-accent\b|\bborder-accent\b/;
     const allowed = /border-accent(?![\w/-])/;
     expect(offenders(accentClass).filter((hit) => !allowed.test(hit))).toEqual([]);
-    // … and that underline exists in both bars.
-    const underlined = sources.filter((s) => /border-accent/.test(s.text)).map((s) => s.path);
-    expect(underlined).toEqual(
-      expect.arrayContaining(['dashboard/TeamHub.tsx', 'dashboard/settings/SettingsLayout.tsx']),
-    );
+    // … and that underline exists in both bars: drawn by the bar itself, or by the shared module tab bar
+    // (src/components/common/ModuleTabs.tsx) when the page uses it.
+    const sharedBar = readFileSync(join(ROOT, 'common', 'ModuleTabs.tsx'), 'utf8');
+    expect(sharedBar).toMatch(/border-accent/);
+    for (const path of ['dashboard/TeamHub.tsx', 'dashboard/settings/SettingsLayout.tsx']) {
+      const text = sources.find((s) => s.path === path)?.text ?? '';
+      expect(/border-accent/.test(text) || /\bModuleTabs\b/.test(text), path).toBe(true);
+    }
   });
 
   it('has no "premium" helpers, gradient text or dark-grey secondary slabs', () => {

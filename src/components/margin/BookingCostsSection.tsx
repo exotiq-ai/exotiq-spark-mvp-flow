@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/marginCsv";
 import { Badge } from "@/components/ui/badge";
+import { expenseSourceLabel, formatDay, sentenceCase } from "@/lib/statusLabels";
 import { Receipt, ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -66,20 +67,20 @@ export function BookingCostsSection({ bookingId }: { bookingId: string }) {
                 onClick={() => navigate(`/dashboard/margin?tab=expenses&highlight=${r.id}`)}
               >
                 <div className="min-w-0">
-                  <div className="font-medium text-sm capitalize flex items-center gap-2">
-                    {r.expense_type.replace("_", " ")}
+                  <div className="font-medium text-sm flex items-center gap-2">
+                    {sentenceCase(r.expense_type)}
                     {r.status === "pending_review" && (
-                      <Badge variant="secondary" className="text-xs">Pending</Badge>
+                      <Badge variant="warning" className="text-xs">Pending</Badge>
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground truncate">
-                    {new Date(r.expense_date).toLocaleDateString()}
+                    {formatDay(r.expense_date)}
                     {r.vendor && ` · ${r.vendor}`}
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-semibold">{formatCurrency(r.amount)}</div>
-                  <div className="text-xs text-muted-foreground capitalize">{r.source_module}</div>
+                  <div className="font-semibold tabular-nums">{formatCurrency(r.amount)}</div>
+                  <div className="text-xs text-muted-foreground">{expenseSourceLabel(r.source_module)}</div>
                 </div>
               </div>
             ))}
@@ -90,7 +91,7 @@ export function BookingCostsSection({ bookingId }: { bookingId: string }) {
           </div>
           <button
             type="button"
-            className="text-xs text-primary hover:underline flex items-center gap-1"
+            className="text-xs text-primary-text hover:underline flex min-h-10 items-center gap-1 lg:min-h-0"
             onClick={() => navigate(`/dashboard/margin?tab=expenses`)}
           >
             Open in Margin <ExternalLink className="h-3 w-3" />

@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTeamMessaging } from '@/hooks/useTeamMessaging';
 import { useAuth } from '@/contexts/AuthContext';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { ConversationList } from './ConversationList';
 import { MessageThread } from './MessageThread';
 import { NewConversationDialog } from './NewConversationDialog';
@@ -48,6 +49,51 @@ export const TeamMessaging = ({
   const [showNewConversation, setShowNewConversation] = useState(false);
   const [showMobileThread, setShowMobileThread] = useState(false);
 
+  // The panel is a dialog. On a phone it covers the whole page (`inset-0` below md), so there it is modal:
+  // the page behind is not reachable, and Tab stays inside. From md up it floats over a page that stays usable.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const isFullScreen = useIsMobile() && !isMinimized;
+
+  // Focus moves into the panel when it opens (to the panel itself: focusing the search box would raise the
+  // phone keyboard over the list), and back to where it was when the panel closes.
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const frame = requestAnimationFrame(() => panelRef.current?.focus());
+    return () => {
+      cancelAnimationFrame(frame);
+      if (previous && document.contains(previous)) previous.focus();
+    };
+  }, [isOpen]);
+
+  const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Something inside already used the key (a menu, the mention picker, cancelling an edit).
+    if (e.defaultPrevented) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (e.key === 'Tab' && isFullScreen && panelRef.current) {
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === panelRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+
   // Calculate total unread count
   const totalUnread = conversations.reduce((acc, c) => acc + (c.unread_count || 0), 0);
 
@@ -80,6 +126,12 @@ export const TeamMessaging = ({
     <>
       <AnimatePresence>
         <motion.div
+          ref={panelRef}
+          role="dialog"
+          aria-label="Team chat"
+          aria-modal={isFullScreen ? true : undefined}
+          tabIndex={-1}
+          onKeyDown={handlePanelKeyDown}
           initial={{ opacity: 0, y: 20, scale: 0.95 }}
           animate={isMinimized 
             ? { opacity: 1, y: 0, scale: 1, height: 56 }
@@ -89,7 +141,7 @@ export const TeamMessaging = ({
           className={cn(
             // Phone: the panel fills the screen and the body takes what the header leaves (it was a fixed
             // 500 px, which left the composer mid-screen or clipped it). From md up: a 500 px floating panel.
-            "fixed z-50 shadow-2xl overflow-hidden bg-background border border-border flex flex-col",
+            "fixed z-50 shadow-2xl overflow-hidden bg-background border border-border flex flex-col focus:outline-none",
             isMinimized 
               ? "bottom-4 right-4 w-64 rounded-xl" 
               : "inset-0 md:inset-auto md:bottom-4 md:right-4 md:rounded-xl md:w-[400px] lg:w-[700px]"
@@ -102,7 +154,7 @@ export const TeamMessaging = ({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-10 w-10 md:h-8 md:w-8 lg:hidden"
+                  className="h-10 w-10 lg:h-8 lg:w-8 lg:hidden"
                   onClick={handleBackToList}
                   aria-label="Back to conversations"
                 >
@@ -110,7 +162,7 @@ export const TeamMessaging = ({
                 </Button>
               )}
               <MessageSquare className="h-5 w-5 text-primary" aria-hidden="true" />
-              <span className="font-semibold">Team Chat</span>
+              <h2 className="text-base font-semibold tracking-normal">Team chat</h2>
               {totalUnread > 0 && (
                 <Badge variant="destructive" className="text-xs px-1.5 py-0">
                   {totalUnread > 99 ? '99+' : totalUnread}
@@ -121,7 +173,7 @@ export const TeamMessaging = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 md:h-8 md:w-8"
+                className="h-10 w-10 lg:h-8 lg:w-8"
                 onClick={onToggleMinimize}
                 aria-label={isMinimized ? 'Expand team chat' : 'Minimize team chat'}
               >
@@ -130,7 +182,7 @@ export const TeamMessaging = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 md:h-8 md:w-8"
+                className="h-10 w-10 lg:h-8 lg:w-8"
                 onClick={onClose}
                 aria-label="Close team chat"
               >
@@ -172,14 +224,13 @@ export const TeamMessaging = ({
                     teamMembers={teamMembers}
                   />
                 ) : (
+                  // The panel's header already says "Team chat": the empty pane says only what to do.
                   <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8">
-                    <MessageSquare className="h-12 w-12 mb-4 opacity-50" />
-                    <h3 className="font-medium text-lg mb-1">Team Chat</h3>
                     <p className="text-sm text-center mb-4">
-                      Select a conversation or start a new one to begin chatting with your team
+                      Select a conversation, or start a new one.
                     </p>
                     <Button onClick={() => setShowNewConversation(true)}>
-                      Start a Conversation
+                      Start a conversation
                     </Button>
                   </div>
                 )}

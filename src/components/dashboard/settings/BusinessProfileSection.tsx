@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { Button } from "@/components/ui/button";
 import { SettingSwitchRow } from "./SettingSwitchRow";
-import { SettingsBlock, SettingsSection, SettingsSurface } from "./SettingsSection";
+import { SettingsBlock, SettingsFormActions, SettingsSection, SettingsSurface } from "./SettingsSection";
 import {
   Select,
   SelectContent,
@@ -25,6 +25,9 @@ import { formatMoney } from "@/lib/format";
 import { Link } from "react-router-dom";
 import { Save } from "lucide-react";
 import { describeError } from '@/lib/describeError';
+import { CompanyLogoUpload } from "@/components/shared/CompanyLogoUpload";
+import { currencyOptions, localeOptions } from "@/lib/businessRegionOptions";
+import { hasUnsavedChanges } from "@/lib/unsavedChanges";
 
 interface BusinessAddress {
   line1?: string;
@@ -59,24 +62,61 @@ export const BusinessProfileSection = () => {
 
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!currentTeam) return;
-    setBusinessName(currentTeam.name || "");
-    setCountry(currentTeam.country_code || "US");
-    setCurrency(currentTeam.currency || "USD");
-    setLocale(currentTeam.locale || "en-US");
-    setTaxLabel(currentTeam.tax_label || "Tax");
-    setTaxRate(String(currentTeam.tax_rate_percent ?? 0));
-    setTaxInclusive(!!currentTeam.tax_inclusive);
-    setVatNumber(currentTeam.vat_number || "");
-    setAddress((currentTeam.business_address as BusinessAddress) || {});
-    setSupportEmail(((currentTeam as any).support_email as string) || "");
-    setSupportPhone(((currentTeam as any).support_phone as string) || "");
-    setPickupAddress(((currentTeam as any).pickup_address as string) || "");
-    setPickupInstructions(((currentTeam as any).pickup_instructions as string) || "");
-    setMarketplaceListed(!!(currentTeam as any).marketplace_listed);
-
+  // The form as loaded from the team, for "Unsaved changes": this page is written only by its Save button.
+  const savedForm = useMemo(() => {
+    if (!currentTeam) return null;
+    return {
+      businessName: currentTeam.name || "",
+      country: currentTeam.country_code || "US",
+      currency: currentTeam.currency || "USD",
+      locale: currentTeam.locale || "en-US",
+      taxLabel: currentTeam.tax_label || "Tax",
+      taxRate: String(currentTeam.tax_rate_percent ?? 0),
+      taxInclusive: !!currentTeam.tax_inclusive,
+      vatNumber: currentTeam.vat_number || "",
+      address: (currentTeam.business_address as BusinessAddress) || {},
+      supportEmail: ((currentTeam as any).support_email as string) || "",
+      supportPhone: ((currentTeam as any).support_phone as string) || "",
+      pickupAddress: ((currentTeam as any).pickup_address as string) || "",
+      pickupInstructions: ((currentTeam as any).pickup_instructions as string) || "",
+      marketplaceListed: !!(currentTeam as any).marketplace_listed,
+    };
   }, [currentTeam]);
+
+  useEffect(() => {
+    if (!savedForm) return;
+    setBusinessName(savedForm.businessName);
+    setCountry(savedForm.country);
+    setCurrency(savedForm.currency);
+    setLocale(savedForm.locale);
+    setTaxLabel(savedForm.taxLabel);
+    setTaxRate(savedForm.taxRate);
+    setTaxInclusive(savedForm.taxInclusive);
+    setVatNumber(savedForm.vatNumber);
+    setAddress(savedForm.address);
+    setSupportEmail(savedForm.supportEmail);
+    setSupportPhone(savedForm.supportPhone);
+    setPickupAddress(savedForm.pickupAddress);
+    setPickupInstructions(savedForm.pickupInstructions);
+    setMarketplaceListed(savedForm.marketplaceListed);
+  }, [savedForm]);
+
+  const unsaved = hasUnsavedChanges(savedForm, {
+    businessName,
+    country,
+    currency,
+    locale,
+    taxLabel,
+    taxRate,
+    taxInclusive,
+    vatNumber,
+    address,
+    supportEmail,
+    supportPhone,
+    pickupAddress,
+    pickupInstructions,
+    marketplaceListed,
+  });
 
 
   const countryDef = useMemo(() => getCountryDefaults(country), [country]);
@@ -210,20 +250,46 @@ export const BusinessProfileSection = () => {
 
   return (
     <div className="space-y-8">
-      {/* Business name */}
+      {/* Name and logo: what customers see. The section is not titled with the name of its own field. While
+          there are unsaved changes a second Save sits here, so the top of this long form has one too; the
+          filled Save is the last block of the page. */}
       <SettingsSection
-        title="Business name"
-        description="Shown to customers on receipts, invoices, and your public marketplace listing. Changing this updates your storefront URL as well, unless you're already live on the marketplace."
+        title="Name and logo"
+        description="Shown to customers on receipts, invoices, and your public marketplace listing."
+        action={
+          unsaved ? (
+            <>
+              <span className="text-sm text-muted-foreground">Unsaved changes</span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-[40px] lg:min-h-0"
+                onClick={handleSave}
+                disabled={saving}
+              >
+                {saving ? "Saving…" : "Save"}
+              </Button>
+            </>
+          ) : undefined
+        }
       >
         <SettingsBlock className="space-y-2">
           <Label htmlFor="business-name">Business name</Label>
           <Input
             id="business-name"
+            aria-describedby="business-name-hint"
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
             placeholder="Your rental company name"
             maxLength={120}
           />
+          <p id="business-name-hint" className="text-xs text-muted-foreground">
+            Changing this updates your storefront URL as well, unless you're already live on the marketplace.
+          </p>
+        </SettingsBlock>
+        {/* The logo is the team's (teams.logo_url), so it is set here by an owner or admin, not in My Account. */}
+        <SettingsBlock>
+          <CompanyLogoUpload label="Company logo" />
         </SettingsBlock>
       </SettingsSection>
 
@@ -249,32 +315,38 @@ export const BusinessProfileSection = () => {
             </Select>
           </div>
 
+          {/* Choices, not codes to type. A value already stored on the team that is not on the list stays
+              a choice (see businessRegionOptions), so opening and saving this form never changes it. */}
           <div className="space-y-2">
-            <Label htmlFor="business-currency">Currency code</Label>
-            <Input
-              id="business-currency"
-              aria-describedby="business-currency-hint"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase().slice(0, 3))}
-              maxLength={3}
-            />
-            <p id="business-currency-hint" className="text-xs text-muted-foreground">
-              Three letters, for example USD, GBP or EUR.
-            </p>
+            <Label htmlFor="business-currency">Currency</Label>
+            <Select value={currency} onValueChange={setCurrency}>
+              <SelectTrigger id="business-currency">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {currencyOptions(currency).map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="business-locale">Number and date format</Label>
-            <Input
-              id="business-locale"
-              aria-describedby="business-locale-hint"
-              value={locale}
-              onChange={(e) => setLocale(e.target.value)}
-              placeholder="en-US"
-            />
-            <p id="business-locale-hint" className="text-xs text-muted-foreground">
-              A language and region code, for example en-US or en-GB. The preview shows the result.
-            </p>
+            <Select value={locale} onValueChange={setLocale}>
+              <SelectTrigger id="business-locale">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {localeOptions(locale).map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-2">
@@ -371,7 +443,7 @@ export const BusinessProfileSection = () => {
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="business-address-region">State / Region</Label>
+            <Label htmlFor="business-address-region">State / region</Label>
             <Input
             id="business-address-region"
               value={address.region || ""}
@@ -464,16 +536,17 @@ export const BusinessProfileSection = () => {
         </SettingsBlock>
       </SettingsSection>
 
-      {/* The default deposit lives in Fleet → Pricing: a pointer, not a section of its own */}
-      <SettingsSection
-        title="Default deposit has moved"
-        description={
-          <>
-            Set the team default deposit and each car's deposit in{" "}
-            <Link to="/dashboard/fleet?tab=pricing" className="text-primary underline underline-offset-2">Fleet → Pricing</Link>.
-          </>
-        }
-      />
+      {/* The default deposit lives in Fleet → Pricing: one quiet line, not a section with a title of its own. */}
+      <p className="text-sm text-muted-foreground">
+        Deposits are set in{" "}
+        <Link
+          to="/dashboard/fleet?tab=pricing"
+          className="inline-flex min-h-[40px] items-center text-primary-text underline underline-offset-2 lg:min-h-0"
+        >
+          Fleet → Pricing
+        </Link>
+        .
+      </p>
 
       {/* Drive Exotiq marketplace listing */}
       <SettingsSection title="Drive Exotiq marketplace">
@@ -486,12 +559,13 @@ export const BusinessProfileSection = () => {
         />
       </SettingsSection>
 
-      <div className="flex justify-end">
+      {/* Save: the last block of a surface, at the right, as in every Settings form. */}
+      <SettingsFormActions unsaved={unsaved}>
         <Button onClick={handleSave} disabled={saving} className="w-full gap-2 sm:w-auto">
           <Save className="h-4 w-4" aria-hidden="true" />
           {saving ? "Saving…" : "Save business profile"}
         </Button>
-      </div>
+      </SettingsFormActions>
     </div>
   );
 };

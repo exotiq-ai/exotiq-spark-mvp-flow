@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { SettingSwitchRow } from "./SettingSwitchRow";
-import { SettingsActions, SettingsBlock, SettingsSection, SettingsSurface } from "./SettingsSection";
+import { SettingsBlock, SettingsFormActions, SettingsSection, SettingsSurface } from "./SettingsSection";
 import { describeError } from "@/lib/describeError";
 import { describeFunctionError } from "@/lib/functionError";
 import { canSavePreferences } from "@/lib/notificationPrefsGuard";
+import { hasUnsavedChanges } from "@/lib/unsavedChanges";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,11 @@ export const NotificationSettingsSection = () => {
     slack_payments: false,
   });
 
+  // What is stored (or the defaults, when nothing is yet). These switches look instant but are written only
+  // by Save, so the page says "Unsaved changes" while the form differs from this.
+  const [savedPreferences, setSavedPreferences] = useState<NotificationPreferences | null>(null);
+  const unsaved = hasUnsavedChanges(savedPreferences, preferences);
+
   useEffect(() => {
     if (user) {
       fetchPreferences();
@@ -73,9 +79,12 @@ export const NotificationSettingsSection = () => {
 
       if (data) {
         setPreferences(data as NotificationPreferences);
+        setSavedPreferences(data as NotificationPreferences);
       } else {
         // Create default preferences
-        setPreferences(prev => ({ ...prev, user_id: user.id }));
+        const defaults = { ...preferences, user_id: user.id };
+        setPreferences(defaults);
+        setSavedPreferences(defaults);
       }
       setLoadError(null);
     } catch (error) {
@@ -103,6 +112,7 @@ export const NotificationSettingsSection = () => {
 
       if (error) throw error;
 
+      setSavedPreferences({ ...preferences, user_id: user.id });
       toast.success("Notification preferences saved");
     } catch (error) {
       console.error("Error saving preferences:", error);
@@ -186,14 +196,14 @@ export const NotificationSettingsSection = () => {
         />
         <SettingSwitchRow
           id="email-dm"
-          label="Direct Messages"
+          label="Direct messages"
           description="Receive an email for new direct messages when offline"
           checked={preferences.email_direct_messages}
           onCheckedChange={(checked) => updatePreference("email_direct_messages", checked)}
         />
         <SettingSwitchRow
           id="email-updates"
-          label="Team Updates"
+          label="Team updates"
           description="Weekly digest of team activity and updates"
           checked={preferences.email_team_updates}
           onCheckedChange={(checked) => updatePreference("email_team_updates", checked)}
@@ -212,7 +222,7 @@ export const NotificationSettingsSection = () => {
       >
         <SettingSwitchRow
           id="slack-enabled"
-          label="Enable Slack Notifications"
+          label="Enable Slack notifications"
           description="Send notifications to your connected Slack channel"
           checked={preferences.slack_enabled}
           onCheckedChange={(checked) => updatePreference("slack_enabled", checked)}
@@ -234,7 +244,7 @@ export const NotificationSettingsSection = () => {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 md:right-1 md:h-7 md:w-7"
+                className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 lg:right-1 lg:h-7 lg:w-7"
                 onClick={() => setShowWebhook(!showWebhook)}
                 aria-label={showWebhook ? "Hide webhook URL" : "Show webhook URL"}
                 aria-pressed={showWebhook}
@@ -256,7 +266,7 @@ export const NotificationSettingsSection = () => {
               href="https://api.slack.com/messaging/webhooks"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline"
+              className="inline-flex min-h-[40px] items-center text-primary-text hover:underline lg:min-h-0"
             >
               Learn how →
             </a>
@@ -275,13 +285,13 @@ export const NotificationSettingsSection = () => {
             />
             <SettingSwitchRow
               id="slack-bookings"
-              label="New Bookings"
+              label="New bookings"
               checked={preferences.slack_bookings}
               onCheckedChange={(checked) => updatePreference("slack_bookings", checked)}
             />
             <SettingSwitchRow
               id="slack-payments"
-              label="Payments Received"
+              label="Payments received"
               checked={preferences.slack_payments}
               onCheckedChange={(checked) => updatePreference("slack_payments", checked)}
             />
@@ -296,15 +306,15 @@ export const NotificationSettingsSection = () => {
       >
         <SettingSwitchRow
           id="push-enabled"
-          label="Enable Notifications"
+          label="Enable notifications"
           description="Show real-time notifications in the app"
           checked={preferences.push_enabled}
           onCheckedChange={(checked) => updatePreference("push_enabled", checked)}
         />
       </SettingsSection>
 
-      {/* Save */}
-      <SettingsActions>
+      {/* Save: the last block of a surface, at the right, as in every Settings form. */}
+      <SettingsFormActions unsaved={unsaved}>
         <Button
           onClick={savePreferences}
           disabled={!canSavePreferences({ loading, loadFailed: loadError !== null, saving })}
@@ -318,11 +328,11 @@ export const NotificationSettingsSection = () => {
           ) : (
             <>
               <Check className="w-4 h-4 mr-2" aria-hidden="true" />
-              Save Preferences
+              Save preferences
             </>
           )}
         </Button>
-      </SettingsActions>
+      </SettingsFormActions>
     </div>
   );
 };

@@ -111,9 +111,9 @@ const OWNERSHIP_LABELS: Record<string, string> = {
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: 'name', label: 'Name' },
-  { value: 'rate', label: 'Daily Rate' },
+  { value: 'rate', label: 'Daily rate' },
   { value: 'status', label: 'Status' },
-  { value: 'updated', label: 'Last Updated' },
+  { value: 'updated', label: 'Last updated' },
 ];
 
 const formatMoney = (n: number) => formatCurrencyCompact(n);
@@ -140,11 +140,11 @@ interface SectionHeaderProps {
 const SectionHeader = ({ title, activeCount = 0, onClear }: SectionHeaderProps) => (
   <div className="flex items-center justify-between">
     <div className="flex items-center gap-2">
-      <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <Label className="text-xs font-semibold text-muted-foreground">
         {title}
       </Label>
       {activeCount > 0 && (
-        <Badge variant="secondary" className="h-5 px-1.5 text-xs">
+        <Badge variant="neutral" className="h-5 px-1.5 text-xs">
           {activeCount}
         </Badge>
       )}
@@ -153,7 +153,7 @@ const SectionHeader = ({ title, activeCount = 0, onClear }: SectionHeaderProps) 
       <Button
         variant="ghost"
         size="sm"
-        className="h-6 text-[11px] text-muted-foreground hover:text-foreground"
+        className="h-10 lg:h-6 text-xs text-muted-foreground hover:text-foreground"
         onClick={onClear}
       >
         Clear
@@ -172,8 +172,9 @@ const Chip = ({ active, onClick, children, className }: ChipProps) => (
   <button
     type="button"
     onClick={onClick}
+    aria-pressed={active}
     className={cn(
-      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all',
+      'inline-flex items-center gap-1.5 rounded-full border px-3 min-h-[40px] lg:min-h-0 lg:py-1.5 text-xs font-medium transition-all',
       active
         ? 'border-primary bg-primary text-primary-foreground shadow-sm'
         : 'border-border bg-background hover:bg-muted hover:border-muted-foreground/30',
@@ -265,6 +266,7 @@ export const FleetFilters = ({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search vehicles..."
+            aria-label="Search vehicles"
             value={filters.search}
             onChange={(e) => updateFilter('search', e.target.value)}
             className="pl-9 h-10"
@@ -273,7 +275,8 @@ export const FleetFilters = ({
             <Button
               variant="ghost"
               size="icon"
-              className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+              className="absolute right-0 lg:right-1 top-1/2 -translate-y-1/2 h-10 w-10 lg:h-7 lg:w-7"
+              aria-label="Clear search"
               onClick={() => updateFilter('search', '')}
             >
               <X className="h-3 w-3" />
@@ -292,7 +295,7 @@ export const FleetFilters = ({
               <Filter className="h-4 w-4 mr-2" />
               Filters
               {activeFilterCount > 0 && (
-                <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">
+                <Badge variant="neutral" className="ml-2 h-5 px-1.5 text-xs">
                   {activeFilterCount}
                 </Badge>
               )}
@@ -319,7 +322,7 @@ export const FleetFilters = ({
               <div className="flex items-center gap-2">
                 <h4 className="font-semibold text-foreground text-sm">Filters</h4>
                 {activeFilterCount > 0 && (
-                  <Badge variant="secondary" className="h-5 px-1.5 text-xs">
+                  <Badge variant="neutral" className="h-5 px-1.5 text-xs">
                     {activeFilterCount} active
                   </Badge>
                 )}
@@ -328,7 +331,7 @@ export const FleetFilters = ({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8 text-xs"
+                  className="h-10 lg:h-8 text-xs"
                   onClick={clearFilters}
                 >
                   Clear all
@@ -347,7 +350,7 @@ export const FleetFilters = ({
                     <label className="flex items-center justify-between rounded-lg border px-3 py-2 cursor-pointer hover:bg-muted/40">
                       <div>
                         <p className="text-sm font-medium">Needs attention</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Pending inspection, dirty, or damage reported
                         </p>
                       </div>
@@ -359,7 +362,7 @@ export const FleetFilters = ({
                     <label className="flex items-center justify-between rounded-lg border px-3 py-2 cursor-pointer hover:bg-muted/40">
                       <div>
                         <p className="text-sm font-medium">Has photos</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Hide vehicles missing a hero image
                         </p>
                       </div>
@@ -371,7 +374,7 @@ export const FleetFilters = ({
                     <label className="flex items-center justify-between rounded-lg border px-3 py-2 cursor-pointer hover:bg-muted/40">
                       <div>
                         <p className="text-sm font-medium">Show retired</p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Include vehicles marked as retired
                         </p>
                       </div>
@@ -610,13 +613,13 @@ export const FleetFilters = ({
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-8"
+                    className="h-10 lg:h-8"
                     onClick={clearFilters}
                   >
                     Reset
                   </Button>
                 )}
-                <Button size="sm" className="h-8" onClick={() => setFiltersOpen(false)}>
+                <Button size="sm" className="h-10 lg:h-8" onClick={() => setFiltersOpen(false)}>
                   Done
                 </Button>
               </div>
@@ -629,7 +632,7 @@ export const FleetFilters = ({
           value={filters.sortBy}
           onValueChange={(value) => updateFilter('sortBy', value as SortOption)}
         >
-          <SelectTrigger className="w-[140px] h-10">
+          <SelectTrigger className="w-[140px] h-10" aria-label="Sort vehicles">
             <ArrowUpDown className="h-4 w-4 mr-2" />
             <SelectValue />
           </SelectTrigger>
@@ -642,21 +645,25 @@ export const FleetFilters = ({
           </SelectContent>
         </Select>
 
-        {/* View Toggle - Desktop Only */}
+        {/* Grid / list switch (admin view, tablet up). Each option is named and says whether it is on. */}
         {!isOpsMode && (
-          <div className="hidden md:flex items-center border rounded-lg p-1">
+          <div className="hidden md:flex items-center border rounded-lg p-1" role="group" aria-label="Vehicle layout">
             <Button
-              variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
+              variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className={cn('h-10 w-10 lg:h-8 lg:w-8', viewMode === 'grid' && 'bg-muted text-foreground')}
+              aria-label="Grid view"
+              aria-pressed={viewMode === 'grid'}
               onClick={() => onViewModeChange('grid')}
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>
             <Button
-              variant={viewMode === 'list' ? 'secondary' : 'ghost'}
+              variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className={cn('h-10 w-10 lg:h-8 lg:w-8', viewMode === 'list' && 'bg-muted text-foreground')}
+              aria-label="List view"
+              aria-pressed={viewMode === 'list'}
               onClick={() => onViewModeChange('list')}
             >
               <List className="h-4 w-4" />
@@ -667,8 +674,11 @@ export const FleetFilters = ({
 
       {/* Count + Active Filter Chips */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-sm text-muted-foreground">
-          Showing {filteredCount} of {vehicleCount} vehicles
+        {/* How many match, not how many are on screen: the list below pages 24 at a time and says so itself. */}
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {filteredCount === vehicleCount
+            ? `${vehicleCount} ${vehicleCount === 1 ? 'vehicle' : 'vehicles'}`
+            : `${filteredCount} of ${vehicleCount} vehicles match`}
         </p>
 
         {activeFilterCount > 0 && (
@@ -676,7 +686,7 @@ export const FleetFilters = ({
             {filters.bookingStatus.map((status) => (
               <ActiveChip
                 key={`bs-${status}`}
-                label={status}
+                label={BOOKING_STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status}
                 onRemove={() => toggleArrayValue('bookingStatus', status)}
               />
             ))}
@@ -787,7 +797,7 @@ const RangeSection = ({
           onValueChange={(v) => onChange([v[0], v[1]] as [number, number])}
           className="my-2"
         />
-        <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums mt-1">
+        <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums mt-1">
           <span>{format(current[0])}</span>
           <span>{format(current[1])}</span>
         </div>
@@ -804,14 +814,16 @@ const ActiveChip = ({
   onRemove: () => void;
 }) => (
   <Badge
-    variant="secondary"
-    className="pl-2 pr-1 gap-1 capitalize font-normal"
+    variant="neutral"
+    className="pl-2 pr-1 gap-1 font-normal"
   >
     {label}
+    {/* The visible cross stays small; the hit area around it is 40 px on touch widths. */}
     <Button
       variant="ghost"
       size="icon"
-      className="h-4 w-4 ml-0.5 hover:bg-transparent"
+      className="relative h-4 w-4 ml-0.5 hover:bg-transparent before:absolute before:-inset-3 before:content-[''] lg:before:hidden"
+      aria-label={`Remove filter: ${label}`}
       onClick={onRemove}
     >
       <X className="h-3 w-3" />

@@ -536,8 +536,8 @@ export function ImportWizard({ onClose, onComplete, initialEntityType }: ImportW
       <div className="flex items-center gap-2 py-4">
         {visibleSteps.map((step, index) => (
           <div key={step.key} className="contents">
-            <div className={cn('flex items-center gap-2', index <= visibleStepIndex ? 'text-primary' : 'text-muted-foreground')}>
-              <div className={cn('w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium', index < visibleStepIndex ? 'bg-primary text-primary-foreground' : index === visibleStepIndex ? 'bg-primary/20 text-primary border-2 border-primary' : 'bg-muted')}>
+            <div className={cn('flex items-center gap-2', index <= visibleStepIndex ? 'text-primary-text' : 'text-muted-foreground')}>
+              <div className={cn('w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium', index < visibleStepIndex ? 'bg-primary text-primary-foreground' : index === visibleStepIndex ? 'bg-primary/20 text-primary-text border-2 border-primary' : 'bg-muted')}>
                 {index < visibleStepIndex ? <Check className="h-4 w-4" /> : index + 1}
               </div>
               <span className="text-sm hidden sm:inline">{step.label}</span>

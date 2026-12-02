@@ -90,7 +90,7 @@ export const CheckInOutDialog = ({
   const resolvedVehicleName = vehicleName || vehicle?.name || booking.vehicle_name || "Vehicle";
 
   const isCheckIn = mode === "check-in";
-  const title = isCheckIn ? "Check In Vehicle" : "Check Out Vehicle";
+  const title = isCheckIn ? "Check in vehicle" : "Check out vehicle";
 
   // Wizard step state
   const [step, setStep] = useState<WizardStep>("basics");
@@ -394,7 +394,7 @@ export const CheckInOutDialog = ({
       }
 
       toast({
-        title: isCheckIn ? "Vehicle Checked In" : "Vehicle Checked Out",
+        title: isCheckIn ? "Vehicle checked in" : "Vehicle checked out",
         description: `${resolvedVehicleName} ${isCheckIn ? "returned" : "dispatched"} successfully`,
       });
 
@@ -550,7 +550,7 @@ export const CheckInOutDialog = ({
                     <div className="flex items-center gap-2">
                       <Gauge className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <div className="text-muted-foreground text-xs">Pickup Odometer</div>
+                        <div className="text-muted-foreground text-xs">Pickup odometer</div>
                         <div className="font-medium">
                           {Number(booking.pickup_odometer).toLocaleString()} mi
                         </div>
@@ -610,7 +610,7 @@ export const CheckInOutDialog = ({
                   )}
                 >
                   <div className="flex justify-between">
-                    <span>Miles Driven</span>
+                    <span>Miles driven</span>
                     <span className="font-medium">
                       {mileageInfo.milesDriven.toLocaleString()} mi
                     </span>
@@ -703,7 +703,7 @@ export const CheckInOutDialog = ({
                 ) : (
                   <Zap className="w-4 h-4" />
                 )}
-                Quick Complete
+                Quick complete
               </Button>
               <Button
                 onClick={handleNextToPhotos}
@@ -828,7 +828,7 @@ export const CheckInOutDialog = ({
                     className="border-warning/30 text-warning-text"
                   >
                     <Wrench className="h-4 w-4 mr-2" />
-                    Create Work Order
+                    Create work order
                   </Button>
                   {damageItems.length > 0 && (
                     <Button
@@ -838,7 +838,7 @@ export const CheckInOutDialog = ({
                       className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                     >
                       <AlertTriangle className="h-4 w-4 mr-2" />
-                      File Damage Claim
+                      File damage claim
                     </Button>
                   )}
                 </div>

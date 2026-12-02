@@ -4,6 +4,7 @@ import {
   activePhoneTab,
   phoneMoreGroups,
   showPhoneFab,
+  PHONE_FAB_MIN_ROLE,
   type PhoneNavMinRole,
 } from '@/lib/phoneNav';
 import { moduleLabel, isRoutedModule } from '@/lib/moduleRoutes';
@@ -106,9 +107,18 @@ describe('showPhoneFab (where the floating "+" is drawn)', () => {
     expect(showPhoneFab('settings')).toBe(false);
   });
 
+  it('is hidden on Customers (its header has "Add") and on FleetCopilot (it covered "Start conversation")', () => {
+    expect(showPhoneFab('customers')).toBe(false);
+    expect(showPhoneFab('core')).toBe(false);
+  });
+
   it('stays on the other pages', () => {
-    for (const id of ['dashboard', 'customers', 'pulse', 'motoriq', 'core', 'vault', 'margin', 'team-hub']) {
+    for (const id of ['dashboard', 'pulse', 'motoriq', 'vault', 'margin', 'team-hub']) {
       expect(showPhoneFab(id)).toBe(true);
     }
+  });
+
+  it('is for the roles that can start a booking, the one thing it does', () => {
+    expect(PHONE_FAB_MIN_ROLE).toBe('operator');
   });
 });

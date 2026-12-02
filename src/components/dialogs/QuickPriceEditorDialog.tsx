@@ -60,7 +60,7 @@ export const QuickPriceEditorDialog = ({
             </div>
             <div>
               <span className="block">
-                {hasAIContext ? "MotorIQ rate suggestion" : "Edit Pricing"}
+                {hasAIContext ? "MotorIQ rate suggestion" : "Edit pricing"}
               </span>
               <span className="text-sm font-normal text-muted-foreground">
                 {vehicle.name}

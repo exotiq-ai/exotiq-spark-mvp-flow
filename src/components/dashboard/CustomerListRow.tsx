@@ -21,7 +21,7 @@ export const CustomerListRow = ({
     switch (status) {
       case 'vip':
         return (
-          <Badge className="bg-primary/10 text-primary border-primary/30 shrink-0">
+          <Badge className="bg-primary/10 text-primary-text border-primary/30 shrink-0">
             <Star className="w-3 h-3 mr-1" />
             VIP
           </Badge>
@@ -71,7 +71,7 @@ export const CustomerListRow = ({
         <div className="col-span-2 font-medium text-right tabular-nums">
           {formatCurrency(customer.lifetime_value || 0)}
         </div>
-        <div className="col-span-2 text-muted-foreground text-xs">
+        <div className="col-span-2 text-muted-foreground">
           {lastBooking
             ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true })
             : 'Never'}
@@ -93,13 +93,13 @@ export const CustomerListRow = ({
         </div>
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <span>
-            <span className="text-xs">LTV</span>{' '}
+            <span className="text-xs">Lifetime value</span>{' '}
             <span className="font-medium text-foreground tabular-nums">
               {formatCurrency(customer.lifetime_value || 0)}
             </span>
           </span>
           <span>
-            <span className="text-xs">Last</span>{' '}
+            <span className="text-xs">Last booking</span>{' '}
             <span className="font-medium">
               {lastBooking
                 ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true })

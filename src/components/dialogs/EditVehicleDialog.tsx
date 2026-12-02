@@ -261,7 +261,7 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] max-h-[85vh] flex flex-col p-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
-          <DialogTitle>Edit Vehicle</DialogTitle>
+          <DialogTitle>Edit vehicle</DialogTitle>
           {lastEditInfo && (
             <p className="text-xs text-muted-foreground mt-1">{lastEditInfo}</p>
           )}
@@ -294,7 +294,7 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
                 <Input id="edit-year" type="number" value={year} onChange={(e) => setYear(e.target.value)} min="1900" max={new Date().getFullYear() + 1} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-plate">License Plate</Label>
+                <Label htmlFor="edit-plate">License plate</Label>
                 <Input id="edit-plate" value={licensePlate} onChange={(e) => setLicensePlate(e.target.value)} />
               </div>
               <div className="space-y-2">
@@ -446,7 +446,7 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
               {partnerId !== "none" && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Split Type</Label>
+                    <Label className="text-xs text-muted-foreground">Split type</Label>
                     <Select value={splitType} onValueChange={setSplitType}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>

@@ -401,7 +401,7 @@ export function ValidationPreview({
                                   </span>
                                 )}
                                 {error.suggestion && (
-                                  <p className="text-xs text-primary mt-0.5">
+                                  <p className="text-xs text-primary-text mt-0.5">
                                     💡 {error.suggestion}
                                   </p>
                                 )}

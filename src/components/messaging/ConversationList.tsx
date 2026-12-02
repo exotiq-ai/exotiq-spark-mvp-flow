@@ -20,7 +20,13 @@ import {
   Paperclip,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { hasUnread, unreadBadgeText, lastMessagePreview } from '@/lib/teamChatDisplay';
+import {
+  chatInitials,
+  directConversationName,
+  hasUnread,
+  unreadBadgeText,
+  lastMessagePreview,
+} from '@/lib/teamChatDisplay';
 
 interface ConversationListProps {
   conversations: Conversation[];
@@ -40,10 +46,16 @@ export const ConversationList = ({
   const [searchQuery, setSearchQuery] = useState('');
   const { onlineUsers } = usePresence();
 
+  // A direct conversation is named after the other person; with no name on record, their handle or email,
+  // then "Former teammate" (never a bare "Direct Message", which hid who an unread message was from).
+  const getConversationName = (conv: Conversation) => {
+    if (conv.type === 'direct') return directConversationName(conv);
+    return conv.name || 'Unnamed conversation';
+  };
+
   const filteredConversations = conversations.filter(conv => {
     const searchLower = searchQuery.toLowerCase();
-    if (conv.name?.toLowerCase().includes(searchLower)) return true;
-    if (conv.other_user?.name.toLowerCase().includes(searchLower)) return true;
+    if (getConversationName(conv).toLowerCase().includes(searchLower)) return true;
     if (conv.last_message?.content.toLowerCase().includes(searchLower)) return true;
     return false;
   });
@@ -55,13 +67,6 @@ export const ConversationList = ({
     return MessageCircle;
   };
 
-  const getConversationName = (conv: Conversation) => {
-    if (conv.type === 'direct') {
-      return conv.other_user?.name || 'Direct Message';
-    }
-    return conv.name || 'Unnamed Conversation';
-  };
-
   const getConversationAvatar = (conv: Conversation) => {
     if (conv.type === 'direct' && conv.other_user) {
       return conv.other_user.avatar_url;
@@ -69,10 +74,7 @@ export const ConversationList = ({
     return conv.avatar_url;
   };
 
-  const getAvatarInitials = (conv: Conversation) => {
-    const name = getConversationName(conv);
-    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-  };
+  const getAvatarInitials = (conv: Conversation) => chatInitials(getConversationName(conv));
 
   if (loading) {
     return (
@@ -104,7 +106,7 @@ export const ConversationList = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 md:h-8 md:w-8"
+            className="h-10 w-10 lg:h-8 lg:w-8"
             onClick={onNewConversation}
             aria-label="New conversation"
           >
@@ -160,12 +162,12 @@ export const ConversationList = ({
                     {/* Avatar */}
                     <div className="relative flex-shrink-0">
                       <Avatar className="h-10 w-10">
-                        <AvatarImage src={getConversationAvatar(conv) || undefined} />
+                        <AvatarImage src={getConversationAvatar(conv) || undefined} alt="" />
                         <AvatarFallback className={cn(
                           "text-xs",
-                          conv.type === 'direct' ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
+                          conv.type === 'direct' ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary-text"
                         )}>
-                          {conv.type === 'direct' ? getAvatarInitials(conv) : <Icon className="h-4 w-4" />}
+                          {conv.type === 'direct' ? getAvatarInitials(conv) : <Icon className="h-4 w-4" aria-hidden="true" />}
                         </AvatarFallback>
                       </Avatar>
                       {/* Online indicator for DMs */}

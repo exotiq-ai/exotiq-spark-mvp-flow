@@ -13,6 +13,7 @@ import { formatCurrency } from "@/lib/marginCsv";
 import { ReceiptUploadDialog } from "./ReceiptUploadDialog";
 import { isFeatureEnabled } from "@/lib/featureFlags";
 import { describeError } from "@/lib/describeError";
+import { expenseSourceLabel, formatDay, sentenceCase } from "@/lib/statusLabels";
 
 type ReviewExpense = {
   id: string;
@@ -37,14 +38,6 @@ const TYPES = [
   "fuel","insurance","maintenance","cleaning","storage","registration","detailing",
   "toll","parking","damage","transport","tax","overhead","other",
 ];
-
-const SOURCE_LABEL: Record<string, string> = {
-  ai_receipt: "AI Receipt",
-  maintenance: "Maintenance",
-  work_orders: "Work Order",
-  damage: "Damage Claim",
-  margin_manual: "Manual",
-};
 
 type BookingOption = { id: string; label: string };
 
@@ -152,40 +145,37 @@ export function ReviewTab() {
 
   return (
     <>
-      <Card variant="flat">
+      <Card variant="flat" className="overflow-hidden">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle className="text-base flex items-center gap-2">
-              Review Queue
-              {rows.length > 0 && <Badge variant="secondary">{rows.length}</Badge>}
+              Review queue
+              {rows.length > 0 && <Badge variant="neutral" className="tabular-nums">{rows.length}</Badge>}
             </CardTitle>
             <CardDescription className="text-xs">
               Expenses awaiting your confirmation. Nothing here counts toward P&L until approved.
             </CardDescription>
           </div>
           {/* DPA §3.8: receipt OCR routes through AI Gateway → Gemini.
-              Re-enable only after migrating to a direct non-Lovable OCR path. */}
-          {/* While the flag is off the reason is plain text, not a disabled button whose reason only
-              shows on hover (touch users never see a title). */}
-          {isFeatureEnabled('receiptScanning') ? (
-            <Button size="sm" className="min-h-10 sm:min-h-9 shrink-0" onClick={() => setUploadOpen(true)}>
-              <Upload className="h-4 w-4 mr-2" aria-hidden="true" /> Upload Receipts
+              Re-enable only after migrating to a direct non-Lovable OCR path.
+              While the flag is off the header says nothing about it: a line advertising something that
+              is not there is noise (the same rule as the hidden Telematics and AI settings tabs). */}
+          {isFeatureEnabled('receiptScanning') && (
+            <Button size="sm" className="min-h-10 lg:min-h-9 shrink-0" onClick={() => setUploadOpen(true)}>
+              <Upload className="h-4 w-4 mr-2" aria-hidden="true" /> Upload receipts
             </Button>
-          ) : (
-            <p className="text-xs text-muted-foreground sm:max-w-[220px] sm:text-right">
-              Receipt scanning is not available yet.
-            </p>
           )}
         </CardHeader>
-        <CardContent className="space-y-3">
+        {/* One surface: each expense is a flat row on a hairline, not a bordered card inside the card. */}
+        <CardContent className="divide-y divide-border/60 border-t border-border/60 p-0">
           {loading ? (
-            <div className="text-center text-muted-foreground py-8 text-sm">Loading…</div>
+            <div className="px-4 py-8 text-center text-sm text-muted-foreground">Loading…</div>
           ) : rows.length === 0 ? (
-            <div className="text-center text-muted-foreground py-12 text-sm">
+            <div className="px-4 py-12 text-center text-sm text-muted-foreground">
               <Check className="h-6 w-6 mx-auto mb-2 opacity-50" aria-hidden="true" />
               {isFeatureEnabled('receiptScanning')
-                ? "Inbox zero. New AI-parsed receipts, big-ticket maintenance, and damage claims will appear here."
-                : "Inbox zero. Big-ticket maintenance and damage claims will appear here."}
+                ? "Nothing to review. New AI-parsed receipts, big-ticket maintenance and damage claims will appear here."
+                : "Nothing to review. Big-ticket maintenance and damage claims will appear here."}
             </div>
           ) : (
             rows.map((row) => {
@@ -196,30 +186,30 @@ export function ReviewTab() {
               const isAI = row.source_module === "ai_receipt";
               const isDamage = row.source_module === "damage";
               return (
-                <div key={row.id} className="border rounded-lg p-3 space-y-3 bg-card">
+                <div key={row.id} className="space-y-3 px-4 py-4 sm:px-6">
                   <div className="flex items-start justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-xs">
-                        {SOURCE_LABEL[row.source_module] || row.source_module}
+                      <Badge variant="neutral" className="text-xs">
+                        {expenseSourceLabel(row.source_module)}
                       </Badge>
                       {isAI && row.ai_confidence != null && (
-                        <Badge variant="secondary" className="text-xs flex items-center gap-1">
-                          <Sparkles className="h-3 w-3" />
+                        <Badge variant="neutral" className="text-xs flex items-center gap-1">
+                          <Sparkles className="h-3 w-3 text-accent-text" aria-hidden="true" />
                           {Math.round(row.ai_confidence * 100)}% confidence
                         </Badge>
                       )}
-                      {isDamage && <Badge variant="destructive" className="text-xs">Owner confirm</Badge>}
+                      {isDamage && <Badge variant="warning" className="text-xs">Owner must confirm</Badge>}
                       {row.requires_admin_approval && (
-                        <Badge variant="destructive" className="text-xs flex items-center gap-1">
-                          <ShieldAlert className="h-3 w-3" /> Admin approval required
+                        <Badge variant="warning" className="text-xs flex items-center gap-1">
+                          <ShieldAlert className="h-3 w-3" aria-hidden="true" /> Admin approval required
                         </Badge>
                       )}
                       {row.booking_id && (
-                        <Badge variant="outline" className="text-xs">Linked to rental</Badge>
+                        <Badge variant="neutral" className="text-xs">Linked to rental</Badge>
                       )}
                       {row.review_reason && (
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
-                          <AlertCircle className="h-3 w-3" />
+                          <AlertCircle className="h-3 w-3" aria-hidden="true" />
                           {row.review_reason}
                         </span>
                       )}
@@ -228,6 +218,7 @@ export function ReviewTab() {
                       <Button
                         size="sm"
                         variant="ghost"
+                        className="min-h-10 lg:min-h-9"
                         onClick={async () => {
                           const { data } = await supabase.storage
                             .from("expense-receipts")
@@ -235,7 +226,7 @@ export function ReviewTab() {
                           if (data?.signedUrl) window.open(data.signedUrl, "_blank");
                         }}
                       >
-                        <FileText className="h-4 w-4 mr-1" /> View receipt
+                        <FileText className="h-4 w-4 mr-1" aria-hidden="true" /> View receipt
                       </Button>
                     )}
                   </div>
@@ -246,17 +237,18 @@ export function ReviewTab() {
                       <Input
                         type="number"
                         step="0.01"
+                        aria-label="Amount"
                         value={amount}
                         onChange={(e) => update(row.id, { amount: Number(e.target.value) })}
-                        className="h-8"
+                        className="h-10 lg:h-8"
                       />
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">Type</Label>
                       <Select value={expense_type} onValueChange={(v) => update(row.id, { expense_type: v })}>
-                        <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-10 lg:h-8" aria-label="Expense type"><SelectValue /></SelectTrigger>
                         <SelectContent className="z-[60]">
-                          {TYPES.map((t) => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}
+                          {TYPES.map((t) => <SelectItem key={t} value={t}>{sentenceCase(t)}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
@@ -266,7 +258,7 @@ export function ReviewTab() {
                         value={vehicle_id || "none"}
                         onValueChange={(v) => update(row.id, { vehicle_id: v === "none" ? "" : v })}
                       >
-                        <SelectTrigger className="h-8"><SelectValue placeholder="Overhead" /></SelectTrigger>
+                        <SelectTrigger className="h-10 lg:h-8" aria-label="Vehicle"><SelectValue placeholder="Overhead" /></SelectTrigger>
                         <SelectContent className="z-[60]">
                           <SelectItem value="none">Overhead</SelectItem>
                           {Object.entries(vehicleMap).map(([id, label]) => (
@@ -284,7 +276,7 @@ export function ReviewTab() {
                         value={(editing[row.id]?.booking_id ?? row.booking_id ?? "none") as string}
                         onValueChange={(v) => update(row.id, { booking_id: v === "none" ? "" : v })}
                       >
-                        <SelectTrigger className="h-8"><SelectValue placeholder="Not linked" /></SelectTrigger>
+                        <SelectTrigger className="h-10 lg:h-8" aria-label="Assign to rental"><SelectValue placeholder="Not linked" /></SelectTrigger>
                         <SelectContent className="z-[60]">
                           <SelectItem value="none">Not linked to a rental</SelectItem>
                           {(bookingOptions[row.id] || []).map((b) => (
@@ -297,18 +289,19 @@ export function ReviewTab() {
 
                   <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-muted-foreground">
                     <span>
-                      {new Date(row.expense_date).toLocaleDateString()} · {row.vendor || "No vendor"}
+                      <span className="tabular-nums">{formatDay(row.expense_date)}</span> · {row.vendor || "No vendor"}
                       {row.notes && <> · <span className="italic">{row.notes}</span></>}
                     </span>
-                    <span className="font-medium text-foreground">{formatCurrency(amount)}</span>
+                    <span className="font-medium text-foreground tabular-nums">{formatCurrency(amount)}</span>
                   </div>
 
                   <div className="flex gap-2 justify-end">
-                    <Button size="sm" variant="ghost" onClick={() => reject(row)}>
-                      <X className="h-4 w-4 mr-1" /> Reject
+                    <Button size="sm" variant="ghost" className="min-h-10 lg:min-h-9" onClick={() => reject(row)}>
+                      <X className="h-4 w-4 mr-1" aria-hidden="true" /> Reject
                     </Button>
-                    <Button size="sm" onClick={() => approve(row)}>
-                      <Check className="h-4 w-4 mr-1" /> Approve
+                    {/* Outline: every row has an Approve, so none of them is the screen's one filled button. */}
+                    <Button size="sm" variant="outline" className="min-h-10 lg:min-h-9" onClick={() => approve(row)}>
+                      <Check className="h-4 w-4 mr-1" aria-hidden="true" /> Approve
                     </Button>
                   </div>
                 </div>

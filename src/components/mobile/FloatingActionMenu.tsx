@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, X, Calendar, DollarSign, UserPlus, FileText } from "lucide-react";
+import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ActionItem {
@@ -13,12 +13,21 @@ interface ActionItem {
 }
 
 interface FloatingActionMenuProps {
-  actions: ActionItem[];
+  /** Menu items. Leave out (and pass `onMainClick`) when the button does one thing. */
+  actions?: ActionItem[];
   className?: string;
+  /** Makes the button do this directly instead of opening a menu. */
   onMainClick?: () => void;
+  /** Accessible name of the button when it acts directly. */
+  mainLabel?: string;
 }
 
-export const FloatingActionMenu = ({ actions, className, onMainClick }: FloatingActionMenuProps) => {
+export const FloatingActionMenu = ({
+  actions = [],
+  className,
+  onMainClick,
+  mainLabel = "New booking",
+}: FloatingActionMenuProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const isMenuMode = !onMainClick;
 
@@ -110,7 +119,7 @@ export const FloatingActionMenu = ({ actions, className, onMainClick }: Floating
             ? "bg-card text-foreground border-border"
             : "bg-primary text-primary-foreground border-transparent"
         )}
-        aria-label={isOpen ? "Close menu" : (onMainClick ? "New booking" : "Open quick actions")}
+        aria-label={isOpen ? "Close menu" : (onMainClick ? mainLabel : "Open quick actions")}
         aria-expanded={isMenuMode ? isOpen : undefined}
       >
         <motion.div
@@ -123,36 +132,3 @@ export const FloatingActionMenu = ({ actions, className, onMainClick }: Floating
     </div>
   );
 };
-
-// Pre-configured action sets for different contexts
-export const getDefaultActions = (handlers: {
-  onNewBooking?: () => void;
-  onRecordPayment?: () => void;
-  onAddCustomer?: () => void;
-  onGenerateReport?: () => void;
-}): ActionItem[] => [
-  {
-    id: "new-booking",
-    label: "New Booking",
-    icon: <Calendar className="h-4 w-4" />,
-    onClick: handlers.onNewBooking || (() => {}),
-  },
-  {
-    id: "record-payment",
-    label: "Record Payment",
-    icon: <DollarSign className="h-4 w-4" />,
-    onClick: handlers.onRecordPayment || (() => {}),
-  },
-  {
-    id: "add-customer",
-    label: "Add Customer",
-    icon: <UserPlus className="h-4 w-4" />,
-    onClick: handlers.onAddCustomer || (() => {}),
-  },
-  {
-    id: "generate-report",
-    label: "Generate Report",
-    icon: <FileText className="h-4 w-4" />,
-    onClick: handlers.onGenerateReport || (() => {}),
-  },
-];

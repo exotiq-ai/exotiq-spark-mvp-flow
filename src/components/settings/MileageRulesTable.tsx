@@ -19,7 +19,7 @@ import {
 
 const SOURCE_LABEL = {
   team: { text: "Team default", className: "border-border text-muted-foreground" },
-  custom: { text: "Custom", className: "border-primary/40 text-primary" },
+  custom: { text: "Custom", className: "border-primary/40 text-primary-text" },
   unlimited: { text: "Unlimited", className: "border-transparent bg-success/10 text-success-text" },
   none: { text: "No rule", className: "border-transparent bg-warning/10 text-warning-text" },
 } as const;

@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTeam } from "@/contexts/TeamContext";
 import { Upload, X, Building2, Loader2 } from "lucide-react";
+import { describeError } from "@/lib/describeError";
 
 interface CompanyLogoUploadProps {
   /** Optional label override */
@@ -17,7 +18,7 @@ interface CompanyLogoUploadProps {
 }
 
 export const CompanyLogoUpload = ({
-  label = "Company Logo",
+  label = "Company logo",
   description = "Your logo appears in the header and sidebar. Square or transparent background recommended.",
   compact = false,
 }: CompanyLogoUploadProps) => {
@@ -76,7 +77,11 @@ export const CompanyLogoUpload = ({
       toast({ title: "Logo uploaded", description: "Your company logo has been updated." });
     } catch (error) {
       console.error("Logo upload error:", error);
-      toast({ title: "Upload failed", description: "Could not upload logo. Please try again.", variant: "destructive" });
+      toast({
+        title: "Couldn't upload the logo",
+        description: describeError(error, "Please try again."),
+        variant: "destructive",
+      });
     } finally {
       setIsUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -98,7 +103,7 @@ export const CompanyLogoUpload = ({
       toast({ title: "Logo removed" });
     } catch (error) {
       console.error("Remove logo error:", error);
-      toast({ title: "Failed to remove logo", variant: "destructive" });
+      toast({ title: "Couldn't remove the logo", description: describeError(error, "Please try again."), variant: "destructive" });
     }
   };
 
@@ -116,23 +121,25 @@ export const CompanyLogoUpload = ({
       )}
       <div className="flex items-center gap-4">
         <Avatar className={`${compact ? "h-12 w-12" : "h-16 w-16"} rounded-xl border-2 border-dashed border-muted-foreground/30`}>
-          <AvatarImage src={effectiveLogoUrl || undefined} className="object-contain p-1" />
+          <AvatarImage src={effectiveLogoUrl || undefined} alt="" className="object-contain p-1" />
           <AvatarFallback className="rounded-xl bg-muted">
             <Building2 className={`${compact ? "h-4 w-4" : "h-6 w-6"} text-muted-foreground`} />
           </AvatarFallback>
         </Avatar>
-        <div className="flex flex-col gap-1.5">
+        {/* Side by side, like the profile photo's "Change Photo / Remove" pair. */}
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             type="button"
+            className="min-h-[40px] lg:min-h-0"
             onClick={() => inputRef.current?.click()}
             disabled={isUploading || !currentTeam}
           >
             {isUploading ? (
-              <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Uploading...</>
+              <><Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />Uploading...</>
             ) : (
-              <><Upload className="h-4 w-4 mr-2" />{effectiveLogoUrl ? "Change Logo" : "Upload Logo"}</>
+              <><Upload className="h-4 w-4 mr-2" aria-hidden="true" />{effectiveLogoUrl ? "Change logo" : "Upload logo"}</>
             )}
           </Button>
           {effectiveLogoUrl && (
@@ -141,9 +148,10 @@ export const CompanyLogoUpload = ({
               size="sm"
               type="button"
               onClick={handleRemove}
-              className="text-destructive hover:text-destructive"
+              aria-label="Remove logo"
+              className="min-h-[40px] text-destructive-text hover:text-destructive-text lg:min-h-0"
             >
-              <X className="h-4 w-4 mr-2" />
+              <X className="h-4 w-4 mr-2" aria-hidden="true" />
               Remove
             </Button>
           )}

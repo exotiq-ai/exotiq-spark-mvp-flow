@@ -27,16 +27,20 @@ import { activePhoneTab, phoneMoreGroups, phoneNavTabs } from "@/lib/phoneNav";
 import { MobileLocationSelector } from "./MobileLocationSelector";
 import { PHONE_TAB_MARKER_CLASS, phoneTabClass } from "./phoneTabStyle";
 
-/** The icon and the one-line description for each page More can list (names come from phoneNav.ts). */
+/**
+ * The icon and the one-line description for each page More can list (names come from phoneNav.ts).
+ * Descriptions say what is on the page in a few plain words, short enough to fit a 360 px phone
+ * without being cut ("AI-powered pricing & demand intelligen…" was marketing copy, truncated).
+ */
 const ITEM_DETAILS: Record<string, { description: string; icon: LucideIcon }> = {
-  customers: { description: "CRM & customer profiles", icon: Users },
-  pulse: { description: "Analytics & performance insights", icon: BarChart3 },
-  motoriq: { description: "AI-powered pricing & demand intelligence", icon: TrendingUp },
-  core: { description: "AI-powered fleet assistant", icon: Brain },
-  vault: { description: "Documents & Knowledge Base", icon: Shield },
-  margin: { description: "Per-vehicle P&L, expenses & partner payouts", icon: DollarSign },
-  "team-hub": { description: "Members, invitations & activity", icon: Activity },
-  settings: { description: "Preferences & Account", icon: Settings },
+  customers: { description: "Profiles and rental history", icon: Users },
+  pulse: { description: "What is happening now", icon: BarChart3 },
+  motoriq: { description: "Pricing and demand", icon: TrendingUp },
+  core: { description: "Ask Rari about your fleet", icon: Brain },
+  vault: { description: "Documents, payments and claims", icon: Shield },
+  margin: { description: "Profit, expenses and payouts", icon: DollarSign },
+  "team-hub": { description: "Members, invitations and activity", icon: Activity },
+  settings: { description: "Account and business settings", icon: Settings },
   "super-admin": { description: "Platform controls", icon: Shield },
 };
 
@@ -110,7 +114,7 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
           type="button"
           whileTap={{ scale: 0.92 }}
           className={phoneTabClass(isActive)}
-          aria-label="More options"
+          aria-label="More"
           aria-current={isActive ? "true" : undefined}
         >
           {isActive && <span className={PHONE_TAB_MARKER_CLASS} aria-hidden="true" />}
@@ -125,7 +129,7 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
         </div>
 
         <SheetHeader className="text-left px-4 pb-3 shrink-0">
-          <SheetTitle className="text-base font-semibold">More Options</SheetTitle>
+          <SheetTitle className="text-base font-semibold">More</SheetTitle>
         </SheetHeader>
 
         {/* Scrollable region */}
@@ -210,7 +214,7 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
               className="w-full min-h-[44px] flex items-center gap-3 px-3 py-3 rounded-xl text-muted-foreground active:bg-muted/50 transition-colors"
             >
               <HelpCircle className="h-5 w-5" />
-              <span className="text-sm font-medium">Help &amp; Support</span>
+              <span className="text-sm font-medium">Help and support</span>
             </a>
           </div>
         </div>

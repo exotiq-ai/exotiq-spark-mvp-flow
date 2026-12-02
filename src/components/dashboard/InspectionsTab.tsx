@@ -31,13 +31,23 @@ import { format, formatDistanceToNow } from 'date-fns';
 import { Tables } from '@/integrations/supabase/types';
 import { INSPECTION_COPY, inspectionKindLabel } from '@/lib/inspectionLabels';
 import { KpiRail } from '@/components/common/KpiRail';
-import { inspectionKpis } from '@/lib/fleetTabKpis';
+import { averageInspectionMs, formatAverageInspectionTime, inspectionKpis, NO_INSPECTION_TIME } from '@/lib/fleetTabKpis';
+import { vehicleSubtitle } from '@/lib/fleetCardStatus';
 
 type Vehicle = Tables<'vehicles'>;
 
 interface InspectionsTabProps {
   vehicles: Vehicle[];
 }
+
+/** Sentence-case words for the vehicle status in the picker, never the database key. */
+const VEHICLE_STATUS_LABEL: Record<string, string> = {
+  available: 'Available',
+  rented: 'On rental',
+  booked: 'Booked',
+  maintenance: 'In maintenance',
+  retired: 'Retired',
+};
 
 export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
   const { currentTeam } = useTeam();
@@ -105,7 +115,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
   // Compute stats
   const inspectionStats = useMemo(() => {
     if (!recentInspections?.length) {
-      return { total: 0, pendingReview: 0, damageCount: 0, avgTime: '-' };
+      return { total: 0, pendingReview: 0, damageCount: 0, avgTime: NO_INSPECTION_TIME };
     }
 
     const thisMonth = new Date();
@@ -125,21 +135,8 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
       0
     );
 
-    // Calculate average completion time
-    const completedWithTime = recentInspections.filter(
-      i => i.started_at && i.completed_at
-    );
-    let avgTime = '-';
-    if (completedWithTime.length > 0) {
-      const totalMs = completedWithTime.reduce((acc, i) => {
-        const start = new Date(i.started_at!).getTime();
-        const end = new Date(i.completed_at!).getTime();
-        return acc + (end - start);
-      }, 0);
-      const avgMs = totalMs / completedWithTime.length;
-      const avgMinutes = Math.round(avgMs / 60000);
-      avgTime = `~${avgMinutes} min`;
-    }
+    // Average completion time: "—" with nothing timed, "< 1 min" under a minute, never "~0 min".
+    const avgTime = formatAverageInspectionTime(averageInspectionMs(recentInspections));
 
     return {
       total: monthlyInspections.length,
@@ -263,22 +260,26 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
 
       {/* Recent inspections: flat rows in one surface */}
       <Card variant="flat" className="p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-base sm:text-lg font-semibold">
-            Recent inspections
-            {recentInspections && recentInspections.length > 0 && (
-              <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">{recentInspections.length}</span>
-            )}
-          </h2>
+        <div className="flex items-baseline gap-2 mb-2">
+          {/* The count sits beside the heading, not inside it (it used to be read as "Recent inspections3"). */}
+          <h2 className="text-base sm:text-lg font-semibold">Recent inspections</h2>
+          {recentInspections && recentInspections.length > 0 && (
+            <span
+              className="text-sm text-muted-foreground tabular-nums"
+              aria-label={`${recentInspections.length} ${recentInspections.length === 1 ? 'inspection' : 'inspections'}`}
+            >
+              {recentInspections.length}
+            </span>
+          )}
         </div>
 
         {!recentInspections || recentInspections.length === 0 ? (
           <EmptyState
-            icon={<ClipboardCheck className="h-16 w-16" />}
+            icon={ClipboardCheck}
             title="No inspections yet"
             description="Start documenting vehicle conditions with guided photo capture"
             action={{
-              label: "Start First Inspection",
+              label: "Start first inspection",
               onClick: () => handleStartInspection('check_in'),
             }}
           />
@@ -306,7 +307,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                       </Badge>
                       {inspection.status === 'completed' && !inspection.reviewed_at && (
                         <Badge variant="outline" className="border-warning/50 text-warning-text">
-                          Pending Review
+                          Pending review
                         </Badge>
                       )}
                     </div>
@@ -349,6 +350,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search vehicles..."
+              aria-label="Search vehicles"
               value={vehicleSearchTerm}
               onChange={(e) => setVehicleSearchTerm(e.target.value)}
               className="pl-9"
@@ -362,35 +364,38 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                 <p className="text-muted-foreground">No vehicles found</p>
               </div>
             ) : (
-              <div className="space-y-2">
-                {sortedVehicles.map((vehicle) => (
-                  <div
-                    key={vehicle.id}
-                    onClick={() => handleVehicleSelect(vehicle)}
-                    className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
-                  >
-                    <VehicleThumbnail vehicleName={vehicle.name} imageUrl={vehicle.image_url} size="avatar" />
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium truncate">{vehicle.name}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {vehicle.year} {vehicle.make} {vehicle.model}
-                      </div>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={
-                        vehicle.status === 'available'
-                          ? 'border-success/50 text-success-text'
-                          : vehicle.status === 'rented'
-                          ? 'border-primary/50 text-primary'
-                          : 'border-muted-foreground/50 text-muted-foreground'
-                      }
+              <ul className="divide-y divide-border/60">
+                {sortedVehicles.map((vehicle) => {
+                  const subtitle = vehicleSubtitle(vehicle.name, vehicle);
+                  return (
+                  <li key={vehicle.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleVehicleSelect(vehicle)}
+                      className="flex w-full items-center gap-3 py-3 text-left hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                     >
-                      {vehicle.status}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
+                      <VehicleThumbnail vehicleName={vehicle.name} imageUrl={vehicle.image_url} size="avatar" />
+                      <span className="flex-1 min-w-0">
+                        <span className="block font-medium truncate">{vehicle.name}</span>
+                        {subtitle && <span className="block text-sm text-muted-foreground truncate">{subtitle}</span>}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={
+                          vehicle.status === 'available'
+                            ? 'border-success/50 text-success-text'
+                            : vehicle.status === 'rented'
+                            ? 'border-primary/50 text-primary-text'
+                            : 'border-muted-foreground/50 text-muted-foreground'
+                        }
+                      >
+                        {VEHICLE_STATUS_LABEL[vehicle.status] ?? 'Unavailable'}
+                      </Badge>
+                    </button>
+                  </li>
+                  );
+                })}
+              </ul>
             )}
           </ScrollArea>
 

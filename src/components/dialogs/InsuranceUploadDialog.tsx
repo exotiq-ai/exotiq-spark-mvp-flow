@@ -148,7 +148,7 @@ export const InsuranceUploadDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileCheck className="h-5 w-5" />
-            Upload Insurance Document
+            Upload insurance document
           </DialogTitle>
           <DialogDescription>
             Upload proof of insurance for {customer?.full_name}
@@ -173,7 +173,7 @@ export const InsuranceUploadDialog = ({
             
             {preview ? (
               <div className="relative">
-                <img src={preview} alt="Insurance Preview" className="max-h-40 mx-auto rounded" />
+                <img src={preview} alt="Insurance preview" className="max-h-40 mx-auto rounded" />
                 <Button
                   size="icon"
                   variant="destructive"
@@ -226,7 +226,7 @@ export const InsuranceUploadDialog = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="expiry-date">Policy Expiry Date</Label>
+              <Label htmlFor="expiry-date">Policy expiry date</Label>
               <Input
                 id="expiry-date"
                 type="date"
@@ -250,7 +250,7 @@ export const InsuranceUploadDialog = ({
             ) : (
               <>
                 <Upload className="h-4 w-4 mr-2" />
-                Upload & Verify
+                Upload & verify
               </>
             )}
           </Button>

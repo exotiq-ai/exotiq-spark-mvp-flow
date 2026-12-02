@@ -10,16 +10,20 @@ const badgeVariants = cva(
       variant: {
         default:
           "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
+        // A quiet neutral: a muted surface with the page's text colour. It was a mid-grey slab with
+        // white text, so a zero count or a "Normal" priority outweighed the tinted alerts beside it.
+        // It is still not a status colour: use success / warning / neutral / destructive for a state.
         secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80 dark:bg-secondary dark:text-secondary-foreground",
+          "border-transparent bg-muted text-foreground hover:bg-muted/80",
         destructive:
           "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
         outline: "text-foreground border-border dark:text-foreground dark:border-border",
-        // Quiet state badges. `secondary` is a dark slab in this theme, so "Accepted", "Default" and
-        // "Disabled" all looked the same; these say good / needs attention / neutral.
+        // Quiet state badges: good / needs attention / neutral.
         success: "border-transparent bg-success/10 text-success-text",
         warning: "border-transparent bg-warning/10 text-warning-text",
-        neutral: "border-transparent bg-muted text-muted-foreground",
+        // foreground at 70%, not muted-foreground: 12 px grey on the grey pill was 4.42:1, under the
+        // 4.5:1 floor. This is about 6.5:1 in the light theme and above 7:1 in the dark one.
+        neutral: "border-transparent bg-muted text-foreground/70",
       },
     },
     defaultVariants: {

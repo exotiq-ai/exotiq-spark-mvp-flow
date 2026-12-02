@@ -108,7 +108,7 @@ export const NewConversationDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Start a Conversation</DialogTitle>
+          <DialogTitle>Start a conversation</DialogTitle>
           <DialogDescription>
             Send a direct message, create a group, or start a channel
           </DialogDescription>
@@ -186,7 +186,7 @@ export const NewConversationDialog = ({
           {/* Group Chat */}
           <TabsContent value="group" className="space-y-4 mt-4">
             <div className="space-y-2">
-              <Label htmlFor="groupName">Group Name</Label>
+              <Label htmlFor="groupName">Group name</Label>
               <Input
                 id="groupName"
                 placeholder="e.g., Fleet Team"
@@ -278,7 +278,7 @@ export const NewConversationDialog = ({
           {/* Channel */}
           <TabsContent value="channel" className="space-y-4 mt-4">
             <div className="space-y-2">
-              <Label htmlFor="channelName">Channel Name</Label>
+              <Label htmlFor="channelName">Channel name</Label>
               <Input
                 id="channelName"
                 placeholder="e.g., #announcements"

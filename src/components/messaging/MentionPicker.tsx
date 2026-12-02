@@ -48,7 +48,7 @@ export const MentionPicker = ({ items, activeIndex, onPick }: MentionPickerProps
                   className={cn(
                     "h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0",
                     // A mention kind is a label, not a state: one tint for all of them.
-                    "bg-primary/10 text-primary",
+                    "bg-primary/10 text-primary-text",
                   )}
                 >
                   {Icon && <Icon className="h-3 w-3" />}

@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useSearchParams } from "react-router-dom";
 import { describeError } from "@/lib/describeError";
+import { formatTeamDateTime } from "@/lib/teamDateTime";
 
 interface GCalConfig {
   connected_email: string;
@@ -39,13 +40,13 @@ export const IntegrationsSection = () => {
   useEffect(() => {
     const gcalStatus = searchParams.get("gcal");
     if (gcalStatus === "success") {
-      toast({ title: "Google Calendar Connected", description: "Your bookings will now sync automatically." });
+      toast({ title: "Google Calendar connected", description: "Your bookings will now sync automatically." });
       searchParams.delete("gcal");
       setSearchParams(searchParams, { replace: true });
       fetchIntegration();
     } else if (gcalStatus === "error") {
       const reason = searchParams.get("reason") || "unknown";
-      toast({ title: "Connection Failed", description: `Google Calendar connection failed: ${reason}`, variant: "destructive" });
+      toast({ title: "Connection failed", description: `Google Calendar connection failed: ${reason}`, variant: "destructive" });
       searchParams.delete("gcal");
       searchParams.delete("reason");
       setSearchParams(searchParams, { replace: true });
@@ -110,7 +111,7 @@ export const IntegrationsSection = () => {
         throw new Error(result.error || "Failed to get auth URL");
       }
     } catch (err) {
-      toast({ title: "Connection Failed", description: describeError(err), variant: "destructive" });
+      toast({ title: "Connection failed", description: describeError(err), variant: "destructive" });
       setIsConnecting(false);
     }
   };
@@ -150,7 +151,7 @@ export const IntegrationsSection = () => {
         .in("status", ["pending", "confirmed"]);
 
       if (!bookings?.length) {
-        toast({ title: "Already Synced", description: "All bookings are up to date." });
+        toast({ title: "Already synced", description: "All bookings are up to date." });
         setIsSyncing(false);
         return;
       }
@@ -173,7 +174,7 @@ export const IntegrationsSection = () => {
       const synced = results.filter((res) => res?.ok).length;
       if (synced === 0) {
         toast({
-          title: "Sync Failed",
+          title: "Sync failed",
           description: "None of the bookings could be sent to Google Calendar. Try again in a moment.",
           variant: "destructive",
         });
@@ -183,11 +184,11 @@ export const IntegrationsSection = () => {
           description: `Synced ${synced} of ${bookings.length} bookings to Google Calendar. Run it again for the rest.`,
         });
       } else {
-        toast({ title: "Sync Complete", description: `Synced ${synced} booking(s) to Google Calendar.` });
+        toast({ title: "Sync complete", description: `Synced ${synced} booking(s) to Google Calendar.` });
       }
       fetchIntegration();
     } catch (err) {
-      toast({ title: "Sync Failed", description: describeError(err), variant: "destructive" });
+      toast({ title: "Sync failed", description: describeError(err), variant: "destructive" });
     } finally {
       setIsSyncing(false);
     }
@@ -207,7 +208,7 @@ export const IntegrationsSection = () => {
             {gcalIntegration ? (
               <Badge variant="success">Connected</Badge>
             ) : (
-              <Badge variant="neutral">Not Connected</Badge>
+              <Badge variant="neutral">Not connected</Badge>
             )}
           </span>
         }
@@ -220,7 +221,7 @@ export const IntegrationsSection = () => {
             </p>
             {gcalIntegration?.last_used_at && (
               <p className="mt-0.5 text-xs tabular-nums">
-                Last sync: {new Date(gcalIntegration.last_used_at).toLocaleString()}
+                Last sync: {formatTeamDateTime(gcalIntegration.last_used_at)}
               </p>
             )}
           </>
@@ -235,7 +236,7 @@ export const IntegrationsSection = () => {
               size="sm"
               onClick={handleSyncNow}
               disabled={isSyncing}
-              className="h-10 w-10 md:h-8 md:w-8 p-0"
+              className="h-10 w-10 lg:h-8 lg:w-8 p-0"
               title="Sync unsynced bookings"
               aria-label="Sync unsynced bookings to Google Calendar"
             >
@@ -246,7 +247,7 @@ export const IntegrationsSection = () => {
               size="sm"
               onClick={handleDisconnect}
               disabled={isDisconnecting}
-              className="h-10 md:h-8"
+              className="h-10 lg:h-8"
             >
               {isDisconnecting ? <Loader2 className="w-4 h-4 animate-spin mr-1" aria-hidden="true" /> : null}
               Disconnect
@@ -257,7 +258,7 @@ export const IntegrationsSection = () => {
             size="sm"
             onClick={handleConnect}
             disabled={isConnecting}
-            className="h-10 md:h-8"
+            className="h-10 lg:h-8"
           >
             {isConnecting ? (
               <Loader2 className="w-4 h-4 animate-spin mr-2" aria-hidden="true" />
@@ -273,7 +274,7 @@ export const IntegrationsSection = () => {
       <SettingsRow
         label={
           <span className="flex flex-wrap items-center gap-2">
-            <span>AI Services</span>
+            <span>AI services</span>
             <Badge variant="success">Active</Badge>
           </span>
         }

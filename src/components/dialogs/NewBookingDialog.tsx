@@ -365,7 +365,7 @@ export const NewBookingDialog = ({
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <DialogTitle className="flex items-center space-x-2">
             <CalendarIcon className="h-5 w-5 text-primary" />
-            <span>New Booking</span>
+            <span>New booking</span>
           </DialogTitle>
           <DialogDescription>
             Create a new booking for your fleet
@@ -425,7 +425,7 @@ export const NewBookingDialog = ({
             {/* Duration Selector - shown after vehicle selection */}
             {selectedVehicle && (
               <div className="space-y-2">
-                <Label>Rental Duration</Label>
+                <Label>Rental duration</Label>
                 <div className="flex flex-wrap gap-2">
                   {getAvailableDurations(
                     (selectedVehicle as any).rate_3hr,
@@ -538,7 +538,7 @@ export const NewBookingDialog = ({
                   <SelectItem value="new">
                     <span className="flex items-center gap-2">
                       <UserPlus className="h-4 w-4" />
-                      New Customer
+                      New customer
                     </span>
                   </SelectItem>
                   {customers.map((customer) => (
@@ -559,7 +559,7 @@ export const NewBookingDialog = ({
             {/* Customer Details */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2 col-span-2">
-                <Label htmlFor="customer">Customer Name</Label>
+                <Label htmlFor="customer">Customer name</Label>
                 <div className="relative">
                   <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -609,7 +609,7 @@ export const NewBookingDialog = ({
 
             {/* Start Date & Time */}
             <div className="space-y-2">
-              <Label>Pickup Date</Label>
+              <Label>Pickup date</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
@@ -665,7 +665,7 @@ export const NewBookingDialog = ({
 
             {/* End Date & Time */}
             <div className="space-y-2">
-              <Label>Return Date</Label>
+              <Label>Return date</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
@@ -716,9 +716,9 @@ export const NewBookingDialog = ({
                 <button className="w-full p-3 rounded-lg bg-muted/30 border border-border flex items-center justify-between hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-2">
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">Apply Discount</span>
+                    <span className="text-sm font-medium">Apply discount</span>
                     {Number(discountAmount) > 0 && (
-                      <Badge variant="secondary" className="text-xs">-{money(discountAmount)}</Badge>
+                      <Badge variant="neutral" className="text-xs">-{money(discountAmount)}</Badge>
                     )}
                   </div>
                   <ChevronDown className={cn(
@@ -754,9 +754,9 @@ export const NewBookingDialog = ({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Promotional">Promotional</SelectItem>
-                          <SelectItem value="Military Discount">Military Discount</SelectItem>
+                          <SelectItem value="Military Discount">Military discount</SelectItem>
                           <SelectItem value="Employee">Employee</SelectItem>
-                          <SelectItem value="Friends and Family">Friends and Family</SelectItem>
+                          <SelectItem value="Friends and Family">Friends and family</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -828,7 +828,7 @@ export const NewBookingDialog = ({
             {/* Locations */}
             <div className="space-y-3">
               <div className="space-y-2">
-                <Label htmlFor="pickup">Pickup Location</Label>
+                <Label htmlFor="pickup">Pickup location</Label>
                 {locations.length > 0 ? (
                   <>
                     <Select value={effectivePickupLocationId} onValueChange={setPickupLocationId}>

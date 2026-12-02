@@ -23,13 +23,13 @@ export function MarginMobileFilterSheet() {
             <SlidersHorizontal className="h-3.5 w-3.5 mr-1.5" />
             Filters
             {count > 0 && (
-              <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">{count}</Badge>
+              <Badge variant="neutral" className="ml-2 h-5 px-1.5 text-xs tabular-nums">{count}</Badge>
             )}
           </Button>
         </SheetTrigger>
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto">
           <SheetHeader>
-            <SheetTitle>Filter Margin</SheetTitle>
+            <SheetTitle>Filter margin</SheetTitle>
           </SheetHeader>
           <div className="py-4">
             <MarginFilterBar vertical />

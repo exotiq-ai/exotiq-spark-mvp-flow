@@ -66,6 +66,20 @@ export default {
 					light: 'hsl(var(--gulf-blue-light))',
 					dark: 'hsl(var(--gulf-blue-dark))'
 				},
+				// The Rari / AI mark (orange) and the neutral surface its panels sit on.
+				'rari-accent': {
+					DEFAULT: 'hsl(var(--rari-accent))',
+					light: 'hsl(var(--rari-accent-light))',
+					dark: 'hsl(var(--rari-accent-dark))',
+					foreground: 'hsl(var(--rari-accent-foreground))'
+				},
+				'rari-surface': {
+					DEFAULT: 'hsl(var(--rari-surface))',
+					light: 'hsl(var(--rari-surface-light))',
+					dark: 'hsl(var(--rari-surface-dark))'
+				},
+				// Deprecated aliases: "rari-teal" is orange and "rari-blue" is grey. Kept so existing
+				// classes resolve; new code uses rari-accent / rari-surface (or accent-text / muted).
 				'rari-teal': {
 					DEFAULT: 'hsl(var(--rari-teal))',
 					light: 'hsl(var(--rari-teal-light))',

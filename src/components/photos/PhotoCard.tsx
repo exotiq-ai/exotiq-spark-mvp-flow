@@ -177,12 +177,12 @@ export const PhotoCard = ({
                 {!isHero && onSetHero && (
                   <DropdownMenuItem onClick={() => onSetHero(photo.id)}>
                     <Star className="h-4 w-4 mr-2" />
-                    Set as Hero
+                    Set as hero
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={() => onView?.(photo)}>
                   <ZoomIn className="h-4 w-4 mr-2" />
-                  View Full Size
+                  View full size
                 </DropdownMenuItem>
                 {onDelete && (
                   <>

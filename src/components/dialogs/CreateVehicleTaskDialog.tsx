@@ -128,7 +128,7 @@ export const CreateVehicleTaskDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] max-h-[85vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
-          <DialogTitle className="text-foreground">Create Task</DialogTitle>
+          <DialogTitle className="text-foreground">Create task</DialogTitle>
           <p className="text-xs text-muted-foreground mt-1">
             Tasks are reminders and <span className="font-medium">do not block bookings</span>. For repairs that should take the vehicle off the road, create a Work Order and mark it Out of Service.
           </p>
@@ -149,7 +149,7 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Task Type */}
           <div className="space-y-2">
-            <Label className="text-foreground">Task Type</Label>
+            <Label className="text-foreground">Task type</Label>
             <div className="grid grid-cols-3 gap-2">
               {TASK_TYPES.slice(0, 6).map((type) => {
                 const Icon = type.icon;
@@ -288,7 +288,7 @@ export const CreateVehicleTaskDialog = ({
             onClick={handleSubmit} 
             disabled={!title.trim() || isSubmitting}
           >
-            {isSubmitting ? 'Creating...' : 'Create Task'}
+            {isSubmitting ? 'Creating...' : 'Create task'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ModuleTabs, TabsContent, type ModuleTab } from "@/components/common/ModuleTabs";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { Button } from "@/components/ui/button";
 import { Users, UserPlus, Activity, History, AtSign } from "lucide-react";
 import { TeamDirectorySection } from "./TeamDirectorySection";
@@ -10,20 +11,18 @@ import { TeamGroupsPanel } from "./TeamGroupsPanel";
 import { useUserRole } from "@/hooks/useUserRole";
 import { InviteUserDialog } from "@/components/dialogs/InviteUserDialog";
 
-// Labelled on every width, at least 44 px tall below md, and never squeezed: the row scrolls sideways instead
-// of crushing its labels. The bar is the module tab bar: a hairline with the active tab underlined in the one
-// accent colour (the same bar the other modules use), not a pill.
-// The hairline is an inset shadow, not a border: the list scrolls sideways, and a tab pulled 1 px over a real
-// border would be clipped by that scroll box.
-const TAB_LIST =
-  "flex h-auto w-full items-stretch justify-start gap-1 overflow-x-auto scrollbar-hide rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_0_hsl(var(--border))]";
-const TAB_TRIGGER = [
-  "relative shrink-0 gap-2 min-h-[44px] rounded-none border-b-2 border-transparent px-3 py-2",
-  "text-sm font-medium text-muted-foreground hover:text-foreground",
-  "data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:text-foreground",
-  "data-[state=active]:shadow-none",
-].join(" ");
-const TAB_ICON = "h-4 w-4 shrink-0";
+// The shared page header and the shared tab bar (its scrolling variant: five labelled tabs do not fit a
+// phone as equal columns). That gives Team Hub the same title size as every module, an edge cue when tabs
+// are off-screen, the active tab brought into view, and the open tab in the address (?tab=invitations).
+const TEAM_TABS: ModuleTab[] = [
+  { id: "activity", label: "Activity", icon: Activity },
+  { id: "directory", label: "Directory", icon: Users },
+  { id: "groups", label: "Groups", icon: AtSign },
+];
+const ADMIN_TABS: ModuleTab[] = [
+  { id: "invitations", label: "Invitations", icon: UserPlus },
+  { id: "audit", label: "Audit Log", icon: History },
+];
 
 // Team Hub is a page of its own and the one home for the team's tools: Settings → Team links here instead of
 // drawing a second copy. There is no Settings tab: every control it held was saved and read by nothing (company
@@ -35,49 +34,20 @@ export const TeamHub = () => {
   // Bumped after an invitation is sent, so the Invitations tab reloads its list.
   const [inviteRefreshKey, setInviteRefreshKey] = useState(0);
 
+  const tabs = isAdmin ? [...TEAM_TABS, ...ADMIN_TABS] : TEAM_TABS;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Team Hub</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Manage your team members, groups and activity</p>
-        </div>
+    <div className="space-y-4">
+      <ModuleHeader title="Team Hub" description="Manage your team members, groups and activity">
         {isAdmin && (
-          <Button onClick={() => setShowInviteDialog(true)} className="w-full gap-2 sm:w-auto shrink-0">
+          <Button onClick={() => setShowInviteDialog(true)} className="gap-2">
             <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Invite Member
+            Invite member
           </Button>
         )}
-      </div>
+      </ModuleHeader>
 
-      <Tabs defaultValue="activity" className="space-y-6">
-        <TabsList className={TAB_LIST}>
-          <TabsTrigger value="activity" className={TAB_TRIGGER}>
-            <Activity className={TAB_ICON} aria-hidden="true" />
-            Activity
-          </TabsTrigger>
-          <TabsTrigger value="directory" className={TAB_TRIGGER}>
-            <Users className={TAB_ICON} aria-hidden="true" />
-            Directory
-          </TabsTrigger>
-          <TabsTrigger value="groups" className={TAB_TRIGGER}>
-            <AtSign className={TAB_ICON} aria-hidden="true" />
-            Groups
-          </TabsTrigger>
-          {isAdmin && (
-            <TabsTrigger value="invitations" className={TAB_TRIGGER}>
-              <UserPlus className={TAB_ICON} aria-hidden="true" />
-              Invitations
-            </TabsTrigger>
-          )}
-          {isAdmin && (
-            <TabsTrigger value="audit" className={TAB_TRIGGER}>
-              <History className={TAB_ICON} aria-hidden="true" />
-              Audit Log
-            </TabsTrigger>
-          )}
-        </TabsList>
-
+      <ModuleTabs tabs={tabs} variant="scroll" defaultValue="activity">
         <TabsContent value="activity" className="mt-0">
           <TeamActivityDashboard />
         </TabsContent>
@@ -101,7 +71,7 @@ export const TeamHub = () => {
             <RoleAuditLogSection />
           </TabsContent>
         )}
-      </Tabs>
+      </ModuleTabs>
 
       {/* The one invite entry point for the hub. */}
       <InviteUserDialog

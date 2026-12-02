@@ -63,7 +63,7 @@ export const InsightCard = ({ insight, onAction, canApply = true }: Props) => {
             {actions.map((a, i) => (
               // Outline, every one: the page has one filled button ("Review all rate changes"). The action that
               // changes a rate gets a Gulf Blue edge so it still reads as the main thing to do on its card.
-              <Button key={`${a.kind}-${i}`} size="sm" variant="outline" className={cn("min-h-10 sm:min-h-9", a.kind === "apply-rates" && "border-primary/50")} onClick={() => onAction(a)}>
+              <Button key={`${a.kind}-${i}`} size="sm" variant="outline" className={cn("min-h-10 lg:min-h-9", a.kind === "apply-rates" && "border-primary/50")} onClick={() => onAction(a)}>
                 {a.kind === "apply-rates" && <TrendingUp className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />}
                 {a.label}
               </Button>
@@ -73,7 +73,7 @@ export const InsightCard = ({ insight, onAction, canApply = true }: Props) => {
 
           {first && (
             <details className="group mt-2 text-xs text-muted-foreground">
-              <summary className="flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground sm:min-h-8 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground lg:min-h-8 [&::-webkit-details-marker]:hidden">
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
                 <span>Where this comes from: {first.source}{first.n ? ` (${first.n})` : ""}</span>
               </summary>

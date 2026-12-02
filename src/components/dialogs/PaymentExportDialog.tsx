@@ -150,7 +150,7 @@ export const PaymentExportDialog = ({
           </style>
         </head>
         <body>
-          <h1>Payment Report</h1>
+          <h1>Payment report</h1>
           <p>Generated: ${escapeHtml(format(new Date(), "MMMM d, yyyy 'at' h:mm a"))}</p>
           ${startDate || endDate ? `<p>Period: ${escapeHtml(startDate || "Start")} to ${escapeHtml(endDate || "Present")}</p>` : ""}
           
@@ -209,7 +209,7 @@ export const PaymentExportDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Download className="h-5 w-5" />
-            Export Payments
+            Export payments
           </DialogTitle>
           <DialogDescription>
             Download your payment history in your preferred format
@@ -218,7 +218,7 @@ export const PaymentExportDialog = ({
 
         <div className="space-y-6 py-4">
           <div className="space-y-3">
-            <Label>Export Format</Label>
+            <Label>Export format</Label>
             <RadioGroup
               value={format_}
               onValueChange={(value) => setFormat(value as typeof format_)}
@@ -229,7 +229,7 @@ export const PaymentExportDialog = ({
                 <Label htmlFor="csv" className="flex items-center gap-2 cursor-pointer flex-1">
                   <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />
                   <div>
-                    <p className="font-medium">CSV Spreadsheet</p>
+                    <p className="font-medium">CSV spreadsheet</p>
                     <p className="text-sm text-muted-foreground">Excel, Google Sheets compatible</p>
                   </div>
                 </Label>
@@ -251,7 +251,7 @@ export const PaymentExportDialog = ({
                 <Label htmlFor="pdf" className="flex items-center gap-2 cursor-pointer flex-1">
                   <FileText className="h-5 w-5 text-muted-foreground" />
                   <div>
-                    <p className="font-medium">PDF Report</p>
+                    <p className="font-medium">PDF report</p>
                     <p className="text-sm text-muted-foreground">Printable payment report</p>
                   </div>
                 </Label>

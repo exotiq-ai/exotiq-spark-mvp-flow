@@ -1,14 +1,10 @@
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { Shield, Upload } from "lucide-react";
-import { useChartHeight, getMobileLegendProps } from "@/components/ui/adaptive-chart";
-import { complianceSummary } from "@/lib/vaultCompliance";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { complianceSummary, EXPIRING_SOON_DAYS } from "@/lib/vaultCompliance";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { Button } from "@/components/ui/button";
-import { KpiRail } from "@/components/common/KpiRail";
 
 const STATUS_CHIP: Record<'good' | 'warning' | 'critical', { label: string; className: string }> = {
   good: { label: 'Good', className: 'bg-success/15 text-success-text' },
@@ -22,72 +18,15 @@ interface ComplianceStackedBarProps {
 }
 
 /**
- * The one compliance block of Vault → Documents: headline score, chart and category figures all read
+ * The one compliance block of Vault → Documents: the headline score and one row per category all read
  * complianceSummary() (src/lib/vaultCompliance.ts), so they cannot show two different percentages.
  */
 export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {}) => {
-  const isMobile = useIsMobile();
-  const chartHeight = useChartHeight(200, 260, 300);
-  const legendProps = getMobileLegendProps(isMobile);
   const { documents } = useLocationFilteredFleet();
 
   const summary = useMemo(() => complianceSummary(documents), [documents]);
-  const complianceData = summary.categories.map((c) => ({
-    category: c.label,
-    compliant: c.compliant,
-    expiringSoon: c.expiringSoon,
-    expired: c.expired,
-  }));
   const totalItems = summary.total;
   const compliancePercentage = summary.percentage;
-
-  const CustomTooltip = ({
-    active,
-    payload,
-    label,
-  }: {
-    active?: boolean;
-    payload?: Array<{ value?: number }>;
-    label?: string;
-  }) => {
-    if (active && payload && payload.length) {
-      const total = payload.reduce((sum, entry) => sum + Number(entry.value || 0), 0);
-      
-      return (
-        <div className="bg-card border border-border rounded-xl p-4 shadow-md">
-          <p className="font-semibold mb-2">{label}</p>
-          <div className="space-y-1.5 text-sm tabular-nums">
-            <div className="flex items-center justify-between gap-4">
-              <span className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-success" />
-                Compliant:
-              </span>
-              <span className="font-semibold">{payload[0]?.value || 0}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-warning" />
-                Expiring within 30 days:
-              </span>
-              <span className="font-semibold">{payload[1]?.value || 0}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-destructive" />
-                Expired:
-              </span>
-              <span className="font-semibold">{payload[2]?.value || 0}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4 pt-2 border-t border-border">
-              <span className="text-muted-foreground">Total:</span>
-              <span className="font-semibold">{total}</span>
-            </div>
-          </div>
-        </div>
-      );
-    }
-    return null;
-  };
 
   // Empty state when no documents
   if (totalItems === 0) {
@@ -135,7 +74,7 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
               <span className="text-destructive-text"> · {summary.expired} expired</span>
             )}
             {summary.expiringSoon > 0 && (
-              <span className="text-warning-text"> · {summary.expiringSoon} expiring within 30 days</span>
+              <span className="text-warning-text"> · {summary.expiringSoon} expiring within {EXPIRING_SOON_DAYS} days</span>
             )}
             {needsAttention === 0 && ' · nothing needs attention'}
           </p>
@@ -147,80 +86,66 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
         )}
       </div>
 
-      {/* The three bars are states, so they take the three state colours and nothing else. */}
-      <div
-        role="img"
-        className="tabular-nums"
-        aria-label={`Stacked bar chart of document status by category: ${summary.categories
-          .map((c) => `${c.label} ${c.compliant} compliant, ${c.expiringSoon} expiring, ${c.expired} expired`)
-          .join('; ')}`}
-      >
-        <ResponsiveContainer width="100%" height={chartHeight}>
-          <BarChart data={complianceData} layout="vertical">
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
-            {/* Document counts are whole numbers: no 0.75 / 1.5 ticks. */}
-            <XAxis
-              type="number"
-              allowDecimals={false}
-              stroke="hsl(var(--muted-foreground))"
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-              tickLine={false}
-            />
-            <YAxis
-              dataKey="category"
-              type="category"
-              stroke="hsl(var(--muted-foreground))"
-              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-              width={isMobile ? 84 : 90}
-            />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--muted) / 0.3)' }} />
-            <Legend
-              {...legendProps}
-              formatter={(value) => {
-                const labels: { [key: string]: string } = {
-                  compliant: 'Compliant',
-                  expiringSoon: 'Expiring',
-                  expired: 'Expired'
-                };
-                return labels[value] || value;
-              }}
-            />
-            <Bar dataKey="compliant" stackId="a" fill="hsl(var(--success))" radius={[0, 0, 0, 0]} isAnimationActive={false} />
-            <Bar dataKey="expiringSoon" stackId="a" fill="hsl(var(--warning))" isAnimationActive={false} />
-            <Bar dataKey="expired" stackId="a" fill="hsl(var(--destructive))" radius={[0, 4, 4, 0]} isAnimationActive={false} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* Per category: the same figures as the bars above, as one rail (no boxes inside the box). */}
-      <KpiRail
-        label="Compliance by category"
-        className="mt-4 border-t border-border/60 pt-4 sm:mt-6"
-        items={summary.categories.map((category) => ({
-          key: category.key,
-          label: category.label,
-          value: category.total > 0 ? `${category.percentage}%` : '—',
-          tone:
-            category.total === 0 || category.status === 'compliant'
-              ? ('default' as const)
-              : category.status === 'warning'
-                ? ('warning' as const)
-                : ('danger' as const),
-          hint: (
-            <>
-              <span className="block">
-                {category.total > 0 ? `${category.compliant} of ${category.total} compliant` : 'No documents'}
+      {/* One representation per category: a row with its score, a slim stacked bar and what needs doing.
+          (It used to be drawn twice, as a chart and again as four percentage tiles.) The three segments are
+          states, so they take the three state colours and nothing else. */}
+      <ul className="divide-y divide-border/60 border-t border-border/60" aria-label="Compliance by category">
+        {summary.categories.map((c) => {
+          const share = (n: number) => (c.total > 0 ? `${(n / c.total) * 100}%` : "0%");
+          return (
+            <li
+              key={c.key}
+              data-testid={`compliance-${c.key}`}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"
+            >
+              <span className="text-sm font-medium">{c.label}</span>
+              <span className="text-right text-sm tabular-nums sm:order-3 sm:min-w-[9rem]">
+                {c.total > 0 ? (
+                  <>
+                    <span className="font-semibold">{c.percentage}%</span>
+                    <span className="text-muted-foreground"> · {c.compliant} of {c.total}</span>
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">No documents</span>
+                )}
               </span>
-              {category.expired > 0 && (
-                <span className="block text-destructive-text">{category.expired} expired</span>
+              <div
+                role="img"
+                aria-label={
+                  c.total > 0
+                    ? `${c.label}: ${c.compliant} compliant, ${c.expiringSoon} expiring within ${EXPIRING_SOON_DAYS} days, ${c.expired} expired`
+                    : `${c.label}: no documents`
+                }
+                className="col-span-2 flex h-2 overflow-hidden rounded-full bg-muted sm:order-2 sm:col-span-1"
+              >
+                <span className="h-full bg-success" style={{ width: share(c.compliant) }} />
+                <span className="h-full bg-warning" style={{ width: share(c.expiringSoon) }} />
+                <span className="h-full bg-destructive" style={{ width: share(c.expired) }} />
+              </div>
+              {(c.expired > 0 || c.expiringSoon > 0) && (
+                <p className="col-span-2 flex flex-wrap gap-x-3 text-xs tabular-nums sm:order-4 sm:col-span-3">
+                  {c.expired > 0 && <span className="text-destructive-text">{c.expired} expired</span>}
+                  {c.expiringSoon > 0 && <span className="text-warning-text">{c.expiringSoon} expiring</span>}
+                </p>
               )}
-              {category.expiringSoon > 0 && (
-                <span className="block text-warning-text">{category.expiringSoon} expiring</span>
-              )}
-            </>
-          ),
-        }))}
-      />
+            </li>
+          );
+        })}
+      </ul>
+
+      {/* Legend: 12 px muted words beside a coloured swatch. Only the swatch carries the colour. */}
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legend">
+        {[
+          ["bg-success", "Compliant"],
+          ["bg-warning", `Expiring within ${EXPIRING_SOON_DAYS} days`],
+          ["bg-destructive", "Expired"],
+        ].map(([swatch, label]) => (
+          <li key={label} className="inline-flex items-center gap-1.5">
+            <span className={`h-2 w-2 rounded-full ${swatch}`} aria-hidden="true" />
+            {label}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 };

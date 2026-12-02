@@ -85,7 +85,7 @@ beforeEach(() => {
 describe('My Account: business name', () => {
   it('shows the team business name, with no field to type a different one', async () => {
     account();
-    await waitFor(() => expect(screen.getByLabelText('Full Name')).toHaveValue('Alex Example'));
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
     expect(screen.getByLabelText('Business name')).toHaveValue('Example Rentals');
     expect(screen.getByLabelText('Business name')).toBeDisabled();
     expect(screen.queryByLabelText('Company Name')).toBeNull();
@@ -116,8 +116,8 @@ describe('My Account: business name', () => {
 
   it('saving the profile no longer writes a company name', async () => {
     account();
-    await waitFor(() => expect(screen.getByLabelText('Full Name')).toHaveValue('Alex Example'));
-    fireEvent.click(screen.getByRole('button', { name: /Save Changes/ }));
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
     await waitFor(() => expect(state.profileUpdates).toHaveLength(1));
     expect(state.profileUpdates[0]).toMatchObject({ full_name: 'Alex Example' });
     expect(state.profileUpdates[0]).not.toHaveProperty('company_name');
@@ -155,5 +155,54 @@ describe('My Account: session timeout', () => {
       category: 'team',
       settings: { sessionTimeout: '120', companyName: 'Typed In Team Hub', requireTwoFactor: true },
     });
+  });
+});
+
+// Council round 2 (Fable N14, N2 / Opus F3): the company logo is the team's and lives in Settings → Business;
+// the setup wizard is offered only to the roles that can change what it writes.
+describe('My Account: what is the team\'s is not here', () => {
+  it('has no company branding section', async () => {
+    account();
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
+    expect(screen.queryByRole('heading', { name: /Company branding/i })).toBeNull();
+  });
+
+  it('offers Edit Setup to an owner or admin only', () => {
+    for (const role of ['owner', 'admin'] as const) {
+      state.role = role;
+      const view = account();
+      expect(screen.getByRole('button', { name: 'Edit setup' })).toBeInTheDocument();
+      view.unmount();
+    }
+    for (const role of ['manager', 'operator', 'viewer'] as const) {
+      state.role = role;
+      const view = account();
+      expect(screen.queryByRole('button', { name: 'Edit setup' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Restart tour' })).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+});
+
+// Council round 2 (Fable N4 / Opus N2 / Sonnet N1, N16): the profile form at tablet width, and one Save placement.
+describe('My Account: profile form', () => {
+  it('stacks the photo above the fields until there is room for both', async () => {
+    account();
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
+    const grid = screen.getByLabelText('Full name').closest('.grid') as HTMLElement;
+    expect(grid.className).not.toMatch(/\bmd:grid-cols-2\b/);
+    const block = grid.parentElement?.parentElement as HTMLElement;
+    expect(block.className).toContain('flex-col');
+    expect(block.className).not.toMatch(/\bmd:flex-row\b/);
+  });
+
+  it('says "Unsaved changes" beside Save only while the form differs from what is stored', async () => {
+    account();
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Alex Q. Example' } });
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
+    await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull());
   });
 });

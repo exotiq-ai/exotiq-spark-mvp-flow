@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ImportEntityType } from '@/lib/importSchemas';
+import { formatTeamDateTime } from '@/lib/teamDateTime';
 
 interface FailedRowInfo {
   row: number;
@@ -55,7 +56,7 @@ function generateReportText(
   lines.push('         IMPORT SUMMARY REPORT');
   lines.push('═══════════════════════════════════════════');
   lines.push('');
-  lines.push(`Date:        ${now.toLocaleDateString()} ${now.toLocaleTimeString()}`);
+  lines.push(`Date:        ${formatTeamDateTime(now)}`);
   lines.push(`Entity Type: ${config.label}`);
   if (fileName) lines.push(`File:        ${fileName}`);
   lines.push('');

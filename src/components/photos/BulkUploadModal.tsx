@@ -76,7 +76,7 @@ const STATUS_LABELS: Record<string, string> = {
   preprocessing: 'Compressing...',
   uploading: 'Uploading...',
   matching: 'Matching...',
-  analyzing: 'AI Analyzing...',
+  analyzing: 'AI analyzing...',
   complete: 'Complete',
   error: 'Failed',
   skipped: 'Skipped (duplicate)',
@@ -193,7 +193,7 @@ export const BulkUploadModal = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5 text-primary" />
-            Bulk Photo Upload
+            Bulk photo upload
           </DialogTitle>
           <DialogDescription>
             Upload multiple photos at once. AI will analyze each photo to detect vehicle angles and quality.
@@ -342,7 +342,7 @@ export const BulkUploadModal = ({
                       {isComplete ? (
                         <>
                           <CheckCircle2 className="h-4 w-4 text-success-text" />
-                          Upload Complete
+                          Upload complete
                         </>
                       ) : (
                         <>
@@ -397,7 +397,7 @@ export const BulkUploadModal = ({
                         </div>
                         <div className="p-3 rounded-lg bg-warning/10 border border-warning/20 text-center">
                           <p className="text-2xl font-bold text-warning-text">{unmatchedCount}</p>
-                          <p className="text-xs text-warning-text">Review Queue</p>
+                          <p className="text-xs text-warning-text">Review queue</p>
                         </div>
                         {errorCount > 0 && (
                           <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-center">
@@ -462,7 +462,7 @@ export const BulkUploadModal = ({
                             </Badge>
                           )}
                           {item.result?.analysis && item.result.analysis.angle && item.result.analysis.angle !== 'unknown' && (
-                            <Badge variant="secondary" className="text-xs">
+                            <Badge variant="neutral" className="text-xs">
                               {item.result.analysis.angle.replace('_', ' ')}
                             </Badge>
                           )}

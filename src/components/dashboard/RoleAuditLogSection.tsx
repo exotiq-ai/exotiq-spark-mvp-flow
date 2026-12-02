@@ -6,15 +6,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
-import { format } from "date-fns";
 import { Search } from "lucide-react";
 import { describeError } from "@/lib/describeError";
+import { formatTeamDateTime } from "@/lib/teamDateTime";
 import {
   auditActionInfo,
   auditAffectedName,
+  auditByline,
   auditFilterOptions,
   auditSentence,
+  collapseDuplicateJoins,
   humanizeKey,
+  latestWindowNote,
   matchesAuditFilter,
   type AuditTone,
 } from "@/lib/teamHubLabels";
@@ -30,7 +33,8 @@ interface AuditLogEntry {
   new_permissions: string[] | null;
   metadata: Record<string, unknown> | null;
   created_at: string;
-  changed_by_name?: string;
+  /** Null when nobody is on record, or the actor's profile cannot be read. */
+  changed_by_name: string | null;
   /** Null when neither a profile nor the entry's metadata names the person. */
   affected_user_name: string | null;
 }
@@ -51,14 +55,18 @@ const metaText = (metadata: Record<string, unknown> | null, key: string): string
   return typeof value === "string" ? value : "";
 };
 
-// A role name inside a sentence. A span, because the lines it sits in are paragraphs (Badge is a div).
+// A role name inside a sentence. A span, because the lines it sits in are paragraphs (Badge is a div). The
+// words are the page's text colour at 80 %: the muted grey on the muted pill was 4.4:1 at 12 px.
 const RoleChip = ({ role }: { role: string }) => (
-  <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+  <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground/80">
     {humanizeKey(role)}
   </span>
 );
 
 const PAGE_SIZE = 25;
+// The newest entries are loaded and searched in the browser; the list says so when a filter is on (see
+// latestWindowNote).
+const LOAD_LIMIT = 100;
 
 export function RoleAuditLogSection() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
@@ -84,7 +92,7 @@ export function RoleAuditLogSection() {
         .select("*")
         .eq("team_id", currentTeam.id)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(LOAD_LIMIT);
 
       if (error) throw error;
 
@@ -125,15 +133,18 @@ export function RoleAuditLogSection() {
           new_permissions: log.new_permissions,
           metadata,
           created_at: log.created_at,
-          changed_by_name: log.changed_by ? profilesMap[log.changed_by] || "Unknown" : "System",
+          changed_by_name: log.changed_by ? profilesMap[log.changed_by] ?? null : null,
+          // An invitation row is stored against the inviter: auditAffectedName reads the invitee from metadata.
           affected_user_name: auditAffectedName({
+            action: log.action,
             profileName: log.user_id ? profilesMap[log.user_id] : undefined,
             metadata,
           }),
         };
       });
 
-      setLogs(enrichedLogs);
+      // One join can be written twice inside the same minute; it is one event on screen.
+      setLogs(collapseDuplicateJoins(enrichedLogs));
       setLoadError(null);
     } catch (error) {
       console.error("Failed to fetch audit logs:", error);
@@ -160,6 +171,12 @@ export function RoleAuditLogSection() {
   });
 
   const filterOptions = auditFilterOptions(logs.map((log) => log.action));
+  const windowNote = latestWindowNote({
+    loaded: logs.length,
+    limit: LOAD_LIMIT,
+    narrowed: searchQuery.trim() !== "" || actionFilter !== "all",
+    noun: "entries",
+  });
   const shownLogs = filteredLogs.slice(0, visibleCount);
 
   const formatPermissionChange = (oldPerms: string[] | null, newPerms: string[] | null) => {
@@ -232,6 +249,7 @@ export function RoleAuditLogSection() {
       ) : filteredLogs.length === 0 ? (
         <div className={`${ROW} py-10 text-center text-sm text-muted-foreground`}>
           <p>No audit log entries found</p>
+          {windowNote && <p className="mt-1">{windowNote} Older entries are not searched.</p>}
         </div>
       ) : (
         <>
@@ -241,7 +259,14 @@ export function RoleAuditLogSection() {
               const sentence = auditSentence(log.action, log.affected_user_name);
               const permChanges = formatPermissionChange(log.old_permissions, log.new_permissions);
               const reason = metaText(log.metadata, "reason");
-              const when = format(new Date(log.created_at), "MMM d, yyyy 'at' h:mm a");
+              const when = formatTeamDateTime(log.created_at);
+              // Who did it, without the verb the sentence above already carries.
+              const byline = auditByline({
+                action: log.action,
+                actorId: log.changed_by,
+                actorName: log.changed_by_name,
+                subjectId: log.user_id,
+              });
 
               return (
                 <li key={log.id} className={`${ROW} flex items-start gap-3 py-3`}>
@@ -281,9 +306,14 @@ export function RoleAuditLogSection() {
                       <p className="text-xs text-muted-foreground mt-1 break-words">Reason: {reason}</p>
                     )}
 
-                    <p className="text-xs text-muted-foreground mt-1 break-words">
-                      {info.label} · by {log.changed_by_name}
-                      <span className="tabular-nums sm:hidden"> · {when}</span>
+                    {/* Phone: the time shares this line. Wider: it has its own column, so with no byline
+                        there is no second line at all. */}
+                    <p className={`text-xs text-muted-foreground mt-1 break-words${byline ? "" : " sm:hidden"}`}>
+                      {byline}
+                      <span className="tabular-nums sm:hidden">
+                        {byline ? " · " : ""}
+                        {when}
+                      </span>
                     </p>
                   </div>
 
@@ -297,12 +327,15 @@ export function RoleAuditLogSection() {
               );
             })}
           </ul>
+          {windowNote && filteredLogs.length <= shownLogs.length && (
+            <p className={`${ROW} py-3 text-center text-xs text-muted-foreground`}>{windowNote}</p>
+          )}
           {filteredLogs.length > shownLogs.length && (
             <div className={`${ROW} py-3 text-center`}>
               <Button
                 variant="outline"
                 size="sm"
-                className="min-h-[40px] md:min-h-0"
+                className="min-h-[40px] lg:min-h-0"
                 onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
               >
                 Show {Math.min(PAGE_SIZE, filteredLogs.length - shownLogs.length)} more

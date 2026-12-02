@@ -313,7 +313,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
           >
             <Sparkles className="h-8 w-8 text-primary" />
           </motion.div>
-          <h2 className="text-xl font-semibold tracking-normal [word-spacing:0.08em] text-foreground">
+          <h2 className="text-xl font-semibold text-foreground">
             Welcome, {firstName}.
           </h2>
           <p className="text-muted-foreground text-center max-w-md">

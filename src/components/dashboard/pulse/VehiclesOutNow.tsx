@@ -31,9 +31,10 @@ export const VehiclesOutNow = () => {
   }, []);
 
   // One definition (src/lib/fleetMetrics.ts): "out" means on rent right now, which is the number the
-  // snapshot tile and the Fleet Status donut show. A rental whose return time has passed is a late
-  // return: listed under its own heading, never as a second "Vehicles Out" count, and never dropped
-  // because it is more than two days late.
+  // snapshot tile and the Fleet status rows show. A checked-out rental whose return time has passed is a
+  // late return: listed under its own heading, never as a second "Vehicles Out" count, and never dropped
+  // because it is more than two days late. Confirmed bookings that were never checked out are not here:
+  // no car is out, so they sit in Attention Required as "Never picked up".
   const outCount = fleetStatusCounts(vehicles, bookings, now).onRent;
   const outBookings = onRentBookingsAt(bookings, now).sort(
     (a, b) => new Date(a.end_date).getTime() - new Date(b.end_date).getTime(),
@@ -127,7 +128,8 @@ export const VehiclesOutNow = () => {
         className="w-full mt-2 min-h-10"
         onClick={() => navigate(moduleIdToPath("book"))}
       >
-        +{hidden} more {label} in Bookings
+        {/* Bookings has no "late" or "on rent" view to land on, so the link says only where it goes. */}
+        <span className="tabular-nums">{hidden}</span>&nbsp;more {label} not listed here. Open Bookings
       </Button>
     ) : null;
 
@@ -163,7 +165,7 @@ export const VehiclesOutNow = () => {
           badgeVariant="destructive"
         >
           <p className="text-xs text-muted-foreground mb-2">
-            Return time has passed and the booking is still open. Check the car in, or close the booking.
+            The car was checked out and its return time has passed. Check the car in when it is back.
           </p>
           {renderCards(lateBookings.slice(0, MAX_CARDS).map(toCard))}
           {moreButton(lateBookings.length - MAX_CARDS, "late")}

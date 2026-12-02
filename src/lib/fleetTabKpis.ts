@@ -19,8 +19,34 @@ export interface InspectionStatsInput {
   total: number;
   pendingReview: number;
   damageCount: number;
-  /** "~12 min", or "-" when no inspection has both a start and an end time. */
+  /** From formatAverageInspectionTime: "~12 min", "< 1 min", or "—" when nothing has been timed. */
   avgTime: string;
+}
+
+/** Shown when no inspection has both a start and an end time. */
+export const NO_INSPECTION_TIME = "—";
+
+/**
+ * The average inspection time as words. A rounded "~0 min" read as broken data: under a minute is
+ * "< 1 min", and with nothing timed there is no figure at all.
+ */
+export function formatAverageInspectionTime(averageMs: number | null | undefined): string {
+  if (averageMs == null || !Number.isFinite(averageMs) || averageMs < 0) return NO_INSPECTION_TIME;
+  const minutes = averageMs / 60000;
+  if (minutes < 1) return "< 1 min";
+  return `~${Math.round(minutes)} min`;
+}
+
+/** The mean of the timed inspections in ms, or null when none has both timestamps (or the pair is reversed). */
+export function averageInspectionMs(
+  inspections: Array<{ started_at?: string | null; completed_at?: string | null }>,
+): number | null {
+  const spans = inspections
+    .filter((i) => i.started_at && i.completed_at)
+    .map((i) => new Date(i.completed_at as string).getTime() - new Date(i.started_at as string).getTime())
+    .filter((ms) => Number.isFinite(ms) && ms >= 0);
+  if (spans.length === 0) return null;
+  return spans.reduce((sum, ms) => sum + ms, 0) / spans.length;
 }
 
 /** Fleet → Inspections. Empty until there is at least one inspection, review or damage item to count. */
@@ -32,7 +58,7 @@ export function inspectionKpis(stats: InspectionStatsInput): FleetKpi[] {
     { key: "pending-review", label: "Waiting for review", value: String(stats.pendingReview) },
     { key: "damage-items", label: "Damage items recorded", value: String(stats.damageCount) },
   ];
-  if (stats.avgTime && stats.avgTime !== "-") {
+  if (stats.avgTime && stats.avgTime !== "-" && stats.avgTime !== NO_INSPECTION_TIME) {
     items.push({ key: "avg-time", label: "Average time", value: stats.avgTime });
   }
   return items;
@@ -83,4 +109,22 @@ export function photoKpis(stats: PhotoStatsInput, vehicleCount: number): FleetKp
     });
   }
   return items;
+}
+
+/**
+ * Photo coverage of the vehicles on screen: one source for "N vehicles without photos", the list
+ * under it, its "Show all N" button and the "Vehicles with photos" figure. (The line and the list
+ * used to come from two places and disagreed by the archived cars.)
+ */
+export function photoCoverage<T extends { id: string }>(
+  vehicles: T[],
+  photoCountByVehicle: Record<string, number | undefined>,
+): { missing: T[]; withPhotos: number } {
+  const missing = vehicles.filter((v) => !photoCountByVehicle[v.id]);
+  return { missing, withPhotos: vehicles.length - missing.length };
+}
+
+/** "1 vehicle has no photos" / "30 vehicles have no photos". */
+export function missingPhotosLine(count: number): string {
+  return count === 1 ? "1 vehicle has no photos" : `${count} vehicles have no photos`;
 }

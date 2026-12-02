@@ -100,11 +100,20 @@ export function phoneMoreGroups(show: { margin: boolean; teamHub: boolean; super
 }
 
 /**
- * Pages where the floating "+" is not drawn. Fleet's header has its own "Add Vehicle" on every
- * view and Bookings' header has "New Booking" above all three tabs; Settings has nothing to add.
+ * Pages where the floating "+" is not drawn. The "+" does one thing, start a booking, so it is
+ * left out wherever the page already has its own primary action in the header or where it would
+ * sit on top of that page's main control:
+ * - Bookings: "New Booking" sits above all three tabs.
+ * - Fleet: "Add Vehicle" is in the header on every view.
+ * - Customers: the header has "Add", and the "+" covered the status column of the list.
+ * - FleetCopilot: the page's one action is "Start conversation", and the "+" sat on its end.
+ * - Settings: nothing to add.
  */
-const NO_FAB = new Set(['book', 'fleet', 'settings']);
+const NO_FAB = new Set(['book', 'fleet', 'customers', 'core', 'settings']);
 
 export function showPhoneFab(moduleId: string): boolean {
   return !NO_FAB.has(moduleId);
 }
+
+/** The lowest role that can start a booking, and so the lowest role that gets the "+". */
+export const PHONE_FAB_MIN_ROLE: PhoneNavMinRole = 'operator';

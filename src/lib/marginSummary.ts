@@ -116,3 +116,23 @@ export function marginSummary(input: MarginSummaryInput) {
 }
 
 export type MarginSummary = ReturnType<typeof marginSummary>;
+
+/**
+ * True when the period's charts have nothing to draw, so the five chart cards collapse to one note.
+ * It reads the summary's own counts (revenue-bearing bookings, gross) rather than the raw rows: a period
+ * holding only cancelled bookings or quotes says "0 bookings" in the summary and must collapse too.
+ */
+export function marginNothingToChart(
+  summary: Pick<MarginSummary, 'bookingCount' | 'gross'>,
+  expenseCount: number,
+): boolean {
+  return summary.bookingCount === 0 && summary.gross === 0 && expenseCount === 0;
+}
+
+/** Rows mounted per step in Margin → Payouts. */
+export const PAYOUT_PAGE_SIZE = 25;
+
+/** Payouts opens on what still has to be paid when there is any; otherwise on everything. */
+export function defaultPayoutStatusFilter(payouts: readonly PayoutRow[]): 'pending' | 'all' {
+  return payouts.some((p) => p.status === 'pending') ? 'pending' : 'all';
+}

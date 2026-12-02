@@ -74,7 +74,7 @@ export const BookingDetailsDialog = ({
         <DialogContent className="sm:max-w-[550px]">
           <DialogHeader>
             <div className="flex items-center justify-between">
-              <DialogTitle>Booking Details</DialogTitle>
+              <DialogTitle>Booking details</DialogTitle>
               <Badge className={getStatusColor(booking.status)}>
                 {booking.status.toUpperCase()}
               </Badge>
@@ -150,7 +150,7 @@ export const BookingDetailsDialog = ({
             <div className="bg-muted/30 rounded-lg p-4">
               <div className="flex items-center space-x-2 mb-2">
                 <MapPin className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">Pickup Location</span>
+                <span className="text-sm text-muted-foreground">Pickup location</span>
               </div>
               <div className="font-medium">{booking.location}</div>
             </div>
@@ -159,7 +159,7 @@ export const BookingDetailsDialog = ({
 
             {/* Booking Value */}
             <div className="flex items-center justify-between p-4 bg-primary/5 rounded-lg">
-              <span className="text-muted-foreground">Booking Value</span>
+              <span className="text-muted-foreground">Booking value</span>
               <span className="text-2xl font-bold text-primary">{booking.value}</span>
             </div>
           </div>
@@ -171,7 +171,7 @@ export const BookingDetailsDialog = ({
               className="w-full sm:w-auto"
             >
               <MessageSquare className="h-4 w-4 mr-2" />
-              Message Customer
+              Message customer
             </Button>
 
             {booking.status === 'pending' && onUpdateStatus && (
@@ -200,7 +200,7 @@ export const BookingDetailsDialog = ({
                 className="w-full sm:w-auto"
               >
                 <CheckCircle className="h-4 w-4 mr-2" />
-                Mark Complete
+                Mark complete
               </Button>
             )}
           </DialogFooter>

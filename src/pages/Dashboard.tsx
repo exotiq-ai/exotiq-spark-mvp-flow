@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useProfile } from "@/hooks/useProfile";
 import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
-import { pathToModuleId, moduleIdToPath, moduleRouteAction, MODULE_TITLES, moduleLabel } from "@/lib/moduleRoutes";
+import { pathToModuleId, moduleIdToPath, moduleRouteAction, MODULE_TITLES } from "@/lib/moduleRoutes";
 import { OPEN_TEAM_CHAT_EVENT } from "@/lib/shellEvents";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +38,6 @@ import {
   Calendar, 
   Car,
   Users,
-  BarChart3,
   Home,
   Eye,
   MessageSquare,
@@ -64,7 +63,7 @@ import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
 import { FloatingActionMenu } from "@/components/mobile/FloatingActionMenu";
 import { PHONE_TAB_MARKER_CLASS, phoneTabClass } from "@/components/mobile/phoneTabStyle";
-import { activePhoneTab, phoneNavTabs, showPhoneFab, type PhoneTabId } from "@/lib/phoneNav";
+import { activePhoneTab, phoneNavTabs, showPhoneFab, PHONE_FAB_MIN_ROLE, type PhoneTabId } from "@/lib/phoneNav";
 import { useTeamMessaging } from "@/hooks/useTeamMessaging";
 import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -290,28 +289,10 @@ const DashboardInner = () => {
     nav(moduleIdToPath('book', { action: 'new' }));
   };
 
-  // Phone "+" menu, filtered by role. "New Booking" used to only switch to the Bookings page;
-  // it now opens the new-booking dialog, as its label says.
-  const allFabActions = [
-    {
-      id: "new-booking",
-      label: "New Booking",
-      icon: <Calendar className="h-4 w-4" />,
-      onClick: startNewBooking,
-      minRole: 'operator' as const,
-    },
-    {
-      id: "insights",
-      label: "View Insights",
-      icon: <BarChart3 className="h-4 w-4" />,
-      onClick: () => handleModuleChange("pulse"),
-      minRole: 'operator' as const,
-    },
-  ];
-
-  const fabActions = allFabActions.filter(action => 
-    !action.minRole || hasRoleOrHigher(action.minRole)
-  );
+  // The phone "+" does one thing: it starts a booking. ("View Insights" was navigation inside a
+  // create menu and is gone; with one action left there is no menu to open.) A role that cannot
+  // create a booking gets no "+" at all.
+  const canUsePhoneFab = hasRoleOrHigher(PHONE_FAB_MIN_ROLE);
 
   // Phone bottom bar: Home / Bookings / Fleet, then More. Which tabs this role gets and which
   // one is lit are decided in phoneNav.ts.
@@ -477,8 +458,8 @@ const DashboardInner = () => {
       {isReadOnly && !roleLoading && (
         <div className="fixed top-4 right-4 z-50 md:top-20">
           <Badge variant="outline" className="flex items-center gap-1.5 px-3 py-1.5 bg-card shadow-md">
-            <Eye className="h-3.5 w-3.5" />
-            View Only Mode
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            View only
           </Badge>
         </div>
       )}
@@ -518,13 +499,10 @@ const DashboardInner = () => {
         <nav className="bg-background border-b border-border sticky top-0 z-40 md:hidden">
         <div className="mobile-padding py-3 sm:py-4">
           <div className="flex items-center justify-between">
+            {/* The mark only. The module-name chip that sat beside it is gone: every page now opens
+                with its own h1, so the name was printed twice in the first 120 px. */}
             <div className="flex items-center">
               <Logo size="md" className="h-8 sm:h-10" />
-              {activeModule !== "dashboard" && (
-                <Badge variant="outline" className="ml-2 sm:ml-4 text-xs sm:text-sm">
-                  {moduleLabel(activeModule)}
-                </Badge>
-              )}
             </div>
             <div className="flex items-center space-x-2 sm:space-x-4">
               <UnifiedNotificationCenter onNavigate={handleModuleChange} />
@@ -596,15 +574,10 @@ const DashboardInner = () => {
           </div>
         </nav>
 
-        {/* Phone "+" button. Hidden on Fleet (its header has "Add Vehicle") and in Settings, and
-            when the role has no quick actions (a view-only user used to get a button that opened
-            an empty menu). On Bookings it stays and starts a booking directly: the page's own
-            "New Booking" button is only on the Overview tab. */}
-        {showPhoneFab(activeModule) && fabActions.length > 0 && (
-          <FloatingActionMenu
-            actions={fabActions}
-            onMainClick={activeModule === "book" ? startNewBooking : undefined}
-          />
+        {/* Phone "+" button: starts a new booking. Which pages draw it is decided in phoneNav.ts
+            (not Bookings, Fleet, Customers, FleetCopilot or Settings); a view-only role never gets it. */}
+        {showPhoneFab(activeModule) && canUsePhoneFab && (
+          <FloatingActionMenu onMainClick={startNewBooking} mainLabel="New booking" />
         )}
 
         {/* Main Content */}

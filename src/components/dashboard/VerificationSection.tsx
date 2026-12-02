@@ -367,7 +367,7 @@ export const VerificationSection = () => {
                 size="sm"
                 variant="outline"
                 aria-pressed={listFilter === f.id}
-                className={cn("min-h-10 md:min-h-9", listFilter === f.id && "border-primary bg-primary/10 hover:bg-primary/10")}
+                className={cn("min-h-10 lg:min-h-9", listFilter === f.id && "border-primary bg-primary/10 hover:bg-primary/10")}
                 onClick={() => { setListFilter(f.id); setPagesShown(1); }}
               >
                 {f.label} <span className="ml-1.5 tabular-nums text-muted-foreground">{f.count}</span>
@@ -471,7 +471,7 @@ export const VerificationSection = () => {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="min-h-10 md:min-h-9"
+                                  className="min-h-10 lg:min-h-9"
                                   disabled={verifyingId === customer.id}
                                   onClick={() => handleVerifyId(customer)}
                                 >
@@ -488,7 +488,7 @@ export const VerificationSection = () => {
                                   href={`https://dashboard.stripe.com/${import.meta.env.PROD ? '' : 'test/'}identity/verification-sessions/${customer.identity_session_id}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex h-10 w-10 items-center justify-center rounded-md text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:w-8"
+                                  className="inline-flex h-10 w-10 items-center justify-center rounded-md text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-8 lg:w-8"
                                   title="View in Stripe"
                                   aria-label={`View ${customer.full_name}'s ID check in Stripe (opens in a new tab)`}
                                 >
@@ -518,7 +518,7 @@ export const VerificationSection = () => {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="min-h-10 md:min-h-9"
+                            className="min-h-10 lg:min-h-9"
                             onClick={() => {
                               setSelectedCustomer(customer);
                               setInsuranceUploadOpen(true);
@@ -540,7 +540,7 @@ export const VerificationSection = () => {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-10 w-10 p-0 md:h-9 md:w-9"
+                          className="h-10 w-10 p-0 lg:h-9 lg:w-9"
                           aria-label={`View documents for ${customer.full_name} (opens in a new tab)`}
                           onClick={() => {
                             // Open document preview

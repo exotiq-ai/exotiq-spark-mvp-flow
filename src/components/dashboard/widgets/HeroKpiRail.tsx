@@ -127,15 +127,18 @@ export const HeroKpiRail = ({
   return (
     <div className="space-y-2">
     <dl
-      className={cn(
-        "grid grid-cols-2 sm:grid-cols-4 gap-y-4",
-        "sm:divide-x sm:divide-border/60",
-      )}
+      className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4 sm:gap-x-0 sm:divide-x sm:divide-border/60"
       aria-label="Today's fleet KPIs"
     >
       {cells.map((cell, i) => (
-        <div
+        <KpiCell
           key={cell.key}
+          label={cell.label}
+          value={cell.value}
+          delta={cell.delta}
+          format={cell.format}
+          subline={cell.subline}
+          spark={cell.spark}
           className={cn(
             "relative px-0 sm:px-5 first:sm:pl-0 last:sm:pr-0 py-2 sm:py-0",
             "min-w-0",
@@ -143,20 +146,7 @@ export const HeroKpiRail = ({
             // above three of the four cells, so the first row was half-ruled.
             i >= 2 && "border-t border-border/60 sm:border-t-0",
           )}
-        >
-          {cell.spark && (
-            <MiniSparkline values={cell.spark} className="absolute inset-x-0 bottom-1 h-6 opacity-[0.18]" />
-          )}
-          <KpiCell
-            label={cell.label}
-            value={cell.value}
-            delta={cell.delta}
-            unit={cell.key === "collected" ? undefined : ""}
-            format={cell.format}
-            delay={0}
-            subline={cell.subline}
-          />
-        </div>
+        />
       ))}
     </dl>
       {!fourthIsUtilization && (
@@ -172,37 +162,42 @@ interface KpiCellProps {
   label: string;
   value: number;
   delta: number;
-  unit?: string;
   format: (n: number) => string;
-  delay: number;
   subline?: string;
+  spark?: number[];
+  className?: string;
 }
 
-const KpiCell = ({ label, value, delta, format, delay, subline }: KpiCellProps) => {
+/**
+ * One group of the description list: `div > dt, dd, dd`. The label comes first in the DOM (so it is
+ * read before its figure); CSS `order` draws the figure on top, as in the shared KpiRail.
+ */
+const KpiCell = ({ label, value, delta, format, subline, spark, className }: KpiCellProps) => {
   const { value: animated } = useCountUp({
     end: value,
     duration: 700,
-    delay: delay * 1000 + 80,
+    delay: 80,
     decimals: 0,
   });
   const animatedNum = Number(animated.replace(/,/g, ""));
   const display = format(Number.isFinite(animatedNum) ? animatedNum : value);
 
   return (
-    <div className="relative flex flex-col gap-1">
-      <div className="flex items-baseline gap-2">
-        <dd className="text-[2rem] sm:text-[2.125rem] leading-none font-semibold tracking-tight tabular-nums text-foreground m-0">
-          {display}
-        </dd>
-        {delta !== 0 && (
-          <DeltaChip delta={delta} title="vs yesterday" />
+    <div className={cn("flex flex-col", className)}>
+      <dt className="order-2 mt-1.5 text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="order-1 m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        {/* Positioned against the cell (which is `relative`), faintly behind the figure. */}
+        {spark && (
+          <MiniSparkline values={spark} className="pointer-events-none absolute inset-x-0 bottom-1 h-6 opacity-[0.18]" />
         )}
-      </div>
-      <dt className="mt-0.5 text-xs font-medium text-muted-foreground">
-        {label}
-      </dt>
+        {/* Steps up at lg, not sm: four columns beside the sidebar on a tablet are about 120 px each. */}
+        <span className="relative text-[1.75rem] lg:text-[2.125rem] leading-none font-semibold tracking-tight tabular-nums text-foreground">
+          {display}
+        </span>
+        {delta !== 0 && <DeltaChip delta={delta} title="vs yesterday" />}
+      </dd>
       {subline && (
-        <dd className="m-0 text-xs text-muted-foreground tabular-nums">{subline}</dd>
+        <dd className="order-3 m-0 mt-1 text-xs text-muted-foreground tabular-nums">{subline}</dd>
       )}
     </div>
   );

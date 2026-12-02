@@ -41,17 +41,23 @@ import {
 import { cn, formatCurrency } from "@/lib/utils";
 import { formatDistanceToNow, format } from "date-fns";
 import type { VehicleTask } from "@/hooks/useFleetTasks";
-import type { OpsStatus } from "@/hooks/useVehicleOpsStatus";
+import { OPS_STATUS_CONFIG, type OpsStatus } from "@/hooks/useVehicleOpsStatus";
+import { vehicleSubtitle } from "@/lib/fleetCardStatus";
 
-// Ops status config
-const OPS_STATUS_OPTIONS: { value: OpsStatus; label: string; color: string }[] = [
-  { value: "clean_ready", label: "Clean & Ready", color: "bg-success/15 text-success-text border-success/20" },
-  { value: "needs_wash", label: "Needs Wash", color: "bg-warning/15 text-warning-text border-warning/20" },
-  { value: "needs_fuel", label: "Needs Fuel", color: "bg-warning/15 text-warning-text border-warning/20" },
-  { value: "pending_inspection", label: "Pending Inspection", color: "bg-destructive/15 text-destructive-text border-destructive/20" },
-  { value: "renter_has", label: "With Renter", color: "bg-primary/15 text-primary border-primary/20" },
-  { value: "check_in_required", label: "Check-In Required", color: "bg-muted text-muted-foreground border-border" },
+// The quick-status choices, in the order a car moves through the lot. Labels and colours come from
+// the one ops-status config, so this dialog and the fleet cards never disagree.
+const QUICK_OPS_STATUSES: OpsStatus[] = [
+  "clean_ready",
+  "needs_wash",
+  "needs_fuel",
+  "pending_inspection",
+  "renter_has",
+  "check_in_required",
 ];
+const OPS_STATUS_OPTIONS: { value: OpsStatus; label: string; color: string }[] = QUICK_OPS_STATUSES.map((value) => {
+  const c = OPS_STATUS_CONFIG[value];
+  return { value, label: c.label, color: `${c.bgColor} ${c.color} ${c.borderColor}` };
+});
 
 // Rental status block — clickable when a booking target is available
 function RentalBlock({
@@ -265,6 +271,9 @@ export function VehicleImageDialog({
     : { id: vehicleId, name: vehicleName, ...vehicleDetails };
   const activeTaskCount = vehicleTasks.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length;
   const currentOpsStatus = vehicleDetails?.ops_status || null;
+  const currentOpsConfig = currentOpsStatus && currentOpsStatus in OPS_STATUS_CONFIG
+    ? OPS_STATUS_CONFIG[currentOpsStatus as OpsStatus]
+    : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -293,9 +302,9 @@ export function VehicleImageDialog({
             </div>
             <div className="flex-1 min-w-0">
               <DialogTitle className="text-xl truncate">{vehicleName}</DialogTitle>
-              {vehicleDetails && (
+              {vehicleDetails && vehicleSubtitle(vehicleName, vehicleDetails) && (
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  {vehicleDetails.year} {vehicleDetails.make} {vehicleDetails.model}
+                  {vehicleSubtitle(vehicleName, vehicleDetails)}
                 </p>
               )}
               <div className="flex items-center gap-2 mt-2">
@@ -305,14 +314,12 @@ export function VehicleImageDialog({
                   </Badge>
                 )}
                 {currentOpsStatus && currentOpsStatus !== 'not_set' && (
-                  <Badge variant="outline" className={cn("text-xs",
-                    OPS_STATUS_OPTIONS.find(o => o.value === currentOpsStatus)?.color
-                  )}>
-                    {OPS_STATUS_OPTIONS.find(o => o.value === currentOpsStatus)?.label || currentOpsStatus}
+                  <Badge variant="outline" className={cn("text-xs", currentOpsConfig && `${currentOpsConfig.bgColor} ${currentOpsConfig.color} ${currentOpsConfig.borderColor}`)}>
+                    {currentOpsConfig?.label ?? "Not set"}
                   </Badge>
                 )}
                 {!currentOpsStatus && (
-                  <Badge variant="outline" className="text-xs text-muted-foreground">Not Set</Badge>
+                  <Badge variant="outline" className="text-xs text-muted-foreground">Not set</Badge>
                 )}
               </div>
             </div>
@@ -408,7 +415,7 @@ export function VehicleImageDialog({
                   <>
                     <Separator />
                     <div className="space-y-2">
-                      <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Quick Status</div>
+                      <div className="text-xs font-medium text-muted-foreground">Quick status</div>
                       <div className="flex flex-wrap gap-1.5">
                         {OPS_STATUS_OPTIONS.map((opt) => (
                           <Button
@@ -416,7 +423,7 @@ export function VehicleImageDialog({
                             variant="outline"
                             size="sm"
                             className={cn(
-                              "text-xs h-7 px-2.5",
+                              "text-xs h-10 lg:h-7 px-2.5",
                               currentOpsStatus === opt.value && opt.color
                             )}
                             onClick={() => onStatusChange(handoffVehicle, opt.value)}
@@ -437,7 +444,7 @@ export function VehicleImageDialog({
                   if (end) end.setHours(0, 0, 0, 0);
                   const overdue = !!end && end.getTime() < today.getTime();
                   const dueToday = !!end && end.getTime() === today.getTime();
-                  const label = overdue ? 'Overdue Return' : dueToday ? 'Returning Today' : 'On Rental Now';
+                  const label = overdue ? 'Overdue return' : dueToday ? 'Returning today' : 'On rental now';
                   return (
                     <>
                       <Separator />
@@ -457,7 +464,7 @@ export function VehicleImageDialog({
                   <>
                     <Separator />
                     <RentalBlock
-                      label="Upcoming Rental"
+                      label="Upcoming rental"
                       tone="neutral"
                       customerName={nextBooking.customer_name}
                       detail={`Starts ${formatDistanceToNow(new Date(nextBooking.start_date), { addSuffix: true })} · ${formatDate(nextBooking.start_date)} — ${formatDate(nextBooking.end_date)}`}
@@ -514,7 +521,7 @@ export function VehicleImageDialog({
                       }}
                     >
                       <Edit className="h-4 w-4 mr-2" />
-                      Edit Vehicle Details
+                      Edit vehicle details
                     </Button>
                   </>
                 )}
@@ -525,7 +532,7 @@ export function VehicleImageDialog({
                   <details className="group">
                     <summary className="flex items-center gap-2 cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
                       <History className="h-4 w-4" />
-                      Change History
+                      Change history
                       <ArrowRight className="h-3 w-3 ml-auto group-open:rotate-90 transition-transform" />
                     </summary>
                     <div className="mt-3">
@@ -590,7 +597,7 @@ export function VehicleImageDialog({
             {vehicleDetails && (
               <div className="grid grid-cols-2 gap-4 pb-4 border-b">
                 <div>
-                  <p className="text-sm text-muted-foreground">Make & Model</p>
+                  <p className="text-sm text-muted-foreground">Make & model</p>
                   <p className="font-medium">{vehicleDetails.make} {vehicleDetails.model}</p>
                 </div>
                 <div>
@@ -598,7 +605,7 @@ export function VehicleImageDialog({
                   <p className="font-medium">{vehicleDetails.year}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Daily Rate</p>
+                  <p className="text-sm text-muted-foreground">Daily rate</p>
                   <p className="font-medium">{formatCurrency(vehicleDetails.dailyRate)}</p>
                 </div>
               </div>

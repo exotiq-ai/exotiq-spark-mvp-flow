@@ -125,7 +125,7 @@ ${additionalNote ? `\n💬 **Note:**\n${additionalNote}` : ''}
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <MessageSquare className="h-5 w-5 text-primary" />
-            Share Damage Claim Update
+            Share damage claim update
           </DialogTitle>
         </DialogHeader>
 
@@ -203,7 +203,7 @@ ${additionalNote ? `\n💬 **Note:**\n${additionalNote}` : ''}
             ) : (
               <Send className="h-4 w-4 mr-2" />
             )}
-            Send Message
+            Send message
           </Button>
         </DialogFooter>
       </DialogContent>

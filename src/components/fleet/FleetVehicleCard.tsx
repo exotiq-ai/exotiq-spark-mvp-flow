@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { OpsStatus, OPS_STATUS_CONFIG } from '@/hooks/useVehicleOpsStatus';
+import { FLEET_STATUS_TONE, fleetPrimaryStatus, listingException, vehicleSubtitle } from '@/lib/fleetCardStatus';
 import { formatDistanceToNow } from 'date-fns';
 import { useMoney } from '@/hooks/useMoney';
 
@@ -168,39 +169,37 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
     ? new Date(outOfServiceUntil).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
     : null;
 
-  // Determine the display status label and styling
-  const getStatusDisplay = () => {
-    // `dot` colours the marker on the grid card, where the chip itself is opaque so it reads on any photo.
-    if (isRetired) return { label: 'Retired', dot: 'bg-muted-foreground', className: 'border-muted-foreground/50 bg-muted/50 text-muted-foreground' };
-    if (isOutOfService) return {
-      label: oosReturnLabel ? `Out of Service · back ${oosReturnLabel}` : 'Out of Service',
-      dot: 'bg-warning',
-      className: 'border-warning/50 bg-warning/10 text-warning-text',
-    };
-    if (blockedUntil) return {
-      label: blockedReasonLabel ? `Blocked · ${blockedReasonLabel}` : 'Blocked',
-      dot: 'bg-muted-foreground',
-      className: 'border-border bg-muted text-muted-foreground',
-    };
-    if (isWithRenter) return { label: 'With Renter', dot: 'bg-primary', className: 'border-primary/50 bg-primary/10 text-primary' };
-    if (hasActiveBooking) return { label: 'On Rental', dot: 'bg-primary', className: 'border-primary/50 bg-primary/10 text-primary' };
-    if (nextBooking) return { label: 'Booked', dot: 'bg-primary/60', className: 'border-primary/30 bg-primary/5 text-primary' };
-    return { label: 'Available', dot: 'bg-success', className: 'border-success/50 bg-success/10 text-success-text' };
+  // One status per card (src/lib/fleetCardStatus.ts): what stops the car being rented, else the ops
+  // status the lot team set, else where it is in its bookings.
+  const hasOpsStatus = !isRetired && opsStatus !== 'not_set';
+  const primaryStatus = fleetPrimaryStatus({
+    isRetired,
+    isOutOfService,
+    outOfServiceReturnLabel: oosReturnLabel,
+    isBlocked: !!blockedUntil,
+    blockedReasonLabel,
+    ops: hasOpsStatus ? { label: statusConfig.label, tone: statusConfig.tone } : null,
+    hasActiveBooking: hasActiveBooking || isWithRenter,
+    hasNextBooking: !!nextBooking,
+  });
+  const primaryTone = FLEET_STATUS_TONE[primaryStatus.tone];
+  const primaryIsOps = primaryStatus.source === 'ops';
+  // The ops status still matters when something else leads (an out-of-service car that needs fuel):
+  // it is then a plain muted note, not a second coloured status.
+  const secondaryOpsLabel = hasOpsStatus && !primaryIsOps ? statusConfig.label : null;
 
-  };
-
-  const statusDisplay = getStatusDisplay();
-
-  // Public listing state
+  // Booking-site state: named only when it is the exception (hidden, or reachable by link only).
   const isListed = vehicle.marketplace_visible !== false;
-  const listingChip = !marketplaceLive
+  const listingNote = isRetired
     ? null
-    : vehicle.marketplace_unlisted === true
-      ? 'Link only'
-      : isListed
-        ? 'On booking site'
-        : 'Not public';
-  const listingDotClass = listingChip === 'On booking site' ? 'bg-success' : 'bg-muted-foreground';
+    : listingException({
+        marketplaceLive,
+        marketplace_visible: vehicle.marketplace_visible,
+        marketplace_unlisted: vehicle.marketplace_unlisted,
+      });
+
+  // The line under the name, dropped when it only repeats the name.
+  const subtitle = vehicleSubtitle(vehicle.name, vehicle);
 
   // Publish / hide menu entry, shared by both layouts
   const listingMenuItems = marketplaceLive && onSetListing && !isRetired ? (
@@ -260,12 +259,16 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
           <div className="flex gap-3">
             {/* The status is the badge beside the name; the extra status dot that used to hang off this
                 wrapper (stretched to the card's height) is gone. */}
-            <div className="relative flex-shrink-0 self-start">
+            {/* Tapping the picture opens the car, but it is not a second control: the named chevron
+                at the end of the row is the one focus stop for "Open {car}". */}
+            <div
+              className="relative flex-shrink-0 self-start cursor-pointer"
+              onClick={() => onViewDetails(vehicle)}
+            >
               <VehicleThumbnail
                 vehicleName={vehicle.name}
                 imageUrl={vehicle.image_url}
                 size="md"
-                onClick={() => onViewDetails(vehicle)}
                 badge={taskCount > 0 ? (
                   <Badge variant="destructive" className="h-5 w-5 p-0 flex items-center justify-center text-xs">
                     {taskCount}
@@ -276,20 +279,18 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
 
             <div className="flex-1 min-w-0">
               <h3 className="font-semibold text-foreground line-clamp-2 leading-snug">{vehicle.name}</h3>
-              <p className="text-sm text-muted-foreground truncate">
-                {vehicle.year} {vehicle.make} {vehicle.model}
-              </p>
+              {subtitle && <p className="text-sm text-muted-foreground truncate">{subtitle}</p>}
 
               <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                {!isRetired && opsStatus !== 'not_set' ? (
-                  <Badge variant="outline" className={cn('text-xs', statusConfig.bgColor, statusConfig.borderColor, statusConfig.color)}>
-                    <StatusIcon className="h-3 w-3 mr-1" />
-                    {statusConfig.label}
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className={cn('text-xs', statusDisplay.className)}>
-                    {statusDisplay.label}
-                  </Badge>
+                <Badge variant="outline" className={cn('text-xs', primaryTone.chip)}>
+                  {primaryIsOps && <StatusIcon className="h-3 w-3 mr-1" />}
+                  {primaryStatus.label}
+                </Badge>
+                {secondaryOpsLabel && (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <StatusIcon className="h-3 w-3" aria-hidden="true" />
+                    {secondaryOpsLabel}
+                  </span>
                 )}
                 {vehicle.license_plate && (
                   <span className="text-xs text-muted-foreground">{vehicle.license_plate}</span>
@@ -312,7 +313,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                         onClick={() => onStatusChange(vehicle, nextStatus)}
                       >
                         <NextIcon className={cn('h-3.5 w-3.5 mr-1.5', nextConfig.color)} />
-                        Mark {nextConfig.label}
+                        Mark {nextConfig.label.charAt(0).toLowerCase() + nextConfig.label.slice(1)}
                       </Button>
                     );
                   })}
@@ -343,7 +344,6 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
   // LIST MODE (desktop row) — dense horizontal layout
   // ============================================================
   if (viewMode === 'list') {
-    const opsLabelRow = !isRetired && opsStatus !== 'not_set' ? statusConfig.label : null;
     const photoColor = photoCount === undefined
       ? ''
       : photoCount >= 8
@@ -371,9 +371,10 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
         onClick={() => onViewDetails(vehicle)}
       >
         {/* Checkbox */}
+        {/* The label is the hit area: 40 px on touch widths, compact from lg. */}
         {onSelectChange && (
-          <div
-            className="flex-shrink-0 w-6 flex items-center justify-center"
+          <label
+            className="flex-shrink-0 flex h-10 w-10 lg:h-6 lg:w-6 items-center justify-center cursor-pointer"
             onClick={(e) => e.stopPropagation()}
           >
             <Checkbox
@@ -381,7 +382,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
               onCheckedChange={(checked) => onSelectChange(vehicle.id, !!checked)}
               aria-label={`Select ${vehicle.name}`}
             />
-          </div>
+          </label>
         )}
 
         {/* Thumbnail */}
@@ -402,27 +403,22 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
             </h3>
             <Badge
               variant="outline"
-              className={cn('text-xs py-0 px-1.5 h-5 font-medium flex-shrink-0', statusDisplay.className)}
+              className={cn('text-xs py-0 px-1.5 h-5 font-medium flex-shrink-0', primaryTone.chip)}
             >
-              {statusDisplay.label}
+              {primaryIsOps && <StatusIcon className="h-3 w-3 mr-1" />}
+              {primaryStatus.label}
             </Badge>
-            {listingChip && (
-              <Badge
-                variant="outline"
-                className="text-xs py-0 px-1.5 h-5 font-medium flex-shrink-0 border-border bg-muted text-muted-foreground"
-              >
-                {listingChip}
-              </Badge>
-            )}
             {!isRetired && taskCount > 0 && (
               <Badge variant="destructive" className="text-xs py-0 px-1.5 h-5 flex-shrink-0">
                 {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
               </Badge>
             )}
           </div>
-          <p className="text-xs text-muted-foreground truncate mt-0.5">
-            {vehicle.year} {vehicle.make} {vehicle.model}
-          </p>
+          {(subtitle || secondaryOpsLabel || listingNote) && (
+            <p className="text-xs text-muted-foreground truncate mt-0.5">
+              {[subtitle, secondaryOpsLabel, listingNote].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
 
         {/* Meta column (lg+) — only booking context */}
@@ -468,7 +464,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 text-accent-text hover:text-accent-text"
+                      className="h-10 w-10 lg:h-6 lg:w-6 text-accent-text hover:text-accent-text"
                       aria-label={`MotorIQ suggests a rate change for ${vehicle.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -491,7 +487,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
         <div className="flex-shrink-0" onClick={(e) => e.stopPropagation()}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={`Actions for ${vehicle.name}`}>
+              <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-8 lg:w-8" aria-label={`Actions for ${vehicle.name}`}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -500,7 +496,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 {onEdit && (
                   <DropdownMenuItem onClick={() => onEdit(vehicle)}>
                     <Pencil className="h-4 w-4 mr-2" />
-                    Edit Vehicle
+                    Edit vehicle
                   </DropdownMenuItem>
                 )}
               </PermissionGuard>
@@ -508,11 +504,11 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 <>
                   <DropdownMenuItem onClick={() => onEditPrice(vehicle)}>
                     <DollarSign className="h-4 w-4 mr-2" />
-                    Edit Pricing
+                    Edit pricing
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onCreateTask(vehicle)}>
                     <ClipboardCheck className="h-4 w-4 mr-2" />
-                    Create Task
+                    Create task
                   </DropdownMenuItem>
                   {onBlockDates && (
                     <PermissionGuard minRole="manager">
@@ -527,7 +523,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
               {listingMenuItems}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => onViewDetails(vehicle)}>
-                View Details
+                View details
               </DropdownMenuItem>
               <PermissionGuard minRole="manager">
                 {onArchive && (
@@ -564,7 +560,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
   // ============================================================
   // GRID MODE (desktop) — redesigned vertical card
   // ============================================================
-  const opsLabel = !isRetired && opsStatus !== 'not_set' ? statusConfig.label : null;
+  const opsLabel = secondaryOpsLabel;
   const photoBadgeColor = photoCount === undefined
     ? ''
     : photoCount >= 8
@@ -602,13 +598,14 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
           {/* Subtle gradient for badge legibility */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/30 to-transparent" />
 
-          {/* Top-left: selection checkbox OR status badge */}
-          {/* right-14 keeps the chips clear of the actions menu; they wrap on narrow cards. Chips are
-              opaque with a coloured dot so they read on light and dark photos alike. */}
-          <div className="absolute top-3 left-3 right-14 flex flex-wrap items-center gap-2">
+          {/* Top-left: the selection box and the card's one status. right-14 keeps them clear of the
+              actions menu. The chip is opaque so it reads on light and dark photos alike; an ops status
+              shows its icon, any other status a dot, both in the tone's colour. */}
+          <div className="absolute top-2 left-2 lg:top-3 lg:left-3 right-14 flex flex-wrap items-center gap-2">
             {onSelectChange ? (
-              <div
-                className="bg-background/95 rounded-md p-1 shadow-sm"
+              // The label is the hit area: 40 px on touch widths, compact from lg.
+              <label
+                className="flex h-10 w-10 lg:h-6 lg:w-6 items-center justify-center bg-background/95 rounded-md shadow-sm cursor-pointer"
                 onClick={(e) => e.stopPropagation()}
               >
                 <Checkbox
@@ -616,24 +613,19 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                   onCheckedChange={(checked) => onSelectChange(vehicle.id, !!checked)}
                   aria-label={`Select ${vehicle.name}`}
                 />
-              </div>
+              </label>
             ) : null}
             <Badge
               variant="outline"
               className="text-xs shadow-sm border-border/60 bg-background/95 text-foreground"
             >
-              <span className={cn('mr-1.5 h-2 w-2 rounded-full flex-shrink-0', statusDisplay.dot)} aria-hidden="true" />
-              {statusDisplay.label}
+              {primaryIsOps ? (
+                <StatusIcon className={cn('mr-1.5 h-3 w-3 flex-shrink-0', primaryTone.text)} aria-hidden="true" />
+              ) : (
+                <span className={cn('mr-1.5 h-2 w-2 rounded-full flex-shrink-0', primaryTone.dot)} aria-hidden="true" />
+              )}
+              {primaryStatus.label}
             </Badge>
-            {listingChip && (
-              <Badge
-                variant="outline"
-                className="text-xs shadow-sm border-border/60 bg-background/95 text-foreground"
-              >
-                <span className={cn('mr-1.5 h-2 w-2 rounded-full flex-shrink-0', listingDotClass)} aria-hidden="true" />
-                {listingChip}
-              </Badge>
-            )}
           </div>
 
           {/* Top-right: actions menu */}
@@ -643,7 +635,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-10 w-10 sm:h-8 sm:w-8 bg-background/90 hover:bg-background shadow-sm"
+                  className="h-10 w-10 lg:h-8 lg:w-8 bg-background/90 hover:bg-background shadow-sm"
                   aria-label={`Actions for ${vehicle.name}`}
                 >
                   <MoreHorizontal className="h-4 w-4" />
@@ -654,7 +646,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                   {onEdit && (
                     <DropdownMenuItem onClick={() => onEdit(vehicle)}>
                       <Pencil className="h-4 w-4 mr-2" />
-                      Edit Vehicle
+                      Edit vehicle
                     </DropdownMenuItem>
                   )}
                 </PermissionGuard>
@@ -662,11 +654,11 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                   <>
                     <DropdownMenuItem onClick={() => onEditPrice(vehicle)}>
                       <DollarSign className="h-4 w-4 mr-2" />
-                      Edit Pricing
+                      Edit pricing
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => onCreateTask(vehicle)}>
                       <ClipboardCheck className="h-4 w-4 mr-2" />
-                      Create Task
+                      Create task
                     </DropdownMenuItem>
                     {onBlockDates && (
                       <PermissionGuard minRole="manager">
@@ -681,7 +673,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 {listingMenuItems}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => onViewDetails(vehicle)}>
-                  View Details
+                  View details
                 </DropdownMenuItem>
                 <PermissionGuard minRole="manager">
                   {onArchive && (
@@ -733,9 +725,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                   {vehicle.name}
                 </button>
               </h3>
-              <p className="text-sm text-muted-foreground truncate mt-0.5">
-                {vehicle.year} {vehicle.make} {vehicle.model}
-              </p>
+              {subtitle && <p className="text-sm text-muted-foreground truncate mt-0.5">{subtitle}</p>}
             </div>
 
             {!isRetired && (
@@ -763,7 +753,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6 text-accent-text hover:text-accent-text -mt-0.5"
+                          className="h-10 w-10 lg:h-6 lg:w-6 text-accent-text hover:text-accent-text -mt-0.5"
                           aria-label={`MotorIQ suggests a rate change for ${vehicle.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -788,8 +778,8 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
             <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap pt-1">
               {opsLabel && (
                 <span className="inline-flex items-center gap-1">
-                  <StatusIcon className={cn('h-3 w-3', statusConfig.color)} />
-                  <span className={statusConfig.color}>{opsLabel}</span>
+                  <StatusIcon className="h-3 w-3" aria-hidden="true" />
+                  {opsLabel}
                 </span>
               )}
 
@@ -833,10 +823,14 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 </>
               )}
 
-              {marketplaceLive && !isListed && listingBlocker && (
+              {/* The booking site is named only when this car is the exception. */}
+              {listingNote && (
                 <>
                   <span className="text-muted-foreground/40">·</span>
-                  <span className="text-warning-text">{listingBlocker}</span>
+                  <span>
+                    {listingNote}
+                    {!isListed && listingBlocker ? `: ${listingBlocker.charAt(0).toLowerCase()}${listingBlocker.slice(1)}` : ''}
+                  </span>
                 </>
               )}
             </div>

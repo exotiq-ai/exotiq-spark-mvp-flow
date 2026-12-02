@@ -175,7 +175,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
           <Button
             variant="outline"
             size="sm"
-            className="gap-2 min-h-[40px] md:min-h-0"
+            className="gap-2 min-h-[40px] lg:min-h-0"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
           >
@@ -184,7 +184,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
             ) : (
               <Camera className="w-4 h-4" aria-hidden="true" />
             )}
-            Change Photo
+            Change photo
           </Button>
           
           {currentAvatarUrl && (
@@ -193,7 +193,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
               size="sm"
               onClick={handleRemoveAvatar}
               disabled={isUploading}
-              className="gap-1 text-destructive-text hover:text-destructive-text min-h-[40px] md:min-h-0"
+              className="gap-1 text-destructive-text hover:text-destructive-text min-h-[40px] lg:min-h-0"
               aria-label="Remove photo"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -215,7 +215,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Update Profile Photo</DialogTitle>
+            <DialogTitle>Update profile photo</DialogTitle>
             <DialogDescription>
               Preview your new profile photo before saving.
             </DialogDescription>
@@ -251,7 +251,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
                   Uploading...
                 </>
               ) : (
-                'Save Photo'
+                'Save photo'
               )}
             </Button>
           </div>

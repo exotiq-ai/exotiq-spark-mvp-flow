@@ -259,7 +259,7 @@ export const InspectionWidget = ({
       }
 
       toast({
-        title: 'Inspection Complete',
+        title: 'Inspection complete',
         description: `${direction === 'check_in' ? 'Check-in' : 'Check-out'} inspection saved successfully.`,
       });
 
@@ -356,7 +356,7 @@ export const InspectionWidget = ({
                   className="w-full btn-premium"
                 >
                   <Camera className="h-4 w-4 mr-2" />
-                  Start Inspection
+                  Start inspection
                 </Button>
                 <Button 
                   variant="outline" 
@@ -403,7 +403,7 @@ export const InspectionWidget = ({
               <div className="p-4 rounded-full bg-success/10 mb-4">
                 <Check className="h-12 w-12 text-success-text" />
               </div>
-              <h2 className="text-xl font-semibold mb-2">Inspection Complete!</h2>
+              <h2 className="text-xl font-semibold mb-2">Inspection complete!</h2>
               <p className="text-muted-foreground mb-4">
                 The {direction === 'check_in' ? 'check-in' : 'check-out'} inspection 
                 has been saved successfully.

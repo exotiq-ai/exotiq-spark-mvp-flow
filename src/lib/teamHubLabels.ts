@@ -57,15 +57,21 @@ export function activityCategory(type: string): ActivityCategory {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-/** What the event was about, from its metadata: the booking, the vehicle, the customer, the amount. */
-export function activityDetail(
+export interface ActivityDetailParts {
+  /** "Booking BK-1042", or null when the event names no booking. Shown as a link when the row has a booking id. */
+  booking: string | null;
+  /** Everything else the record says: the car, the customer, the amount, the new role. */
+  rest: string;
+}
+
+/** What the event was about, from its metadata, with the booking kept apart so it can be a link. */
+export function activityDetailParts(
   metadata: Record<string, unknown> | null | undefined,
   formatMoney: (amount: number) => string,
-): string {
-  if (!metadata) return '';
-  const parts: string[] = [];
+): ActivityDetailParts {
+  if (!metadata) return { booking: null, rest: '' };
   const bookingRef = text(metadata.booking_ref);
-  if (bookingRef) parts.push(`Booking ${bookingRef}`);
+  const parts: string[] = [];
   const vehicle = text(metadata.vehicle_name);
   if (vehicle) parts.push(vehicle);
   const customer = text(metadata.customer_name);
@@ -76,7 +82,42 @@ export function activityDetail(
   }
   const newRole = text(metadata.new_role);
   if (newRole) parts.push(`now ${humanizeKey(newRole)}`);
-  return parts.join(' · ');
+  return { booking: bookingRef ? `Booking ${bookingRef}` : null, rest: parts.join(' · ') };
+}
+
+/** What the event was about, from its metadata: the booking, the vehicle, the customer, the amount. */
+export function activityDetail(
+  metadata: Record<string, unknown> | null | undefined,
+  formatMoney: (amount: number) => string,
+): string {
+  const { booking, rest } = activityDetailParts(metadata, formatMoney);
+  return [booking, rest].filter(Boolean).join(' · ');
+}
+
+/** The booking an activity row is about, so its reference can open that booking. Null when the row names none. */
+export function activityBookingId(activity: {
+  entity_type?: string | null;
+  entity_id?: string | null;
+  metadata?: Record<string, unknown> | null;
+}): string | null {
+  if (activity.entity_type === 'booking' && text(activity.entity_id)) return text(activity.entity_id);
+  return text(activity.metadata?.booking_id) || null;
+}
+
+/**
+ * Activity and the Audit Log load the newest `limit` rows and filter those in the browser. When the list is
+ * full and a filter or search is on, "nothing found" only means "not among the newest ones": say so.
+ * Null when the whole history is loaded, or nothing is narrowing it.
+ */
+export function latestWindowNote(input: {
+  loaded: number;
+  limit: number;
+  narrowed: boolean;
+  /** What the rows are called: "events", "entries". */
+  noun: string;
+}): string | null {
+  if (!input.narrowed || input.loaded < input.limit) return null;
+  return `Filters look at the latest ${input.limit} ${input.noun} only.`;
 }
 
 // ───────────────────────── Audit Log ─────────────────────────
@@ -114,12 +155,23 @@ export function auditActionInfo(action: string): AuditActionInfo {
   return { label: humanizeKey(action) || 'Change', tone: 'neutral', icon: 'shield', known: false };
 }
 
-/** Who the entry is about: the profile name when we have it, otherwise what the writer left in metadata. */
+// An invitation row is written against the inviter's own id (user_id = changed_by): the person invited
+// exists only in metadata. Reading the user_id profile there made the log say the owner invited himself.
+const INVITATION_ACTIONS = new Set(['user_invited', 'super_admin_invite_sent', 'invitation_resent']);
+
+/**
+ * Who the entry is about. For an invitation: the invitee from metadata, never the `user_id` profile (that is
+ * the inviter). Otherwise the profile name when we have it, then what the writer left in metadata.
+ */
 export function auditAffectedName(input: {
+  action?: string;
   profileName: string | null | undefined;
   metadata: Record<string, unknown> | null | undefined;
 }): string | null {
   const m = input.metadata ?? {};
+  if (input.action && INVITATION_ACTIONS.has(input.action)) {
+    return text(m.invited_name) || text(m.invited_email) || text(m.email) || null;
+  }
   return (
     text(input.profileName) ||
     text(m.deleted_user_name) ||
@@ -152,6 +204,49 @@ export function auditSentence(action: string, affectedName: string | null): Audi
   if (ROLE_CHANGES.has(action)) return { before: '', name, after: '’s role changed' };
   if (action === 'permissions_updated') return { before: '', name, after: '’s permissions updated' };
   return { before: `${auditActionInfo(action).label}: `, name, after: '' };
+}
+
+/**
+ * The line under the sentence: who did it. The sentence already says what happened, so the verb is not repeated.
+ * - A join is recorded with the inviter as `changed_by`: "invited by Sam", not "by Sam" (Sam did not do the joining).
+ * - An invitation is about the invitee, so the actor is always worth naming.
+ * - Anything a person did to their own record needs no byline.
+ * Empty when nobody is on record.
+ */
+export function auditByline(input: {
+  action: string;
+  actorId: string | null | undefined;
+  actorName: string | null | undefined;
+  subjectId: string | null | undefined;
+}): string {
+  const actor = text(input.actorName);
+  if (!actor) return '';
+  if (JOINED.has(input.action)) return `invited by ${actor}`;
+  if (INVITATION_ACTIONS.has(input.action)) return `by ${actor}`;
+  if (input.actorId && input.subjectId && input.actorId === input.subjectId) return '';
+  return `by ${actor}`;
+}
+
+/**
+ * One join can be logged twice (two of the "joined" actions inside the same minute). Keep the first of each
+ * such pair in the order given (the log is newest first) so a person joins once on screen.
+ */
+export function collapseDuplicateJoins<T extends { action: string; user_id: string | null; created_at: string }>(
+  entries: readonly T[],
+  windowMs = 60_000,
+): T[] {
+  const kept: T[] = [];
+  const keptJoins = new Map<string, number[]>();
+  for (const entry of entries) {
+    if (JOINED.has(entry.action) && entry.user_id) {
+      const at = new Date(entry.created_at).getTime();
+      const seen = keptJoins.get(entry.user_id) ?? [];
+      if (Number.isFinite(at) && seen.some((other) => Math.abs(other - at) <= windowMs)) continue;
+      keptJoins.set(entry.user_id, [...seen, at]);
+    }
+    kept.push(entry);
+  }
+  return kept;
 }
 
 interface AuditFilter {

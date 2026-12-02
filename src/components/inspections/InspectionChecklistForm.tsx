@@ -107,7 +107,7 @@ export const InspectionChecklistForm = ({
           Back
         </Button>
         <h2 className="flex-1 text-center font-semibold pr-16">
-          Inspection Checklist
+          Inspection checklist
         </h2>
       </div>
 
@@ -153,7 +153,7 @@ export const InspectionChecklistForm = ({
         {/* Fuel Level */}
         <Card className="p-4 space-y-4">
           <div className="flex items-center justify-between">
-            <Label className="text-base font-medium">Fuel Level</Label>
+            <Label className="text-base font-medium">Fuel level</Label>
             <Badge variant="outline">
               <Fuel className="w-3 h-3 mr-1" />
               {fuelLevel[0]}%
@@ -194,7 +194,7 @@ export const InspectionChecklistForm = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Key className="h-4 w-4 text-muted-foreground" />
-              <Label className="text-base font-medium">Number of Keys</Label>
+              <Label className="text-base font-medium">Number of keys</Label>
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -229,7 +229,7 @@ export const InspectionChecklistForm = ({
         <Card className="p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-muted-foreground" />
-            <Label className="text-base font-medium">Cleanliness Rating</Label>
+            <Label className="text-base font-medium">Cleanliness rating</Label>
           </div>
           <div className="flex justify-center gap-2">
             {[1, 2, 3, 4, 5].map((rating) => (
@@ -256,7 +256,7 @@ export const InspectionChecklistForm = ({
 
         {/* Condition Assessments */}
         <Card className="p-4 space-y-4">
-          <Label className="text-base font-medium">Condition Assessment</Label>
+          <Label className="text-base font-medium">Condition assessment</Label>
 
           <div className="space-y-3">
             {/* Exterior */}
@@ -346,7 +346,7 @@ export const InspectionChecklistForm = ({
         {/* Notes */}
         <Card className="p-4 space-y-2">
           <Label htmlFor="notes" className="text-base font-medium">
-            Additional Notes
+            Additional notes
           </Label>
           <Textarea
             id="notes"
@@ -370,7 +370,7 @@ export const InspectionChecklistForm = ({
           ) : (
             <>
               <Check className="h-4 w-4 mr-2" />
-              Complete Inspection
+              Complete inspection
             </>
           )}
         </Button>

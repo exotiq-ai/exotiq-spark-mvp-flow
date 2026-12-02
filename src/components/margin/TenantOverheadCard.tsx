@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useMarginData } from "./useMarginData";
 import { formatCurrency } from "@/lib/marginCsv";
 import { Building2 } from "lucide-react";
+import { sentenceCase } from "@/lib/statusLabels";
 
 export function TenantOverheadCard() {
   const { expenses, loading } = useMarginData();
@@ -39,7 +40,7 @@ export function TenantOverheadCard() {
         <div className="space-y-1.5">
           {data.rows.map((r) => (
             <div key={r.type} className="flex items-center justify-between gap-2 text-xs min-w-0">
-              <span className="capitalize text-muted-foreground truncate">{r.type.replace("_", " ")}</span>
+              <span className="text-muted-foreground truncate">{sentenceCase(r.type)}</span>
               <span className="tabular-nums shrink-0">{formatCurrency(r.amount)}</span>
             </div>
           ))}

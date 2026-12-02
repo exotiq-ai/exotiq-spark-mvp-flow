@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { toCsv, downloadCsv, formatCurrency, formatCurrencyCompact, formatPercent } from "@/lib/marginCsv";
 import { useMarginData, countsForRevenue } from "./useMarginData";
 import { VehiclePnLRowDetail } from "./VehiclePnLRowDetail";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useIsDesktop } from "@/hooks/use-mobile";
 
 interface Row {
   vehicle_id: string;
@@ -43,6 +45,7 @@ export function VehiclePnLTable() {
   const [sortKey, setSortKey] = useState<SortKey>("operator_net");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const isDesktop = useIsDesktop();
 
   useEffect(() => {
     if (!currentTeam?.id) return;
@@ -133,55 +136,93 @@ export function VehiclePnLTable() {
     downloadCsv(`vehicle-pnl-${Date.now()}.csv`, csv);
   };
 
-  const SortHead = ({ k, children, align = "right", className }: { k: SortKey; children: React.ReactNode; align?: "left" | "right"; className?: string }) => {
+  const SORT_LABELS: Partial<Record<SortKey, string>> = {
+    vehicle_name: "Vehicle",
+    bookings: "Bookings",
+    gross: "Gross",
+    fees: "Fees",
+    net: "Net",
+    expenses: "Expenses",
+    payouts: "Payouts",
+    operator_net: "Operator net",
+    margin_pct: "Margin",
+  };
+
+  const SortHead = ({ k, align = "right", className }: { k: SortKey; align?: "left" | "right"; className?: string }) => {
     const active = sortKey === k;
     return (
-      <TableHead className={cn("px-2 py-2", align === "right" ? "text-right" : "", className)}>
-        <button onClick={() => toggleSort(k)} className={cn("inline-flex items-center gap-1 hover:text-foreground text-muted-foreground text-xs", active && "text-foreground")}>
-          {children} <ArrowUpDown className={cn("h-3 w-3 transition-opacity", active ? "opacity-100" : "opacity-0 group-hover/thead:opacity-60")} />
+      <TableHead
+        aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+        className={cn("px-2 py-1", align === "right" ? "text-right" : "", className)}
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(k)}
+          className={cn(
+            "inline-flex min-h-8 items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            active && "text-foreground",
+          )}
+        >
+          {SORT_LABELS[k]}{" "}
+          <ArrowUpDown className={cn("h-3 w-3 transition-opacity", active ? "opacity-100" : "opacity-0 group-hover/thead:opacity-60")} aria-hidden="true" />
         </button>
       </TableHead>
     );
   };
 
   const fmt = formatCurrencyCompact;
+  const toggleRow = (id: string) => setExpandedId((open) => (open === id ? null : id));
+  const detail = (r: Row) => (
+    <VehiclePnLRowDetail
+      vehicleId={r.vehicle_id}
+      vehicleName={r.vehicle_name}
+      bookings={bookings}
+      expenses={expenses}
+      payouts={payouts}
+      totals={{ gross: r.gross, net: r.net, operator_net: r.operator_net, margin_pct: r.margin_pct }}
+    />
+  );
 
   return (
-    <Card variant="flat">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <div>
-          <CardTitle className="text-base">Per-Vehicle P&L</CardTitle>
+    <Card variant="flat" className="overflow-hidden">
+      <CardHeader className="flex flex-row items-start justify-between gap-3">
+        <div className="min-w-0">
+          <CardTitle className="text-base">Per-vehicle P&L</CardTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Ranked by Operator Net. Click a row to see the bookings, expenses, and payouts behind the number.
+            Ranked by operator net. Open a vehicle to see the bookings, expenses and payouts behind the number.
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={handleExport} disabled={!rows.length}>
-          <Download className="h-4 w-4 mr-2" /> CSV
+        <Button size="sm" variant="outline" className="min-h-10 shrink-0 lg:min-h-9" onClick={handleExport} disabled={!rows.length}>
+          <Download className="h-4 w-4 mr-2" aria-hidden="true" /> CSV
         </Button>
       </CardHeader>
       <CardContent className="p-0">
-        <div className="max-h-[560px] overflow-auto">
-          <Table>
-            <TableHeader className="sticky top-0 bg-card z-20 shadow-[0_1px_0_0_hsl(var(--border))] group/thead">
-              <TableRow>
-                <SortHead k="vehicle_name" align="left" className="sticky left-0 bg-card z-30 min-w-[200px]">Vehicle</SortHead>
-                <SortHead k="bookings">Bk</SortHead>
-                <SortHead k="gross">Gross</SortHead>
-                <SortHead k="fees">Fees</SortHead>
-                <SortHead k="net">Net</SortHead>
-                <SortHead k="expenses">Expenses</SortHead>
-                <SortHead k="payouts">Payouts</SortHead>
-                <SortHead k="operator_net" className="border-l border-border/60">Operator Net</SortHead>
-                <SortHead k="margin_pct">Margin</SortHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">Loading…</TableCell></TableRow>
-              ) : rows.length === 0 ? (
-                <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">No vehicle activity in this period.</TableCell></TableRow>
-              ) : (
-                rows.map((r) => {
+        {/* Loading and empty states sit outside the table: as a cell they were as wide as the table, so on a
+            phone the sentence started off-screen ("No vehicle"). The table is drawn only when it has rows. */}
+        {loading ? (
+          <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : rows.length === 0 ? (
+          <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
+            No vehicle activity in this period.
+          </p>
+        ) : isDesktop ? (
+          <div className="max-h-[560px] overflow-auto border-t border-border/60">
+            <Table>
+              <TableHeader className="sticky top-0 bg-card z-20 shadow-[0_1px_0_0_hsl(var(--border))] group/thead">
+                <TableRow>
+                  <SortHead k="vehicle_name" align="left" className="sticky left-0 bg-card z-30 min-w-[200px]" />
+                  <SortHead k="bookings" />
+                  <SortHead k="gross" />
+                  <SortHead k="fees" />
+                  <SortHead k="net" />
+                  <SortHead k="expenses" />
+                  <SortHead k="payouts" />
+                  <SortHead k="operator_net" className="border-l border-border/60" />
+                  <SortHead k="margin_pct" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => {
                   const hasCosts = r.expenses + r.payouts + r.fees > 0;
                   const isOpen = expandedId === r.vehicle_id;
                   const rowBg = isOpen ? "bg-muted/40" : "bg-background";
@@ -189,14 +230,20 @@ export function VehiclePnLTable() {
                     <Fragment key={r.vehicle_id}>
                       <TableRow
                         className={cn("cursor-pointer hover:bg-muted/50 group", isOpen && "bg-muted/40")}
-                        onClick={() => setExpandedId(isOpen ? null : r.vehicle_id)}
-                        aria-expanded={isOpen}
+                        onClick={() => toggleRow(r.vehicle_id)}
                       >
                         <TableCell className={cn("font-medium sticky left-0 z-10 min-w-[200px] whitespace-nowrap group-hover:bg-muted/50", rowBg)} title={r.vehicle_name}>
-                          <span className="inline-flex items-center gap-1.5">
-                            <ChevronRight className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform shrink-0", isOpen && "rotate-90")} />
+                          {/* The row click is a mouse shortcut; this button is the keyboard and screen-reader control. */}
+                          <button
+                            type="button"
+                            aria-expanded={isOpen}
+                            aria-label={`${isOpen ? "Hide" : "Show"} the detail for ${r.vehicle_name}`}
+                            onClick={(e) => { e.stopPropagation(); toggleRow(r.vehicle_id); }}
+                            className="inline-flex items-center gap-1.5 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ChevronRight className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform shrink-0", isOpen && "rotate-90")} aria-hidden="true" />
                             <span className="truncate max-w-[220px]">{r.vehicle_name}</span>
-                          </span>
+                          </button>
                         </TableCell>
                         <TableCell className="text-right tabular-nums px-2">{r.bookings}</TableCell>
                         <TableCell className="text-right tabular-nums px-2" title={formatCurrency(r.gross)}>{fmt(r.gross)}</TableCell>
@@ -209,24 +256,13 @@ export function VehiclePnLTable() {
                       </TableRow>
                       {isOpen && (
                         <TableRow key={`${r.vehicle_id}-detail`} className="hover:bg-transparent">
-                          <TableCell colSpan={9} className="p-0">
-                            <VehiclePnLRowDetail
-                              vehicleId={r.vehicle_id}
-                              vehicleName={r.vehicle_name}
-                              bookings={bookings}
-                              expenses={expenses}
-                              payouts={payouts}
-                              totals={{ gross: r.gross, net: r.net, operator_net: r.operator_net, margin_pct: r.margin_pct }}
-                            />
-                          </TableCell>
+                          <TableCell colSpan={9} className="p-0">{detail(r)}</TableCell>
                         </TableRow>
                       )}
                     </Fragment>
                   );
-                })
-              )}
-            </TableBody>
-            {rows.length > 0 && (
+                })}
+              </TableBody>
               <tfoot className="sticky bottom-0 bg-muted z-20 border-t">
                 <tr className="text-sm">
                   <td className="p-2 font-semibold sticky left-0 bg-muted z-10 whitespace-nowrap">Total ({rows.length})</td>
@@ -240,9 +276,72 @@ export function VehiclePnLTable() {
                   <td className={cn("p-2 text-right tabular-nums font-semibold", marginTone(totalMarginPct, totalHasCosts))}>{formatPercent(totalMarginPct)}</td>
                 </tr>
               </tfoot>
-            )}
-          </Table>
-        </div>
+            </Table>
+          </div>
+        ) : (
+          // Phone and tablet: one stacked row per vehicle. The answer (operator net, margin) on the right,
+          // what it is made of underneath; nothing scrolls sideways.
+          <div className="border-t border-border/60">
+            <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-2">
+              <span className="text-xs text-muted-foreground" id="pnl-sort-label">Sort by</span>
+              <Select value={sortKey} onValueChange={(v) => { setSortKey(v as SortKey); setSortDir(v === "vehicle_name" ? "asc" : "desc"); }}>
+                <SelectTrigger className="h-10 w-[180px]" aria-labelledby="pnl-sort-label"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+                    <SelectItem key={k} value={k}>{SORT_LABELS[k]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <ul className="divide-y divide-border/60">
+              {rows.map((r) => {
+                const hasCosts = r.expenses + r.payouts + r.fees > 0;
+                const isOpen = expandedId === r.vehicle_id;
+                return (
+                  <li key={r.vehicle_id}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleRow(r.vehicle_id)}
+                      className={cn(
+                        "flex min-h-11 w-full items-start gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                        isOpen && "bg-muted/40",
+                      )}
+                    >
+                      <ChevronRight className={cn("mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium [overflow-wrap:anywhere]">{r.vehicle_name}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
+                          {r.bookings} {r.bookings === 1 ? "booking" : "bookings"} · Gross {fmt(r.gross)}
+                        </span>
+                        <span className="block text-xs text-muted-foreground tabular-nums">
+                          Fees {r.fees === 0 ? "—" : fmt(r.fees)} · Expenses {r.expenses === 0 ? "—" : fmt(r.expenses)} · Payouts {r.payouts === 0 ? "—" : fmt(r.payouts)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className={cn("block text-sm font-semibold tabular-nums", r.operator_net < 0 && "text-destructive-text")}>{fmt(r.operator_net)}</span>
+                        <span className={cn("block text-xs font-medium tabular-nums", marginTone(r.margin_pct, hasCosts))}>{formatPercent(r.margin_pct)}</span>
+                      </span>
+                    </button>
+                    {isOpen && detail(r)}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="flex items-start justify-between gap-3 border-t bg-muted px-4 py-3 text-sm">
+              <div className="min-w-0">
+                <p className="font-semibold">Total ({rows.length})</p>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {totals.bookings} {totals.bookings === 1 ? "booking" : "bookings"} · Gross {fmt(totals.gross)}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className={cn("font-bold tabular-nums", totals.operator_net < 0 && "text-destructive-text")}>{fmt(totals.operator_net)}</p>
+                <p className={cn("text-xs font-semibold tabular-nums", marginTone(totalMarginPct, totalHasCosts))}>{formatPercent(totalMarginPct)}</p>
+              </div>
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

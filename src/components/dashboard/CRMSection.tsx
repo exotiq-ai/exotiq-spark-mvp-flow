@@ -29,9 +29,7 @@ import {
   Download,
   LayoutGrid,
   List,
-  Upload,
-  ChevronLeft,
-  ChevronRight
+  Upload
 } from "lucide-react";
 import { CustomerProfileDialog } from "@/components/dialogs/CustomerProfileDialog";
 import { AddCustomerDialog } from "@/components/dialogs/AddCustomerDialog";
@@ -39,14 +37,21 @@ import { ImportWizard } from "@/components/import/ImportWizard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NewBookingDialog } from "@/components/dialogs/NewBookingDialog";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/utils";
-import { splitCustomerBookingDates, pageCount, pageSlice } from "@/lib/customerBookingDates";
+import {
+  splitCustomerBookingDates,
+  initialCustomerView,
+  CUSTOMER_VIEW_STORAGE_KEY,
+  type CustomerViewMode,
+} from "@/lib/customerBookingDates";
+import { SHOW_MORE_STEP, showMoreSlice } from "@/lib/showMore";
+import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
 import { Database } from "@/integrations/supabase/types";
 import { formatDistanceToNow } from "date-fns";
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 
-/** Customers mounted per page (cards or rows). */
-const PAGE_SIZE = 24;
+/** Customers mounted per step (rows or cards): 24, then "Show 24 more". */
+const PAGE_SIZE = SHOW_MORE_STEP;
 /** A pressed filter is a primary tint, not a second filled button. */
 const SELECTED_FILTER = 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary';
 
@@ -65,14 +70,15 @@ export const CRMSection = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [page, setPage] = useState(0);
-  const [viewMode, setViewMode] = useState<'cards' | 'list'>(() => {
-    if (typeof window === 'undefined') return 'cards';
-    const stored = localStorage.getItem('exotiq-crm-view-mode') as 'cards' | 'list' | null;
-    if (stored) return stored;
-    // Default to list view on mobile for better scanability
-    return window.innerWidth < 768 ? 'list' : 'cards';
-  });
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // The flat list at every width; cards only once the operator picks them.
+  const [viewMode, setViewMode] = useState<CustomerViewMode>(() =>
+    initialCustomerView(typeof window === 'undefined' ? null : localStorage.getItem(CUSTOMER_VIEW_STORAGE_KEY)),
+  );
+  const chooseViewMode = (next: CustomerViewMode) => {
+    setViewMode(next);
+    localStorage.setItem(CUSTOMER_VIEW_STORAGE_KEY, next);
+  };
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [showCustomerProfile, setShowCustomerProfile] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
@@ -80,11 +86,6 @@ export const CRMSection = () => {
   const [showNewBooking, setShowNewBooking] = useState(false);
   const [prefillCustomer, setPrefillCustomer] = useState<Customer | null>(null);
 
-  useEffect(() => {
-    localStorage.setItem('exotiq-crm-view-mode', viewMode);
-  }, [viewMode]);
-
-  // Deep-link: auto-open customer profile from URL params
   // Deep-link: auto-open customer profile from URL params
   useEffect(() => {
     const customerId = searchParams.get('customerId');
@@ -124,12 +125,11 @@ export const CRMSection = () => {
     return matchesSearch && matchesFilter;
   });
 
-  // Only one page of customers is mounted; a new search or filter goes back to the first page.
-  const totalPages = pageCount(filteredCustomers.length, PAGE_SIZE);
-  const currentPage = Math.min(page, totalPages - 1);
-  const pagedCustomers = pageSlice(filteredCustomers, currentPage, PAGE_SIZE);
+  // Only a step of customers is mounted ("Show 24 more" adds the next); a new search or filter
+  // starts again from the first step. The same pattern as Payments, Fleet and Pricing.
+  const { shown: pagedCustomers, nextStep } = showMoreSlice(filteredCustomers, visibleCount, { step: PAGE_SIZE });
   useEffect(() => {
-    setPage(0);
+    setVisibleCount(PAGE_SIZE);
   }, [searchQuery, filterStatus]);
 
   const vipCustomers = customers.filter(c => c.customer_status === 'vip');
@@ -147,7 +147,7 @@ export const CRMSection = () => {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'vip':
-        return <Badge className="bg-primary/10 text-primary border-primary/30"><Star className="w-3 h-3 mr-1" />VIP</Badge>;
+        return <Badge className="bg-primary/10 text-primary-text border-primary/30"><Star className="w-3 h-3 mr-1" />VIP</Badge>;
       case 'blacklisted':
         return <Badge className="bg-destructive/10 text-destructive-text border-destructive/30"><AlertTriangle className="w-3 h-3 mr-1" />Blacklisted</Badge>;
       default:
@@ -208,18 +208,18 @@ export const CRMSection = () => {
       {/* Page header: the title and the module's one primary action */}
       <ModuleHeader title="Customers">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExport} disabled={customers.length === 0} aria-label="Export customers" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={customers.length === 0} aria-label="Export customers" className="h-10 min-w-10">
             <Download className="w-4 h-4 sm:mr-2" />
             <span className="hidden sm:inline">Export</span>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setShowImportCustomers(true)} data-testid="import-customers-button" aria-label="Import customers" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
+          <Button variant="outline" size="sm" onClick={() => setShowImportCustomers(true)} data-testid="import-customers-button" aria-label="Import customers" className="h-10 min-w-10">
             <Upload className="w-4 h-4 sm:mr-2" />
             <span className="hidden sm:inline">Import</span>
           </Button>
-          <Button onClick={() => setShowAddCustomer(true)} size="sm" aria-label="Add customer" className="h-10 sm:h-9">
+          <Button onClick={() => setShowAddCustomer(true)} size="sm" aria-label="Add customer" className="h-10">
             <Plus className="w-4 h-4 mr-2" />
             <span className="sm:hidden">Add</span>
-            <span className="hidden sm:inline">Add Customer</span>
+            <span className="hidden sm:inline">Add customer</span>
           </Button>
         </div>
       </ModuleHeader>
@@ -274,7 +274,7 @@ export const CRMSection = () => {
                 size="sm"
                 aria-pressed={filterStatus === "all"}
                 onClick={() => setFilterStatus("all")}
-                className={`h-10 sm:h-9 tabular-nums ${filterStatus === "all" ? SELECTED_FILTER : ''}`}
+                className={`h-10 lg:h-9 tabular-nums ${filterStatus === "all" ? SELECTED_FILTER : ''}`}
               >
                 <Filter className="hidden sm:block w-4 h-4 mr-2" />
                 All ({customers.length})
@@ -284,7 +284,7 @@ export const CRMSection = () => {
                 size="sm"
                 aria-pressed={filterStatus === "vip"}
                 onClick={() => setFilterStatus("vip")}
-                className={`h-10 sm:h-9 tabular-nums ${filterStatus === "vip" ? SELECTED_FILTER : ''}`}
+                className={`h-10 lg:h-9 tabular-nums ${filterStatus === "vip" ? SELECTED_FILTER : ''}`}
               >
                 <Star className="hidden sm:block w-4 h-4 mr-2" />
                 VIP ({vipCustomers.length})
@@ -294,7 +294,7 @@ export const CRMSection = () => {
                 size="sm"
                 aria-pressed={filterStatus === "blacklisted"}
                 onClick={() => setFilterStatus("blacklisted")}
-                className={`h-10 sm:h-9 tabular-nums ${filterStatus === "blacklisted" ? SELECTED_FILTER : ''}`}
+                className={`h-10 lg:h-9 tabular-nums ${filterStatus === "blacklisted" ? SELECTED_FILTER : ''}`}
               >
                 <AlertTriangle className="hidden sm:block w-4 h-4 mr-2" />
                 Flagged ({flaggedCount})
@@ -303,18 +303,18 @@ export const CRMSection = () => {
             <ToggleGroup
               type="single"
               value={viewMode}
-              onValueChange={(value) => value && setViewMode(value as 'cards' | 'list')}
+              onValueChange={(value) => value && chooseViewMode(value as CustomerViewMode)}
               variant="outline"
               size="sm"
               className="ml-auto"
             >
-              <ToggleGroupItem value="cards" aria-label="Cards view" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
-                <LayoutGrid className="w-4 h-4 sm:mr-1" />
-                <span className="hidden sm:inline">Cards</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="list" aria-label="List view" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
+              <ToggleGroupItem value="list" aria-label="List view" className="h-10 min-w-10 lg:h-9 lg:min-w-0">
                 <List className="w-4 h-4 sm:mr-1" />
                 <span className="hidden sm:inline">List</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value="cards" aria-label="Cards view" className="h-10 min-w-10 lg:h-9 lg:min-w-0">
+                <LayoutGrid className="w-4 h-4 sm:mr-1" />
+                <span className="hidden sm:inline">Cards</span>
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
@@ -336,11 +336,13 @@ export const CRMSection = () => {
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div className="min-w-0 flex-1">
                     <h2 className="font-semibold text-base leading-tight">
+                      {/* The name is the way into the profile: a 40 px target at every width (the padding
+                          is given back as negative margin so the card keeps its spacing). */}
                       <button
                         type="button"
                         onClick={() => handleCustomerClick(customer.id)}
                         aria-label={`Open ${customer.full_name} profile`}
-                        className="max-w-full text-left break-words hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                        className="inline-block max-w-full py-2.5 -my-2.5 text-left break-words hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
                       >
                         {customer.full_name}
                       </button>
@@ -363,7 +365,7 @@ export const CRMSection = () => {
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <div className="text-muted-foreground text-xs">Last booking</div>
-                    <div className="font-medium text-xs">
+                    <div className="font-medium">
                       {lastBooking ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true }) : 'Never'}
                     </div>
                     {nextBooking && (
@@ -395,7 +397,7 @@ export const CRMSection = () => {
                   {customer.tags && customer.tags.length > 0 && (
                     <div className="flex gap-1">
                       {customer.tags.slice(0, 2).map((tag: string) => (
-                        <Badge key={tag} variant="secondary" className="text-xs px-1.5 py-0">{tag}</Badge>
+                        <Badge key={tag} variant="neutral" className="text-xs px-1.5 py-0">{tag}</Badge>
                       ))}
                     </div>
                   )}
@@ -407,11 +409,11 @@ export const CRMSection = () => {
             {filteredCustomers.length === 0 && searchQuery === "" && filterStatus === "all" && (
               <div className="lg:col-span-2">
                 <EmptyState
-                  icon={<Users className="h-16 w-16" />}
+                  icon={Users}
                   title="No customers yet"
-                  description="Start building your customer base by adding your first customer. Track bookings, lifetime value, and communication history."
+                  description="Add your first customer to track their bookings and lifetime value."
                   action={{
-                    label: "Add First Customer",
+                    label: "Add first customer",
                     onClick: () => setShowAddCustomer(true)
                   }}
                 />
@@ -431,7 +433,7 @@ export const CRMSection = () => {
                   }}
                   className="mt-4"
                 >
-                  Clear Filters
+                  Clear filters
                 </Button>
               </div>
             )}
@@ -462,11 +464,11 @@ export const CRMSection = () => {
 
             {filteredCustomers.length === 0 && searchQuery === "" && filterStatus === "all" && (
               <EmptyState
-                icon={<Users className="h-16 w-16" />}
+                icon={Users}
                 title="No customers yet"
-                description="Start building your customer base by adding your first customer. Track bookings, lifetime value, and communication history."
+                description="Add your first customer to track their bookings and lifetime value."
                 action={{
-                  label: "Add First Customer",
+                  label: "Add first customer",
                   onClick: () => setShowAddCustomer(true)
                 }}
               />
@@ -485,42 +487,21 @@ export const CRMSection = () => {
                   }}
                   className="mt-4"
                 >
-                  Clear Filters
+                  Clear filters
                 </Button>
               </div>
             )}
           </div>
         )}
 
-        {totalPages > 1 && (
-          <nav className="flex items-center justify-between gap-3 mt-6" aria-label="Customer pages">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10"
-              disabled={currentPage === 0}
-              onClick={() => setPage(currentPage - 1)}
-            >
-              <ChevronLeft className="w-4 h-4 sm:mr-1" />
-              <span className="hidden sm:inline">Previous</span>
-              <span className="sr-only sm:hidden">Previous page</span>
-            </Button>
-            <p className="text-sm text-muted-foreground text-center tabular-nums" aria-live="polite">
-              {currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, filteredCustomers.length)} of {filteredCustomers.length}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10"
-              disabled={currentPage >= totalPages - 1}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              <span className="hidden sm:inline">Next</span>
-              <span className="sr-only sm:hidden">Next page</span>
-              <ChevronRight className="w-4 h-4 sm:ml-1" />
-            </Button>
-          </nav>
-        )}
+        <ShowMoreRow
+          className="mt-2"
+          nextStep={nextStep}
+          shown={pagedCustomers.length}
+          total={filteredCustomers.length}
+          noun="customers"
+          onShowMore={() => setVisibleCount((c) => c + PAGE_SIZE)}
+        />
       </div>
 
       {/* Dialogs */}

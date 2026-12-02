@@ -45,3 +45,16 @@ export function pageSlice<T>(items: T[], page: number, pageSize: number): T[] {
   const safe = Math.min(Math.max(0, page), pageCount(items.length, pageSize) - 1);
   return items.slice(safe * pageSize, (safe + 1) * pageSize);
 }
+
+export type CustomerViewMode = 'list' | 'cards';
+
+/**
+ * Where the operator's own choice of customer view is kept. A new key: the old one was written on
+ * every visit with the width-based default, so it never recorded a choice.
+ */
+export const CUSTOMER_VIEW_STORAGE_KEY = 'exotiq-customers-view';
+
+/** The flat list is the default at every width; cards are the optional view, kept once chosen. */
+export function initialCustomerView(stored: string | null | undefined): CustomerViewMode {
+  return stored === 'cards' ? 'cards' : 'list';
+}

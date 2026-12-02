@@ -52,17 +52,28 @@
     --gulf-blue-light: 216 80% 45%;
     --gulf-blue-dark: 218 86% 24%;
 
-    /* "Rari teal" is no longer teal: Rari / AI affordances are orange. The base value is
-       the readable text orange, because these classes mostly colour icons and words. */
-    --rari-teal: 16 100% 36%;
-    --rari-teal-light: 16 100% 60%;
-    --rari-teal-dark: 16 100% 30%;
-    --rari-teal-foreground: 0 0% 100%;
+    /* Rari / AI mark, under a name that says what it holds: orange. The base value is the
+       readable text orange, because these classes mostly colour icons and words. */
+    --rari-accent: 16 100% 36%;
+    --rari-accent-light: 16 100% 60%;
+    --rari-accent-dark: 16 100% 30%;
+    --rari-accent-foreground: 0 0% 100%;
 
-    /* "Rari blue" is now a plain light neutral surface (its users pair it with dark text). */
-    --rari-blue: 220 14% 93%;
-    --rari-blue-light: 220 14% 96%;
-    --rari-blue-dark: 220 13% 88%;
+    /* The plain light neutral surface Rari panels sit on (its users pair it with dark text). */
+    --rari-surface: 220 14% 93%;
+    --rari-surface-light: 220 14% 96%;
+    --rari-surface-dark: 220 13% 88%;
+
+    /* Old names, aliases only. "rari-teal" is orange and "rari-blue" is grey, so the names say the
+       opposite of the values: do not use them in new code (use rari-accent / rari-surface, or
+       better accent-text / muted). They stay so existing classes keep resolving. */
+    --rari-teal: var(--rari-accent);
+    --rari-teal-light: var(--rari-accent-light);
+    --rari-teal-dark: var(--rari-accent-dark);
+    --rari-teal-foreground: var(--rari-accent-foreground);
+    --rari-blue: var(--rari-surface);
+    --rari-blue-light: var(--rari-surface-light);
+    --rari-blue-dark: var(--rari-surface-dark);
 
     --performance-orange: 16 100% 60%;
     --performance-orange-light: 16 100% 70%;
@@ -181,16 +192,25 @@
     --gulf-blue-light: 216 88% 62%;
     --gulf-blue-dark: 216 85% 44%;
 
-    /* Legacy Rari names → orange (see the light theme note) */
-    --rari-teal: 16 100% 68%;
-    --rari-teal-light: 16 100% 76%;
-    --rari-teal-dark: 16 100% 60%;
-    --rari-teal-foreground: 220 15% 8%;
+    /* Rari / AI mark (orange) and its surface; see the light theme note. */
+    --rari-accent: 16 100% 68%;
+    --rari-accent-light: 16 100% 76%;
+    --rari-accent-dark: 16 100% 60%;
+    --rari-accent-foreground: 220 15% 8%;
 
     /* Stays a LIGHT neutral in the dark theme too: its users pair it with fixed dark text. */
-    --rari-blue: 220 14% 90%;
-    --rari-blue-light: 220 14% 94%;
-    --rari-blue-dark: 220 13% 84%;
+    --rari-surface: 220 14% 90%;
+    --rari-surface-light: 220 14% 94%;
+    --rari-surface-dark: 220 13% 84%;
+
+    /* Old names, aliases only (see the light theme note). */
+    --rari-teal: var(--rari-accent);
+    --rari-teal-light: var(--rari-accent-light);
+    --rari-teal-dark: var(--rari-accent-dark);
+    --rari-teal-foreground: var(--rari-accent-foreground);
+    --rari-blue: var(--rari-surface);
+    --rari-blue-light: var(--rari-surface-light);
+    --rari-blue-dark: var(--rari-surface-dark);
 
     --performance-orange: 16 100% 60%;
     --performance-orange-light: 16 100% 70%;
@@ -267,18 +287,24 @@
     overflow-x: hidden;
   }
   
+  /* Headings, size-proof. The display face has a narrow space, and with negative tracking below
+     about 20 px the words ran together ("Today'sschedule", "Profileinformation", "FleetManagement",
+     customer names). Which tag a heading uses says nothing about its size (section titles and names
+     are 14–18 px h2s), so the rule is keyed to the size class, not the tag:
+       - every heading level (here): no negative tracking, a little extra room between words;
+       - only a heading that is explicitly large (text-2xl and up, at the breakpoint where that
+         applies) gets the tight display tracking: see "Heading tracking by size" at the end of
+         this file.
+     Nothing needs a per-component patch (`tracking-normal [word-spacing:…]`). */
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Dfaalt', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
     font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-
-  /* Small headings (section and card titles, names). The display face has a narrow space, and with
-     negative tracking at 14–18 px the words ran together ("Teamdefaults", "PhotosbyVehicle").
-     No tightening here, and a little extra room between words. h1 and h2 are left as they were. */
-  h3, h4, h5, h6 {
-    letter-spacing: 0;
-    word-spacing: 0.08em;
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    /* 0 or 1: whether `tracking-tight` / `tracking-tighter` may tighten this heading (see utilities). */
+    --heading-tight: 0;
+    letter-spacing: var(--heading-tracking);
+    word-spacing: var(--heading-word-spacing);
   }
 
   /* Text selection: a Gulf Blue tint instead of the browser default. */
@@ -317,8 +343,9 @@
   }
   
   /* H3 - Card titles and subsection headers */
+  /* 20 px: no tight tracking (the display face runs words together below text-2xl). */
   .text-h3 {
-    @apply text-xl font-semibold tracking-tight;
+    @apply text-xl font-semibold;
   }
   
   /* Body - Base text (default, no class needed) */
@@ -925,4 +952,103 @@
   @keyframes drawCheck {
     to { stroke-dashoffset: 0; }
   }
+}
+
+/* ============================================
+   Heading tracking by size
+   ============================================
+   The second half of the heading rule in the base layer. Deliberately NOT inside an @layer:
+   Tailwind rewrites layered rules that mention utility classes (it drops the ones it thinks are
+   unused and generates variants of the rest), and these selectors must reach the browser exactly
+   as written. Nothing here competes with a utility on order: the size rules only set custom
+   properties, and the tracking-tight guard wins on specificity.
+
+   1. A heading that is explicitly large (text-2xl and up) takes the tight display tracking.
+      A responsive size class switches it on or off at its breakpoint. */
+:is(h1, h2, h3, h4, h5, h6):is(.text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-6xl, .text-7xl, .text-8xl, .text-9xl) {
+  --heading-tracking: -0.02em;
+  --heading-word-spacing: normal;
+  --heading-tight: 1;
+}
+@media (min-width: 475px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.xs\:text-xs, .xs\:text-sm, .xs\:text-base, .xs\:text-lg, .xs\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.xs\:text-2xl, .xs\:text-3xl, .xs\:text-4xl, .xs\:text-5xl, .xs\:text-6xl, .xs\:text-7xl, .xs\:text-8xl, .xs\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 640px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.sm\:text-xs, .sm\:text-sm, .sm\:text-base, .sm\:text-lg, .sm\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.sm\:text-2xl, .sm\:text-3xl, .sm\:text-4xl, .sm\:text-5xl, .sm\:text-6xl, .sm\:text-7xl, .sm\:text-8xl, .sm\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 768px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.md\:text-xs, .md\:text-sm, .md\:text-base, .md\:text-lg, .md\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.md\:text-2xl, .md\:text-3xl, .md\:text-4xl, .md\:text-5xl, .md\:text-6xl, .md\:text-7xl, .md\:text-8xl, .md\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 1024px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.lg\:text-xs, .lg\:text-sm, .lg\:text-base, .lg\:text-lg, .lg\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.lg\:text-2xl, .lg\:text-3xl, .lg\:text-4xl, .lg\:text-5xl, .lg\:text-6xl, .lg\:text-7xl, .lg\:text-8xl, .lg\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 1280px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.xl\:text-xs, .xl\:text-sm, .xl\:text-base, .xl\:text-lg, .xl\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.xl\:text-2xl, .xl\:text-3xl, .xl\:text-4xl, .xl\:text-5xl, .xl\:text-6xl, .xl\:text-7xl, .xl\:text-8xl, .xl\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 1536px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.2xl\:text-xs, .2xl\:text-sm, .2xl\:text-base, .2xl\:text-lg, .2xl\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.2xl\:text-2xl, .2xl\:text-3xl, .2xl\:text-4xl, .2xl\:text-5xl, .2xl\:text-6xl, .2xl\:text-7xl, .2xl\:text-8xl, .2xl\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+
+/* 2. A heading below text-2xl never takes negative tracking, even when it carries `tracking-tight`
+      or `tracking-tighter`. Headings sized with an arbitrary value (`text-[2.5rem]`) are left to
+      their author. */
+:is(h1, h2, h3, h4, h5, h6).tracking-tight:not([class*="text-["]) {
+  letter-spacing: calc(-0.025em * var(--heading-tight, 0));
+}
+:is(h1, h2, h3, h4, h5, h6).tracking-tighter:not([class*="text-["]) {
+  letter-spacing: calc(-0.05em * var(--heading-tight, 0));
 }

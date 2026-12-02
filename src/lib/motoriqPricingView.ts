@@ -1,5 +1,5 @@
 // MotorIQ → Dynamic Pricing: which view opens first and how many cars are listed
-// (tested in src/test/councilBMotorIQ.test.ts).
+// (tested in src/test/councilBMotorIQ.test.ts and src/test/council3BMotorIQ.test.ts).
 
 export type PricingFilter = 'all' | 'changes' | 'quotes' | 'holds';
 
@@ -18,4 +18,67 @@ export function defaultPricingFilter(counts: { changes: number; quotes: number }
 /** The first page of rows, or all of them once the operator asks. */
 export function pricingRowsShown<T>(rows: readonly T[], showAll: boolean): T[] {
   return showAll ? [...rows] : rows.slice(0, PRICING_PAGE_SIZE);
+}
+
+/**
+ * Overview → "Booked ahead, next 30 days". The engine reports `null` when no day is booked in a period
+ * (it never invents a figure), which for money already booked means exactly $0, not "n/a". The hint
+ * compares with the last 30 days in the same words, instead of describing another period on its own.
+ */
+export function bookedAheadCell(
+  amounts: { next: number | null | undefined; last: number | null | undefined },
+  money: (n: number) => string,
+): { value: string; hint: string } {
+  return {
+    value: money(amounts.next ?? 0),
+    hint: amounts.last == null ? 'nothing earned in the last 30 days' : `vs ${money(amounts.last)} earned in the last 30 days`,
+  };
+}
+
+interface QuoteLike {
+  names: readonly string[];
+  from: string;
+  to: string;
+  premiumPct: number;
+}
+
+export interface EventQuoteGroup<T, Q extends QuoteLike> {
+  key: string;
+  /** Up to two event names, as the quote strips used to print them. */
+  eventName: string;
+  from: string;
+  to: string;
+  /** "+18%" when every car has the same premium, otherwise the range "+15% to +22%". */
+  premiumLabel: string;
+  items: Array<{ row: T; quote: Q }>;
+}
+
+/**
+ * Dynamic Pricing → Event quotes: one header per event and date range with its cars underneath, instead
+ * of the same "Dec 2 to 8 +18%" strip repeated on fifty car cards. A car quoted for two events is listed
+ * under each. Groups run in date order; cars keep the order they came in.
+ */
+export function groupEventQuotes<T, Q extends QuoteLike>(
+  rows: readonly T[],
+  quotesOf: (row: T) => readonly Q[],
+): EventQuoteGroup<T, Q>[] {
+  const groups = new Map<string, EventQuoteGroup<T, Q>>();
+  for (const row of rows) {
+    for (const quote of quotesOf(row)) {
+      const eventName = quote.names.slice(0, 2).join(', ') || 'Event';
+      const key = `${eventName}|${quote.from}|${quote.to}`;
+      const group = groups.get(key) ?? { key, eventName, from: quote.from, to: quote.to, premiumLabel: '', items: [] };
+      group.items.push({ row, quote });
+      groups.set(key, group);
+    }
+  }
+  const sign = (pct: number) => `${pct >= 0 ? '+' : ''}${pct}%`;
+  return [...groups.values()]
+    .map((group) => {
+      const premiums = group.items.map((i) => i.quote.premiumPct);
+      const low = Math.min(...premiums);
+      const high = Math.max(...premiums);
+      return { ...group, premiumLabel: low === high ? sign(low) : `${sign(low)} to ${sign(high)}` };
+    })
+    .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.eventName.localeCompare(b.eventName));
 }

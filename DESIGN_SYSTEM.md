@@ -46,46 +46,71 @@ warning colour). Never a hover or selected surface: `bg-accent` on hover is a bu
 
 Purple / violet and the Rari teal are gone. The old token names (`gulf-blue`, `rari-teal`,
 `rari-blue`, `performance-orange`, `bg-gradient-primary`) still resolve, to the colours above, so
-older code keeps working; do not use them in new code. There are no gradient fills on text, no
+older code keeps working; do not use them in new code. `rari-teal` and `rari-blue` are aliases of
+`rari-accent` (orange) and `rari-surface` (a light neutral): the old names said the opposite of what
+they hold. There are no gradient fills on text, no
 glass / blur surfaces and no glow.
 
-## Typography Hierarchy
+## Typography
 
 ### Scale
-- **Hero:** `text-6xl` (60px) - Main dashboard metrics, hero numbers
-- **H1:** `text-4xl` (36px) - Page titles, major headings
-- **H2:** `text-2xl` (24px) - Section headers, card group titles
-- **H3:** `text-xl` (20px) - Card titles, subsection headers
-- **Body:** `text-base` (16px) - Default text (no class needed)
-- **Small:** `text-sm` (14px) - Secondary information, labels
-- **Tiny:** `text-xs` (12px) - Minimal text, micro-labels
+- **Page title (h1):** `text-xl md:text-2xl font-semibold` (20 px on a phone, 24 px from 768). Always
+  through `<ModuleHeader>` (`src/components/dashboard/ModuleHeader.tsx`), whose title is the page's
+  sidebar name. One h1 per page.
+- **Section title (h2):** `text-base font-semibold` (16 px); a card or list heading may be `text-sm` or
+  `text-lg`.
+- **Summary figure:** `<KpiRail>` sets it (24 px, 28 px from `lg`). Do not hand-size figures.
+- **Body:** `text-sm` (14 px) in the app, `text-base` for long prose.
+- **Small:** `text-xs` (12 px) for labels, hints and metadata. Nothing in page content is under 12 px.
 
-### Usage Examples
-```tsx
-// Hero metric
-<h2 className="text-hero">${revenue.month.toLocaleString()}</h2>
+The classes `text-hero`, `text-h1`, `text-h2` and `text-h3` still exist for older and marketing
+surfaces; operator screens use the scale above.
 
-// Page title
-<h1 className="text-h1">Dashboard</h1>
+### Headings set their own tracking
+The display face has a narrow space, so negative tracking below about 20 px runs words together
+("Today'sschedule"). `src/index.css` handles this for every `h1`–`h6`, keyed to the size class and
+not the tag:
 
-// Section header
-<h2 className="text-h2">Revenue Trend</h2>
+- any heading: no negative tracking and `word-spacing: 0.08em`;
+- a heading that is explicitly large (`text-2xl` and up, including `md:text-2xl` from its breakpoint):
+  the tight display tracking;
+- `tracking-tight` on a small heading has no effect.
 
-// Card title
-<h3 className="text-h3">Active Bookings</h3>
+So do not add `tracking-normal`, `tracking-tight` or a `[word-spacing:…]` patch to a heading. Keep
+counts out of a heading's text (`Outstanding payments` + a count beside it, not inside the `h2`).
 
-// Small text
-<p className="text-small text-muted-foreground">Last updated 5 min ago</p>
-```
+### Words
+Sentence case for headings, buttons, column names and badges ("New booking",
+"All locations"); capitals only for product names (Pulse, MotorIQ, FleetCopilot™, Vault, Margin, Rari).
+The brand is "exotiq" or "Exotiq".
+
+### Dates
+- A date: `MMM d, yyyy` ("Nov 8, 2026"). With a time: `MMM d, yyyy · h:mm a`.
+- A range: "Nov 8 – 15, 2026", "Nov 28 – Dec 5, 2026".
+- Never the output of `toLocaleString()` with seconds, and never a date without its year where the
+  year could be in doubt. Relative time ("16 days ago") is fine beside an exact date, not instead of
+  one on a record.
 
 ## Navigation
 
 - **Sidebar:** the page you are on is a Gulf Blue tint with Gulf Blue words
   (`bg-primary/10 text-primary-text`). No bar down the side, no solid block. Hover is `bg-muted`.
-- **Module tab bars** (`src/components/common/ModuleTabs.tsx`): the active tab is the page's text
-  colour over a 2 px orange underline (`data-[state=active]:border-accent`).
+- **Module tab bars** (`src/components/common/ModuleTabs.tsx`, the only tab bar for a page): the
+  active tab is the page's text colour over a 2 px orange underline
+  (`data-[state=active]:border-accent`).
+  - The open tab is in the address as `?tab=<id>`: read on arrival, written with `replace` on change,
+    an unknown value falls back to the first tab (`src/lib/moduleTabParam.ts`). Do not keep a page's
+    tab in component state only.
+  - Below `lg` the tabs are equal columns with short labels; from `lg` they are content-width and
+    left-aligned, never stretched across the page.
+  - `variant="scroll"` for long lists (Team Hub, Settings, Margin): one sideways-scrolling row with a
+    chevron cue on any edge that has more, and the active tab brought into view.
 - **Phone bottom bar** (`src/components/mobile/phoneTabStyle.ts`): the active tab is Gulf Blue words
   under a small orange marker. Targets stay at least 44 px.
+- **Phone "+"**: starts a new booking, nothing else. It is not drawn on a page whose header already
+  has its own primary action (`src/lib/phoneNav.ts`).
+- **Tablet sidebar** (768–1023 px): a 72 px icon rail in the page flow; opened, it lies over the page
+  with a scrim and never pushes the content (`src/lib/sidebarLayout.ts`).
 - **Header:** solid background with a hairline underneath.
 - **Count badges:** red for unread alerts, amber for high priority, Gulf Blue otherwise.
 
@@ -104,13 +129,41 @@ ghost or a text link.
 `secondary` is a quiet neutral (muted) button. The names `premium`, `accent` and `glass` still exist
 for older callers and render as the styles above; do not use them in new code.
 
+## Touch sizing
+
+A 768 px tablet is a touch device, so the compact pointer sizes start at `lg:`, never at `sm:` or `md:`.
+
+- Controls are at least 40 px tall and wide below `lg`: `h-10 lg:h-8`, `min-h-10 lg:min-h-0`. Patterns
+  like `h-10 sm:h-8`, `min-h-[40px] md:min-h-0` or `md:h-7` are bugs.
+- A stand-alone text link that is an action gets a 40 px hit area on touch widths
+  (`inline-flex min-h-10 items-center`).
+- Icon-only buttons are 40 px (`size="icon"`) and always have an `aria-label`.
+- Primary navigation targets (phone bar, More sheet rows) are at least 44 px.
+
+## Badges
+
+- A state uses `success`, `warning`, `destructive` or `neutral`, with a sentence-case label from a
+  label map; never the stored key ("pending_review").
+- `secondary` is a quiet muted pill with the page's text colour, for counts and tags. It is not a
+  status colour, and it is never louder than a state badge.
+- `default` (filled Gulf Blue) is rare: one per view at most.
+
+## Empty states
+
+`<EmptyState>` (`src/components/common/EmptyState.tsx`) is a flat block: a small icon, one line at
+body size, one muted sentence and, when there is something to do, a button. It has no card of its
+own, so it never becomes a box inside a box. A quiet day is the normal state for a small operator;
+it must not be the loudest thing on the page.
+
 ## Surfaces and summaries
 
 - One elevation device per surface: a hairline border **or** a shadow, not both. A `<Card>` is a
   hairline border with no shadow. Card radius 12–16 px; pills only for small chips.
 - Lists are flat rows with hairline dividers inside one surface, not a card full of bordered cards.
 - A module summary is `<KpiRail>` (`src/components/common/KpiRail.tsx`): tabular figures,
-  sentence-case 12 px labels, hairline dividers, no boxes and no icon chips.
+  sentence-case 12 px labels, hairline dividers, no boxes and no icon chips. Two columns on a phone
+  (a last odd figure takes the full row), four figures stay 2 × 2 until `lg`. A name is not a figure:
+  put it on its own line under the rail.
 - Headings are sentence case. No uppercase tracked "eyebrow" line above a heading; uppercase
   micro-labels only for column or field labels.
 - Money and counts use `tabular-nums` (or the `.num` utility).

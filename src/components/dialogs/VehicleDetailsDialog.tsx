@@ -147,7 +147,7 @@ export function VehicleDetailsDialog({
                   {/* Basic Details */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-4 border-b">
                     <div>
-                      <p className="text-sm text-muted-foreground">Make & Model</p>
+                      <p className="text-sm text-muted-foreground">Make & model</p>
                       <p className="font-medium">{vehicleDetails.make} {vehicleDetails.model}</p>
                     </div>
                     <div>
@@ -161,7 +161,7 @@ export function VehicleDetailsDialog({
                       </Badge>
                     </div>
                      <div>
-                       <p className="text-sm text-muted-foreground">Daily Rate</p>
+                       <p className="text-sm text-muted-foreground">Daily rate</p>
                        <p className="font-medium">{formatCurrency(vehicleDetails.dailyRate)}</p>
                      </div>
                    </div>
@@ -176,7 +176,7 @@ export function VehicleDetailsDialog({
                        </div>
                      </div>
                      <div>
-                       <p className="text-sm text-muted-foreground">Overage Rate</p>
+                       <p className="text-sm text-muted-foreground">Overage rate</p>
                         <p className="font-medium">{formatCurrency(Number(vehicleDetails.mileage_overage_rate ?? 1.50), 2)}/mi</p>
                      </div>
                    </div>
@@ -203,7 +203,7 @@ export function VehicleDetailsDialog({
                                   {claim.severity}
                                 </Badge>
                                 <Badge className={getStatusColor(claim.claim_status)}>
-                                  {claim.claim_status === 'pending_review' ? 'Pending Review' : claim.claim_status || 'open'}
+                                  {claim.claim_status === 'pending_review' ? 'Pending review' : claim.claim_status || 'open'}
                                 </Badge>
                               </div>
                             </div>
@@ -239,7 +239,7 @@ export function VehicleDetailsDialog({
                             <div className="flex flex-wrap gap-2">
                               <Button variant="outline" size="sm">
                                 <FileText className="h-3.5 w-3.5 mr-1.5" />
-                                Update Status
+                                Update status
                               </Button>
                               <Button 
                                 variant="outline" 
@@ -247,11 +247,11 @@ export function VehicleDetailsDialog({
                                 onClick={() => handleShareClaim(claim)}
                               >
                                 <MessageSquare className="h-3.5 w-3.5 mr-1.5" />
-                                Share with Team
+                                Share with team
                               </Button>
                               <Button variant="outline" size="sm">
                                 <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-                                View Full Claim
+                                View full claim
                               </Button>
                             </div>
                           </Card>
@@ -318,7 +318,7 @@ export function VehicleDetailsDialog({
                 <div className="space-y-3 pt-2 border-t">
                   <h4 className="text-sm font-semibold flex items-center gap-2">
                     <MessageSquare className="h-4 w-4 text-primary" />
-                    Team Activity
+                    Team activity
                   </h4>
                   <EntityCommentThread
                     entityType="vehicle"

@@ -90,39 +90,41 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      {/* The tile is about the last 30 days, so it leads with that figure and its change against the
+          30 days before, both in the tile body where they can wrap. ("$0 today" beside a 30-day chip
+          read as one statement about today, and at 768 px the header clipped the chip's "30d".)
+          Today's collected amount is the footnote. */}
       <Tile
         label="Revenue"
-        sub={
-          <span className="inline-flex items-center gap-2">
-            <span>{money(revenue.todayTotal)} today</span>
-            {revenue.deltaPct !== null && (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-medium tabular-nums whitespace-nowrap",
-                  revenue.deltaPct >= 0
-                    ? "bg-success/10 text-success-text"
-                    : "bg-destructive/10 text-destructive-text",
-                )}
-                title="Booked revenue, last 30 days against the 30 days before"
-              >
-                {revenue.deltaPct >= 0 ? (
-                  <TrendingUp className="h-2.5 w-2.5" aria-hidden />
-                ) : (
-                  <TrendingDown className="h-2.5 w-2.5" aria-hidden />
-                )}
-                {revenue.deltaPct >= 0 ? "+" : ""}
-                {revenue.deltaPct}%
-                {/* Says what the figure compares: next to "$0 today" a bare "-15%" read as today's change. */}
-                <span className="font-normal opacity-80">&nbsp;30d</span>
-              </span>
-            )}
-          </span>
-        }
+        sub="Booked, last 30 days"
         onClick={() => onModuleClick("margin")}
       >
+        <span className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="text-xl font-semibold leading-none tabular-nums text-foreground">
+            {money(revenue.rangeTotal)}
+          </span>
+          {revenue.deltaPct !== null && (
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 text-xs font-medium tabular-nums",
+                revenue.deltaPct >= 0 ? "text-success-text" : "text-destructive-text",
+              )}
+            >
+              {revenue.deltaPct >= 0 ? (
+                <TrendingUp className="h-3 w-3" aria-hidden />
+              ) : (
+                <TrendingDown className="h-3 w-3" aria-hidden />
+              )}
+              <span className="sr-only">{revenue.deltaPct >= 0 ? "up" : "down"}</span>
+              {Math.abs(revenue.deltaPct)}%
+              <span className="font-normal text-muted-foreground">vs the 30 days before</span>
+            </span>
+          )}
+        </span>
         <RevenueLineChart compact compactRange="30D" compactHeight={56} />
-        {/* Says what the line is: it sat unlabelled beside "$0 today". */}
-        <span className="mt-1.5 block text-xs text-muted-foreground">Booked revenue, last 30 days</span>
+        <span className="mt-1.5 block text-xs text-muted-foreground tabular-nums">
+          {money(revenue.todayTotal)} collected today
+        </span>
       </Tile>
 
 
@@ -231,7 +233,7 @@ const HorizonTimeline = () => {
         ))}
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
-        <Clock className="h-3 w-3" />
+        <Clock className="h-3 w-3" aria-hidden="true" />
         Quiet stretch ahead.
       </div>
     </div>

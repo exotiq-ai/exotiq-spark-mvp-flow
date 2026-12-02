@@ -110,8 +110,8 @@ describe("palette contract: Gulf Blue primary, one orange accent", () => {
   it("keeps every legacy token name defined, in both themes where it was", () => {
     const names = [
       "primary", "primary-foreground", "primary-dark", "primary-light", "accent", "accent-foreground",
-      "gulf-blue", "gulf-blue-light", "gulf-blue-dark", "rari-teal", "rari-teal-light", "rari-teal-dark",
-      "rari-teal-foreground", "rari-blue", "rari-blue-light", "rari-blue-dark", "performance-orange",
+      "gulf-blue", "gulf-blue-light", "gulf-blue-dark", "rari-accent", "rari-accent-light", "rari-accent-dark",
+      "rari-accent-foreground", "rari-surface", "rari-surface-light", "rari-surface-dark", "performance-orange",
       "ring", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5", "chart-gradient-start",
       "chart-gradient-end", "sidebar-primary", "sidebar-accent", "sidebar-ring",
     ];
@@ -119,6 +119,30 @@ describe("palette contract: Gulf Blue primary, one orange accent", () => {
       expect(light[name], `light --${name}`).toBeDefined();
       expect(dark[name], `dark --${name}`).toBeDefined();
     }
+  });
+
+  it("names the Rari tokens for what they hold, and keeps the old names only as aliases of them", () => {
+    // "rari-teal" held orange and "rari-blue" held grey: the names said the opposite of the values.
+    for (const [name, t] of themes) {
+      expect(t["rari-accent"][0], `${name} --rari-accent is orange`).toBeLessThan(40);
+      expect(t["rari-surface"][1], `${name} --rari-surface is a neutral`).toBeLessThan(20);
+    }
+    const aliases: Record<string, string> = {
+      "rari-teal": "rari-accent",
+      "rari-teal-light": "rari-accent-light",
+      "rari-teal-dark": "rari-accent-dark",
+      "rari-teal-foreground": "rari-accent-foreground",
+      "rari-blue": "rari-surface",
+      "rari-blue-light": "rari-surface-light",
+      "rari-blue-dark": "rari-surface-dark",
+    };
+    for (const selector of [":root", ".dark"] as const) {
+      for (const [old, current] of Object.entries(aliases)) {
+        expect(block(selector), `${selector} --${old}`).toContain(`--${old}: var(--${current});`);
+      }
+    }
+    expect(tailwindConfig).toContain("'rari-accent': {");
+    expect(tailwindConfig).toContain("'rari-surface': {");
   });
 
   it("exposes text-accent-text and text-primary-text to Tailwind", () => {

@@ -132,7 +132,7 @@ export const AddLocationDialog = ({ open, onOpenChange, onSuccess }: AddLocation
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Add New Location</DialogTitle>
+          <DialogTitle>Add new location</DialogTitle>
           <DialogDescription>
             Add a new location for your business. You can assign vehicles and staff to this location.
           </DialogDescription>
@@ -160,7 +160,7 @@ export const AddLocationDialog = ({ open, onOpenChange, onSuccess }: AddLocation
                 name="address"
                 render={({ field }) => (
                   <FormItem className="col-span-2">
-                    <FormLabel>Street Address</FormLabel>
+                    <FormLabel>Street address</FormLabel>
                     <FormControl>
                       <Input placeholder="123 Main Street" {...field} />
                     </FormControl>
@@ -202,7 +202,7 @@ export const AddLocationDialog = ({ open, onOpenChange, onSuccess }: AddLocation
                 name="zip_code"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>ZIP Code</FormLabel>
+                    <FormLabel>ZIP code</FormLabel>
                     <FormControl>
                       <Input placeholder="33101" {...field} />
                     </FormControl>
@@ -286,7 +286,7 @@ export const AddLocationDialog = ({ open, onOpenChange, onSuccess }: AddLocation
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Adding..." : "Add Location"}
+                {isSubmitting ? "Adding..." : "Add location"}
               </Button>
             </DialogFooter>
           </form>

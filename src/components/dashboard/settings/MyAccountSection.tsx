@@ -13,10 +13,10 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useUserSettings } from "@/hooks/useUserSettings";
 import { supabase } from "@/integrations/supabase/client";
-import { CompanyLogoUpload } from "@/components/shared/CompanyLogoUpload";
 import { cn } from "@/lib/utils";
 import { describeError } from "@/lib/describeError";
 import { accountBusinessName } from "@/lib/accountBusinessName";
+import { hasUnsavedChanges } from "@/lib/unsavedChanges";
 import {
   DEFAULT_SESSION_TIMEOUT_MINUTES,
   SESSION_TIMEOUT_CATEGORY,
@@ -65,6 +65,13 @@ export const MyAccountSection = () => {
     phone: "",
     handle: ""
   });
+  // What the profile held when it was loaded or last saved: the form says "Unsaved changes" when it differs.
+  const [savedForm, setSavedForm] = useState<{ fullName: string; phone: string; handle: string } | null>(null);
+  const profileUnsaved = hasUnsavedChanges(savedForm, {
+    fullName: formData.fullName,
+    phone: formData.phone,
+    handle: formData.handle.trim().toLowerCase(),
+  });
   const [handleAvailable, setHandleAvailable] = useState<null | boolean>(null);
   const [handleError, setHandleError] = useState<string | null>(null);
   const [passwordData, setPasswordData] = useState({
@@ -92,6 +99,7 @@ export const MyAccountSection = () => {
           phone: data.phone || "",
           handle: data.handle || ""
         });
+        setSavedForm({ fullName: data.full_name || "", phone: data.phone || "", handle: data.handle || "" });
       }
     };
 
@@ -148,8 +156,10 @@ export const MyAccountSection = () => {
 
       if (error) throw error;
 
+      setSavedForm({ fullName: formData.fullName, phone: formData.phone, handle: newHandle });
+      if (updates.handle) setProfile((prev) => (prev ? { ...prev, handle: newHandle } : prev));
       toast({
-        title: "Profile Updated",
+        title: "Profile updated",
         description: "Your account information has been saved."
       });
     } catch (error: unknown) {
@@ -166,8 +176,8 @@ export const MyAccountSection = () => {
   const handlePasswordChange = async () => {
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       toast({
-        title: "Password Mismatch",
-        description: "New passwords do not match.",
+        title: "Passwords don't match",
+        description: "Type the same new password in both fields.",
         variant: "destructive"
       });
       return;
@@ -175,7 +185,7 @@ export const MyAccountSection = () => {
 
     if (passwordData.newPassword.length < 8) {
       toast({
-        title: "Weak Password",
+        title: "Password too short",
         description: "Password must be at least 8 characters.",
         variant: "destructive"
       });
@@ -191,7 +201,7 @@ export const MyAccountSection = () => {
       if (error) throw error;
 
       toast({
-        title: "Password Updated",
+        title: "Password updated",
         description: "Your password has been changed successfully."
       });
       setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
@@ -229,9 +239,12 @@ export const MyAccountSection = () => {
     <div className="space-y-8">
       {/* Profile */}
       <SettingsSection title="Profile information">
-        <SettingsBlock className="flex flex-col md:flex-row gap-8">
+        {/* The photo sits beside the fields only from `xl`. At tablet width the two shared about 590 px, which
+            left 140 px inputs that clipped the handle and the business name; at 1024 the settings rail takes
+            the same room again, so `lg` would clip too. Stacked, the fields are two columns from `sm`. */}
+        <SettingsBlock className="flex flex-col xl:flex-row gap-8">
           {/* Avatar Section */}
-          <div className="flex flex-col items-center space-y-4 md:self-start">
+          <div className="flex flex-col items-center space-y-4 xl:self-start">
             <AvatarUpload
               currentAvatarUrl={profile?.avatar_url || null}
               displayName={formData.fullName || 'User'}
@@ -240,10 +253,10 @@ export const MyAccountSection = () => {
           </div>
 
           {/* Form Section */}
-          <div className="flex-1 grid gap-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="flex-1 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="account-full-name">Full Name</Label>
+                <Label htmlFor="account-full-name">Full name</Label>
                 <Input
                   id="account-full-name"
                   autoComplete="name"
@@ -288,7 +301,7 @@ export const MyAccountSection = () => {
 
 
               <div className="space-y-2">
-                <Label htmlFor="account-email">Email Address</Label>
+                <Label htmlFor="account-email">Email address</Label>
                 <Input
                   id="account-email"
                   aria-describedby="account-email-hint"
@@ -300,7 +313,7 @@ export const MyAccountSection = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="account-phone">Phone Number</Label>
+                <Label htmlFor="account-phone">Phone number</Label>
                 <Input
                   id="account-phone"
                   type="tel"
@@ -322,37 +335,37 @@ export const MyAccountSection = () => {
                 />
                 {business.changePath && (
                   <p id="account-business-name-hint" className="text-xs text-muted-foreground">
-                    <Link to={business.changePath} className="text-primary underline underline-offset-2">
+                    <Link
+                      to={business.changePath}
+                      className="inline-flex min-h-[40px] items-center text-primary-text underline underline-offset-2 lg:min-h-0"
+                    >
                       Change in Settings → Business
                     </Link>
                   </p>
                 )}
               </div>
             </div>
-
-            <SettingsActions>
-              <Button onClick={handleSaveProfile} disabled={isLoading} className="w-full sm:w-auto">
-                <Save className="w-4 h-4 mr-2" aria-hidden="true" />
-                Save Changes
-              </Button>
-            </SettingsActions>
           </div>
         </SettingsBlock>
-      </SettingsSection>
-
-      {/* Company Branding */}
-      <SettingsSection title="Company branding">
-        <SettingsBlock>
-          <CompanyLogoUpload />
+        {/* Save: the last block of the surface, as in every Settings form. */}
+        <SettingsBlock className="py-4">
+          <SettingsActions unsaved={profileUnsaved}>
+            <Button onClick={handleSaveProfile} disabled={isLoading} className="w-full sm:w-auto">
+              <Save className="w-4 h-4 mr-2" aria-hidden="true" />
+              Save changes
+            </Button>
+          </SettingsActions>
         </SettingsBlock>
       </SettingsSection>
+
+      {/* The company logo is the team's, not the person's: it is set in Settings → Business. */}
 
       {/* Password */}
       <SettingsSection title="Change password">
-        <SettingsBlock className="space-y-4">
+        <SettingsBlock>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="account-current-password">Current Password</Label>
+            <Label htmlFor="account-current-password">Current password</Label>
             <Input
               id="account-current-password"
               autoComplete="current-password"
@@ -364,7 +377,7 @@ export const MyAccountSection = () => {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="account-new-password">New Password</Label>
+            <Label htmlFor="account-new-password">New password</Label>
             <Input
               id="account-new-password"
               autoComplete="new-password"
@@ -376,7 +389,7 @@ export const MyAccountSection = () => {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="account-confirm-password">Confirm New Password</Label>
+            <Label htmlFor="account-confirm-password">Confirm new password</Label>
             <Input
               id="account-confirm-password"
               autoComplete="new-password"
@@ -387,16 +400,18 @@ export const MyAccountSection = () => {
             />
           </div>
         </div>
-
-        <SettingsActions>
-          <Button
-            onClick={handlePasswordChange}
-            disabled={isLoading || !passwordData.newPassword}
-            variant="outline"
-          >
-            Update Password
-          </Button>
-        </SettingsActions>
+        </SettingsBlock>
+        <SettingsBlock className="py-4">
+          <SettingsActions>
+            <Button
+              onClick={handlePasswordChange}
+              disabled={isLoading || !passwordData.newPassword}
+              variant="outline"
+              className="w-full sm:w-auto"
+            >
+              Update password
+            </Button>
+          </SettingsActions>
         </SettingsBlock>
       </SettingsSection>
 
@@ -431,31 +446,38 @@ export const MyAccountSection = () => {
           </Select>
         </SettingsRow>
 
-        <SettingsRow label="Sign Out" description="Sign out of your account on this device">
+        <SettingsRow label="Sign out" description="Sign out of your account on this device">
           <Button
             variant="outline"
             className="w-full text-destructive-text hover:text-destructive-text sm:w-auto"
             onClick={handleSignOut}
           >
             <LogOut className="w-4 h-4 mr-2" aria-hidden="true" />
-            Sign Out
+            Sign out
           </Button>
         </SettingsRow>
       </SettingsSection>
 
       {/* Setup & tour */}
       <SettingsSection title="Setup & tour">
-        <SettingsRow label="Company Setup" description="Update business info, locations, and fleet details">
-          <Button
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={() => navigate('/onboarding?edit=true')}
+        {/* Owners and admins only: the wizard writes the team's address and locations. In edit mode it shows
+            the business name read-only and leaves region and tax alone (those are edited in Business). */}
+        {business.changePath && (
+          <SettingsRow
+            label="Company setup"
+            description="Update your business address, contact details and locations"
           >
-            Edit Setup
-          </Button>
-        </SettingsRow>
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => navigate('/onboarding?edit=true')}
+            >
+              Edit setup
+            </Button>
+          </SettingsRow>
+        )}
 
-        <SettingsRow label="Dashboard Tour" description="Take a 2-minute tour of all key features">
+        <SettingsRow label="Dashboard tour" description="Take a 2-minute tour of all key features">
           <Button
             variant="outline"
             className="w-full sm:w-auto"
@@ -468,14 +490,14 @@ export const MyAccountSection = () => {
                   .eq('id', user.id);
               }
               toast({
-                title: "Tour Restarting",
+                title: "Tour restarting",
                 description: "Starting the demo tour now...",
               });
               navigate('/dashboard');
               setTimeout(() => window.dispatchEvent(new Event('start-demo-tour')), 500);
             }}
           >
-            Restart Tour
+            Restart tour
           </Button>
         </SettingsRow>
       </SettingsSection>

@@ -75,7 +75,7 @@ export const AwaitingSignatureBanner = () => {
           )}
           .
         </span>
-        <Button asChild size="sm" className="min-h-10 w-full shrink-0 sm:min-h-9 sm:w-auto">
+        <Button asChild size="sm" className="min-h-10 w-full shrink-0 sm:w-auto lg:min-h-9">
           <Link to={`/dashboard/vault?sign=${first.id}`}>Review and sign</Link>
         </Button>
       </AlertDescription>

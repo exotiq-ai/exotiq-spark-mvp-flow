@@ -4,7 +4,6 @@ import { useTeam } from "@/contexts/TeamContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Plus } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AddExpenseDialog } from "@/components/margin/AddExpenseDialog";
@@ -12,6 +11,8 @@ import { RecurringTemplatesTab } from "@/components/margin/RecurringTemplatesTab
 import { formatCurrency } from "@/lib/marginCsv";
 import { useSearchParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { useIsDesktop } from "@/hooks/use-mobile";
+import { expenseSourceLabel, formatDay, sentenceCase } from "@/lib/statusLabels";
 
 interface Expense {
   id: string;
@@ -35,7 +36,8 @@ export function ExpensesTab() {
   const [loading, setLoading] = useState(true);
   const [searchParams, setSearchParams] = useSearchParams();
   const highlight = searchParams.get("highlight");
-  const highlightRowRef = useRef<HTMLTableRowElement | null>(null);
+  const highlightRowRef = useRef<HTMLElement | null>(null);
+  const isDesktop = useIsDesktop();
 
   const refresh = async () => {
     if (!currentTeam?.id) return;
@@ -72,62 +74,86 @@ export function ExpensesTab() {
   }, [highlight, loading, setSearchParams]);
 
   const tab = searchParams.get("subtab") || "expenses";
+  const typeLabel = (r: Expense) => sentenceCase(r.expense_type);
+  const vehicleLabel = (r: Expense) => (r.vehicle_id ? vehicleMap[r.vehicle_id] || "—" : "Overhead");
+  const highlightClass = (r: Expense) => (r.id === highlight ? "bg-primary/10 ring-2 ring-inset ring-primary/40 transition-all" : "");
+  const highlightRef = (r: Expense) => (el: HTMLElement | null) => { if (r.id === highlight) highlightRowRef.current = el; };
 
   return (
     <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("subtab", v); return sp; }, { replace: true })}>
-      <TabsList>
-        <TabsTrigger value="expenses">Expenses</TabsTrigger>
-        <TabsTrigger value="recurring">Recurring</TabsTrigger>
+      {/* "Logged" and "Recurring": the tab above already says Expenses, so the switch does not repeat it. */}
+      <TabsList className="h-auto" aria-label="Expense views">
+        <TabsTrigger value="expenses" className="min-h-10 lg:min-h-8">Logged</TabsTrigger>
+        <TabsTrigger value="recurring" className="min-h-10 lg:min-h-8">Recurring</TabsTrigger>
       </TabsList>
 
       <TabsContent value="expenses" className="mt-3">
-        <Card variant="flat">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Expenses</CardTitle>
-            <Button size="sm" onClick={() => setOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" /> Add Expense
+        <Card variant="flat" className="overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <CardTitle className="text-base">
+              Logged in this period
+              {!loading && rows.length > 0 && (
+                <span className="font-normal text-muted-foreground tabular-nums"> · {rows.length}</span>
+              )}
+            </CardTitle>
+            <Button size="sm" className="min-h-10 shrink-0 lg:min-h-9" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" aria-hidden="true" /> Add expense
             </Button>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Vehicle</TableHead>
-                    <TableHead>Vendor</TableHead>
-                    <TableHead>Source</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
-                    <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">Loading…</TableCell></TableRow>
-                  ) : rows.length === 0 ? (
-                    <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">No expenses in this period.</TableCell></TableRow>
-                  ) : (
-                    rows.map((r) => {
-                      const isHighlight = r.id === highlight;
-                      return (
-                        <TableRow
-                          key={r.id}
-                          ref={isHighlight ? highlightRowRef : undefined}
-                          className={cn(isHighlight && "bg-primary/10 ring-2 ring-primary/40 transition-all")}
-                        >
-                          <TableCell>{new Date(r.expense_date).toLocaleDateString()}</TableCell>
-                          <TableCell><Badge variant="outline" className="capitalize">{r.expense_type.replace("_", " ")}</Badge></TableCell>
-                          <TableCell>{r.vehicle_id ? vehicleMap[r.vehicle_id] || "—" : <span className="text-muted-foreground">Overhead</span>}</TableCell>
-                          <TableCell>{r.vendor || "—"}</TableCell>
-                          <TableCell><Badge variant="secondary" className="text-xs">{r.source_module}</Badge></TableCell>
-                          <TableCell className="text-right font-medium">{formatCurrency(r.amount)}</TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+            {/* Loading and empty states sit outside the table, so they centre in the visible card. */}
+            {loading ? (
+              <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
+            ) : rows.length === 0 ? (
+              <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
+                No expenses in this period.
+              </p>
+            ) : isDesktop ? (
+              <div className="overflow-x-auto border-t border-border/60">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Vehicle</TableHead>
+                      <TableHead>Vendor</TableHead>
+                      <TableHead>Source</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((r) => (
+                      <TableRow key={r.id} ref={highlightRef(r)} className={highlightClass(r)}>
+                        <TableCell className="whitespace-nowrap tabular-nums">{formatDay(r.expense_date)}</TableCell>
+                        <TableCell>{typeLabel(r)}</TableCell>
+                        <TableCell className={cn(!r.vehicle_id && "text-muted-foreground")}>{vehicleLabel(r)}</TableCell>
+                        <TableCell>{r.vendor || "—"}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{expenseSourceLabel(r.source_module)}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{formatCurrency(r.amount)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              // Phone and tablet: one stacked row per expense; the amount stays in view.
+              <ul className="divide-y divide-border/60 border-t border-border/60">
+                {rows.map((r) => (
+                  <li key={r.id} ref={highlightRef(r)} className={cn("flex items-start justify-between gap-3 px-4 py-3", highlightClass(r))}>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium [overflow-wrap:anywhere]">
+                        {typeLabel(r)} · <span className={cn(!r.vehicle_id && "font-normal text-muted-foreground")}>{vehicleLabel(r)}</span>
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        <span className="tabular-nums">{formatDay(r.expense_date)}</span>
+                        {r.vendor ? ` · ${r.vendor}` : ""} · {expenseSourceLabel(r.source_module)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(r.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardContent>
           <AddExpenseDialog open={open} onOpenChange={setOpen} onCreated={refresh} />
         </Card>

@@ -81,7 +81,9 @@ export const MotorIQEnhanced = () => {
         recommendation={editRecommendation}
       />
 
-      <div className="w-full space-y-4 overflow-x-hidden">
+      {/* No overflow-x-hidden here: it clipped the tab bar's edge-to-edge rule, so MotorIQ's hairline stopped
+          at the content edge while every other module's ran to the screen edge. */}
+      <div className="w-full space-y-4">
         {/* One visible page title, the same in every module. */}
         <ModuleHeader title="MotorIQ" />
         <ModuleTabs

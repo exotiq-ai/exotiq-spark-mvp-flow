@@ -189,7 +189,7 @@ export function LinkCustomerDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <User className="h-5 w-5 text-primary" />
-            Link Customer
+            Link customer
           </DialogTitle>
           <DialogDescription>
             Select a customer from your CRM to link to this booking.
@@ -299,7 +299,7 @@ export function LinkCustomerDialog({
                   ) : (
                     <Plus className="h-4 w-4 mr-2" />
                   )}
-                  Create & Link
+                  Create & link
                 </Button>
               </div>
             ) : (

@@ -1,10 +1,13 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useBreakpoint } from "@/hooks/use-mobile";
 import { useUserRole } from "@/hooks/useUserRole";
 import { cn } from "@/lib/utils";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { resolveTab } from "@/lib/moduleTabParam";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
+import { ModuleTabs, TabsContent } from "@/components/common/ModuleTabs";
 import {
   User,
   Users,
@@ -66,123 +69,39 @@ const TeamSection = () => (
 );
 
 interface SettingsNavProps {
-  /** `strip`: the sideways-scrolling row used on phone and tablet. `sidebar`: the desktop list. */
-  variant: "strip" | "sidebar";
   tabs: SettingsTab[];
   activeTab: string;
   onSelect: (tabId: string) => void;
-  /** Roomier tabs on tablet. */
-  roomy?: boolean;
 }
 
-// The one settings navigation (it was written out three times). The active item carries
-// aria-current, and in the strip it is brought into view whenever it changes, so a deep link or a
-// refresh (?tab=payments) never leaves "you are here" scrolled off-screen.
-const SettingsNav = ({ variant, tabs, activeTab, onSelect, roomy = false }: SettingsNavProps) => {
-  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const hasCentredOnce = useRef(false);
-  const [showLeftFade, setShowLeftFade] = useState(false);
-  const [showRightFade, setShowRightFade] = useState(true);
-
-  const handleScroll = () => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    setShowLeftFade(el.scrollLeft > 10);
-    setShowRightFade(el.scrollLeft < el.scrollWidth - el.clientWidth - 10);
-  };
-
-  useEffect(() => {
-    if (variant !== "strip") return;
-    const container = scrollContainerRef.current;
-    const tab = tabRefs.current[activeTab];
-    if (container && tab && typeof container.scrollTo === "function") {
-      const left =
-        tab.getBoundingClientRect().left - container.getBoundingClientRect().left + container.scrollLeft;
-      container.scrollTo({
-        left: Math.max(0, left - (container.clientWidth - tab.offsetWidth) / 2),
-        // Instant on arrival, animated on later changes.
-        behavior: hasCentredOnce.current ? "smooth" : "auto",
-      });
-      hasCentredOnce.current = true;
-    }
-    handleScroll();
-  }, [variant, activeTab, tabs]);
-
-  if (variant === "sidebar") {
-    return (
-      <nav aria-label="Settings sections" className="space-y-1">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onSelect(tab.id)}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                // You-are-here is a tint, not a solid block: eleven items, one quiet marker.
-                isActive
-                  ? "bg-primary/10 text-primary"
-                  : "hover:bg-muted text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <tab.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="text-sm font-medium">{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-    );
-  }
-
-  // The strip is the module tab bar: a hairline, with the active section underlined in the one accent colour.
-  return (
-    <div className="relative">
-      <div ref={scrollContainerRef} onScroll={handleScroll} className="overflow-x-auto scrollbar-hide">
-        <nav
-          aria-label="Settings sections"
-          className="flex min-w-max items-stretch gap-1 border-b border-border"
+// The desktop list of sections. Below lg the same list is the shared scrolling tab bar
+// (ModuleTabs, variant "scroll"), which carries the edge cue and keeps the active section in view.
+const SettingsNav = ({ tabs, activeTab, onSelect }: SettingsNavProps) => (
+  <nav aria-label="Settings sections" className="space-y-1">
+    {tabs.map((tab) => {
+      const isActive = activeTab === tab.id;
+      return (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => onSelect(tab.id)}
+          aria-current={isActive ? "page" : undefined}
+          className={cn(
+            "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            // You-are-here is a tint, not a solid block: eleven items, one quiet marker.
+            isActive
+              ? "bg-primary/10 text-primary-text"
+              : "hover:bg-muted text-muted-foreground hover:text-foreground",
+          )}
         >
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                ref={(el) => { tabRefs.current[tab.id] = el; }}
-                onClick={() => onSelect(tab.id)}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "relative -mb-px flex min-h-[44px] items-center gap-2 border-b-2 text-sm font-medium",
-                  "whitespace-nowrap transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  roomy ? "px-4" : "px-3",
-                  isActive
-                    ? "border-accent text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <tab.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      {/* Scroll fades: they say "more this way", so they stay. */}
-      {showLeftFade && (
-        <div className="absolute left-0 top-0 bottom-px w-8 bg-gradient-to-r from-background to-transparent pointer-events-none" />
-      )}
-      {showRightFade && (
-        <div className="absolute right-0 top-0 bottom-px w-8 bg-gradient-to-l from-background to-transparent pointer-events-none" />
-      )}
-    </div>
-  );
-};
+          <tab.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="text-sm font-medium">{tab.label}</span>
+        </button>
+      );
+    })}
+  </nav>
+);
 
 export const SettingsLayout = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -219,8 +138,17 @@ export const SettingsLayout = () => {
     });
   }, [isAdmin]);
 
+  // The section on screen: the requested one when this person may see it, else My Account. An unknown
+  // ?tab= value, or an admin-only section asked for by someone who is not an admin, never leaves the
+  // navigation with nothing selected.
+  const shownTab = resolveTab(
+    new URLSearchParams({ tab: activeTab }),
+    settingsTabs.map((tab) => tab.id),
+    "account",
+  );
+
   const renderContent = () => {
-    switch (activeTab) {
+    switch (shownTab) {
       case "account":
         return <MyAccountSection />;
       case "team":
@@ -248,41 +176,41 @@ export const SettingsLayout = () => {
     }
   };
 
-  // Phone and tablet: page title, then the scrolling section strip, then the section.
-  if (isMobile || isTablet) {
-    return (
-      <div className={isMobile ? "space-y-4" : "space-y-6"}>
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-
-        <SettingsNav
-          variant="strip"
-          tabs={settingsTabs}
-          activeTab={activeTab}
-          onSelect={setActiveTab}
-          roomy={isTablet}
-        />
-
-        <div className="min-w-0">
-          {renderContent()}
-        </div>
-      </div>
-    );
-  }
-
-  // Desktop Layout: Sidebar + Content
+  // One page header at every width (the same one every module uses), then the sections.
   return (
-    <div className="flex gap-8">
-      {/* Sidebar Navigation */}
-      <div className="w-56 h-fit sticky top-4 shrink-0">
-        <h1 className="mb-4 px-3 text-2xl font-semibold tracking-tight">Settings</h1>
+    <div className="space-y-4 lg:space-y-6">
+      <ModuleHeader title="Settings" />
 
-        <SettingsNav variant="sidebar" tabs={settingsTabs} activeTab={activeTab} onSelect={setActiveTab} />
-      </div>
+      {isMobile || isTablet ? (
+        // Phone and tablet: the shared scrolling tab bar, then the section. The address is kept in step by
+        // the effects above (the desktop list needs them too), so the bar does not write it a second time.
+        <ModuleTabs
+          tabs={settingsTabs}
+          variant="scroll"
+          value={shownTab}
+          onValueChange={setActiveTab}
+          urlParam={false}
+          ariaLabel="Settings sections"
+        >
+          <TabsContent value={shownTab} className="mt-0 min-w-0">
+            {renderContent()}
+          </TabsContent>
+        </ModuleTabs>
+      ) : (
+        // Desktop: section list beside the content. The list is not sticky: a sticky list inside the
+        // page's scroll box sat 16 px higher on short sections than on long ones, so it jumped when
+        // switching between them.
+        <div className="flex items-start gap-8">
+          <div className="w-56 shrink-0">
+            <SettingsNav tabs={settingsTabs} activeTab={shownTab} onSelect={setActiveTab} />
+          </div>
 
-      {/* Main Content: a readable measure, so a row's control is never a screen away from its label */}
-      <div className="flex-1 min-w-0 max-w-4xl">
-        {renderContent()}
-      </div>
+          {/* Main content: a readable measure, so a row's control is never a screen away from its label */}
+          <div className="flex-1 min-w-0 max-w-4xl">
+            {renderContent()}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

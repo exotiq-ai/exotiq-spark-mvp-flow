@@ -405,10 +405,10 @@ const IssueRow = ({
             {isCritical && <span className="sr-only">Urgent: </span>}
             {issue.title}
           </p>
+          {/* No leading dot: this row wraps on a phone and a tablet, and the dot then started the
+              second line like a stray bullet. Size and colour already set the detail apart. */}
           {issue.detail && (
-            <p className="text-xs text-muted-foreground truncate">
-              · {issue.detail}
-            </p>
+            <p className="text-xs text-muted-foreground truncate">{issue.detail}</p>
           )}
         </div>
         {clickable && (
@@ -445,9 +445,8 @@ const BriefHeader = ({
 }) => (
   <header className="flex items-start justify-between gap-3 flex-wrap">
     <div className="min-w-0">
-      {/* No negative tracking, a little word spacing: at this size the display face ran the
-          words together ("Good afternoon,Sam."). */}
-      <h1 className="text-lg sm:text-xl font-semibold tracking-normal [word-spacing:0.08em] text-foreground leading-tight truncate">
+      {/* Word spacing and tracking come from the heading rule in index.css (keyed to size). */}
+      <h1 className="text-lg sm:text-xl font-semibold text-foreground leading-tight truncate">
         {greeting}, {name}.
       </h1>
       <p className="mt-0.5 text-xs text-muted-foreground truncate">
@@ -476,11 +475,12 @@ const ModeToggle = ({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
     {(
       [
         { id: "today" as Mode, label: "Today", icon: Sun },
-        { id: "week" as Mode, label: "This Week", icon: CalendarDays },
+        { id: "week" as Mode, label: "This week", icon: CalendarDays },
       ]
     ).map(({ id, label, icon: Icon }) => (
       <button
         key={id}
+        type="button"
         role="tab"
         aria-selected={mode === id}
         onClick={() => onChange(id)}
@@ -491,7 +491,7 @@ const ModeToggle = ({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
             : "text-muted-foreground hover:text-foreground",
         )}
       >
-        <Icon className="h-3 w-3" />
+        <Icon className="h-3 w-3" aria-hidden="true" />
         {label}
       </button>
     ))}

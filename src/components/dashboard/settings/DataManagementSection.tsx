@@ -14,7 +14,8 @@ import { ImportWizard } from "@/components/import/ImportWizard";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
-import { format } from "date-fns";
+import { useUserRole } from "@/hooks/useUserRole";
+import { formatTeamDateTime } from "@/lib/teamDateTime";
 import { DeleteAllDataDialog } from "@/components/dialogs/DeleteAllDataDialog";
 import { describeError } from "@/lib/describeError";
 
@@ -24,6 +25,9 @@ import { describeError } from "@/lib/describeError";
 export const DataManagementSection = () => {
   const { toast } = useToast();
   const { currentTeam } = useTeam();
+  // Deleting everything is the team owner's alone (the backend refuses anyone else), so only the owner is
+  // shown the Danger zone: a destructive button that can only fail is not offered.
+  const { isOwner } = useUserRole();
   const [showImportWizard, setShowImportWizard] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
@@ -54,7 +58,7 @@ export const DataManagementSection = () => {
     setShowImportWizard(false);
     refetchHistory();
     toast({
-      title: "Import Complete",
+      title: "Import complete",
       description: `Successfully imported ${count} ${entityType}.`
     });
   };
@@ -90,7 +94,7 @@ export const DataManagementSection = () => {
             onClick={() => setShowImportWizard(true)}
           >
             <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
-            Import Data
+            Import data
           </Button>
         }
       >
@@ -116,7 +120,7 @@ export const DataManagementSection = () => {
                   className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium capitalize">
+                    <p className="text-sm font-medium first-letter:uppercase">
                       {batch.entity_type} import
                     </p>
                     <p className="text-xs text-muted-foreground truncate" title={batch.file_name || undefined}>
@@ -124,7 +128,7 @@ export const DataManagementSection = () => {
                     </p>
                     {batch.created_at && (
                       <p className="text-xs text-muted-foreground tabular-nums">
-                        {format(new Date(batch.created_at), 'MMM d, yyyy h:mm a')}
+                        {formatTeamDateTime(batch.created_at)}
                       </p>
                     )}
                   </div>
@@ -144,10 +148,11 @@ export const DataManagementSection = () => {
         ) : null}
       </SettingsSection>
 
-      {/* Danger zone: the red is on the action, not on a box around it */}
+      {/* Danger zone: the red is on the action, not on a box around it. Owner only. */}
+      {isOwner && (
       <SettingsSection title="Danger zone" surfaceClassName="border-destructive/40">
         <SettingsRow
-          label="Delete All Data"
+          label="Delete all data"
           description="Permanently delete all your data. This requires email verification and cannot be undone."
         >
           <Button
@@ -156,16 +161,17 @@ export const DataManagementSection = () => {
             className="w-full sm:w-auto shrink-0"
           >
             <Trash2 className="w-4 h-4 mr-2" aria-hidden="true" />
-            Delete All Data
+            Delete all data
           </Button>
         </SettingsRow>
       </SettingsSection>
+      )}
 
       {/* Import Wizard Dialog */}
       <Dialog open={showImportWizard} onOpenChange={setShowImportWizard}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Import Data</DialogTitle>
+            <DialogTitle>Import data</DialogTitle>
           </DialogHeader>
           <ImportWizard 
             onClose={() => setShowImportWizard(false)}
@@ -175,10 +181,12 @@ export const DataManagementSection = () => {
       </Dialog>
 
       {/* Delete All Data Dialog */}
-      <DeleteAllDataDialog 
-        open={showDeleteDialog} 
-        onOpenChange={setShowDeleteDialog} 
-      />
+      {isOwner && (
+        <DeleteAllDataDialog
+          open={showDeleteDialog}
+          onOpenChange={setShowDeleteDialog}
+        />
+      )}
     </div>
   );
 };

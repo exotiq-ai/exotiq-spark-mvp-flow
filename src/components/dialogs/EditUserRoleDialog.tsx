@@ -75,16 +75,16 @@ const ROLE_CONFIG: Record<AppRole, {
 };
 
 const ALL_PERMISSIONS = [
-  { id: "full_access", label: "Full Access" },
+  { id: "full_access", label: "Full access" },
   { id: "billing", label: "Billing" },
-  { id: "user_management", label: "User Management" },
-  { id: "fleet_management", label: "Fleet Management" },
+  { id: "user_management", label: "User management" },
+  { id: "fleet_management", label: "Fleet management" },
   { id: "bookings", label: "Bookings" },
   { id: "reports", label: "Reports" },
   { id: "customers", label: "Customers" },
   { id: "inspections", label: "Inspections" },
-  { id: "dashboard_view", label: "Dashboard View" },
-  { id: "reports_view", label: "Reports View" },
+  { id: "dashboard_view", label: "Dashboard view" },
+  { id: "reports_view", label: "Reports view" },
 ];
 
 export const EditUserRoleDialog = ({ 
@@ -165,7 +165,7 @@ export const EditUserRoleDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Shield className="w-5 h-5 text-primary" />
-            Edit User Role
+            Edit user role
           </DialogTitle>
           <DialogDescription>
             Modify role and permissions for this user
@@ -274,7 +274,7 @@ export const EditUserRoleDialog = ({
             className="btn-premium"
           >
             {isSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Save Changes
+            Save changes
           </Button>
         </DialogFooter>
       </DialogContent>

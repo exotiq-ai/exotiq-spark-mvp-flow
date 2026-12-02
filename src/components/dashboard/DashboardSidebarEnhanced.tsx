@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { featureFlags } from "@/lib/featureFlags";
 import { useIsTablet } from "@/hooks/use-mobile";
-import { resolveSidebarCollapsed } from "@/lib/sidebarCollapse";
+import { sidebarLayout } from "@/lib/sidebarLayout";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 
 interface DashboardSidebarEnhancedProps {
@@ -175,10 +176,46 @@ export const DashboardSidebarEnhanced = ({
   onOpenRari,
   isSuperAdmin = false
 }: DashboardSidebarEnhancedProps) => {
-  // null = the user hasn't chosen; tablets then start collapsed (see resolveSidebarCollapsed).
-  const [savedCollapsed, setCollapsed] = useLocalStorage<boolean | null>("sidebarCollapsed", null);
+  // The saved choice (null = never chosen) is a desktop setting. On a tablet the rail is always
+  // 72 px in the flow, and opening it is a passing state that lays the sidebar over the page
+  // (see src/lib/sidebarLayout.ts).
+  const [savedCollapsed, setSavedCollapsed] = useLocalStorage<boolean | null>("sidebarCollapsed", null);
   const isTablet = useIsTablet();
-  const collapsed = resolveSidebarCollapsed(savedCollapsed, isTablet);
+  const [tabletOpen, setTabletOpen] = useState(false);
+  const { collapsed, overlay } = sidebarLayout({ saved: savedCollapsed, isTablet, tabletOpen });
+
+  // The width animates only for the moment after the user presses Collapse / Expand. It is never on
+  // at first render or when the window crosses a breakpoint: there the labels vanish at once, and a
+  // 300 ms width change showed a wide rail of bunched icons.
+  const [animateWidth, setAnimateWidth] = useState(false);
+  useEffect(() => {
+    if (!animateWidth) return;
+    const timer = window.setTimeout(() => setAnimateWidth(false), 350);
+    return () => window.clearTimeout(timer);
+  }, [animateWidth, collapsed]);
+
+  // Leaving tablet width closes the overlay; Escape closes it too.
+  useEffect(() => {
+    if (!isTablet) setTabletOpen(false);
+  }, [isTablet]);
+  useEffect(() => {
+    if (!overlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTabletOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [overlay]);
+
+  const toggleSidebar = () => {
+    if (isTablet) {
+      setTabletOpen((open) => !open);
+      return;
+    }
+    setAnimateWidth(true);
+    setSavedCollapsed(!collapsed);
+  };
+  const closeOverlay = () => setTabletOpen(false);
   const [expandedGroups, setExpandedGroups] = useLocalStorage<string[]>("sidebarExpandedGroups", ["operations", "intelligence"]);
   const { hasRoleOrHigher, isReadOnly, loading: roleLoading } = useUserRole();
 
@@ -250,10 +287,27 @@ export const DashboardSidebarEnhanced = ({
   const isGroupExpanded = (groupId: string) => expandedGroups.includes(groupId);
 
   return (
+    <>
+    {/* Tablet, opened: a scrim over the page (pressing it closes the sidebar), and a spacer that
+        keeps the rail's 72 px in the flow so the page underneath does not move. */}
+    {overlay && (
+      <>
+        <div
+          className="fixed inset-0 z-[55] hidden bg-foreground/40 md:block"
+          data-testid="sidebar-scrim"
+          aria-hidden="true"
+          onClick={closeOverlay}
+        />
+        <div className="hidden w-[72px] shrink-0 md:block" aria-hidden="true" />
+      </>
+    )}
     <aside 
+      data-overlay={overlay ? "true" : undefined}
       className={cn(
-        "hidden md:flex flex-col h-screen bg-background border-r border-sidebar-border transition-[width] duration-300 sticky top-0",
-        collapsed ? "w-[72px]" : "w-[240px]"
+        "hidden md:flex flex-col h-screen bg-background border-r border-sidebar-border top-0",
+        overlay ? "fixed left-0 z-[60] w-[240px] shadow-xl" : "sticky",
+        !overlay && (collapsed ? "w-[72px]" : "w-[240px]"),
+        animateWidth && "transition-[width] duration-300"
       )}
     >
       {/* Logo Section. The exotiq mark only: the team's own logo is in the header beside it
@@ -320,6 +374,7 @@ export const DashboardSidebarEnhanced = ({
                           onClick={(e) => {
                             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                             e.preventDefault();
+                            closeOverlay();
                             onModuleChange(item.id);
                           }}
                           aria-current={isActive ? "page" : undefined}
@@ -361,7 +416,13 @@ export const DashboardSidebarEnhanced = ({
       </nav>
 
       {/* Rari Quick Access - Above User Profile */}
-      <RariQuickAccess collapsed={collapsed} onClick={onOpenRari} />
+      <RariQuickAccess
+        collapsed={collapsed}
+        onClick={() => {
+          closeOverlay();
+          onOpenRari?.();
+        }}
+      />
 
       {/* User Profile Section */}
       <UserProfileSection collapsed={collapsed} />
@@ -371,24 +432,27 @@ export const DashboardSidebarEnhanced = ({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={toggleSidebar}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           className={cn(
-            "w-full flex items-center justify-center",
+            // 40 px until lg: a 768 px tablet is a touch device.
+            "w-full flex items-center justify-center h-10 lg:h-9",
             collapsed ? "px-2" : "px-3"
           )}
         >
           {collapsed ? (
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           ) : (
             <>
-              <ChevronLeft className="h-4 w-4 mr-2" />
+              <ChevronLeft className="h-4 w-4 mr-2" aria-hidden="true" />
               <span className="text-xs">Collapse</span>
             </>
           )}
         </Button>
       </div>
     </aside>
+    </>
   );
 };

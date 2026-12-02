@@ -66,6 +66,7 @@ import {
   CheckCheck
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { chatInitials, directConversationName } from '@/lib/teamChatDisplay';
 
 interface MessageThreadProps {
   conversation: Conversation;
@@ -104,7 +105,7 @@ const renderMessageWithMentions = (
 
       const tint =
         // One mention tint, whatever the kind: on your own (primary) bubble it is the light-on-primary pair.
-        isOwn ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-primary/15 text-primary';
+        isOwn ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-primary/15 text-primary-text';
 
       parts.push(
         <span
@@ -604,6 +605,8 @@ export const MessageThread = ({
         return;
       }
       if (e.key === 'Escape') {
+        // Handled here: the chat panel's own Escape (close the panel) must not also fire.
+        e.preventDefault();
         setShowMentionPopup(false);
         return;
       }
@@ -615,6 +618,8 @@ export const MessageThread = ({
     }
 
     if (e.key === 'Escape' && editingMessage) {
+      // Cancels the edit only; the panel stays open.
+      e.preventDefault();
       setEditingMessage(null);
       setNewMessage('');
     }
@@ -724,7 +729,7 @@ export const MessageThread = ({
             <Avatar className="h-9 w-9">
               <AvatarImage src={conversation.type === 'direct' ? conversation.other_user?.avatar_url || undefined : conversation.avatar_url || undefined} />
               <AvatarFallback>
-                {Icon ? <Icon className="h-4 w-4" /> : conversation.other_user?.name?.charAt(0) || 'C'}
+                {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : chatInitials(directConversationName(conversation)).charAt(0) || 'C'}
               </AvatarFallback>
             </Avatar>
             {conversation.type === 'direct' && (
@@ -737,8 +742,8 @@ export const MessageThread = ({
           </div>
           <div>
             <h3 className="font-semibold text-sm flex items-center gap-2">
-              {conversation.type === 'direct' 
-                ? conversation.other_user?.name 
+              {conversation.type === 'direct'
+                ? directConversationName(conversation)
                 : conversation.name}
               {conversation.is_company_wide && (
                 <Badge variant="neutral" className="px-1.5 py-0 text-xs font-medium">
@@ -762,7 +767,7 @@ export const MessageThread = ({
           <Button 
             variant="ghost"
             size="icon"
-            className={cn("h-10 w-10 md:h-8 md:w-8", showSearch && "bg-muted text-foreground")}
+            className={cn("h-10 w-10 lg:h-8 lg:w-8", showSearch && "bg-muted text-foreground")}
             aria-label={showSearch ? "Close message search" : "Search messages"}
             aria-pressed={showSearch}
             onClick={() => {
@@ -910,7 +915,7 @@ export const MessageThread = ({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm">
                 <Edit className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span className="text-primary font-medium">Editing message</span>
+                <span className="text-primary-text font-medium">Editing message</span>
               </div>
               <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Cancel editing" onClick={() => {
                 setEditingMessage(null);
@@ -986,7 +991,7 @@ export const MessageThread = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 md:h-9 md:w-9 flex-shrink-0"
+            className="h-10 w-10 lg:h-9 lg:w-9 flex-shrink-0"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
             aria-label="Attach a file"
@@ -1012,7 +1017,7 @@ export const MessageThread = ({
           />
           <Button
             size="icon"
-            className={cn("h-10 w-10 md:h-9 md:w-9 flex-shrink-0", editingMessage && "bg-warning hover:bg-warning/90")}
+            className={cn("h-10 w-10 lg:h-9 lg:w-9 flex-shrink-0", editingMessage && "bg-warning hover:bg-warning/90")}
             aria-label={editingMessage ? "Save edit" : "Send message"}
             onClick={handleSend}
             disabled={(!newMessage.trim() && attachments.length === 0) || isEditing || isDeleting}

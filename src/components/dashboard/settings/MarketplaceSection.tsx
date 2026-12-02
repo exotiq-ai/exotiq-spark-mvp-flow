@@ -12,6 +12,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { SettingsBlock, SettingsSection, SettingsSurface } from './SettingsSection';
+import { FilterChips } from './FilterChips';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -33,7 +34,14 @@ import {
 import { cn } from '@/lib/utils';
 import { renterStorefrontUrl, renterStorefrontDisplayUrl } from '@/lib/renterApp';
 import { describeError } from '@/lib/describeError';
-import { orderVehiclesForReadiness, vehicleListingLabel } from '@/lib/marketplaceReadinessDisplay';
+import {
+  PLATFORM_FEE_CHECK,
+  goLiveChecklist,
+  orderVehiclesForReadiness,
+  vehicleListingLabel,
+  vehicleNeedsSummary,
+} from '@/lib/marketplaceReadinessDisplay';
+import { formatTeamDateTime } from '@/lib/teamDateTime';
 
 const CTA_PATHS: Record<string, string> = {
   stripe_charges_enabled: '/dashboard/settings?tab=payments',
@@ -59,9 +67,6 @@ const CTA_LABELS: Record<string, string> = {
 
 const ROW = 'px-4 sm:px-5';
 
-// A filter that is on: the primary tint, never a second filled button beside "Request marketplace review".
-const FILTER_ON = 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary';
-
 /** Done is a green tick; not done yet is an empty ring, not a red cross: it is a to-do, not an error. */
 const CheckMark = ({ ok, size = 'md', doneLabel = 'Done', todoLabel = 'Not done' }: {
   ok: boolean;
@@ -83,7 +88,8 @@ export const MarketplaceSection = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [requesting, setRequesting] = useState(false);
-  // A finished checklist folds to its "9/9 complete" line; the vehicle list opens on what still needs work.
+  // A finished checklist folds to its "10/10 complete" line and nothing else (no bar, no leftover row); the
+  // vehicle list opens on what still needs work.
   const [showFinishedChecklist, setShowFinishedChecklist] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState<'not_ready' | 'all' | null>(null);
 
@@ -153,15 +159,14 @@ export const MarketplaceSection = () => {
     );
   }
 
-  const entries = Object.entries(data.team_checks ?? {});
-  const passing = entries.filter(([, v]) => !!v).length;
-  const progress = entries.length ? Math.round((passing / entries.length) * 100) : 0;
   const isLive = feeRow?.marketplace_visible && feeRow?.marketplace_request_status === 'approved';
   const isRequested = feeRow?.marketplace_request_status === 'requested';
   const isRejected = feeRow?.marketplace_request_status === 'rejected';
   const isReady = data.real_ready ?? data.ready;
   const feeConfirmed = !!feeRow?.platform_fee_confirmed_at;
-  const checklistDone = entries.length > 0 && passing === entries.length;
+  // The platform fee is a line of the checklist and of its count, not a row left over underneath it.
+  const checklist = goLiveChecklist(data.team_checks, feeConfirmed);
+  const checklistDone = checklist.done;
   const checklistOpen = !checklistDone || showFinishedChecklist;
 
   const vehicles = orderVehiclesForReadiness(data.vehicles ?? []);
@@ -234,12 +239,14 @@ export const MarketplaceSection = () => {
         title="Go-live checklist"
         action={
           <>
-            <span className="text-sm text-muted-foreground tabular-nums">{passing}/{entries.length} complete</span>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {checklist.passing}/{checklist.total} complete
+            </span>
             {checklistDone && (
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-10 md:h-7 px-2 text-xs"
+                className="h-10 lg:h-7 px-2 text-xs"
                 aria-expanded={showFinishedChecklist}
                 aria-controls="marketplace-go-live-checklist"
                 onClick={() => setShowFinishedChecklist((open) => !open)}
@@ -250,97 +257,110 @@ export const MarketplaceSection = () => {
           </>
         }
       >
-        <div className={cn(ROW, 'py-3')}>
-          <Progress value={progress} className="h-1.5 bg-muted" aria-label="Go-live checklist progress" />
-        </div>
+        {/* Finished and live: the heading line is the whole section, with no surface under it. */}
+        {checklistOpen || !isLive ? (
+          <>
+            {!checklistDone && (
+              <div className={cn(ROW, 'py-3')}>
+                <Progress value={checklist.progress} className="h-1.5 bg-muted" aria-label="Go-live checklist progress" />
+              </div>
+            )}
 
-        {checklistOpen && (
-          <div id="marketplace-go-live-checklist" className="divide-y divide-border">
-            {entries.map(([key, ok]) => {
-              const ctaPath = CTA_PATHS[key];
-              return (
-                <div key={key} className={cn(ROW, 'flex items-start gap-3 py-3')}>
-                  <span className="mt-0.5">
-                    <CheckMark ok={!!ok} />
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                      <span className={cn('text-sm font-medium', ok ? 'text-muted-foreground' : 'text-foreground')}>
-                        {CHECK_LABELS[key] ?? key}
+            {checklistOpen && (
+              <div id="marketplace-go-live-checklist" className="divide-y divide-border">
+                {checklist.items.map(({ key, ok }) => {
+                  if (key === PLATFORM_FEE_CHECK) {
+                    return (
+                      <div key={key} className={cn(ROW, 'flex items-start gap-3 py-3')}>
+                        <span className="mt-0.5">
+                          <CheckMark ok={ok} />
+                        </span>
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={cn('text-sm font-medium', ok ? 'text-muted-foreground' : 'text-foreground')}>
+                              Platform fee acknowledged
+                            </span>
+                            {feeRow?.platform_fee_percent != null && (
+                              <span className="text-sm font-medium tabular-nums">
+                                {Number(feeRow.platform_fee_percent).toFixed(2)}%
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Exotiq charges a platform fee on the rental subtotal for marketplace bookings. This is set by your account representative.
+                          </p>
+                          {!ok && (
+                            <p className="text-xs text-warning-text">
+                              Your platform fee has not been confirmed yet. Submit a review request once the rest of the checklist is complete.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+                  const ctaPath = CTA_PATHS[key];
+                  return (
+                    <div key={key} className={cn(ROW, 'flex items-start gap-3 py-3')}>
+                      <span className="mt-0.5">
+                        <CheckMark ok={ok} />
                       </span>
-                      {!ok && ctaPath && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-10 md:h-7 px-2 text-xs w-fit"
-                          onClick={() => handleNavigate(ctaPath)}
-                        >
-                          {CTA_LABELS[key] ?? 'Fix'}
-                          <ChevronRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
-                        </Button>
-                      )}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                          <span className={cn('text-sm font-medium', ok ? 'text-muted-foreground' : 'text-foreground')}>
+                            {CHECK_LABELS[key] ?? key}
+                          </span>
+                          {!ok && ctaPath && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-10 lg:h-7 px-2 text-xs w-fit"
+                              onClick={() => handleNavigate(ctaPath)}
+                            >
+                              {CTA_LABELS[key] ?? 'Fix'}
+                              <ChevronRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
+                            </Button>
+                          )}
+                        </div>
+                        {!ok && (
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {key === 'stripe_charges_enabled' && 'Card payments must be enabled before renters can check out.'}
+                            {key === 'stripe_payouts_enabled' && 'Payouts must be enabled so rental revenue can reach your bank account.'}
+                            {key === 'logo_set' && 'Your logo appears on the marketplace listing and receipts.'}
+                            {key === 'business_name_set' && 'Your business name is shown to renters on the public storefront.'}
+                            {key === 'business_address_set' && 'A business address is required for tax invoices and receipts.'}
+                            {key === 'owner_email_set' && 'The owner email is used for critical account notifications.'}
+                            {key === 'terms_accepted' && 'You must accept the operator terms before going live.'}
+                            {key === 'not_demo' && 'Demo accounts cannot appear on the marketplace.'}
+                            {key === 'has_ready_vehicle' && 'At least one vehicle must have a hero photo, rate, location, and status set.'}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    {!ok && (
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {key === 'stripe_charges_enabled' && 'Card payments must be enabled before renters can check out.'}
-                        {key === 'stripe_payouts_enabled' && 'Payouts must be enabled so rental revenue can reach your bank account.'}
-                        {key === 'logo_set' && 'Your logo appears on the marketplace listing and receipts.'}
-                        {key === 'business_name_set' && 'Your business name is shown to renters on the public storefront.'}
-                        {key === 'business_address_set' && 'A business address is required for tax invoices and receipts.'}
-                        {key === 'owner_email_set' && 'The owner email is used for critical account notifications.'}
-                        {key === 'terms_accepted' && 'You must accept the operator terms before going live.'}
-                        {key === 'not_demo' && 'Demo accounts cannot appear on the marketplace.'}
-                        {key === 'has_ready_vehicle' && 'At least one vehicle must have a hero photo, rate, location, and status set.'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Platform fee: one more line of the checklist */}
-        <div className={cn(ROW, 'flex items-start gap-3 py-3')}>
-          <span className="mt-0.5">
-            <CheckMark ok={feeConfirmed} />
-          </span>
-          <div className="flex-1 min-w-0 space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">Platform fee acknowledged</span>
-              {feeRow?.platform_fee_percent != null && (
-                <span className="text-sm font-medium tabular-nums">{Number(feeRow.platform_fee_percent).toFixed(2)}%</span>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Exotiq charges a platform fee on the rental subtotal for marketplace bookings. This is set by your account representative.
-            </p>
-            {!feeConfirmed && (
-              <p className="text-xs text-warning-text">
-                Your platform fee has not been confirmed yet. Submit a review request once the rest of the checklist is complete.
-              </p>
+                  );
+                })}
+              </div>
             )}
-          </div>
-        </div>
 
-        {/* Request review */}
-        {!isLive && (
-          <SettingsBlock className="py-4">
-            <Button
-              onClick={handleRequestReview}
-              disabled={requesting || isRequested}
-              className="w-full sm:w-auto"
-            >
-              {requesting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : null}
-              {isRequested ? 'Review requested' : isRejected ? 'Request review again' : 'Request marketplace review'}
-            </Button>
-            {isRequested && (
-              <p className="text-xs text-muted-foreground mt-2 tabular-nums">
-                Requested {feeRow?.marketplace_requested_at ? new Date(feeRow.marketplace_requested_at).toLocaleString() : 'recently'}
-              </p>
+            {/* Request review */}
+            {!isLive && (
+              <SettingsBlock className="py-4">
+                <Button
+                  onClick={handleRequestReview}
+                  disabled={requesting || isRequested}
+                  className="w-full sm:w-auto"
+                >
+                  {requesting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+                  {isRequested ? 'Review requested' : isRejected ? 'Request review again' : 'Request marketplace review'}
+                </Button>
+                {isRequested && (
+                  <p className="text-xs text-muted-foreground mt-2 tabular-nums">
+                    Requested {formatTeamDateTime(feeRow?.marketplace_requested_at) || 'recently'}
+                  </p>
+                )}
+              </SettingsBlock>
             )}
-          </SettingsBlock>
-        )}
+          </>
+        ) : null}
       </SettingsSection>
 
       {/* Vehicle readiness */}
@@ -353,48 +373,37 @@ export const MarketplaceSection = () => {
         }
       >
         {vehicles.length > 0 && notReadyVehicles.length > 0 && (
-          <div role="group" aria-label="Vehicles to show" className={cn(ROW, 'flex flex-wrap gap-2 py-3')}>
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                'min-h-[40px] md:min-h-0 tabular-nums',
-                activeVehicleFilter === 'not_ready' ? FILTER_ON : 'text-muted-foreground',
-              )}
-              aria-pressed={activeVehicleFilter === 'not_ready'}
-              onClick={() => setVehicleFilter('not_ready')}
-            >
-              Not ready ({notReadyVehicles.length})
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                'min-h-[40px] md:min-h-0 tabular-nums',
-                activeVehicleFilter === 'all' ? FILTER_ON : 'text-muted-foreground',
-              )}
-              aria-pressed={activeVehicleFilter === 'all'}
-              onClick={() => setVehicleFilter('all')}
-            >
-              All ({vehicles.length})
-            </Button>
-          </div>
+          <FilterChips<'not_ready' | 'all'>
+            label="Vehicles to show"
+            className={cn(ROW, 'py-3')}
+            options={[
+              { value: 'not_ready', label: 'Not ready', count: notReadyVehicles.length },
+              { value: 'all', label: 'All', count: vehicles.length },
+            ]}
+            value={activeVehicleFilter}
+            onChange={setVehicleFilter}
+          />
         )}
 
         <Accordion type="single" collapsible className="w-full">
           {shownVehicles.map((vehicle) => {
             const listingLabel = vehicleListingLabel(vehicle);
+            // What is missing, on the row itself: the list reads without opening each vehicle.
+            const needs = vehicle.ready ? null : vehicleNeedsSummary(vehicle.checks);
             return (
             <AccordionItem key={vehicle.id} value={vehicle.id} className={cn(ROW, 'border-b border-border last:border-b-0')}>
               <AccordionTrigger className="text-sm hover:no-underline py-3 min-h-[44px]">
-                <div className="flex items-center gap-2 text-left min-w-0 flex-wrap">
-                  <CheckMark ok={vehicle.ready} doneLabel="Ready" todoLabel="Not ready" />
-                  <span className="font-medium text-foreground">
-                    {vehicle.label}
-                  </span>
-                  {listingLabel && (
-                    <Badge variant={vehicle.ready ? 'success' : 'warning'} className="text-xs h-5 font-medium">{listingLabel}</Badge>
-                  )}
+                <div className="min-w-0 text-left">
+                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                    <CheckMark ok={vehicle.ready} doneLabel="Ready" todoLabel="Not ready" />
+                    <span className="font-medium text-foreground">
+                      {vehicle.label}
+                    </span>
+                    {listingLabel && (
+                      <Badge variant={vehicle.ready ? 'success' : 'warning'} className="text-xs h-5 font-medium">{listingLabel}</Badge>
+                    )}
+                  </div>
+                  {needs && <p className="mt-0.5 pl-6 text-xs font-normal text-muted-foreground">{needs}</p>}
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-3">
@@ -427,7 +436,7 @@ export const MarketplaceSection = () => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-10 md:h-7 px-2 text-xs w-fit"
+                    className="h-10 lg:h-7 px-2 text-xs w-fit"
                     onClick={() => handleNavigate(`/dashboard/fleet?vehicle=${vehicle.id}`)}
                   >
                     Open vehicle

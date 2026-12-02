@@ -71,3 +71,54 @@ describe('Settings → Business: the company name has one home', () => {
     expect(calls.profileUpdates).toEqual([{ values: { company_name: 'Example Exotics' }, id: 'owner-1' }]);
   });
 });
+
+// Council round 2: Business is one long form with one Save. It says when there is something to save, offers a
+// second Save at the top while there is (Fable F27), asks for choices instead of codes (Fable F48), is not
+// titled with the name of its own field (Opus N10), holds the team logo (Fable N14) and has no "has moved"
+// section (Fable N15).
+describe('Settings → Business: the form', () => {
+  beforeEach(() => {
+    calls.renames.length = 0;
+    calls.profileUpdates.length = 0;
+    calls.teamUpdates.length = 0;
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+  });
+
+  it('shows "Unsaved changes" and a second Save at the top only once something changed', async () => {
+    business();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Support phone'), { target: { value: '+1 555 010 1234' } });
+    expect(screen.getAllByText('Unsaved changes')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls.teamUpdates).toHaveLength(1));
+    expect(calls.teamUpdates[0]).toMatchObject({ support_phone: '+1 555 010 1234' });
+  });
+
+  it('asks for currency and number format as choices, and saves valid codes', async () => {
+    business();
+    const currency = screen.getByRole('combobox', { name: 'Currency' });
+    expect(currency).toHaveTextContent('US Dollar (USD)');
+    expect(screen.getByRole('combobox', { name: 'Number and date format' })).toHaveTextContent('United States');
+    expect(screen.queryByLabelText('Currency code')).toBeNull();
+
+    fireEvent.keyDown(currency, { key: 'ArrowDown' });
+    fireEvent.keyDown(await screen.findByRole('option', { name: 'British Pound (GBP)' }), { key: 'Enter' });
+    save();
+    await waitFor(() => expect(calls.teamUpdates).toHaveLength(1));
+    expect(calls.teamUpdates[0]).toMatchObject({ currency: 'GBP', locale: 'en-US' });
+  });
+
+  it('is headed "Name and logo", holds the team logo, and has no "has moved" section', () => {
+    business();
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings[0]).toBe('Name and logo');
+    expect(headings).not.toContain('Business name');
+    expect(headings).not.toContain('Default deposit has moved');
+    expect(screen.getByText('Company logo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Fleet → Pricing' })).toHaveAttribute('href', '/dashboard/fleet?tab=pricing');
+  });
+});

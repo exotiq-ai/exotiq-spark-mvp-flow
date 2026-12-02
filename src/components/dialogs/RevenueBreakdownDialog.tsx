@@ -74,7 +74,7 @@ export const RevenueBreakdownDialog = ({
           <Card className="p-6 bg-primary/5 border-primary/20">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground mb-1">Total Revenue</p>
+                <p className="text-sm text-muted-foreground mb-1">Total revenue</p>
                 <h3 className="text-4xl font-bold">{money(revenue)}</h3>
               </div>
               <div className="p-4 bg-primary/20 rounded-2xl">
@@ -91,7 +91,7 @@ export const RevenueBreakdownDialog = ({
           <div>
             <h4 className="font-semibold mb-3 flex items-center gap-2">
               <Car className="h-4 w-4 text-primary" />
-              By Vehicle
+              By vehicle
             </h4>
             <div className="space-y-2">
               {sortedVehicles.map(([vehicleName, data]) => (
@@ -118,7 +118,7 @@ export const RevenueBreakdownDialog = ({
           <div>
             <h4 className="font-semibold mb-3 flex items-center gap-2">
               <Users className="h-4 w-4 text-primary" />
-              Top Customers
+              Top customers
             </h4>
             <div className="space-y-2">
               {topCustomers.map(([customerName, amount], index) => (

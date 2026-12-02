@@ -201,7 +201,7 @@ export const CustomerProfileDialog = ({
   const getStatusBadge = () => {
     switch (customer.customer_status) {
       case 'vip':
-        return <Badge className="bg-primary/10 text-primary border-primary/30"><Star className="w-3 h-3 mr-1" />VIP Customer</Badge>;
+        return <Badge className="bg-primary/10 text-primary border-primary/30"><Star className="w-3 h-3 mr-1" />VIP customer</Badge>;
       case 'blacklisted':
         return <Badge className="bg-destructive/10 text-destructive-text border-destructive/30"><AlertTriangle className="w-3 h-3 mr-1" />Blacklisted</Badge>;
       default:
@@ -247,17 +247,17 @@ export const CustomerProfileDialog = ({
               <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 text-center">
                 <Car className="w-5 h-5 text-primary mx-auto mb-2" />
                 <div className="text-2xl font-bold">{customer.total_bookings || 0}</div>
-                <div className="text-xs text-muted-foreground">Total Bookings</div>
+                <div className="text-xs text-muted-foreground">Total bookings</div>
               </div>
               <div className="p-4 rounded-lg bg-muted/40 border border-border text-center">
                 <DollarSign className="w-5 h-5 text-muted-foreground mx-auto mb-2" />
                 <div className="text-2xl font-bold">{money(customer.lifetime_value || 0)}</div>
-                <div className="text-xs text-muted-foreground">Lifetime Value</div>
+                <div className="text-xs text-muted-foreground">Lifetime value</div>
               </div>
               <div className="p-4 rounded-lg bg-muted/40 border border-border text-center">
                 <TrendingUp className="w-5 h-5 text-muted-foreground mx-auto mb-2" />
                 <div className="text-2xl font-bold">{money(totalRevenue > 0 ? totalRevenue / Math.max(completedBookings.length, 1) : 0)}</div>
-                <div className="text-xs text-muted-foreground">Avg Booking Value</div>
+                <div className="text-xs text-muted-foreground">Avg booking value</div>
               </div>
             </div>
 
@@ -265,7 +265,7 @@ export const CustomerProfileDialog = ({
 
             {/* Verification (lifted above Contact for high signal) */}
             <div className="space-y-3">
-              <h4 className="font-semibold text-sm text-muted-foreground">Verification Details</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Verification details</h4>
               <div className="space-y-2">
                 {/* ID Verification (Stripe Identity) */}
                 <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-muted/30">
@@ -273,7 +273,7 @@ export const CustomerProfileDialog = ({
                     <Shield className="w-4 h-4 text-muted-foreground shrink-0" />
                     <div className="min-w-0">
                       <div className="text-sm font-medium flex items-center gap-2 flex-wrap">
-                        ID Verification
+                        ID verification
                         {renderIdentityBadge((customer as any).identity_status)}
                       </div>
                       <div className="text-xs text-muted-foreground truncate">
@@ -344,7 +344,7 @@ export const CustomerProfileDialog = ({
 
             {/* Contact Information */}
             <div className="space-y-3">
-              <h4 className="font-semibold text-sm text-muted-foreground">Contact Information</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Contact information</h4>
               <div className="grid grid-cols-2 gap-3">
                 {customer.phone && (
                   <div className="flex items-center space-x-3 p-3 rounded-lg bg-muted/30">
@@ -360,7 +360,7 @@ export const CustomerProfileDialog = ({
                     <Phone className="w-4 h-4 text-muted-foreground" />
                     <div>
                       <div className="text-sm font-medium">{(customer as any).secondary_phone}</div>
-                      <div className="text-xs text-muted-foreground">Secondary Phone</div>
+                      <div className="text-xs text-muted-foreground">Secondary phone</div>
                     </div>
                   </div>
                 )}
@@ -379,7 +379,7 @@ export const CustomerProfileDialog = ({
             {/* Emergency Contact */}
             {((customer as any).emergency_contact_name || (customer as any).emergency_contact_phone) && (
               <div className="space-y-3">
-                <h4 className="font-semibold text-sm text-muted-foreground">Emergency Contact</h4>
+                <h4 className="font-semibold text-sm text-muted-foreground">Emergency contact</h4>
                 <div className="flex items-center space-x-3 p-3 rounded-lg bg-muted/30">
                   <UserCheck className="w-4 h-4 text-muted-foreground" />
                   <div>
@@ -399,7 +399,7 @@ export const CustomerProfileDialog = ({
             <div className="flex gap-2">
               <Button variant="outline" onClick={handleToggleVIP} className="flex-1">
                 <Star className="w-4 h-4 mr-2" />
-                {customer.customer_status === 'vip' ? 'Remove VIP Status' : 'Make VIP'}
+                {customer.customer_status === 'vip' ? 'Remove VIP status' : 'Make VIP'}
               </Button>
               {customer.customer_status !== 'blacklisted' && (
                 <Button variant="outline" onClick={handleBlacklist} className="flex-1 text-destructive-text hover:text-destructive-text">
@@ -414,12 +414,12 @@ export const CustomerProfileDialog = ({
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="w-full text-destructive-text hover:text-destructive-text hover:bg-destructive/10 border-destructive/30">
                   <Trash2 className="w-4 h-4 mr-2" />
-                  Delete Customer
+                  Delete customer
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete Customer</AlertDialogTitle>
+                  <AlertDialogTitle>Delete customer</AlertDialogTitle>
                   <AlertDialogDescription>
                     This will permanently remove <strong>{customer.full_name}</strong> from the CRM. Historical bookings will retain the customer name but lose the CRM link. This action cannot be undone.
                   </AlertDialogDescription>
@@ -449,7 +449,7 @@ export const CustomerProfileDialog = ({
             />
             {currentTeam?.id && (
               <div className="space-y-2 pt-2">
-                <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Team Discussion</h4>
+                <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Team discussion</h4>
                 <EntityCommentThread
                   entityType="customer"
                   entityId={customer.id}
@@ -464,7 +464,7 @@ export const CustomerProfileDialog = ({
             {onAddBooking && (
               <Button onClick={() => onAddBooking(customer)} className="w-full">
                 <Plus className="w-4 h-4 mr-2" />
-                New Booking
+                New booking
               </Button>
             )}
             {bookings.length === 0 ? (
@@ -474,7 +474,7 @@ export const CustomerProfileDialog = ({
                 {onAddBooking && (
                   <Button variant="outline" onClick={() => onAddBooking(customer)} className="mt-4">
                     <Plus className="w-4 h-4 mr-2" />
-                    Create First Booking
+                    Create first booking
                   </Button>
                 )}
               </div>
@@ -521,7 +521,7 @@ export const CustomerProfileDialog = ({
                         <span>{startDate.toLocaleDateString()}</span>
                         <ArrowRight className="w-3 h-3" />
                         <span>{endDate.toLocaleDateString()}</span>
-                        <Badge variant="secondary" className="ml-1 text-xs">{duration}d</Badge>
+                        <Badge variant="neutral" className="ml-1 text-xs">{duration}d</Badge>
                       </div>
 
                       {/* Locations */}
@@ -599,7 +599,7 @@ export const CustomerProfileDialog = ({
               />
               <Button onClick={handleAddNote} disabled={!newNote.trim() || isAddingNote} className="w-full">
                 <Plus className="w-4 h-4 mr-2" />
-                {isAddingNote ? 'Adding...' : 'Add Note'}
+                {isAddingNote ? 'Adding...' : 'Add note'}
               </Button>
             </div>
 

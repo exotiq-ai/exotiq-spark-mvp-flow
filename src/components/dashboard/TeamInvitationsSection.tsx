@@ -13,7 +13,8 @@ import { useTeam } from "@/contexts/TeamContext";
 import { describeError } from "@/lib/describeError";
 import { describeFunctionError } from "@/lib/functionError";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDistanceToNow } from "date-fns";
+import { feedTime } from "@/lib/teamDateTime";
+import { humanizeKey } from "@/lib/teamHubLabels";
 
 const ROW = "px-4 sm:px-5";
 
@@ -167,24 +168,29 @@ export const TeamInvitationsSection = ({ refreshKey = 0 }: TeamInvitationsSectio
       ) : invitations.length === 0 ? (
         <div className={`${ROW} py-10 text-center`}>
           <p className="text-sm font-medium text-foreground">No pending invitations</p>
-          <p className="mt-1 text-sm text-muted-foreground">Use Invite Member above to add someone to the team.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Use Invite member above to add someone to the team.</p>
         </div>
       ) : (
         invitations.map((invitation) => {
           const expired = isExpired(invitation.expires_at);
+          // Relative inside a week, the date after that; the full date and time on hover.
+          const sent = feedTime(invitation.created_at);
 
           return (
             <div key={invitation.id} className={`${ROW} flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between`}>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium break-all">{invitation.email}</span>
-                  <Badge variant="neutral" className="capitalize">{invitation.role}</Badge>
+                  <Badge variant="neutral">{humanizeKey(invitation.role)}</Badge>
                   {expired && (
                     <Badge variant="warning">Expired</Badge>
                   )}
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">
-                  Sent {formatDistanceToNow(new Date(invitation.created_at), { addSuffix: true })}
+                  Sent{" "}
+                  <time dateTime={invitation.created_at} title={sent.title} className="tabular-nums">
+                    {sent.text}
+                  </time>
                 </p>
               </div>
 
@@ -192,7 +198,7 @@ export const TeamInvitationsSection = ({ refreshKey = 0 }: TeamInvitationsSectio
                 <Button
                   variant="outline"
                   size="sm"
-                  className="min-h-[40px] md:min-h-0"
+                  className="min-h-[40px] lg:min-h-0"
                   onClick={() => handleResend(invitation)}
                   disabled={actionLoading === invitation.id}
                 >
@@ -210,7 +216,7 @@ export const TeamInvitationsSection = ({ refreshKey = 0 }: TeamInvitationsSectio
                   size="sm"
                   onClick={() => handleCancel(invitation)}
                   disabled={actionLoading === invitation.id}
-                  className="text-destructive-text hover:text-destructive-text min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0"
+                  className="text-destructive-text hover:text-destructive-text min-h-[40px] min-w-[40px] lg:min-h-0 lg:min-w-0"
                   aria-label={`Cancel invitation to ${invitation.email}`}
                 >
                   <Trash2 className="w-4 h-4" aria-hidden="true" />

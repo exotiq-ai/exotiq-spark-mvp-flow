@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFleet } from '@/contexts/FleetContext';
 import { useToast } from '@/hooks/use-toast';
+import { describeError } from '@/lib/describeError';
 
 export type OpsStatus = 
   | 'not_set'
@@ -15,98 +16,94 @@ export type OpsStatus =
   | 'renter_has'
   | 'check_in_required';
 
+/** The five status tones of the design system. A status never gets a colour of its own. */
+export type OpsStatusTone = 'success' | 'warning' | 'destructive' | 'primary' | 'muted';
+
 export interface OpsStatusConfig {
+  /** Sentence case, as it is shown. */
   label: string;
+  tone: OpsStatusTone;
+  /** Token classes for the tone: the word, a faint fill behind it, and its border. */
   color: string;
   bgColor: string;
   borderColor: string;
+  /** lucide icon name. Within one tone the icon and the word tell the statuses apart. */
   icon: string;
   description: string;
   nextStates: OpsStatus[];
 }
 
+/** One set of classes per tone, tokens only (no palette names, and never the orange accent). */
+export const OPS_TONE_CLASSES: Record<OpsStatusTone, Pick<OpsStatusConfig, 'color' | 'bgColor' | 'borderColor'>> = {
+  success: { color: 'text-success-text', bgColor: 'bg-success/10', borderColor: 'border-success/30' },
+  warning: { color: 'text-warning-text', bgColor: 'bg-warning/10', borderColor: 'border-warning/30' },
+  destructive: { color: 'text-destructive-text', bgColor: 'bg-destructive/10', borderColor: 'border-destructive/30' },
+  primary: { color: 'text-primary-text', bgColor: 'bg-primary/10', borderColor: 'border-primary/30' },
+  muted: { color: 'text-muted-foreground', bgColor: 'bg-muted', borderColor: 'border-border' },
+};
+
+const ops = (
+  tone: OpsStatusTone,
+  rest: Omit<OpsStatusConfig, 'tone' | 'color' | 'bgColor' | 'borderColor'>,
+): OpsStatusConfig => ({ tone, ...OPS_TONE_CLASSES[tone], ...rest });
+
+// Tones: something to do before the car can go out = warning; ready = success; a step in hand or a
+// handover waiting = primary; nothing to act on = muted; a returned car not yet checked in = destructive.
 export const OPS_STATUS_CONFIG: Record<OpsStatus, OpsStatusConfig> = {
-  not_set: {
-    label: 'Not Set',
-    color: 'text-muted-foreground',
-    bgColor: 'bg-muted/50',
-    borderColor: 'border-muted-foreground/30',
+  not_set: ops('muted', {
+    label: 'Not set',
     icon: 'CircleDashed',
     description: 'Ops status has not been set',
     nextStates: ['pending_inspection', 'clean_ready'],
-  },
-  pending_inspection: {
-    label: 'Pending Inspection',
-    color: 'text-amber-600 dark:text-amber-400',
-    bgColor: 'bg-amber-50 dark:bg-amber-950/30',
-    borderColor: 'border-amber-200 dark:border-amber-800',
+  }),
+  pending_inspection: ops('warning', {
+    label: 'Pending inspection',
     icon: 'ClipboardCheck',
     description: 'Vehicle needs inspection before next rental',
     nextStates: ['needs_wash', 'needs_fuel', 'clean_ready'],
-  },
-  needs_wash: {
-    label: 'Needs Wash',
-    color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-50 dark:bg-blue-950/30',
-    borderColor: 'border-blue-200 dark:border-blue-800',
+  }),
+  needs_wash: ops('warning', {
+    label: 'Needs wash',
     icon: 'Droplets',
     description: 'Vehicle requires cleaning',
     nextStates: ['washing'],
-  },
-  washing: {
+  }),
+  washing: ops('primary', {
     label: 'Washing',
-    color: 'text-cyan-600 dark:text-cyan-400',
-    bgColor: 'bg-cyan-50 dark:bg-cyan-950/30',
-    borderColor: 'border-cyan-200 dark:border-cyan-800',
     icon: 'Loader2',
     description: 'Vehicle is being washed',
     nextStates: ['clean_ready', 'needs_fuel'],
-  },
-  needs_fuel: {
-    label: 'Needs Fuel',
-    color: 'text-orange-600 dark:text-orange-400',
-    bgColor: 'bg-orange-50 dark:bg-orange-950/30',
-    borderColor: 'border-orange-200 dark:border-orange-800',
+  }),
+  needs_fuel: ops('warning', {
+    label: 'Needs fuel',
     icon: 'Fuel',
     description: 'Vehicle needs to be fueled',
     nextStates: ['clean_ready'],
-  },
-  clean_ready: {
-    label: 'Clean & Ready',
-    color: 'text-emerald-600 dark:text-emerald-400',
-    bgColor: 'bg-emerald-50 dark:bg-emerald-950/30',
-    borderColor: 'border-emerald-200 dark:border-emerald-800',
+  }),
+  clean_ready: ops('success', {
+    label: 'Clean & ready',
     icon: 'CheckCircle2',
     description: 'Vehicle is ready for rental',
     nextStates: ['check_out_ready'],
-  },
-  check_out_ready: {
-    label: 'Ready for Pickup',
-    color: 'text-primary-text',
-    bgColor: 'bg-primary/10',
-    borderColor: 'border-primary/20',
+  }),
+  check_out_ready: ops('primary', {
+    label: 'Ready for pickup',
     icon: 'UserCheck',
     description: 'Vehicle is ready for customer pickup',
     nextStates: ['renter_has'],
-  },
-  renter_has: {
-    label: 'With Renter',
-    color: 'text-foreground',
-    bgColor: 'bg-muted',
-    borderColor: 'border-border',
+  }),
+  renter_has: ops('muted', {
+    label: 'With renter',
     icon: 'Car',
     description: 'Vehicle is currently rented out',
     nextStates: ['check_in_required'],
-  },
-  check_in_required: {
-    label: 'Check-in Required',
-    color: 'text-rose-600 dark:text-rose-400',
-    bgColor: 'bg-rose-50 dark:bg-rose-950/30',
-    borderColor: 'border-rose-200 dark:border-rose-800',
+  }),
+  check_in_required: ops('destructive', {
+    label: 'Check-in required',
     icon: 'LogIn',
     description: 'Vehicle returned, needs check-in processing',
     nextStates: ['pending_inspection'],
-  },
+  }),
 };
 
 export const useVehicleOpsStatus = () => {
@@ -140,16 +137,16 @@ export const useVehicleOpsStatus = () => {
 
       const config = OPS_STATUS_CONFIG[newStatus];
       toast({
-        title: 'Status Updated',
+        title: 'Status updated',
         description: `Vehicle is now "${config.label}"`,
       });
 
       return true;
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error updating ops status:', error);
       toast({
-        title: 'Error updating status',
-        description: error.message,
+        title: 'Status not updated',
+        description: describeError(error, 'The status could not be saved. Please try again.'),
         variant: 'destructive',
       });
       return false;

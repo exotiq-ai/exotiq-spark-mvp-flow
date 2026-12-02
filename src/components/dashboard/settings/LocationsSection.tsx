@@ -77,7 +77,7 @@ export const LocationsSection = () => {
           isOwner ? (
             <Button onClick={() => setAddDialogOpen(true)} className="w-full shrink-0 sm:w-auto">
               <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-              Add Location
+              Add location
             </Button>
           ) : undefined
         }
@@ -92,7 +92,7 @@ export const LocationsSection = () => {
                 onClick={() => setAddDialogOpen(true)}
               >
                 <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
-                Add Your First Location
+                Add your first location
               </Button>
             )}
           </SettingsBlock>
@@ -151,16 +151,16 @@ export const LocationsSection = () => {
                         size="sm"
                         onClick={() => handleSetDefault(location.id)}
                         disabled={settingDefault === location.id}
-                        className="h-10 md:h-8 text-xs"
+                        className="h-10 lg:h-8 text-xs"
                       >
-                        {settingDefault === location.id ? 'Setting...' : 'Set Default'}
+                        {settingDefault === location.id ? 'Setting...' : 'Set default'}
                       </Button>
                     )}
                     <Button
                       variant="ghost"
                       size="icon"
                       onClick={() => setEditingLocation(location)}
-                      className="h-10 w-10 md:h-8 md:w-8"
+                      className="h-10 w-10 lg:h-8 lg:w-8"
                       aria-label={`Edit ${location.name}`}
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />

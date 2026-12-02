@@ -213,7 +213,7 @@ export const EditLocationDialog = ({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Edit Location</DialogTitle>
+            <DialogTitle>Edit location</DialogTitle>
             <DialogDescription>
               Update the details for {location.name}.
             </DialogDescription>
@@ -241,7 +241,7 @@ export const EditLocationDialog = ({
                   name="address"
                   render={({ field }) => (
                     <FormItem className="col-span-2">
-                      <FormLabel>Street Address</FormLabel>
+                      <FormLabel>Street address</FormLabel>
                       <FormControl>
                         <Input placeholder="123 Main Street" {...field} />
                       </FormControl>
@@ -283,7 +283,7 @@ export const EditLocationDialog = ({
                   name="zip_code"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>ZIP Code</FormLabel>
+                      <FormLabel>ZIP code</FormLabel>
                       <FormControl>
                         <Input placeholder="33101" {...field} />
                       </FormControl>
@@ -443,7 +443,7 @@ export const EditLocationDialog = ({
                     Cancel
                   </Button>
                   <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? "Saving..." : "Save Changes"}
+                    {isSubmitting ? "Saving..." : "Save changes"}
                   </Button>
                 </div>
               </DialogFooter>
@@ -456,7 +456,7 @@ export const EditLocationDialog = ({
       <AlertDialog open={showDeactivateDialog} onOpenChange={setShowDeactivateDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Deactivate Location?</AlertDialogTitle>
+            <AlertDialogTitle>Deactivate location?</AlertDialogTitle>
             <AlertDialogDescription>
               This will deactivate {location.name}. Vehicles and staff assigned to this 
               location will need to be reassigned. This action can be undone by contacting support.

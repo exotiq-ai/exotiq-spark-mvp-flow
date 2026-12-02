@@ -88,7 +88,7 @@ export const DamageCaptureModal = ({
         {step === 'capture' && (
           <>
             <DialogHeader className="p-4 border-b">
-              <DialogTitle>Capture Damage Photo</DialogTitle>
+              <DialogTitle>Capture damage photo</DialogTitle>
               <DialogDescription className="sr-only">Take a photo of the vehicle damage</DialogDescription>
             </DialogHeader>
             <div className="h-[60vh]">
@@ -123,7 +123,7 @@ export const DamageCaptureModal = ({
                   Retake
                 </Button>
                 <DialogTitle className="flex-1 text-center pr-16">
-                  Damage Details
+                  Damage details
                 </DialogTitle>
                 <DialogDescription className="sr-only">Describe the damage type, location, and severity</DialogDescription>
               </div>
@@ -215,7 +215,7 @@ export const DamageCaptureModal = ({
             <div className="p-4 border-t space-y-2 flex-shrink-0">
               <Button onClick={handleSubmit} className="w-full btn-premium">
                 <Check className="h-4 w-4 mr-2" />
-                Add Damage
+                Add damage
               </Button>
               <Button variant="outline" onClick={handleClose} className="w-full">
                 Cancel

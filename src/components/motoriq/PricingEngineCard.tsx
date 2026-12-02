@@ -11,7 +11,7 @@ import { quoteState, type RateOverride } from "@/lib/motoriq/dateRates";
 import { useRateOverrideActions } from "@/hooks/useRateOverrideActions";
 import { cn } from "@/lib/utils";
 import { describeError } from "@/lib/describeError";
-import { defaultPricingFilter, pricingRowsShown, PRICING_PAGE_SIZE, type PricingFilter } from "@/lib/motoriqPricingView";
+import { defaultPricingFilter, groupEventQuotes, pricingRowsShown, PRICING_PAGE_SIZE, type PricingFilter } from "@/lib/motoriqPricingView";
 
 type Filter = PricingFilter;
 
@@ -77,10 +77,26 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
   );
   // Ten cars at a time: every car as a full card made a 17,000 px page on a phone.
   const shown = pricingRowsShown(matching, showAll);
+  // Event quotes are grouped under their event: one header, then one compact line per car. Cars with no
+  // rate change only; a car whose base rate should also move keeps its full card, above the groups.
+  const quoteChanges = filter === "quotes" ? matching.filter((x) => x.r.action !== "hold") : [];
+  const quoteGroups = filter === "quotes"
+    ? groupEventQuotes(matching.filter((x) => x.r.action === "hold"), (x) => x.r.eventRates)
+    : [];
+  const longestGroup = Math.max(0, ...quoteGroups.map((g) => g.items.length));
 
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); toast.success("Quote copied"); } catch { toast.error("Could not copy"); }
   };
+
+  const rowFor = (r: PriceRecommendation, v: VehicleFacts) => (
+    <Row
+      key={r.vehicleId} r={r} v={v} money={money} canApply={canApply}
+      overrides={overridesByCar.get(r.vehicleId) ?? []} busy={busy}
+      onApply={() => onApplyRates([r.vehicleId])} onEdit={() => onEditRate(r.vehicleId)} onCopy={copy}
+      onApplyQuote={(e) => applyQuote(r, e)} onRevert={revert}
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -117,19 +133,43 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
 
       {matching.length === 0 ? (
         <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing in this view.</div>
+      ) : filter === "quotes" ? (
+        <>
+          {quoteChanges.length > 0 && (
+            <ul className="divide-y divide-border/60 rounded-xl border bg-card">
+              {quoteChanges.map(({ r, v }) => rowFor(r, v))}
+            </ul>
+          )}
+          {quoteGroups.map((g) => (
+            <section key={g.key} aria-label={`${g.eventName}, ${niceRange(g.from, g.to)}`} className="overflow-hidden rounded-xl border bg-card">
+              <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/60 px-4 py-3">
+                <h2 className="min-w-0 text-base font-semibold">
+                  <Calendar className="mr-1.5 inline h-4 w-4 align-[-2px] text-muted-foreground" aria-hidden="true" />
+                  {g.eventName}
+                </h2>
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  {niceRange(g.from, g.to)} · {g.premiumLabel} · {g.items.length} {g.items.length === 1 ? "car" : "cars"}
+                </p>
+              </header>
+              <ul className="divide-y divide-border/60">
+                {pricingRowsShown(g.items, showAll).map(({ row: { r }, quote }) => (
+                  <QuoteRow
+                    key={r.vehicleId} r={r} e={quote} money={money} canApply={canApply}
+                    overrides={overridesByCar.get(r.vehicleId) ?? []} busy={busy}
+                    onEdit={() => onEditRate(r.vehicleId)} onCopy={copy}
+                    onApplyQuote={() => applyQuote(r, quote)} onRevert={revert}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
       ) : (
         <ul className="divide-y divide-border/60 rounded-xl border bg-card">
-          {shown.map(({ r, v }) => (
-            <Row
-              key={r.vehicleId} r={r} v={v} money={money} canApply={canApply}
-              overrides={overridesByCar.get(r.vehicleId) ?? []} busy={busy}
-              onApply={() => onApplyRates([r.vehicleId])} onEdit={() => onEditRate(r.vehicleId)} onCopy={copy}
-              onApplyQuote={(e) => applyQuote(r, e)} onRevert={revert}
-            />
-          ))}
+          {shown.map(({ r, v }) => rowFor(r, v))}
         </ul>
       )}
-      {matching.length > PRICING_PAGE_SIZE && (
+      {(filter === "quotes" ? longestGroup : matching.length) > PRICING_PAGE_SIZE && (
         <Button variant="ghost" className="h-10 w-full gap-1 text-xs" aria-expanded={showAll} onClick={() => setShowAll((s) => !s)}>
           {showAll ? "Show fewer" : `Show all ${matching.length} cars`}
           <ChevronDown className={cn("h-3 w-3 transition-transform", showAll && "rotate-180")} aria-hidden="true" />
@@ -158,9 +198,10 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
             {SEGMENT_LABELS[v.segment]} · next 7 days {pc(v.forward7.share)} booked · last 30 days {pc(v.trailing30.share)}
           </div>
         </div>
-        <div className="text-right">
+        {/* Left-aligned on a phone, where this block wraps under the car name; right-aligned beside it from sm. */}
+        <div className="sm:text-right">
           {change ? (
-            <div className="flex items-center justify-end gap-1 text-base font-semibold tabular-nums text-foreground">
+            <div className="flex items-center gap-1 text-base font-semibold tabular-nums text-foreground sm:justify-end">
               {r.action === "raise" ? <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <TrendingDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
               {money(r.currentRate)} to {money(r.recommendedRate)} <span className="text-xs font-normal">({r.changePct > 0 ? "+" : ""}{Math.round(r.changePct * 100)}%)</span>
             </div>
@@ -187,12 +228,12 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   {canApply && applied && (
-                    <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" disabled={busy === applied.id} onClick={() => onRevert(applied.id)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>
+                    <Button size="sm" variant="ghost" className="h-10 px-2 text-xs lg:h-8" disabled={busy === applied.id} onClick={() => onRevert(applied.id)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>
                   )}
                   {canApply && (!applied || stale) && !manual && (
-                    <Button size="sm" variant="outline" className="h-10 px-2.5 text-xs sm:h-8" disabled={busy === key} onClick={() => onApplyQuote(e)}>{stale ? "Update" : "Apply quote"}</Button>
+                    <Button size="sm" variant="outline" className="h-10 px-2.5 text-xs lg:h-8" disabled={busy === key} onClick={() => onApplyQuote(e)}>{stale ? "Update" : "Apply quote"}</Button>
                   )}
-                  <Button size="sm" variant="ghost" className="h-10 w-10 px-0 sm:h-8 sm:w-8" onClick={() => onCopy(`${niceRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy quote for ${niceRange(e.from, e.to)}`}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+                  <Button size="sm" variant="ghost" className="h-10 w-10 px-0 lg:h-8 lg:w-8" onClick={() => onCopy(`${niceRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy quote for ${niceRange(e.from, e.to)}`}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button>
                 </span>
               </li>
             );
@@ -203,14 +244,14 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
                 <Tag className="mr-1.5 inline h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                 <strong>{niceRange(o.start_date, o.end_date)}</strong>: {money(Number(o.daily_rate))}/day <span className="text-xs text-muted-foreground">({o.source === "manual" ? "set by hand" : "MotorIQ quote"}{o.reason ? ` · ${o.reason}` : ""})</span>
               </span>
-              {canApply && <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" disabled={busy === o.id} onClick={() => onRevert(o.id)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>}
+              {canApply && <Button size="sm" variant="ghost" className="h-10 px-2 text-xs lg:h-8" disabled={busy === o.id} onClick={() => onRevert(o.id)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>}
             </li>
           ))}
         </ul>
       )}
 
       <details className="group mt-2 text-xs text-muted-foreground">
-        <summary className="flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground sm:min-h-8 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground lg:min-h-8 [&::-webkit-details-marker]:hidden">
           <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
           Why {change ? "this change" : "keep it"}?
         </summary>
@@ -225,8 +266,41 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
       </details>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {change && canApply && <Button size="sm" variant="outline" className="min-h-10 border-primary/50 sm:min-h-9" onClick={onApply}>Apply {money(r.recommendedRate)}</Button>}
-        <Button size="sm" variant="outline" className="min-h-10 sm:min-h-9" onClick={onEdit}><Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Edit rate</Button>
+        {change && canApply && <Button size="sm" variant="outline" className="min-h-10 border-primary/50 lg:min-h-9" onClick={onApply}>Apply {money(r.recommendedRate)}</Button>}
+        <Button size="sm" variant="outline" className="min-h-10 lg:min-h-9" onClick={onEdit}><Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Edit rate</Button>
+      </div>
+    </li>
+  );
+};
+
+/** One car under an event header: its listed rate, the quote for those dates, and the quote's actions. */
+const QuoteRow = ({ r, e, money, canApply, overrides, busy, onEdit, onCopy, onApplyQuote, onRevert }: {
+  r: PriceRecommendation; e: EventRate; money: (n: number) => string; canApply: boolean;
+  overrides: RateOverride[]; busy: string | null;
+  onEdit: () => void; onCopy: (t: string) => void; onApplyQuote: () => void; onRevert: (id: string) => void;
+}) => {
+  const { applied, manual, stale } = quoteState(overrides, e);
+  const key = `${r.vehicleId}|${e.from}`;
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
+      <div className="min-w-0 flex-1 basis-56">
+        <div className="truncate text-sm font-medium">{r.name}</div>
+        <div className="text-xs text-muted-foreground tabular-nums">
+          Listed {money(r.currentRate)} · quote <span className="font-semibold text-foreground">{money(e.rate)}</span>/day (+{e.premiumPct}%)
+        </div>
+        {applied && !stale && <div className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-success-text"><Check className="h-3 w-3" aria-hidden="true" />Applied</div>}
+        {stale && <div className="mt-0.5 text-xs text-warning-text">Applied at {money(Number(applied!.daily_rate))}; the quote has moved</div>}
+        {manual && <div className="mt-0.5 text-xs text-muted-foreground">You set {money(Number(manual.daily_rate))} by hand for these dates, which takes priority.</div>}
+      </div>
+      <div className="-ml-2 flex shrink-0 items-center gap-1 sm:ml-0">
+        {canApply && applied && (
+          <Button size="sm" variant="ghost" className="h-10 px-2 text-xs lg:h-8" disabled={busy === applied.id} onClick={() => onRevert(applied.id)} aria-label={`Revert the date rate on ${r.name}`}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>
+        )}
+        {canApply && (!applied || stale) && !manual && (
+          <Button size="sm" variant="outline" className="h-10 px-2.5 text-xs lg:h-8" disabled={busy === key} onClick={onApplyQuote} aria-label={`${stale ? "Update the quote" : "Apply the quote"} on ${r.name}`}>{stale ? "Update" : "Apply quote"}</Button>
+        )}
+        <Button size="sm" variant="ghost" className="h-10 w-10 px-0 lg:h-8 lg:w-8" onClick={() => onCopy(`${r.name}, ${niceRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy the quote for ${r.name}`}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+        <Button size="sm" variant="ghost" className="h-10 w-10 px-0 lg:h-8 lg:w-8" onClick={onEdit} aria-label={`Edit the rate of ${r.name}`}><Pencil className="h-3.5 w-3.5" aria-hidden="true" /></Button>
       </div>
     </li>
   );

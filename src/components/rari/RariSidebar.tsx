@@ -199,7 +199,7 @@ const RariPanel = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 md:h-8 md:w-8"
+                className="h-10 w-10 lg:h-8 lg:w-8"
                 onClick={onMinimize}
                 aria-label="Minimize Rari"
               >
@@ -208,7 +208,7 @@ const RariPanel = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 md:h-8 md:w-8"
+                className="h-10 w-10 lg:h-8 lg:w-8"
                 onClick={onClose}
                 aria-label="Close Rari"
               >

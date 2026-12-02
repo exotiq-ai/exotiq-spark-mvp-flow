@@ -95,13 +95,24 @@ export const TaskQueue = ({
         initial={false}
         exit={{ opacity: 0 }}
       >
-        <Card 
+        {/* A flat row in the queue's one surface, not a card per task. */}
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`Open task: ${task.title}, ${vehicleName}`}
           className={cn(
-            'p-3 cursor-pointer transition-colors shadow-none hover:bg-muted/40',
-            task.priority === 'urgent' && 'border-destructive/50 bg-destructive/5',
+            'p-3 cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
+            task.priority === 'urgent' && 'bg-destructive/5 hover:bg-destructive/10',
             compact && 'p-2'
           )}
           onClick={() => onViewTask(task)}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onViewTask(task);
+            }
+          }}
         >
           <div className="flex items-center gap-3">
             {/* Task Type Icon */}
@@ -131,7 +142,7 @@ export const TaskQueue = ({
                 <span className="truncate">{vehicleName}</span>
                 {dueText && (
                   <>
-                    <span>•</span>
+                    <span aria-hidden="true">·</span>
                     <span className="flex items-center gap-1">
                       <Clock className="h-3 w-3" />
                       {dueText}
@@ -147,7 +158,7 @@ export const TaskQueue = ({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 text-xs"
+                  className="h-10 lg:h-8 text-xs"
                   onClick={(e) => {
                     e.stopPropagation();
                     onClaimTask(task.id);
@@ -160,9 +171,9 @@ export const TaskQueue = ({
               
               {task.status === 'in_progress' && (
                 <Button
-                  variant="default"
+                  variant="outline"
                   size="sm"
-                  className="h-8 text-xs"
+                  className="h-10 lg:h-8 text-xs"
                   onClick={(e) => {
                     e.stopPropagation();
                     onCompleteTask(task.id);
@@ -176,7 +187,7 @@ export const TaskQueue = ({
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </div>
           </div>
-        </Card>
+        </div>
       </motion.div>
     );
   };
@@ -186,12 +197,12 @@ export const TaskQueue = ({
       {title && (
         <div className="flex items-center justify-between">
           <h3 className="font-semibold text-foreground">{title}</h3>
-          <Badge variant="secondary">{tasks.length}</Badge>
+          <span className="text-sm text-muted-foreground tabular-nums">{tasks.length}</span>
         </div>
       )}
 
       <ScrollArea className="max-h-[400px]">
-        <div className="space-y-3">
+        <div className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 bg-card">
           <AnimatePresence mode="popLayout">
             {/* Urgent first */}
             {urgentTasks.map(renderTask)}

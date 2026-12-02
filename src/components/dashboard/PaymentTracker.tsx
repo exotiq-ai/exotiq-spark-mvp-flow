@@ -27,7 +27,17 @@ import { toast } from "sonner";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/utils";
 import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
-import { getPaymentDueStatus, isPaymentOverdue, sortOutstandingPayments } from "@/lib/paymentDueStatus";
+import {
+  getPaymentDueStatus,
+  isPaymentOverdue,
+  sortOutstandingPayments,
+  PAYMENT_FILTER_ACTION,
+  PAYMENT_FILTER_HEADING,
+  type PaymentDueFilter,
+} from "@/lib/paymentDueStatus";
+import { showMoreCountFor, showMoreSlice, SHOW_MORE_STEP } from "@/lib/showMore";
+import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
+import { format } from "date-fns";
 import { isPaidOrCaptured } from "@/lib/bookingPaymentState";
 import {
   Dialog,
@@ -48,11 +58,14 @@ import {
 
 type Booking = Database['public']['Tables']['bookings']['Row'];
 
-/** Outstanding rows shown at first, and added by each "Show more". */
-const PAGE_SIZE = 25;
-type DueFilter = 'all' | 'overdue' | 'not_due';
-/** A pressed filter is a primary tint, not a second filled button. */
-const SELECTED_FILTER = 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary';
+/** Outstanding rows shown at first, and added by each "Show more" (the same step as Fleet and Customers). */
+const PAGE_SIZE = SHOW_MORE_STEP;
+type DueFilter = PaymentDueFilter;
+/** Dates read the same everywhere: "Mar 4, 2026", and "Mar 4, 2026 · 2:30 PM" with a time. */
+const formatDay = (value: string | Date) => format(new Date(value), "MMM d, yyyy");
+const formatDayTime = (value: string | Date) => format(new Date(value), "MMM d, yyyy · h:mm a");
+/** Row buttons are 40 px until lg: a 768 px tablet is a touch device. */
+const ROW_BUTTON = "h-10 lg:h-9";
 
 interface PaymentTrackerProps {
   /** Booking to scroll to + highlight when arriving from a booking card. */
@@ -96,9 +109,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
       );
       if (error) throw new Error(await describeFunctionError(error));
       const sent = data as { payment_due_at?: string | null; sent_to?: string | null } | null;
-      const deadline = sent?.payment_due_at
-        ? ` · due ${new Date(sent.payment_due_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
-        : "";
+      const deadline = sent?.payment_due_at ? ` · due ${formatDayTime(sent.payment_due_at)}` : "";
       toast.success(
         `Payment link emailed to ${sent?.sent_to || booking.customer_email || "the renter"}${deadline}`,
       );
@@ -195,9 +206,17 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
       })
     : dueFiltered;
 
-  // Only a page of rows is mounted at a time; "Show more" adds the next page.
-  const visiblePendingPayments = matchingPendingPayments.slice(0, visibleCount);
-  const remainingCount = matchingPendingPayments.length - visiblePendingPayments.length;
+  // Only a step of rows is mounted at a time; "Show more" adds the next step.
+  const { shown: visiblePendingPayments, nextStep } = showMoreSlice(matchingPendingPayments, visibleCount, { step: PAGE_SIZE });
+
+  // The three summary figures are the filter: pressing one lists those bookings.
+  const chooseFilter = (next: DueFilter) => { setDueFilter(next); setVisibleCount(PAGE_SIZE); };
+  const filterHint = (key: DueFilter, count: number) => (
+    <>
+      {bookingCount(count)}
+      {dueFilter === key && dueFilter !== 'all' && <span className="text-primary-text"> · listed below</span>}
+    </>
+  );
 
   // Deep-link from a booking card: scroll to the row and flag it briefly.
   useEffect(() => {
@@ -208,7 +227,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
       setPendingSearch("");
       setDueFilter('all');
       // Make sure the row is on a mounted page before scrolling to it.
-      const pagesNeeded = Math.ceil((targetIndex + 1) / PAGE_SIZE) * PAGE_SIZE;
+      const pagesNeeded = showMoreCountFor(targetIndex, PAGE_SIZE);
       setVisibleCount((c) => Math.max(c, pagesNeeded));
       // Two frames: the first lets the extra page mount.
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -297,15 +316,15 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
   const getPaymentStatusBadge = (booking: typeof bookingsWithPaymentStatus[0]) => {
     switch (getPaymentDueStatus(booking, now)) {
       case 'hold_active':
-        return <Badge className="bg-primary/10 text-primary border-primary/30"><Shield className="w-3 h-3 mr-1" />Hold Active</Badge>;
+        return <Badge className="bg-primary/10 text-primary-text border-primary/30 whitespace-nowrap"><Shield className="w-3 h-3 mr-1" />Hold active</Badge>;
       case 'paid':
-        return <Badge className="bg-success/10 text-success-text border-success/30"><CheckCircle className="w-3 h-3 mr-1" />Paid</Badge>;
+        return <Badge className="bg-success/10 text-success-text border-success/30 whitespace-nowrap"><CheckCircle className="w-3 h-3 mr-1" />Paid</Badge>;
       case 'overdue':
-        return <Badge className="bg-destructive/10 text-destructive-text border-destructive/30"><AlertCircle className="w-3 h-3 mr-1" />Overdue</Badge>;
+        return <Badge className="bg-destructive/10 text-destructive-text border-destructive/30 whitespace-nowrap"><AlertCircle className="w-3 h-3 mr-1" />Overdue</Badge>;
       case 'deposit_paid':
-        return <Badge className="bg-warning/10 text-warning-text border-warning/30"><Clock className="w-3 h-3 mr-1" />Deposit Paid</Badge>;
+        return <Badge className="bg-warning/10 text-warning-text border-warning/30 whitespace-nowrap"><Clock className="w-3 h-3 mr-1" />Deposit paid</Badge>;
       default:
-        return <Badge className="bg-muted text-muted-foreground border-border"><Clock className="w-3 h-3 mr-1" />Not yet due</Badge>;
+        return <Badge className="bg-muted text-muted-foreground border-border whitespace-nowrap"><Clock className="w-3 h-3 mr-1" />Not yet due</Badge>;
     }
   };
 
@@ -326,7 +345,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-success-text" />
-              Capture Hold
+              Capture hold
             </DialogTitle>
             <DialogDescription>
               Charge the customer's card for all or part of the held amount.
@@ -334,7 +353,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
           </DialogHeader>
           <div className="space-y-3 py-4">
             <div className="space-y-1">
-              <Label>Capture Amount (max ${captureDialog?.maxAmount.toFixed(2)})</Label>
+              <Label>Capture amount (max ${captureDialog?.maxAmount.toFixed(2)})</Label>
               <div className="relative">
                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -368,7 +387,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Undo2 className="h-5 w-5 text-warning-text" />
-              Issue Refund
+              Issue refund
             </DialogTitle>
             <DialogDescription>
               Refund all or part of a completed payment back to the customer.
@@ -376,7 +395,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
           </DialogHeader>
           <div className="space-y-3 py-4">
             <div className="space-y-1">
-              <Label>Refund Amount (max ${refundDialog?.maxAmount.toFixed(2)})</Label>
+              <Label>Refund amount (max ${refundDialog?.maxAmount.toFixed(2)})</Label>
               <div className="relative">
                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -397,9 +416,9 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="requested_by_customer">Customer Request</SelectItem>
-                  <SelectItem value="duplicate">Duplicate Charge</SelectItem>
-                  <SelectItem value="damage_deduction">Damage Deduction Adjustment</SelectItem>
+                  <SelectItem value="requested_by_customer">Customer request</SelectItem>
+                  <SelectItem value="duplicate">Duplicate charge</SelectItem>
+                  <SelectItem value="damage_deduction">Damage deduction adjustment</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -419,7 +438,8 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
       </Dialog>
 
       <div className="space-y-6">
-        {/* Summary: what is owed, how much of it is late, and how much is not late yet. */}
+        {/* Summary: what is owed, how much of it is late, and how much is not late yet. Each figure is
+            also the filter for the list below, so the three counts are stated once, not three times. */}
         <KpiRail
           label="Payment totals"
           items={[
@@ -427,20 +447,26 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
               key: "outstanding",
               label: "Outstanding",
               value: summaryMoney(totalPending),
-              hint: bookingCount(pendingPayments.length),
+              hint: filterHint('all', pendingPayments.length),
+              onClick: () => chooseFilter('all'),
+              actionLabel: PAYMENT_FILTER_ACTION.all,
             },
             {
               key: "overdue",
               label: "Overdue",
               value: summaryMoney(totalOverdue),
-              hint: bookingCount(overduePayments.length),
+              hint: filterHint('overdue', overduePayments.length),
               tone: overduePayments.length > 0 ? "danger" : "default",
+              onClick: () => chooseFilter('overdue'),
+              actionLabel: PAYMENT_FILTER_ACTION.overdue,
             },
             {
               key: "not-due",
               label: "Not yet due",
               value: summaryMoney(Math.max(0, totalPending - totalOverdue)),
-              hint: bookingCount(notDueCount),
+              hint: filterHint('not_due', notDueCount),
+              onClick: () => chooseFilter('not_due'),
+              actionLabel: PAYMENT_FILTER_ACTION.not_due,
             },
           ]}
         />
@@ -448,11 +474,22 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
         {/* Payment list: one surface, flat rows separated by hairlines */}
         <Card variant="flat" className="overflow-hidden">
           <div className="p-4 sm:p-6 sm:pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-            <h2 className="text-lg font-semibold">
-              Outstanding payments
-              <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">{pendingPayments.length}</span>
-            </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {/* The heading names the active filter; the counts live in the summary row above. */}
+              <h2 className="text-lg font-semibold" aria-live="polite">{PAYMENT_FILTER_HEADING[dueFilter]}</h2>
+              {dueFilter !== 'all' && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={`${ROW_BUTTON} px-2 text-primary-text hover:text-primary-text`}
+                  onClick={() => chooseFilter('all')}
+                >
+                  Show all
+                </Button>
+              )}
+            </div>
             <Input
               placeholder="Search customer, booking ref, vehicle..."
               aria-label="Search outstanding payments"
@@ -461,26 +498,6 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
               className="sm:w-72"
             />
           </div>
-
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by due status">
-            {([
-              { key: 'all', label: 'All', count: pendingPayments.length },
-              { key: 'overdue', label: 'Overdue', count: overduePayments.length },
-              { key: 'not_due', label: 'Not yet due', count: notDueCount },
-            ] as { key: DueFilter; label: string; count: number }[]).map((f) => (
-              <Button
-                key={f.key}
-                type="button"
-                size="sm"
-                variant="outline"
-                aria-pressed={dueFilter === f.key}
-                onClick={() => { setDueFilter(f.key); setVisibleCount(PAGE_SIZE); }}
-                className={`h-10 sm:h-9 tabular-nums ${dueFilter === f.key ? SELECTED_FILTER : ''}`}
-              >
-                {f.label} ({f.count})
-              </Button>
-            ))}
-          </div>
           </div>
 
           {visiblePendingPayments.length === 0 ? (
@@ -488,7 +505,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
               <CheckCircle className={`w-12 h-12 mx-auto mb-3 opacity-50 ${pendingPayments.length === 0 ? 'text-success-text' : ''}`} />
               <p>
                 {pendingPayments.length === 0
-                  ? "All payments are up to date!"
+                  ? "All payments are up to date."
                   : pendingSearch
                     ? "No matching payments"
                     : dueFilter === 'overdue'
@@ -510,20 +527,24 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                 >
                   <div className="flex items-start justify-between mb-3 gap-3">
                     <div className="min-w-0">
-                      <button
-                        type="button"
-                        className="font-semibold text-left hover:text-primary transition-colors"
-                        onClick={() => goToBookingDetails(booking.id)}
-                      >
+                      {/* Plain text: "View booking" below is the one way into the booking. The reference
+                          never breaks mid-token; it drops to the next line whole. */}
+                      <p className="font-semibold">
                         {booking.vehicle?.name || booking.vehicle_name || booking.booking_ref}
-                        {booking.booking_ref && (
-                          <span className="text-muted-foreground font-normal"> · {booking.booking_ref}</span>
+                        {booking.booking_ref && (booking.vehicle?.name || booking.vehicle_name) && (
+                          <>
+                            {' '}
+                            <span className="text-muted-foreground font-normal whitespace-nowrap">· {booking.booking_ref}</span>
+                          </>
                         )}
-                      </button>
+                      </p>
                       {booking.customer_id ? (
+                        // A text link with a 40 px hit area on touch widths (the padding is given back as
+                        // negative margin so the row keeps its height).
                         <button
                           type="button"
-                          className="block text-left text-sm text-muted-foreground hover:text-primary transition-colors"
+                          className="block max-w-full text-left text-sm text-muted-foreground hover:text-primary transition-colors py-2.5 -my-1.5 lg:py-0 lg:my-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          aria-label={`Open ${booking.customer_name}'s profile`}
                           onClick={() => booking.customer_id && goToCustomerProfile(booking.customer_id)}
                         >{booking.customer_name}</button>
                       ) : (
@@ -558,8 +579,8 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                       </div>
                       <div className="font-medium tabular-nums">
                         {booking.isMarketplace && booking.payment_due_at && booking.status === 'pending_payment'
-                          ? new Date(booking.payment_due_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-                          : new Date(booking.start_date).toLocaleDateString()}
+                          ? formatDayTime(booking.payment_due_at)
+                          : formatDay(booking.start_date)}
                       </div>
                     </div>
                   </div>
@@ -568,11 +589,11 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                   {booking.activeHold && (
                     <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
                       <Shield className="w-4 h-4 text-primary flex-shrink-0" aria-hidden />
-                      <span className="font-medium text-primary">Authorization hold active</span>
+                      <span className="font-medium text-primary-text">Authorization hold active</span>
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {formatCurrency(Number(booking.activeHold.amount))} held on customer's card
                         {booking.activeHold.hold_expires_at && (
-                          <> · Expires {new Date(booking.activeHold.hold_expires_at).toLocaleDateString()}</>
+                          <> · Expires {formatDay(booking.activeHold.hold_expires_at)}</>
                         )}
                       </span>
                     </p>
@@ -583,7 +604,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-10 sm:h-9"
+                      className={ROW_BUTTON}
                       onClick={() => goToBookingDetails(booking.id)}
                     >
                       <ExternalLink className="w-4 h-4 mr-2" />
@@ -604,24 +625,24 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                             });
                           }}
                           disabled={holdActionLoading === booking.activeHold.stripe_payment_intent_id}
-                          className="flex-1 sm:flex-none h-10 sm:h-9"
+                          className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
                         >
                           {holdActionLoading === booking.activeHold.stripe_payment_intent_id ? (
                             <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                           ) : (
                             <ShieldCheck className="w-4 h-4 mr-2" />
                           )}
-                          Capture Hold
+                          Capture hold
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => handleReleaseHold(booking.activeHold!.stripe_payment_intent_id!)}
                           disabled={holdActionLoading === booking.activeHold.stripe_payment_intent_id}
-                          className="flex-1 sm:flex-none h-10 sm:h-9"
+                          className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
                         >
                           <ShieldX className="w-4 h-4 mr-2" />
-                          Release Hold
+                          Release hold
                         </Button>
                       </>
                     )}
@@ -633,7 +654,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                       <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 sm:flex-none h-10 sm:h-9"
+                        className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
                         disabled={sendingLinkId === booking.id}
                         onClick={() => handleSendPaymentLink(booking)}
                       >
@@ -655,7 +676,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                         size="sm"
                         variant="outline"
                         onClick={() => handleRecordPayment(booking)}
-                        className="flex-1 sm:flex-none h-10 sm:h-9"
+                        className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
                       >
                         <DollarSign className="w-4 h-4 mr-2" />
                         Record payment
@@ -666,10 +687,10 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                         size="sm"
                         variant="outline"
                         onClick={() => handleRecordPayment(booking)}
-                        className="flex-1 sm:flex-none h-10 sm:h-9"
+                        className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
                       >
                         <DollarSign className="w-4 h-4 mr-2" />
-                        Collect Balance
+                        Collect balance
                       </Button>
                     )}
 
@@ -696,10 +717,10 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                             });
                           }
                         }}
-                        className="flex-1 sm:flex-none h-10 sm:h-9"
+                        className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
                       >
                         <Undo2 className="w-4 h-4 mr-2" />
-                        Issue Refund
+                        Issue refund
                       </Button>
                     )}
                     </div>
@@ -709,28 +730,21 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                       {booking.status === 'payment_expired'
                         ? 'Payment window lapsed — re-approve to set a new deadline.'
                         : booking.status === 'pending_payment'
-                          ? `Renter has the payment link${booking.payment_due_at ? ` · due ${new Date(booking.payment_due_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : ''}`
+                          ? `Renter has the payment link${booking.payment_due_at ? ` · due ${formatDayTime(booking.payment_due_at)}` : ''}`
                           : 'Awaiting your approval — approving emails the renter their payment link.'}
                     </p>
                   )}
                 </div>
 
               ))}
-              {remainingCount > 0 && (
-                <div className="flex flex-col items-center gap-1 px-4 py-4 border-t border-border/60">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10"
-                    onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                  >
-                    Show {Math.min(PAGE_SIZE, remainingCount)} more
-                  </Button>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    Showing {visiblePendingPayments.length} of {matchingPendingPayments.length}
-                  </p>
-                </div>
-              )}
+              <ShowMoreRow
+                className="border-t border-border/60"
+                nextStep={nextStep}
+                shown={visiblePendingPayments.length}
+                total={matchingPendingPayments.length}
+                noun="payments"
+                onShowMore={() => setVisibleCount((c) => c + PAGE_SIZE)}
+              />
             </div>
           )}
         </Card>

@@ -187,9 +187,9 @@ export const GuidedCaptureWizard = ({
             className="text-white border-white/30 hover:bg-white/20"
           >
             <Plus className="h-4 w-4 mr-2" />
-            Add Damage
+            Add damage
             {damageItems.length > 0 && (
-              <Badge variant="secondary" className="ml-2 bg-destructive text-destructive-foreground">
+              <Badge variant="destructive" className="ml-2">
                 {damageItems.length}
               </Badge>
             )}
@@ -240,10 +240,10 @@ export const GuidedCaptureWizard = ({
           onClick={() => setViewMode('capture')}
         >
           <ChevronLeft className="h-5 w-5 mr-1" />
-          Back to Capture
+          Back to capture
         </Button>
         
-        <h2 className="font-semibold">Review Photos</h2>
+        <h2 className="font-semibold">Review photos</h2>
         
         <div className="w-20" /> {/* Spacer */}
       </div>
@@ -339,7 +339,7 @@ export const GuidedCaptureWizard = ({
           className="w-full mb-4"
         >
           <Plus className="h-4 w-4 mr-2" />
-          Add Damage Photo
+          Add damage photo
         </Button>
       </div>
 
@@ -351,7 +351,7 @@ export const GuidedCaptureWizard = ({
           className="w-full btn-premium"
         >
           <Check className="h-4 w-4 mr-2" />
-          Continue to Checklist
+          Continue to checklist
         </Button>
         {!canComplete && (
           <p className="text-xs text-center text-muted-foreground mt-2">

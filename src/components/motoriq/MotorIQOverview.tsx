@@ -10,6 +10,7 @@ import { placeName } from "@/lib/motoriq/voice";
 import type { InsightAction, PriceRecommendation, VehicleFacts } from "@/lib/motoriq/types";
 import { cn } from "@/lib/utils";
 import { KpiRail } from "@/components/common/KpiRail";
+import { bookedAheadCell } from "@/lib/motoriqPricingView";
 import { InsightCard } from "./InsightCard";
 import { OutcomesCard } from "./OutcomesCard";
 import { UtilizationRateChart } from "./UtilizationRateChart";
@@ -50,6 +51,8 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
   const f = snapshot.facts;
   const baseChanges = snapshot.recommendations.filter((r) => r.action !== "hold" && r.confidence !== "low").length;
   const eventQuotes = snapshot.recommendations.filter((r) => r.eventRates.length > 0).length;
+  // No booked days ahead is $0, not "n/a"; the hint compares with the last 30 days.
+  const bookedAhead = bookedAheadCell({ next: f.fleet.bookedRevenueNext30.value, last: f.fleet.earnedLast30.value }, money);
 
   const handleAction = (a: InsightAction) => {
     if (a.kind === "apply-rates") onApplyRates(a.vehicleIds);
@@ -77,7 +80,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           </p>
         )}
         <details className="group mt-2 text-xs text-muted-foreground">
-          <summary className="inline-flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground sm:min-h-8 [&::-webkit-details-marker]:hidden"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden="true" /> How MotorIQ decides</summary>
+          <summary className="inline-flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground lg:min-h-8 [&::-webkit-details-marker]:hidden"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden="true" /> How MotorIQ decides</summary>
           <ul className="mt-1.5 list-disc space-y-1 pl-4">
             <li>Everything here is computed from your own bookings, vehicles and blocked dates. Nothing comes from a stored "utilization" or "suggested rate" value.</li>
             <li><strong>Base rates</strong> move only when the next 7 days are filling clearly faster or slower than they normally do at this point in the week (your last 60 days), and never by more than +25% or -15% at once.</li>
@@ -99,8 +102,8 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           {
             key: "booked-ahead",
             label: "Booked ahead, next 30 days",
-            value: f.fleet.bookedRevenueNext30.value == null ? "n/a" : money(f.fleet.bookedRevenueNext30.value),
-            hint: f.fleet.earnedLast30.value == null ? "no booked days last 30" : `last 30 days earned ${money(f.fleet.earnedLast30.value)}`,
+            value: bookedAhead.value,
+            hint: bookedAhead.hint,
           },
           {
             key: "rate-changes",
@@ -117,7 +120,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           {/* A section heading outranks the card titles (text-base semibold) under it. */}
           <h2 className="text-lg font-semibold">What deserves your attention</h2>
           {canApply && baseChanges > 0 && (
-            <Button size="sm" className="min-h-10 sm:min-h-9" onClick={() => onApplyRates(undefined)}>Review all rate changes</Button>
+            <Button size="sm" className="min-h-10 lg:min-h-9" onClick={() => onApplyRates(undefined)}>Review all rate changes</Button>
           )}
         </div>
         {snapshot.insights.length === 0 ? (

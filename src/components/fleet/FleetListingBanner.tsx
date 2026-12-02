@@ -9,6 +9,7 @@ import { useTeam } from '@/contexts/TeamContext';
 import { useMarketplaceReadiness, useMarketplaceFeeStatus } from '@/hooks/useMarketplaceReadiness';
 import { renterStorefrontUrl, renterStorefrontDisplayUrl } from '@/lib/renterApp';
 import { PermissionGuard } from '@/components/common/PermissionGuard';
+import { describeError } from '@/lib/describeError';
 
 interface FleetListingBannerProps {
   /** Called after vehicles are published so the fleet list refreshes. */
@@ -64,20 +65,18 @@ export const FleetListingBanner = ({ onPublished }: FleetListingBannerProps) => 
       );
       await refetch();
       onPublished?.();
-    } catch (err: any) {
-      toast.error(err?.message || 'Could not publish your cars');
+    } catch (err) {
+      toast.error(describeError(err, 'Could not publish your cars'));
     } finally {
       setPublishing(false);
     }
   };
 
   return (
-    <Card className="p-4 border-primary/20 bg-primary/5">
+    <Card variant="flat" className="p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3 min-w-0">
-          <div className="p-2 rounded-lg bg-primary/10 flex-shrink-0">
-            <Store className="h-5 w-5 text-primary" />
-          </div>
+          <Store className="mt-0.5 h-5 w-5 text-muted-foreground flex-shrink-0" aria-hidden="true" />
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <p className="font-semibold text-foreground">
@@ -91,7 +90,7 @@ export const FleetListingBanner = ({ onPublished }: FleetListingBannerProps) => 
             </div>
             <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
               <span className="truncate">{renterStorefrontDisplayUrl(slug)}</span>
-              <Button variant="ghost" size="sm" className="h-6 px-2" onClick={handleCopy}>
+              <Button variant="ghost" size="sm" className="h-10 lg:h-6 px-2" onClick={handleCopy}>
                 {copied ? <Check className="h-3 w-3 mr-1" /> : <Copy className="h-3 w-3 mr-1" />}
                 {copied ? 'Copied' : 'Copy link'}
               </Button>
@@ -105,13 +104,13 @@ export const FleetListingBanner = ({ onPublished }: FleetListingBannerProps) => 
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          <Button variant="outline" size="sm" onClick={() => window.open(url, '_blank')}>
+          <Button variant="outline" size="sm" className="h-10 lg:h-9" onClick={() => window.open(url, '_blank')}>
             <ExternalLink className="h-4 w-4 mr-2" />
             View site
           </Button>
           {publishable > 0 && (
             <PermissionGuard minRole="manager">
-              <Button size="sm" onClick={handlePublishAll} disabled={publishing}>
+              <Button size="sm" variant="outline" className="h-10 lg:h-9" onClick={handlePublishAll} disabled={publishing}>
                 {publishing ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                 Publish all ready
               </Button>

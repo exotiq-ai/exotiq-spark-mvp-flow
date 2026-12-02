@@ -312,7 +312,7 @@ export const AddVehicleFromPhotoWizard = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Car className="h-5 w-5 text-primary" />
-            Add New Vehicle from Photos
+            Add new vehicle from photos
           </DialogTitle>
           <DialogDescription>
             Upload photos and AI will help pre-fill vehicle details
@@ -583,7 +583,7 @@ export const AddVehicleFromPhotoWizard = ({
                   <CheckCircle2 className="h-10 w-10 text-success-text" />
                 </div>
                 <div className="text-center space-y-2">
-                  <p className="text-xl font-semibold">Vehicle Added!</p>
+                  <p className="text-xl font-semibold">Vehicle added!</p>
                   <p className="text-muted-foreground">
                     {vehicleName} has been added to your fleet with {photos.length} photo(s).
                   </p>
@@ -625,7 +625,7 @@ export const AddVehicleFromPhotoWizard = ({
                 ) : (
                   <>
                     <CheckCircle2 className="h-4 w-4 mr-2" />
-                    Create Vehicle
+                    Create vehicle
                   </>
                 )}
               </Button>

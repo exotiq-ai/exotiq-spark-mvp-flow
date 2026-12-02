@@ -4,7 +4,6 @@ import { HappeningNow } from "@/components/dashboard/pulse/HappeningNow";
 import { AttentionRequiredTab } from "@/components/dashboard/pulse/AttentionRequiredTab";
 import { TelematicsTab } from "@/components/dashboard/pulse/TelematicsTab";
 import { FleetMapTab } from "@/components/dashboard/pulse/FleetMapTab";
-import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { SkeletonCard, SkeletonMetric } from "@/components/ui/skeleton-card";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
@@ -69,18 +68,13 @@ export const PulseEnhanced = () => {
           </p>
         )}
       </ModuleHeader>
-      {/* Tabbed navigation with Rari action */}
-      <ModuleTabs 
+      {/* Tabs only: the unlabelled sparkle that sat at the end of this row read as a third tab and opened a
+          prompt it did not send. Ask Rari is in the sidebar and FleetCopilot. */}
+      <ModuleTabs
         tabs={tabs}
         value={activeTab}
         onValueChange={setRequestedTab}
         data-tour="pulse-tabs"
-        rightContent={
-          <AskRariQuickAction
-            variant="icon"
-            prompt="Give me a quick overview of today's operations. Any concerns or opportunities I should know about?"
-          />
-        }
       >
         <TabsContent value="now">
           <HappeningNow />

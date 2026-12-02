@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { format } from "date-fns";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { getBookingStatusLabel } from "@/lib/bookingStatus";
 import { OPEN_GLOBAL_SEARCH_EVENT, requestTeamChat } from "@/lib/shellEvents";
 import {
   CommandDialog,
@@ -43,7 +45,10 @@ interface SearchResult {
   subtitle?: string;
   icon: React.ElementType;
   action: () => void;
+  /** The stored status key; it picks the badge colour. */
   badge?: string;
+  /** The status in words; this is what the badge shows. */
+  badgeLabel?: string;
 }
 
 interface EnhancedGlobalSearchProps {
@@ -62,6 +67,12 @@ export const useGlobalSearchShortcut = (onOpen: () => void) => {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onOpen]);
+};
+
+/** A stored status key in words: "out_of_service" → "Out of service". */
+const statusWords = (status: string | null | undefined): string => {
+  const words = (status ?? "").replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
 };
 
 export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) => {
@@ -300,10 +311,11 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
           id: v.id,
           type: "vehicle",
           title: `${v.make} ${v.model}`,
-          subtitle: `${plate}${v.status || 'Unknown'}`,
+          subtitle: `${plate}${statusWords(v.status) || 'Unknown'}`,
           icon: Car,
           action: () => navigate(moduleIdToPath("fleet", { vehicle: v.id })),
-          badge: v.status
+          badge: v.status,
+          badgeLabel: statusWords(v.status),
         });
       });
 
@@ -345,10 +357,12 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
           id: b.id,
           type: "booking",
           title: `${(b as any).booking_ref ? (b as any).booking_ref + ' — ' : ''}${b.customer_name || "Unknown Customer"}`,
-          subtitle: `${new Date(b.start_date).toLocaleDateString()} · ${b.vehicle_name || 'No vehicle'} · ${b.status}`,
+          // House date format and the status in words, never the stored key ("pending_approval").
+          subtitle: `${format(new Date(b.start_date), "MMM d, yyyy")} · ${b.vehicle_name || 'No vehicle'} · ${statusWords(getBookingStatusLabel(b.status))}`,
           icon: Calendar,
           action: () => navigate(moduleIdToPath("book", { bookingId: b.id })),
-          badge: b.status
+          badge: b.status,
+          badgeLabel: statusWords(getBookingStatusLabel(b.status)),
         });
       });
 
@@ -378,7 +392,7 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
       case "maintenance": return "bg-warning/10 text-warning-text";
       case "confirmed": return "bg-success/10 text-success-text";
       case "pending": return "bg-warning/10 text-warning-text";
-      default: return "bg-muted text-muted-foreground";
+      default: return "bg-muted text-foreground/70";
     }
   };
 
@@ -431,7 +445,7 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
                   </div>
                   {result.badge && (
                     <Badge variant="secondary" className={`text-xs ${getStatusColor(result.badge)}`}>
-                      {result.badge}
+                      {result.badgeLabel || result.badge}
                     </Badge>
                   )}
                 </CommandItem>

@@ -198,7 +198,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Report Damage Claim</DialogTitle>
+          <DialogTitle>Report damage claim</DialogTitle>
           <DialogDescription>
             Create a new damage claim report for a vehicle
           </DialogDescription>
@@ -248,7 +248,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
                 <SelectItem value="vandalism">Vandalism</SelectItem>
                 <SelectItem value="theft">Theft</SelectItem>
                 <SelectItem value="mechanical">Mechanical</SelectItem>
-                <SelectItem value="weather">Weather Damage</SelectItem>
+                <SelectItem value="weather">Weather damage</SelectItem>
                 <SelectItem value="other">Other</SelectItem>
               </SelectContent>
             </Select>
@@ -289,7 +289,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
 
           {/* Photo Upload */}
           <div className="space-y-2">
-            <Label>Damage Photos</Label>
+            <Label>Damage photos</Label>
             <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-4 text-center hover:border-primary/50 transition-colors">
               <input
                 ref={fileInputRef}
@@ -346,7 +346,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
 
           {/* Estimated Cost */}
           <div className="space-y-2">
-            <Label htmlFor="estimated_cost">Estimated Cost</Label>
+            <Label htmlFor="estimated_cost">Estimated cost</Label>
             <Input
               id="estimated_cost"
               type="number"
@@ -361,7 +361,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
 
           {/* Insurance Claim Number */}
           <div className="space-y-2">
-            <Label htmlFor="insurance_claim_number">Insurance Claim Number</Label>
+            <Label htmlFor="insurance_claim_number">Insurance claim number</Label>
             <Input
               id="insurance_claim_number"
               placeholder="Optional"
@@ -377,7 +377,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting || isUploading}>
-              {isSubmitting ? "Creating..." : "Create Claim"}
+              {isSubmitting ? "Creating..." : "Create claim"}
             </Button>
           </div>
         </form>

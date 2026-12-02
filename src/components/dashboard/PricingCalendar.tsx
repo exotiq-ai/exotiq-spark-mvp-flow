@@ -97,6 +97,12 @@ const CATEGORY_CONFIG: Record<string, { icon: typeof Music }> = {
   community: { icon: Users },
 };
 
+/** A calendar day from "yyyy-MM-dd" (a time part, if any, is ignored): local midnight, never UTC. */
+const calendarDay = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+};
+
 const getCategoryConfig = (category: string) => {
   const key = category.toLowerCase().replace(' ', '-');
   return CATEGORY_CONFIG[key] || { icon: CalendarIcon };
@@ -168,8 +174,10 @@ export const PricingCalendar = () => {
   const eventsByDate = useMemo(() => {
     const map = new Map<string, EventData[]>();
     events.forEach(event => {
-      const start = new Date(event.date);
-      const end = event.endDate ? new Date(event.endDate) : start;
+      // Event dates are calendar days ("2026-12-10"). `new Date("2026-12-10")` is midnight UTC, which is the
+      // evening before in the Americas, so the mark landed a day early there.
+      const start = calendarDay(event.date);
+      const end = event.endDate ? calendarDay(event.endDate) : start;
       const days = eachDayOfInterval({ start, end });
       days.forEach(day => {
         const key = format(day, 'yyyy-MM-dd');
@@ -341,7 +349,8 @@ export const PricingCalendar = () => {
           <div className="flex flex-wrap gap-2 mb-4" aria-label="Events this month">
             {monthHighlights.map((e) => (
               <div key={e.id} className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted" title={EVIDENCE_LABELS[evidenceOf(e as unknown as ImpactEvent)]}>
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                {/* Neutral dot: orange is kept for the one event mark on the day cells below. */}
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden="true" />
                 <span className="text-xs font-medium">{e.name}</span>
                 {e.attendance > 0 && <Badge variant="outline" className="bg-background text-muted-foreground text-xs tabular-nums px-1.5 py-0">{e.attendance >= 1000 ? `${Math.round(e.attendance / 1000)}K` : e.attendance}</Badge>}
               </div>
@@ -447,12 +456,25 @@ export const PricingCalendar = () => {
             const dayEvents = eventsByDate.get(dateKey) || [];
             const isSelected = selectedDate && isSameDay(day, selectedDate);
             const hasEvents = dayEvents.length > 0;
+            const hasSpecialRate = (dateRatesByDay.get(dateKey)?.length ?? 0) > 0;
+            // The cell's marks are small or hidden on a phone, so the button says what the day holds.
+            const dayLabel = [
+              format(day, 'EEEE, MMMM d'),
+              hasEvents ? `${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}` : null,
+              dayData && dayData.bookingCount > 0
+                ? `${dayData.bookingCount} ${dayData.bookingCount === 1 ? 'booking' : 'bookings'}`
+                : null,
+              hasSpecialRate ? 'special rate' : null,
+            ].filter(Boolean).join(', ');
             
             return (
               <TooltipProvider key={dateKey}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
+                      type="button"
+                      aria-label={dayLabel}
+                      aria-pressed={!!isSelected}
                       onClick={() => setSelectedDate(isSelected ? null : day)}
                       className={cn(
                         "aspect-square p-1 sm:p-2 rounded-lg border transition-colors relative overflow-hidden",
@@ -468,7 +490,7 @@ export const PricingCalendar = () => {
                     >
                       <span className={cn(
                         "text-xs sm:text-sm font-medium tabular-nums relative z-10",
-                        isToday(day) && "text-primary font-bold"
+                        isToday(day) && "text-primary-text font-bold"
                       )}>
                         {format(day, 'd')}
                       </span>
@@ -505,22 +527,25 @@ export const PricingCalendar = () => {
                         )}
                       </div>
 
-                      {(dateRatesByDay.get(dateKey)?.length ?? 0) > 0 && (
-                        <span className="absolute left-0.5 top-0.5 z-10 text-primary" role="img" aria-label="Special rate on this day" title="Special rate on this day">
-                          <Tag className="h-3 w-3" aria-hidden="true" />
+                      {hasSpecialRate && (
+                        // Tucked into the corner and smaller on a phone, clear of the date.
+                        <span className="absolute left-0.5 top-0.5 z-10 text-primary" title="Special rate on this day">
+                          <Tag className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true" />
                         </span>
                       )}
 
-                      {/* Event overlay stripe */}
                       {hasEvents && (
                         <>
-                          {/* The calendar's one orange mark: a day with an event. */}
-                          <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent" />
-                          <div className="absolute top-0.5 right-0.5 z-10">
-                            <Badge className="text-xs tabular-nums px-1 py-0 bg-accent text-accent-foreground hover:bg-accent leading-tight" aria-label={`${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}`}>
-                              {dayEvents.length}
-                            </Badge>
-                          </div>
+                          {/* The calendar's one orange mark: a thin stripe on a day with an event. The count
+                              is neutral, and below sm it is not drawn at all: on a 40 px cell it sat on the
+                              date's second digit ("21" read as "2 1"). The day panel lists the events. */}
+                          <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent" aria-hidden="true" />
+                          <span
+                            aria-hidden="true"
+                            className="absolute right-0.5 top-0.5 z-10 hidden min-w-[1.125rem] rounded-full bg-muted px-1 text-center text-xs font-medium leading-tight tabular-nums text-foreground sm:block"
+                          >
+                            {dayEvents.length}
+                          </span>
                         </>
                       )}
                     </button>

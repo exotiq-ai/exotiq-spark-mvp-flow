@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { useState } from "react";
+import { ModuleTabs, TabsContent, type ModuleTab } from "@/components/common/ModuleTabs";
 import { useUserRole } from "@/hooks/useUserRole";
 import { Card, CardContent } from "@/components/ui/card";
-import { Lock } from "lucide-react";
+import { Banknote, Car, ClipboardCheck, Handshake, Lock, Receipt, ShieldCheck } from "lucide-react";
 import { MarginFiltersProvider } from "@/components/margin/MarginFiltersContext";
 import { MarginFilterBar } from "@/components/margin/MarginFilterBar";
 import { MarginMobileFilterSheet } from "@/components/margin/MarginMobileFilterSheet";
@@ -16,31 +16,27 @@ import { DepositLedgerTab } from "@/components/margin/DepositLedgerTab";
 import { ReviewTab } from "@/components/margin/ReviewTab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
-import { useSearchParams } from "react-router-dom";
 
 type MarginTab = "vehicles" | "expenses" | "review" | "partners" | "payouts" | "deposits";
-const MARGIN_TABS: readonly MarginTab[] = ["vehicles", "expenses", "review", "partners", "payouts", "deposits"];
+
+// The same tab bar as every other module (it was a hand-built strip with its own look). Six tabs do not
+// fit a phone as equal columns, so below lg the row scrolls sideways.
+const MARGIN_TABS: (ModuleTab & { id: MarginTab })[] = [
+  { id: "vehicles", label: "Per-Vehicle P&L", icon: Car },
+  { id: "expenses", label: "Expenses", icon: Receipt },
+  { id: "review", label: "Review", icon: ClipboardCheck },
+  { id: "partners", label: "Partners", icon: Handshake },
+  { id: "payouts", label: "Payouts", icon: Banknote },
+  { id: "deposits", label: "Deposits", icon: ShieldCheck },
+];
 
 export default function MarginEnhanced() {
   const { isManagerOrHigher, loading } = useUserRole();
   const isMobile = useIsMobile();
-  // A link such as /dashboard/margin?tab=expenses (the "View" action after approving an expense) opens that tab.
-  const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<MarginTab>(() => {
-    const wanted = searchParams.get("tab") as MarginTab | null;
-    return wanted && MARGIN_TABS.includes(wanted) ? wanted : "vehicles";
-  });
-  const tabScrollerRef = useRef<HTMLDivElement>(null);
-
-  // Keep the active tab visible inside the tab strip (for example after "Needs your attention" jumps to
-  // Payouts on a phone). Only the strip scrolls; the page never moves sideways.
-  useEffect(() => {
-    const scroller = tabScrollerRef.current;
-    const active = scroller?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
-    if (!scroller || !active || typeof scroller.scrollTo !== "function") return;
-    const offset = active.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
-    scroller.scrollTo({ left: Math.max(0, offset - (scroller.clientWidth - active.offsetWidth) / 2), behavior: "smooth" });
-  }, [tab]);
+  // Which tab is open is kept in the address by the tab bar: /dashboard/margin?tab=expenses (the "View"
+  // action after approving an expense) opens that tab, and a refresh or a shared link stays on it.
+  // "vehicles" is only the starting point when the address names none.
+  const [tab, setTab] = useState<MarginTab>("vehicles");
 
   if (loading) {
     return (
@@ -76,15 +72,6 @@ export default function MarginEnhanced() {
     });
   };
 
-  const tabs: { value: MarginTab; label: string }[] = [
-    { value: "vehicles", label: "Per-Vehicle P&L" },
-    { value: "expenses", label: "Expenses" },
-    { value: "review", label: "Review" },
-    { value: "partners", label: "Partners" },
-    { value: "payouts", label: "Payouts" },
-    { value: "deposits", label: "Deposits" },
-  ];
-
   return (
     <MarginFiltersProvider>
       {/* No padding, width cap or centring of its own: the dashboard shell insets every module the same way, so
@@ -104,48 +91,33 @@ export default function MarginEnhanced() {
 
         <MarginPeriodSummary />
 
-        <Tabs id="margin-tabs" value={tab} onValueChange={(v) => setTab(v as MarginTab)} className="w-full">
-          {/* The wrapper scrolls, not the list: a w-max list never overflows itself, so on a phone the
-              last tabs sat off-screen and focusing one shifted the whole page sideways. One content-width
-              row at every width also stops "Per-Vehicle P&L" spilling out of a sixth-width cell on tablet. */}
-          <div
-            ref={tabScrollerRef}
-            data-testid="margin-tabs-scroller"
-            className="max-w-full overflow-x-auto overscroll-x-contain border-b border-border [scrollbar-width:thin]"
-          >
-            {/* Underline tabs, like the tab bar of every other module: the active one carries the orange line. */}
-            <TabsList className="inline-flex h-auto w-max gap-0 rounded-none bg-transparent p-0">
-              {tabs.map((t) => (
-                <TabsTrigger
-                  key={t.value}
-                  value={t.value}
-                  className="shrink-0 min-h-11 rounded-none border-b-2 border-transparent px-3 text-muted-foreground hover:text-foreground data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
-                >
-                  {t.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-          <TabsContent value="vehicles" className="mt-4 space-y-4">
+        <ModuleTabs
+          id="margin-tabs"
+          tabs={MARGIN_TABS}
+          variant="scroll"
+          value={tab}
+          onValueChange={(v) => setTab(v as MarginTab)}
+        >
+          <TabsContent value="vehicles" className="mt-0 space-y-4">
             <VehiclePnLTable />
             <MarginCharts />
           </TabsContent>
-          <TabsContent value="expenses" className="mt-4">
+          <TabsContent value="expenses" className="mt-0">
             <ExpensesTab />
           </TabsContent>
-          <TabsContent value="review" className="mt-4">
+          <TabsContent value="review" className="mt-0">
             <ReviewTab />
           </TabsContent>
-          <TabsContent value="partners" className="mt-4">
+          <TabsContent value="partners" className="mt-0">
             <PartnersTab />
           </TabsContent>
-          <TabsContent value="payouts" className="mt-4">
+          <TabsContent value="payouts" className="mt-0">
             <PartnerPayoutsTab />
           </TabsContent>
-          <TabsContent value="deposits" className="mt-4">
+          <TabsContent value="deposits" className="mt-0">
             <DepositLedgerTab />
           </TabsContent>
-        </Tabs>
+        </ModuleTabs>
       </div>
     </MarginFiltersProvider>
   );

@@ -50,10 +50,10 @@ describe('Pulse → Happening Now: one answer to "how many cars are out"', () =>
       vehicles,
       payments: [],
       documents: [],
-      // Three rentals whose return time passed two days ago and that were never closed.
+      // Three checked-out rentals whose return time passed two days ago and that were never closed.
       bookings: [
         booking('late-1', 'v1', 'active', -120, -48),
-        booking('late-2', 'v2', 'confirmed', -120, -50),
+        booking('late-2', 'v2', 'active', -120, -50),
         booking('late-3', 'v3', 'active', -200, -60),
       ],
     };

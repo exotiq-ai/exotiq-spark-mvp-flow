@@ -339,7 +339,7 @@ export const PaymentsSection = () => {
             <Button
               variant="outline"
               size="sm"
-              className="min-h-10 sm:min-h-9"
+              className="min-h-10 lg:min-h-9"
               onClick={handleRefresh}
               disabled={refreshing}
             >
@@ -355,7 +355,7 @@ export const PaymentsSection = () => {
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
           <h2 className="text-lg font-semibold">Awaiting payment</h2>
           {outstanding.length > 0 && (
-            <Button variant="ghost" size="sm" className="min-h-10 sm:min-h-9" onClick={() => goToPayments()}>
+            <Button variant="ghost" size="sm" className="min-h-10 lg:min-h-9" onClick={() => goToPayments()}>
               View all {outstanding.length > VISIBLE_OUTSTANDING ? `(${outstanding.length})` : ""}
               <ArrowUpRight className="h-4 w-4 ml-1" aria-hidden="true" />
             </Button>
@@ -383,7 +383,7 @@ export const PaymentsSection = () => {
                   <button
                     type="button"
                     onClick={() => goToBookingDetails(b.id)}
-                    className="text-left min-w-0 flex-1 rounded-md hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="text-left min-w-0 flex-1 rounded-md hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <p className="font-medium truncate">
                       {b.customer_name || "Renter"}
@@ -407,14 +407,14 @@ export const PaymentsSection = () => {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="min-h-10 sm:min-h-9"
+                        className="min-h-10 lg:min-h-9"
                         disabled={sendingLinkId === b.id}
                         onClick={() => sendPaymentLink(b)}
                       >
                         {sendingLinkId === b.id ? "Sending..." : "Send payment link"}
                       </Button>
                     ) : (
-                      <Button variant="outline" size="sm" className="min-h-10 sm:min-h-9" onClick={() => goToPayments(b.id)}>
+                      <Button variant="outline" size="sm" className="min-h-10 lg:min-h-9" onClick={() => goToPayments(b.id)}>
                         Record payment
                       </Button>
                     )}
@@ -452,11 +452,12 @@ export const PaymentsSection = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 pt-4 sm:px-6 sm:pt-5">
           <h2 className="text-lg font-semibold">Payment history</h2>
           <div className="flex flex-wrap gap-2">
-            <div className="relative flex-1 md:w-64">
+            {/* Full width on a phone: beside the filter and two buttons the placeholder was cut to "Search na". */}
+            <div className="relative basis-full md:w-64 md:flex-1 md:basis-auto">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
                 aria-label="Search payment history"
-                placeholder="Search name, email, booking ref, vehicle..."
+                placeholder="Search name, email, booking or vehicle"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
@@ -524,26 +525,29 @@ export const PaymentsSection = () => {
                   <li
                     key={payment.id}
                     className={cn(
-                      "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6",
+                      "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3 sm:px-6",
                       type.exotiqFee && "bg-muted/40 text-muted-foreground",
                     )}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className={cn("truncate", type.exotiqFee ? "font-normal" : "font-medium")}>
-                        {payment.bookings?.customer_name || "Unknown Customer"}
+                    {/* Phone: who and what take the full width (so "Exotiq charge, not your revenue" reads
+                        on one or two lines); the amount, date and status sit on a second line. From sm the
+                        two blocks share one line again. */}
+                    <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                      <p className={cn("[overflow-wrap:anywhere] sm:truncate", type.exotiqFee ? "font-normal" : "font-medium")}>
+                        {payment.bookings?.customer_name || "Unknown customer"}
                       </p>
                       <p className="text-sm text-muted-foreground">
                         {vehicle ? `${vehicle} • ` : ""}
                         {type.label}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3 sm:gap-4">
-                      <div className="text-right">
+                    <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-4">
+                      <div className="flex items-baseline gap-2 sm:block sm:text-right">
                         <p className={cn("tabular-nums", type.exotiqFee ? "font-normal" : "font-semibold")}>
                           {money(payment.amount || 0)}
                         </p>
                         <p className="text-xs text-muted-foreground tabular-nums">
-                          {payment.created_at ? format(new Date(payment.created_at), "MMM d, yyyy") : "N/A"}
+                          {payment.created_at ? format(new Date(payment.created_at), "MMM d, yyyy") : "No date"}
                         </p>
                       </div>
                       {getStatusBadge(payment.payment_status || "pending")}

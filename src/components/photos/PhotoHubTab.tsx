@@ -13,7 +13,6 @@ import {
   Camera,
   ChevronDown,
   ChevronRight,
-  Plus,
   Trash2,
   Loader2,
 } from 'lucide-react';
@@ -24,13 +23,13 @@ import { toast } from 'sonner';
 import { BulkUploadModal } from './BulkUploadModal';
 import { PhotoReviewQueue } from './PhotoReviewQueue';
 import { VehiclePhotoManager } from './VehiclePhotoManager';
-import { AddVehicleFromPhotoWizard } from './AddVehicleFromPhotoWizard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { describeFunctionError } from '@/lib/functionError';
 import { KpiRail } from '@/components/common/KpiRail';
-import { photoKpis } from '@/lib/fleetTabKpis';
+import { missingPhotosLine, photoCoverage, photoKpis } from '@/lib/fleetTabKpis';
+import { vehicleSubtitle } from '@/lib/fleetCardStatus';
 
-/** Cars listed under "Vehicles Missing Photos" before "Show all". */
+/** Cars listed under "Vehicles missing photos" before "Show all". */
 const MISSING_PREVIEW = 3;
 
 interface Vehicle {
@@ -55,12 +54,13 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
   const [showReviewQueue, setShowReviewQueue] = useState(false);
   const [expandedVehicle, setExpandedVehicle] = useState<string | null>(null);
   const [uploadForVehicle, setUploadForVehicle] = useState<string | null>(null);
-  const [addVehicleWizardOpen, setAddVehicleWizardOpen] = useState(false);
   const [isCleaningUp, setIsCleaningUp] = useState(false);
   const previousQueueCountRef = useRef<number>(queueCount);
 
   const [showAllMissing, setShowAllMissing] = useState(false);
-  const vehiclesMissingPhotos = vehicles.filter(v => !photoCountByVehicle[v.id]);
+  // One source for the line, the list, its button and the summary figure: the vehicles on screen.
+  // (The stats query also counts archived cars, which is why the line once said 31 above "Show all 30".)
+  const { missing: vehiclesMissingPhotos, withPhotos: vehiclesWithPhotos } = photoCoverage(vehicles, photoCountByVehicle);
 
   const loading = vehiclesLoading || statsLoading;
   const hasError = photosError || queueError;
@@ -135,7 +135,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                 refetchQueue?.();
               }}
             >
-              Try Again
+              Try again
             </Button>
           </div>
         </CardContent>
@@ -165,12 +165,12 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
       <div className="flex flex-wrap items-center gap-3 sm:justify-end">
         <Button onClick={() => setUploadModalOpen(true)} className="w-full sm:w-auto sm:order-last">
           <Upload className="h-4 w-4 mr-2" />
-          Bulk Upload
+          Bulk upload
         </Button>
         {queueCount > 0 && (
           <Button variant="outline" onClick={() => setShowReviewQueue(true)}>
             <ListChecks className="h-4 w-4 mr-2" />
-            Review Queue
+            Review queue
             <Badge variant="destructive" className="ml-2 h-5 min-w-[20px] px-1 tabular-nums">
               {queueCount}
             </Badge>
@@ -189,20 +189,17 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
             ) : (
               <Trash2 className="h-4 w-4 mr-2" />
             )}
-            Clean Up
+            Clean up
           </Button>
         )}
-        <Button variant="outline" onClick={() => setAddVehicleWizardOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          New Vehicle
-        </Button>
+        {/* No second "new vehicle" button here: the page header's "Add vehicle" is on every tab. */}
       </div>
 
       {/* Summary: nothing is drawn before the first photo (the empty state below covers that) */}
       {loading ? (
         <div className="h-14 rounded-lg bg-muted/50 animate-pulse" aria-hidden="true" />
       ) : (
-        <KpiRail label="Photo totals" items={photoKpis(stats, vehicles.length)} />
+        <KpiRail label="Photo totals" items={photoKpis({ ...stats, vehiclesWithPhotos }, vehicles.length)} />
       )}
 
       {/* What this session's uploads saved */}
@@ -227,21 +224,18 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
 
       {/* Quick Actions / Empty State */}
       {stats.totalPhotos === 0 ? (
-        <Card variant="flat" className="border-dashed">
-          <CardContent className="py-12">
-          <EmptyState
-            icon={Camera}
-            title="No photos yet"
-            description="Upload vehicle photos to get started. AI will automatically analyze and categorize each photo."
-            action={{
-              label: "Upload Photos",
-              onClick: () => setUploadModalOpen(true),
-            }}
-          />
-          </CardContent>
-        </Card>
+        // The shared empty state sits flat on the page: no dashed card around it.
+        <EmptyState
+          icon={Camera}
+          title="No photos yet"
+          description="Upload vehicle photos to get started. Each photo is analysed and sorted automatically."
+          action={{
+            label: "Upload photos",
+            onClick: () => setUploadModalOpen(true),
+          }}
+        />
       ) : (
-        stats.vehiclesWithoutPhotos > 0 && (
+        vehiclesMissingPhotos.length > 0 && (
           <Card variant="flat">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
@@ -249,7 +243,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                 Vehicles missing photos
               </CardTitle>
               <CardDescription>
-                {stats.vehiclesWithoutPhotos} vehicle{stats.vehiclesWithoutPhotos !== 1 ? 's' : ''} without any photos
+                {missingPhotosLine(vehiclesMissingPhotos.length)}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -267,7 +261,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                       <Button 
                         variant="ghost" 
                         size="sm" 
-                        className="h-10 sm:h-9 flex-shrink-0"
+                        className="h-10 lg:h-9 flex-shrink-0"
                         aria-label={`Add photos for ${vehicle.name}`}
                         onClick={() => {
                           setUploadForVehicle(vehicle.id);
@@ -285,7 +279,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="w-full h-10 sm:h-9 mt-2"
+                  className="w-full h-10 lg:h-9 mt-2"
                   aria-expanded={showAllMissing}
                   onClick={() => setShowAllMissing((v) => !v)}
                 >
@@ -305,13 +299,14 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
               Photos by vehicle
             </CardTitle>
             <CardDescription>
-              Click a vehicle to manage its photos. A complete listing has 11.
+              Select a vehicle to manage its photos. A complete listing has 11.
             </CardDescription>
           </CardHeader>
           <CardContent className="divide-y divide-border/60">
             {vehicles.map(vehicle => {
               const count = photoCountByVehicle[vehicle.id] || 0;
               const isExpanded = expandedVehicle === vehicle.id;
+              const subtitle = vehicleSubtitle(vehicle.name, vehicle);
               
               return (
                 <Collapsible 
@@ -327,10 +322,10 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                       <div className="flex items-center gap-3 min-w-0">
                         <Car className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                         <div className="text-left min-w-0">
-                          <p className="font-medium truncate">{vehicle.name}</p>
-                          <p className="text-xs text-muted-foreground truncate">
-                            {vehicle.year} {vehicle.make} {vehicle.model}
-                          </p>
+                          {/* One full line: the name wraps on a phone, and the second line only shows
+                              what the name does not already say. */}
+                          <p className="font-medium line-clamp-2 sm:line-clamp-1 break-words">{vehicle.name}</p>
+                          {subtitle && <p className="text-xs text-muted-foreground truncate">{subtitle}</p>}
                         </div>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
@@ -392,16 +387,6 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
           refetchStats?.();
           refetchPhotos?.();
           refetchQueue?.();
-        }}
-      />
-
-      {/* Add Vehicle from Photo Wizard */}
-      <AddVehicleFromPhotoWizard
-        open={addVehicleWizardOpen}
-        onOpenChange={setAddVehicleWizardOpen}
-        onComplete={() => {
-          refetchStats?.();
-          refetchPhotos?.();
         }}
       />
     </div>

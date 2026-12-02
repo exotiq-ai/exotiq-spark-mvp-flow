@@ -42,7 +42,7 @@ export const SendMessageDialog = ({
       body: "This is a friendly reminder about your upcoming rental. Please ensure you arrive on time for pickup."
     },
     thankyou: {
-      subject: "Thank You for Choosing ExotiQ",
+      subject: "Thank you for choosing Exotiq",
       body: "Thank you for your business! We hope you enjoyed your experience. We'd love to hear your feedback."
     }
   };
@@ -102,7 +102,7 @@ export const SendMessageDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Send Message</DialogTitle>
+          <DialogTitle>Send message</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -150,7 +150,7 @@ export const SendMessageDialog = ({
 
             {messageType !== 'sms' && (
               <div className="space-y-2">
-                <Label htmlFor="recipientEmail">Email Address</Label>
+                <Label htmlFor="recipientEmail">Email address</Label>
                 <Input
                   id="recipientEmail"
                   type="email"
@@ -163,7 +163,7 @@ export const SendMessageDialog = ({
 
             {messageType !== 'email' && (
               <div className="space-y-2">
-                <Label htmlFor="recipientPhone">Phone Number</Label>
+                <Label htmlFor="recipientPhone">Phone number</Label>
                 <Input
                   id="recipientPhone"
                   type="tel"
@@ -176,7 +176,7 @@ export const SendMessageDialog = ({
           </div>
 
           <div className="space-y-2">
-            <Label>Quick Templates</Label>
+            <Label>Quick templates</Label>
             <div className="flex gap-2">
               <Button
                 type="button"
@@ -200,7 +200,7 @@ export const SendMessageDialog = ({
                 size="sm"
                 onClick={() => handleTemplateSelect('thankyou')}
               >
-                Thank You
+                Thank you
               </Button>
             </div>
           </div>
@@ -234,7 +234,7 @@ export const SendMessageDialog = ({
               Cancel
             </Button>
             <Button type="submit" disabled={loading}>
-              {loading ? "Sending..." : "Send Message"}
+              {loading ? "Sending..." : "Send message"}
             </Button>
           </DialogFooter>
         </form>

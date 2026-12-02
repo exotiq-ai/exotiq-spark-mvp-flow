@@ -555,34 +555,15 @@ IMPORTANT CONTEXT FOR THIS SESSION:
             </p>
           )}
           
-          <Badge className={
-            isConnected 
-              ? "bg-success/10 text-success-text border-success/20"
-              : "bg-muted text-muted-foreground"
-          }>
+          <Badge variant={isConnected ? "success" : "neutral"}>
             {isConnected ? 'Connected' : 'Ready to connect'}
           </Badge>
         </div>
         
         {!isConnected ? (
           <>
-            <div className="text-xs text-left text-muted-foreground space-y-2 max-w-sm mx-auto mb-4">
-              <p className="font-medium">Rari can help you with:</p>
-              <ul className="list-disc list-inside space-y-1 pl-2">
-                <li>Fleet performance metrics</li>
-                <li>Vehicle availability checks</li>
-                <li>Booking management</li>
-                <li>Revenue analysis</li>
-                <li>Customer insights</li>
-                <li>Maintenance scheduling</li>
-              </ul>
-            </div>
-
-            {/* Example phrases: plain text, because they are things to say, not buttons to tap */}
-            <p className="mb-4 text-xs text-muted-foreground max-w-sm mx-auto">
-              Try saying: "Show me today's revenue", "Check Ferrari availability" or "List upcoming bookings".
-            </p>
-            
+            {/* The one action comes first: on a phone it sat at the bottom of the panel, under the shell's
+                floating button. What Rari can do follows as two plain sentences, not a bulleted list. */}
             {status === 'connecting' ? (
               <AIThinking variant="gradient" text="Connecting to Rari..." />
             ) : (
@@ -595,6 +576,16 @@ IMPORTANT CONTEXT FOR THIS SESSION:
                 Start conversation
               </Button>
             )}
+
+            <div className="mx-auto max-w-sm space-y-2 text-left text-xs text-muted-foreground">
+              <p>
+                Ask about fleet performance, vehicle availability, bookings, revenue, customers and maintenance.
+              </p>
+              {/* Example phrases: plain text, because they are things to say, not buttons to tap */}
+              <p>
+                Try saying: "Show me today's revenue", "Check Ferrari availability" or "List upcoming bookings".
+              </p>
+            </div>
           </>
         ) : (
           <Button

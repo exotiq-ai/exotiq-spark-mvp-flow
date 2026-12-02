@@ -118,12 +118,12 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[520px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Schedule Maintenance</DialogTitle>
+          <DialogTitle>Schedule maintenance</DialogTitle>
         </DialogHeader>
 
         {/* Quick Templates */}
         <div className="space-y-2">
-          <Label className="text-xs text-muted-foreground">Quick Templates</Label>
+          <Label className="text-xs text-muted-foreground">Quick templates</Label>
           <div className="flex flex-wrap gap-2">
             {TEMPLATES.map(t => (
               <Badge
@@ -242,7 +242,7 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
           </div>
 
           <div className="space-y-2">
-            <Label>Service Provider</Label>
+            <Label>Service provider</Label>
             <Input placeholder="e.g., Premium Auto Care" value={serviceProvider} onChange={(e) => setServiceProvider(e.target.value)} />
           </div>
 
@@ -270,7 +270,7 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={loading}>
-              {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Scheduling...</> : "Schedule Maintenance"}
+              {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Scheduling...</> : "Schedule maintenance"}
             </Button>
           </DialogFooter>
         </form>

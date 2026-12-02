@@ -68,7 +68,7 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
 
   return (
     <section className="space-y-3" aria-label="Quick jump">
-      <h2 className="text-sm font-semibold tracking-normal [word-spacing:0.08em] text-foreground">
+      <h2 className="text-sm font-semibold text-foreground">
         Jump to
       </h2>
       <div className="grid grid-cols-2 gap-3">

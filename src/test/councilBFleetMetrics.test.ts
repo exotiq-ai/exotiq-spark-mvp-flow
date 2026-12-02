@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   fleetStatusCounts,
   lateReturnsAt,
+  neverPickedUpAt,
   onRentBookingsAt,
   onRentVehicleIdsAt,
   pickupProgressOnDay,
@@ -46,7 +47,9 @@ describe('fleet metrics: out now, late returns, pickups', () => {
 
   it('keeps late returns apart from vehicles out, with no cut-off, newest first', () => {
     const late = lateReturnsAt(bookings, now).map((b) => b.id);
-    expect(late).toEqual(['late-1h', 'late-2d', 'late-stale']);
+    // Round 2: `late-stale` is confirmed and was never checked out, so it is "never picked up", not late.
+    expect(late).toEqual(['late-1h', 'late-2d']);
+    expect(neverPickedUpAt(bookings, now).map((b) => b.id)).toEqual(['late-stale']);
     const out = new Set(onRentBookingsAt(bookings, now).map((b) => b.id));
     expect(late.some((id) => out.has(id))).toBe(false);
   });
@@ -89,6 +92,7 @@ describe('fleet metrics: one fleet split for the tile, the donut and FleetCopilo
     const lateOnly = bookings.filter((b) => b.id.startsWith('late'));
     const c = fleetStatusCounts(vehicles, lateOnly, now);
     expect(c.onRent).toBe(0);
-    expect(lateReturnsAt(lateOnly, now)).toHaveLength(3);
+    expect(lateReturnsAt(lateOnly, now)).toHaveLength(2);
+    expect(neverPickedUpAt(lateOnly, now)).toHaveLength(1);
   });
 });

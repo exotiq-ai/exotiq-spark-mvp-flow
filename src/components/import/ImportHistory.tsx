@@ -138,7 +138,7 @@ export function ImportHistory({
               {/* Group Header */}
               <button
                 onClick={() => toggleGroup(group.label)}
-                className="flex items-center gap-2 w-full text-left mb-2 hover:text-primary transition-colors"
+                className="flex items-center gap-2 w-full text-left mb-2 hover:text-primary-text transition-colors"
               >
                 {expandedGroups.has(group.label) ? (
                   <ChevronDown className="h-4 w-4" />

@@ -242,7 +242,7 @@ export const BlockDatesDialog = ({ open, onOpenChange, vehicle, onChanged }: Blo
                         {format(new Date(b.start_date), 'MMM d, yyyy')} – {format(new Date(b.end_date), 'MMM d, yyyy')}
                       </p>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <Badge variant="secondary" className="text-xs">{blockReasonLabel(b.reason)}</Badge>
+                        <Badge variant="neutral" className="text-xs">{blockReasonLabel(b.reason)}</Badge>
                         {b.note && <span className="text-xs text-muted-foreground truncate">{b.note}</span>}
                       </div>
                     </div>

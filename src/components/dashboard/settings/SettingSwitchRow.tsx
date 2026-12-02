@@ -16,8 +16,8 @@ interface SettingSwitchRowProps {
 }
 
 // One on/off setting, as a row of a SettingsSection surface: title, optional help line, switch. The whole
-// text block is the switch's label, so on a phone the target is the row (at least 44 px tall), not the
-// 24 px switch alone.
+// text block is the switch's label, so on a touch width (below `lg`, tablets included) the target is the row
+// (at least 44 px tall), not the 24 px switch alone.
 export const SettingSwitchRow = ({
   id,
   label,
@@ -30,7 +30,7 @@ export const SettingSwitchRow = ({
   <div className={cn(SETTINGS_ROW_PADDING, "flex items-center justify-between gap-4", className)}>
     <Label
       htmlFor={id}
-      className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5 font-normal leading-normal md:min-h-0"
+      className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer flex-col justify-center gap-0.5 font-normal leading-normal lg:min-h-0"
     >
       <span className="text-sm font-medium text-foreground">{label}</span>
       {description && <span className="text-sm text-muted-foreground">{description}</span>}

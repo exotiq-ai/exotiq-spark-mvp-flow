@@ -109,7 +109,7 @@ export const ChangeVehicleDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Car className="h-5 w-5" />
-            Change Vehicle
+            Change vehicle
           </DialogTitle>
           <DialogDescription>
             Select a different vehicle for this booking. Only available vehicles are shown.
@@ -174,7 +174,7 @@ export const ChangeVehicleDialog = ({
                     </div>
                     <div className="flex items-center gap-2">
                       {isCurrent ? (
-                        <Badge variant="secondary">Current</Badge>
+                        <Badge variant="neutral">Current</Badge>
                       ) : availability.available ? (
                         <Badge variant="outline" className="bg-success/10 text-success-text border-success/30">
                           Available
@@ -206,7 +206,7 @@ export const ChangeVehicleDialog = ({
             onClick={handleChangeVehicle}
             disabled={!selectedVehicleId || isChanging}
           >
-            {isChanging ? "Changing..." : "Confirm Change"}
+            {isChanging ? "Changing..." : "Confirm change"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -22,12 +22,6 @@ import {
   Sparkles,
   Bell
 } from "lucide-react";
-import { AddVehicleDialog } from "@/components/dialogs/AddVehicleDialog";
-import { NewBookingDialog } from "@/components/dialogs/NewBookingDialog";
-import { ScheduleMaintenanceDialog } from "@/components/dialogs/ScheduleMaintenanceDialog";
-import { SendMessageDialog } from "@/components/dialogs/SendMessageDialog";
-import { GenerateReportDialog } from "@/components/dialogs/GenerateReportDialog";
-import { PriceOptimizationDialog } from "@/components/dialogs/PriceOptimizationDialog";
 import { RariVoiceInterface } from "@/components/rari/RariVoiceInterface";
 import { formatDistanceToNow } from "date-fns";
 import { fleetStatusCounts } from "@/lib/fleetMetrics";
@@ -38,8 +32,8 @@ interface RariInsight {
   title: string;
   description: string;
   priority: string;
-  action_items: any;
-  metadata: any;
+  action_items: unknown;
+  metadata: { impact?: unknown; confidence?: unknown } | null;
   is_read: boolean;
   is_dismissed: boolean;
   created_at: string;
@@ -52,19 +46,18 @@ interface Notification {
   type: string;
   read: boolean;
   created_at: string;
-  data: any;
+  data: unknown;
 }
 
+/** How many system alerts the Insights tab lists. */
+const ALERTS_LISTED = 6;
+
 export const CoreEnhanced = () => {
-  const { vehicles, bookings, createVehicle, createBooking, createMaintenance, sendMessage, generateReport, applyPriceOptimization, loading } = useLocationFilteredFleet();
+  // No dialogs are mounted here: the six this module used to carry (add vehicle, new booking, schedule
+  // maintenance, send message, generate report, price optimisation) were left over from a removed
+  // quick-action card and nothing could open them.
+  const { vehicles, bookings, loading } = useLocationFilteredFleet();
   const { user } = useAuth();
-  
-  const [showAddVehicle, setShowAddVehicle] = useState(false);
-  const [showCreateBooking, setShowCreateBooking] = useState(false);
-  const [showScheduleMaintenance, setShowScheduleMaintenance] = useState(false);
-  const [showSendMessage, setShowSendMessage] = useState(false);
-  const [showGenerateReport, setShowGenerateReport] = useState(false);
-  const [showUpdatePricing, setShowUpdatePricing] = useState(false);
 
   const [insights, setInsights] = useState<RariInsight[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -115,6 +108,12 @@ export const CoreEnhanced = () => {
   const totalVehicles = vehicles.length;
   const fleet = fleetStatusCounts(vehicles, bookings, new Date());
   const unreadInsights = insights.filter(i => !i.is_read).length;
+
+  // System alerts lists the newest few; its "unread" figure counts those rows and nothing else, so the
+  // number in the heading is always one the operator can find below it.
+  const listedAlerts = notifications.slice(0, ALERTS_LISTED);
+  const unreadListedAlerts = listedAlerts.filter((n) => !n.read).length;
+  const moreAlerts = notifications.length - listedAlerts.length;
 
   // Three fleet figures. Unread insights are not a fourth: the page header already says how many.
   const fleetFigures: KpiRailItem[] = [
@@ -272,9 +271,9 @@ export const CoreEnhanced = () => {
             <Card variant="flat" className="overflow-hidden">
               <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
                 <h2 className="text-lg font-semibold">System alerts</h2>
-                {notifications.length > 0 && (
+                {unreadListedAlerts > 0 && (
                   <span className="text-xs text-muted-foreground tabular-nums">
-                    {notifications.filter(n => !n.read).length} unread
+                    {unreadListedAlerts} unread
                   </span>
                 )}
               </div>
@@ -292,7 +291,7 @@ export const CoreEnhanced = () => {
                   </div>
                 ) : (
                   <ul className="divide-y divide-border/60 border-t border-border/60">
-                    {notifications.slice(0, 6).map((notification) => {
+                    {listedAlerts.map((notification) => {
                       const priority = getNotificationPriority(notification.type);
                       return (
                         <li key={notification.id} className="flex items-start gap-3 px-4 py-3 sm:px-6">
@@ -314,6 +313,11 @@ export const CoreEnhanced = () => {
                         </li>
                       );
                     })}
+                    {moreAlerts > 0 && (
+                      <li className="px-4 py-3 text-xs text-muted-foreground sm:px-6">
+                        Showing the latest {listedAlerts.length}. Older alerts are under the bell in the header.
+                      </li>
+                    )}
                   </ul>
                 )}
               </div>
@@ -321,47 +325,6 @@ export const CoreEnhanced = () => {
           </div>
         </TabsContent>
       </ModuleTabs>
-
-      {/* All Dialogs */}
-      <AddVehicleDialog
-        open={showAddVehicle}
-        onOpenChange={setShowAddVehicle}
-        onSubmit={createVehicle}
-      />
-      
-      <NewBookingDialog
-        open={showCreateBooking}
-        onOpenChange={setShowCreateBooking}
-        vehicles={vehicles}
-        onSubmit={createBooking}
-      />
-      
-      <ScheduleMaintenanceDialog
-        open={showScheduleMaintenance}
-        onOpenChange={setShowScheduleMaintenance}
-        vehicles={vehicles}
-        onSubmit={createMaintenance}
-      />
-      
-      <SendMessageDialog
-        open={showSendMessage}
-        onOpenChange={setShowSendMessage}
-        bookings={bookings}
-        onSubmit={sendMessage}
-      />
-      
-      <GenerateReportDialog
-        open={showGenerateReport}
-        onOpenChange={setShowGenerateReport}
-        onGenerate={generateReport}
-      />
-      
-      <PriceOptimizationDialog
-        open={showUpdatePricing}
-        onOpenChange={setShowUpdatePricing}
-        vehicles={vehicles}
-        onApply={applyPriceOptimization}
-      />
       </div>
     </>
   );

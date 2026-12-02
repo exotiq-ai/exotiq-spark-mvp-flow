@@ -1,7 +1,7 @@
 import { TodaySnapshot } from "./TodaySnapshot";
 import { VehiclesOutNow } from "./VehiclesOutNow";
 import { NextFourHours } from "./NextFourHours";
-import { FleetStatusDonut } from "@/components/charts/FleetStatusDonut";
+import { FleetStatusRows } from "./FleetStatusRows";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { PieChart } from "lucide-react";
 
@@ -21,7 +21,7 @@ export const HappeningNow = () => {
           title="Fleet status"
           icon={<PieChart className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
         >
-          <FleetStatusDonut />
+          <FleetStatusRows />
         </CollapsibleSection>
 
         {/* Next 4 Hours */}

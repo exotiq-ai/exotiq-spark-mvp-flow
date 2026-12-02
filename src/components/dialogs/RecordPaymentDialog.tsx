@@ -59,21 +59,21 @@ interface RecordPaymentDialogProps {
 }
 
 const ADJUSTMENT_TYPES = [
-  { value: "toll_fee", label: "Toll Fee" },
-  { value: "fuel_charge", label: "Fuel Charge" },
-  { value: "late_return", label: "Late Return Fee" },
-  { value: "mileage_overage", label: "Mileage Overage" },
-  { value: "cleaning_fee", label: "Cleaning Fee" },
+  { value: "toll_fee", label: "Toll fee" },
+  { value: "fuel_charge", label: "Fuel charge" },
+  { value: "late_return", label: "Late return fee" },
+  { value: "mileage_overage", label: "Mileage overage" },
+  { value: "cleaning_fee", label: "Cleaning fee" },
   { value: "custom", label: "Custom / Other" },
 ];
 
 const DISCOUNT_REASONS = [
   { value: "promotional", label: "Promotional" },
-  { value: "military", label: "Military Discount" },
+  { value: "military", label: "Military discount" },
   { value: "employee", label: "Employee" },
-  { value: "friends_family", label: "Friends and Family" },
+  { value: "friends_family", label: "Friends and family" },
   { value: "loyalty", label: "Loyalty / Repeat Customer" },
-  { value: "manager_override", label: "Manager Override" },
+  { value: "manager_override", label: "Manager override" },
   { value: "custom", label: "Custom" },
 ];
 
@@ -308,7 +308,7 @@ export const RecordPaymentDialog = ({
       }
     } catch (error) {
       console.error("Stripe checkout error:", error);
-      toast({ title: "Payment Error", description: error instanceof Error ? error.message : "Failed to create checkout session", variant: "destructive" });
+      toast({ title: "Payment error", description: error instanceof Error ? error.message : "Failed to create checkout session", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -354,7 +354,7 @@ export const RecordPaymentDialog = ({
       onOpenChange(false);
     } catch (error) {
       console.error("Manual payment error:", error);
-      toast({ title: "Payment Error", description: error instanceof Error ? error.message : "Failed to record payment", variant: "destructive" });
+      toast({ title: "Payment error", description: error instanceof Error ? error.message : "Failed to record payment", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -365,12 +365,12 @@ export const RecordPaymentDialog = ({
   const PAYMENT_METHOD_LABELS: Record<string, string> = {
     stripe: "Stripe Checkout",
     cash: "Cash",
-    bank_transfer: "Bank Transfer",
+    bank_transfer: "Bank transfer",
     credit_card: "Credit/Debit Card (Manual)",
     zelle: "Zelle",
     venmo: "Venmo",
     paypal: "PayPal",
-    wire: "Wire Transfer",
+    wire: "Wire transfer",
     card: "Credit/Debit Card (Manual)",
     other: "Other",
   };
@@ -392,7 +392,7 @@ export const RecordPaymentDialog = ({
         <DialogHeader className="flex-shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <Receipt className="h-5 w-5 text-primary" />
-            Collect Payment
+            Collect payment
           </DialogTitle>
           <DialogDescription>
             {isStripePayment
@@ -408,7 +408,7 @@ export const RecordPaymentDialog = ({
               <div className="px-4 py-3 bg-muted/40 border-b border-border">
                 <h4 className="text-sm font-semibold flex items-center gap-2">
                   <DollarSign className="h-4 w-4 text-primary" />
-                  Booking Financial Summary
+                  Booking financial summary
                 </h4>
               </div>
               <div className="px-4 py-3 space-y-2 text-sm">
@@ -444,13 +444,13 @@ export const RecordPaymentDialog = ({
                 )}
                 {financials.deliveryFee > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Delivery Fee</span>
+                    <span className="text-muted-foreground">Delivery fee</span>
                     <span className="font-medium">{money(financials.deliveryFee)}</span>
                   </div>
                 )}
                 <Separator />
                 <div className="flex justify-between font-semibold">
-                  <span>Booking Total</span>
+                  <span>Booking total</span>
                   <span>{money(financials.grandTotal)}</span>
                 </div>
 
@@ -460,13 +460,13 @@ export const RecordPaymentDialog = ({
                     <Separator />
                     {financials.depositsPaid > 0 && (
                       <div className="flex justify-between text-success-text">
-                        <span>Deposits Received</span>
+                        <span>Deposits received</span>
                         <span>-{money(financials.depositsPaid)}</span>
                       </div>
                     )}
                     {financials.balancePayments > 0 && (
                       <div className="flex justify-between text-success-text">
-                        <span>Balance Payments</span>
+                        <span>Balance payments</span>
                         <span>-{money(financials.balancePayments)}</span>
                       </div>
                     )}
@@ -477,7 +477,7 @@ export const RecordPaymentDialog = ({
                 {financials.securityDeposit > 0 && (
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground flex items-center gap-1">
-                      Security Deposit
+                      Security deposit
                       <Badge variant="outline" className="text-[10px] capitalize">{financials.securityStatus}</Badge>
                     </span>
                     <span className="font-medium">{money(financials.securityDeposit)}</span>
@@ -491,14 +491,14 @@ export const RecordPaymentDialog = ({
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground flex items-center gap-1">
                         <Gauge className="h-3 w-3" />
-                        Miles Driven
+                        Miles driven
                       </span>
                       <span>{financials.milesDriven.toLocaleString()} mi</span>
                     </div>
                     {financials.mileageHasRule ? (
                       <div className="flex justify-between items-center gap-3">
                         <span className="text-muted-foreground">
-                          Included Miles
+                          Included miles
                           <span className="block text-xs">
                             {financials.mileagePerDay.toLocaleString()} mi/day × {financials.mileageDays} day{financials.mileageDays === 1 ? '' : 's'}
                           </span>
@@ -526,7 +526,7 @@ export const RecordPaymentDialog = ({
                   "flex justify-between font-bold text-base",
                   financials.balanceRemaining > 0 ? "text-warning-text" : "text-success-text"
                 )}>
-                  <span>Balance Remaining</span>
+                  <span>Balance remaining</span>
                   <span>{money(Math.max(0, financials.balanceRemaining))}</span>
                 </div>
               </div>
@@ -578,10 +578,10 @@ export const RecordPaymentDialog = ({
                 <SelectContent>
                   <SelectItem value="deposit">Deposit</SelectItem>
                   <SelectItem value="balance">Balance</SelectItem>
-                  <SelectItem value="security_deposit">Security Deposit</SelectItem>
-                  <SelectItem value="security_deposit_hold">Place Authorization Hold</SelectItem>
-                  <SelectItem value="overage_fee">Overage Fee</SelectItem>
-                  <SelectItem value="damage_fee">Damage Fee</SelectItem>
+                  <SelectItem value="security_deposit">Security deposit</SelectItem>
+                  <SelectItem value="security_deposit_hold">Place authorization hold</SelectItem>
+                  <SelectItem value="overage_fee">Overage fee</SelectItem>
+                  <SelectItem value="damage_fee">Damage fee</SelectItem>
                 </SelectContent>
               </Select>
               {formData.payment_type === "security_deposit_hold" && (
@@ -600,7 +600,7 @@ export const RecordPaymentDialog = ({
                     <Plus className="h-4 w-4 text-primary" />
                     <span className="text-sm font-medium">Add Charges / Adjustments</span>
                     {adjustmentsTotal > 0 && (
-                      <Badge variant="secondary" className="text-xs">+${adjustmentsTotal.toFixed(2)}</Badge>
+                      <Badge variant="neutral" className="text-xs">+${adjustmentsTotal.toFixed(2)}</Badge>
                     )}
                   </div>
                   <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", adjustmentsOpen && "rotate-180")} />
@@ -656,7 +656,7 @@ export const RecordPaymentDialog = ({
             <div className="rounded-lg border border-border bg-muted/10 p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <Tag className="h-4 w-4 text-primary" />
-                <span className="text-sm font-medium">Payment Discount</span>
+                <span className="text-sm font-medium">Payment discount</span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">

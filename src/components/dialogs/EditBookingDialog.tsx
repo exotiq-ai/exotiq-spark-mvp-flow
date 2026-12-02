@@ -118,7 +118,7 @@ export const EditBookingDialog = ({
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <CalendarIcon className="h-5 w-5" />
-            Edit Booking
+            Edit booking
           </DialogTitle>
           <DialogDescription>
             Update booking dates, location, and notes.
@@ -133,7 +133,7 @@ export const EditBookingDialog = ({
           <div className="px-6 py-4 space-y-4">
             {/* Pickup Date & Time */}
             <div className="space-y-2">
-              <Label>Pickup Date & Time</Label>
+              <Label>Pickup date & time</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
@@ -164,7 +164,7 @@ export const EditBookingDialog = ({
 
             {/* Return Date & Time */}
             <div className="space-y-2">
-              <Label>Return Date & Time</Label>
+              <Label>Return date & time</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
@@ -217,7 +217,7 @@ export const EditBookingDialog = ({
               )}
               {pricing.deliveryFee > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Delivery Fee</span>
+                  <span className="text-muted-foreground">Delivery fee</span>
                   <span className="font-medium">{money(pricing.deliveryFee)}</span>
                 </div>
               )}
@@ -254,7 +254,7 @@ export const EditBookingDialog = ({
             <div className="space-y-2">
               <Label className="flex items-center gap-2">
                 <MapPin className="h-4 w-4" />
-                Pickup Location
+                Pickup location
               </Label>
               <Input
                 value={pickupLocation}
@@ -293,7 +293,7 @@ export const EditBookingDialog = ({
             Cancel
           </Button>
           <Button onClick={handleUpdate} disabled={isUpdating} className="min-h-[44px]">
-            {isUpdating ? "Updating..." : "Save Changes"}
+            {isUpdating ? "Updating..." : "Save changes"}
           </Button>
         </DialogFooter>
         </PaymentDueGuard>

@@ -55,7 +55,7 @@ export const DocumentUploadDialog = ({
     { label: 'License', value: 'license' },
     { label: 'Inspection', value: 'inspection' },
     { label: 'Contract', value: 'contract' },
-    { label: 'Rental Agreement', value: 'rental_agreement' },
+    { label: 'Rental agreement', value: 'rental_agreement' },
     { label: 'Other', value: 'other' },
   ];
 
@@ -226,7 +226,7 @@ export const DocumentUploadDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center space-x-2">
             <Upload className="h-5 w-5 text-primary" />
-            <span>Upload Document</span>
+            <span>Upload document</span>
           </DialogTitle>
           <DialogDescription>
             Add a new document to your compliance vault. Files are stored securely with SOC2 compliance.
@@ -332,7 +332,7 @@ export const DocumentUploadDialog = ({
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="premium-amount">Premium Amount</Label>
+                <Label htmlFor="premium-amount">Premium amount</Label>
                 <Input
                   id="premium-amount"
                   type="number"
@@ -367,7 +367,7 @@ export const DocumentUploadDialog = ({
             <div className="flex items-center justify-between rounded-lg border p-4">
               <div className="space-y-0.5">
                 <Label htmlFor="default-toggle" className="text-sm font-medium">
-                  Set as Default Rental Agreement
+                  Set as default rental agreement
                 </Label>
                 <p className="text-xs text-muted-foreground">
                   Auto-selected when signing documents for bookings
@@ -408,7 +408,7 @@ export const DocumentUploadDialog = ({
             disabled={!name || !type || (requiresExpiry && !expiryDate) || !uploadedFile || isUploading}
           >
             <Upload className="h-4 w-4 mr-2" />
-            Upload Document
+            Upload document
           </Button>
         </DialogFooter>
       </DialogContent>

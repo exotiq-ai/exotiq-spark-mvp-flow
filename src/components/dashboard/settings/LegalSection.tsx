@@ -26,8 +26,10 @@ import {
 import { featureFlags } from "@/lib/featureFlags";
 import { describeError } from "@/lib/describeError";
 import { describeFunctionError } from "@/lib/functionError";
-import { canOfferAccept, legalLoadPhase, legalRowState } from "@/lib/legalAcceptanceState";
+import { canOfferAccept, legalDocumentLabel, legalLoadPhase, legalRowState } from "@/lib/legalAcceptanceState";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatTeamDateTime } from "@/lib/teamDateTime";
+import { humanizeKey } from "@/lib/teamHubLabels";
 import { ComplianceSection } from "./ComplianceSection";
 
 interface AcceptanceRow {
@@ -266,7 +268,7 @@ export const LegalSection = () => {
                       href={doc.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[40px] items-center text-sm font-medium hover:underline md:min-h-0"
+                      className="inline-flex min-h-[40px] items-center text-sm font-medium hover:underline lg:min-h-0"
                     >
                       {doc.label}
                     </a>
@@ -389,15 +391,16 @@ export const LegalSection = () => {
               {rows.map((r) => (
                 <li key={r.id} className="px-4 py-3 sm:px-5">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm font-medium capitalize">{r.event_type.replace(/_/g, " ")}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {new Date(r.accepted_at).toLocaleString()}
-                    </span>
+                    <span className="text-sm font-medium">{humanizeKey(r.event_type)}</span>
+                    <time dateTime={r.accepted_at} className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatTeamDateTime(r.accepted_at)}
+                    </time>
                   </div>
                   <div className="mt-1 space-y-0.5">
                     {(r.documents_accepted ?? []).map((d, i) => (
                       <div key={i} className="text-xs text-muted-foreground tabular-nums">
-                        <span className="font-medium text-foreground capitalize">{d.document_type}</span>
+                        {/* The document's name, as the list above gives it; never the database key ("Aup"). */}
+                        <span className="font-medium text-foreground">{legalDocumentLabel(d.document_type)}</span>
                         {" "}· v{d.version}
                       </div>
                     ))}
@@ -432,7 +435,7 @@ export const LegalSection = () => {
                     href={activeDoc.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                    className="inline-flex min-h-[40px] items-center gap-1 text-sm text-primary-text hover:underline lg:min-h-0"
                   >
                     Open full document
                     <ExternalLink className="h-3 w-3" />

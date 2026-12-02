@@ -9,7 +9,7 @@ import { useFleetTasks } from "@/hooks/useFleetTasks";
 import { useWorkOrders } from "@/hooks/useWorkOrders";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
-import { lateReturnsAt, pickupsAwaitingCheckoutAt } from "@/lib/fleetMetrics";
+import { lateReturnsAt, neverPickedUpAt, pickupsAwaitingCheckoutAt } from "@/lib/fleetMetrics";
 import { 
   AlertTriangle, 
   Clock, 
@@ -39,6 +39,8 @@ interface AlertCategory {
   count: number;
   color: string;
   action: () => void;
+  /** Where `action` really lands, said on the button: none of these destinations is pre-filtered. */
+  destination: string;
   items: AlertItem[];
 }
 
@@ -57,10 +59,12 @@ export const AttentionRequiredTab = () => {
   const navigate = useNavigate();
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
-  // Late returns and pending pickups come from src/lib/fleetMetrics.ts: the same late-return list as
-  // Happening Now, and a booking is never counted in both buckets (a stale booking used to be both).
+  // Late returns, never-picked-up bookings and pending pickups come from src/lib/fleetMetrics.ts: the same
+  // late-return list as Happening Now, and a booking is in at most one bucket. A late return is a car that
+  // went out and is not back; a confirmed booking whose dates passed without a check-out is paperwork to close.
   const now = new Date();
   const lateReturns = lateReturnsAt(bookings, now);
+  const neverPickedUp = neverPickedUpAt(bookings, now);
   const pendingPickups = pickupsAwaitingCheckoutAt(bookings, now);
 
   // Payments still to be collected. `pending` is not yet overdue, so the row is labelled "Unpaid".
@@ -98,12 +102,31 @@ export const AttentionRequiredTab = () => {
       count: lateReturns.length, 
       color: 'text-destructive-text',
       action: () => navigate(moduleIdToPath("book")),
+      destination: 'Bookings',
       items: lateReturns.slice(0, 5).map(b => {
         const vehicle = vehicles.find(v => v.id === b.vehicle_id);
         return {
           id: b.id,
-          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown Vehicle',
-          sublabel: `${b.customer_name} • Due ${format(new Date(b.end_date), 'MMM d')}`,
+          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
+          sublabel: `${b.customer_name} • Due ${format(new Date(b.end_date), 'MMM d, yyyy')}`,
+          onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
+        };
+      })
+    },
+    {
+      id: 'never-picked-up',
+      label: 'Never picked up — needs closing',
+      icon: ClipboardList,
+      count: neverPickedUp.length,
+      color: 'text-warning-text',
+      action: () => navigate(moduleIdToPath("book")),
+      destination: 'Bookings',
+      items: neverPickedUp.slice(0, 5).map(b => {
+        const vehicle = vehicles.find(v => v.id === b.vehicle_id);
+        return {
+          id: b.id,
+          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
+          sublabel: `${b.customer_name} • Was due out ${format(new Date(b.start_date), 'MMM d, yyyy')}, no check-out recorded`,
           onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
         };
       })
@@ -115,11 +138,12 @@ export const AttentionRequiredTab = () => {
       count: pendingPickups.length, 
       color: 'text-warning-text',
       action: () => navigate(moduleIdToPath("book")),
+      destination: 'Bookings',
       items: pendingPickups.slice(0, 5).map(b => {
         const vehicle = vehicles.find(v => v.id === b.vehicle_id);
         return {
           id: b.id,
-          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown Vehicle',
+          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
           sublabel: `${b.customer_name} • ${format(new Date(b.start_date), 'h:mm a')}`,
           onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
         };
@@ -133,12 +157,13 @@ export const AttentionRequiredTab = () => {
       color: 'text-warning-text',
       // Vault reads `view`; a single payment opens on its booking's payment record.
       action: () => navigate(moduleIdToPath("vault", { view: "payments" })),
+      destination: 'Vault payments',
       items: unpaidPayments.slice(0, 5).map(p => {
         const booking = bookings.find(b => b.id === p.booking_id);
         return {
           id: p.id,
           label: formatCurrency(p.amount || 0),
-          sublabel: booking?.customer_name || 'Unknown Customer',
+          sublabel: booking?.customer_name || 'Unknown customer',
           onClick: () => navigate(
             p.booking_id
               ? moduleIdToPath("book", { paymentBookingId: p.booking_id })
@@ -155,6 +180,7 @@ export const AttentionRequiredTab = () => {
       color: 'text-destructive-text',
       // Tasks live in Fleet → Maintenance (MotorIQ is pricing and has no task view).
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
+      destination: 'Fleet maintenance',
       items: overdueTasks.slice(0, 5).map(t => {
         const vehicle = vehicles.find(v => v.id === t.vehicle_id);
         return {
@@ -172,12 +198,13 @@ export const AttentionRequiredTab = () => {
       count: overdueOrders.length, 
       color: 'text-destructive-text',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
+      destination: 'Fleet maintenance',
       items: overdueOrders.slice(0, 5).map(wo => {
         const vehicle = vehicles.find(v => v.id === wo.vehicle_id);
         return {
           id: wo.id,
           label: wo.title,
-          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} • Due ${wo.due_at ? format(new Date(wo.due_at), 'MMM d') : 'N/A'}`,
+          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} • Due ${wo.due_at ? format(new Date(wo.due_at), 'MMM d') : 'no due date'}`,
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", workOrderId: wo.id }))
         };
       })
@@ -189,6 +216,7 @@ export const AttentionRequiredTab = () => {
       count: blockedOrders.length, 
       color: 'text-warning-text',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
+      destination: 'Fleet maintenance',
       items: blockedOrders.slice(0, 5).map(wo => {
         const vehicle = vehicles.find(v => v.id === wo.vehicle_id);
         return {
@@ -206,6 +234,7 @@ export const AttentionRequiredTab = () => {
       count: expiringDocs.length, 
       color: 'text-muted-foreground',
       action: () => navigate(moduleIdToPath("customers")),
+      destination: 'Customers',
       items: expiringDocs.slice(0, 5).map(c => ({
         id: c.id,
         label: c.full_name,
@@ -220,11 +249,12 @@ export const AttentionRequiredTab = () => {
       count: maintenanceDue.length, 
       color: 'text-muted-foreground',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
+      destination: 'Fleet maintenance',
       items: maintenanceDue.slice(0, 5).map(m => {
         const vehicle = vehicles.find(v => v.id === m.vehicle_id);
         return {
           id: m.id,
-          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown Vehicle',
+          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
           sublabel: `${m.maintenance_type} • ${format(new Date(m.scheduled_date), 'MMM d')}`,
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" }))
         };
@@ -317,7 +347,8 @@ export const AttentionRequiredTab = () => {
                       className="w-full min-h-10"
                       onClick={category.action}
                     >
-                      View all {category.count} {category.label.toLowerCase()}
+                      {/* Says where it goes: the destination lists everything, not only these. */}
+                      <span className="tabular-nums">{category.count - 5}</span>&nbsp;more not listed here. Open {category.destination}
                     </Button>
                   )}
                 </div>

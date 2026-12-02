@@ -8,15 +8,14 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBillingStatus, TIER_BOUNDS, ENTERPRISE_THRESHOLD } from "@/hooks/useBillingStatus";
+import { formatTeamDate } from "@/lib/teamDateTime";
 import { ActivateSubscriptionDialog } from "@/components/billing/ActivateSubscriptionDialog";
 import { Celebration } from "@/components/common/MicroInteractions";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
 
-const formatDate = (d: Date | null) =>
-  d
-    ? d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
-    : "—";
+// "Nov 12, 2026", the one date format of Settings and Team Hub (src/lib/teamDateTime.ts).
+const formatDate = (d: Date | null) => (d ? formatTeamDate(d) : "—");
 
 export const SubscriptionSection = () => {
   const { toast } = useToast();
@@ -60,7 +59,7 @@ export const SubscriptionSection = () => {
 
   // Quiet state badges: green for a good standing, amber for a payment to fix, red for a stopped account,
   // the primary tint for the trial, neutral before activation.
-  const TINT_PRIMARY = "border-transparent bg-primary/10 text-primary";
+  const TINT_PRIMARY = "border-transparent bg-primary/10 text-primary-text";
   const TINT_DESTRUCTIVE = "border-transparent bg-destructive/10 text-destructive-text";
   const statusBadge = ((): { label: string; variant: "success" | "warning" | "neutral" | "outline"; className?: string } => {
     switch (billing.state) {

@@ -28,7 +28,6 @@ import { DataHealthBadge } from "@/components/common/DataHealthBadge";
 import { SkeletonCard } from "@/components/ui/skeleton-card";
 import { KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
-import { EmptyState, NoBookingsState } from "@/components/common/EmptyState";
 import { VehicleThumbnail } from "@/components/common/VehicleThumbnail";
 import { UpcomingBookingsCard } from "@/components/dashboard/UpcomingBookingsCard";
 import { PreviousBookingsCard } from "@/components/dashboard/PreviousBookingsCard";
@@ -54,6 +53,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { format } from "date-fns";
 
 type Booking = Tables<"bookings">;
 
@@ -107,7 +107,7 @@ const PendingApprovalsBar = ({
                     {booking.customer_id ? (
                       <button
                         type="button"
-                        className="block max-w-full text-left font-medium text-sm truncate hover:text-primary transition-colors"
+                        className="block max-w-full text-left font-medium text-sm truncate hover:text-primary transition-colors py-2.5 -my-2.5 lg:py-0 lg:my-0"
                         onClick={() => booking.customer_id && goToCustomerProfile(booking.customer_id)}
                       >{booking.customer_name}</button>
                     ) : (
@@ -119,12 +119,12 @@ const PendingApprovalsBar = ({
                     </p>
                   </div>
                   <div className="flex gap-2 flex-shrink-0">
-                    <Button size="sm" variant="ghost" onClick={() => onView(booking)}>View</Button>
-                    <Button size="sm" variant="outline" onClick={() => onDecline(booking.id)}>Decline</Button>
+                    <Button size="sm" variant="ghost" className="h-10 lg:h-9" onClick={() => onView(booking)}>View</Button>
+                    <Button size="sm" variant="outline" className="h-10 lg:h-9" onClick={() => onDecline(booking.id)}>Decline</Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      className="border-primary/40 text-primary hover:bg-primary/10 hover:text-primary"
+                      className="h-10 lg:h-9 border-primary/40 text-primary-text hover:bg-primary/10 hover:text-primary-text"
                       onClick={() => onApprove(booking.id)}
                       disabled={awaitingId}
                       title={awaitingId ? "Renter must complete ID verification before you can approve" : undefined}
@@ -201,11 +201,9 @@ export const BookEnhanced = () => {
       return;
     }
 
+    // The tab stays in the address (the tab bar keeps it there), so refresh, Back and shared links land on it.
     setActiveTab(tab);
-    const newParams = new URLSearchParams(searchParams);
-    newParams.delete('tab');
-    setSearchParams(newParams, { replace: true });
-  }, [searchParams, setSearchParams, navigate]);
+  }, [searchParams, navigate]);
 
   // Payments deep-link: focus a booking inside the Payments tab instead of
   // re-opening the booking card the operator just came from.
@@ -292,7 +290,7 @@ export const BookEnhanced = () => {
       return booking.vehicle_name;
     }
     // Fallback for mock data
-    return booking.vehicle_id === 'f067336b-a039-429b-9d64-a17b6cce06c7' ? 'Audi S8 Plus' : 'Unknown Vehicle';
+    return booking.vehicle_id === 'f067336b-a039-429b-9d64-a17b6cce06c7' ? 'Audi S8 Plus' : 'Unknown vehicle';
   };
 
   // Find next confirmed booking starting from now (sorted by start_date)
@@ -330,15 +328,9 @@ export const BookEnhanced = () => {
     goToBookingDetails(booking.id);
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  };
-
-  const formatTime = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-  };
+  // "Mar 4, 2026" and "2:30 PM": the same forms as every other list in the module.
+  const formatDate = (dateString: string) => format(new Date(dateString), 'MMM d, yyyy');
+  const formatTime = (dateString: string) => format(new Date(dateString), 'h:mm a');
 
   if (loading) {
     return (
@@ -359,7 +351,7 @@ export const BookEnhanced = () => {
       ? {
           key: "next-pickup",
           label: "Next pickup",
-          value: new Date(nextBooking.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          value: format(new Date(nextBooking.start_date), 'MMM d'),
           hint: [formatTime(nextBooking.start_date), getVehicleDisplay(nextBooking), nextBooking.customer_name]
             .filter(Boolean)
             .join(' · '),
@@ -441,7 +433,7 @@ export const BookEnhanced = () => {
             data-testid="new-booking-button"
           >
             <Plus className="h-5 w-5 mr-2" />
-            New Booking
+            New booking
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -504,7 +496,7 @@ export const BookEnhanced = () => {
               {/* The one Rari entry point on this screen. */}
               <AskRariQuickAction
                 variant="icon"
-                className="h-10 w-10 sm:h-8 sm:w-8"
+                className="h-10 w-10 lg:h-8 lg:w-8"
                 prompt="Help me optimize today's booking schedule. Show me any conflicts, suggest better time slots, or identify opportunities for additional bookings."
               />
             </div>
@@ -516,11 +508,8 @@ export const BookEnhanced = () => {
           </div>
 
           {todayBookings.length === 0 ? (
-            <EmptyState
-              icon={<CalendarIcon className="h-16 w-16" />}
-              title="No bookings today"
-              description="No pickups today and no cars out on rental right now."
-            />
+            // A quiet day is the common case here: one plain line, not a boxed empty state.
+            <p className="py-2 text-sm text-muted-foreground">No pickups today and no cars out on rental right now.</p>
           ) : (
             <ul className="divide-y divide-border/60">
               {todayBookings.map((booking) => (
@@ -542,11 +531,8 @@ export const BookEnhanced = () => {
                       {!(booking.customer_id && booking.vehicle_id) && (
                         <DataHealthBadge hasCustomer={!!booking.customer_id} hasVehicle={!!booking.vehicle_id} size="sm" />
                       )}
-                      <button
-                        type="button"
-                        className="min-w-0 text-left font-semibold hover:text-primary transition-colors leading-tight"
-                        onClick={() => booking.vehicle_id && handleVehicleClick(booking.vehicle_id)}
-                      >{getVehicleDisplay(booking)}</button>
+                      {/* The picture beside it already opens the car; the name is plain text. */}
+                      <p className="min-w-0 font-semibold leading-tight">{getVehicleDisplay(booking)}</p>
                     </div>
                     <Badge variant="outline" className={`sm:hidden flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>
                       {getBookingStatusLabel(booking.status)}
@@ -554,7 +540,7 @@ export const BookEnhanced = () => {
                   </div>
                   <button
                     type="button"
-                    className="block max-w-full text-left text-sm text-muted-foreground mt-0.5 py-1 sm:py-0 hover:text-primary transition-colors"
+                    className="block max-w-full text-left text-sm text-muted-foreground hover:text-primary transition-colors py-2.5 -my-2 lg:py-0 lg:my-0 lg:mt-0.5"
                     aria-label={`Open booking for ${booking.customer_name}`}
                     onClick={() => { setSelectedBooking(booking); setShowBookingDetails(true); }}
                   >{booking.customer_name}</button>
@@ -617,10 +603,10 @@ export const BookEnhanced = () => {
       <ConfirmationDialog
         open={!!cancellingBookingId}
         onOpenChange={(open) => { if (!open) setCancellingBookingId(null); }}
-        title="Decline Booking?"
+        title="Decline booking?"
         description="Are you sure you want to decline this booking? This action cannot be undone."
-        confirmText="Yes, Decline"
-        cancelText="Keep Booking"
+        confirmText="Yes, decline"
+        cancelText="Keep booking"
         variant="destructive"
         onConfirm={async () => {
           const id = cancellingBookingId;

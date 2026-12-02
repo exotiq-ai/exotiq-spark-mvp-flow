@@ -53,8 +53,8 @@ describe('fleet vehicle card', () => {
     expect(h.onCreateTask).toHaveBeenCalledTimes(1);
 
     // Current status is a badge; the way to change it is a button that starts with a verb.
-    expect(screen.getByText('Needs Fuel')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Clean & Ready' }));
+    expect(screen.getByText('Needs fuel')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark clean & ready' }));
     expect(h.onStatusChange).toHaveBeenCalledWith(vehicle, 'clean_ready');
   });
 

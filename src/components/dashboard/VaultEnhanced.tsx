@@ -39,6 +39,10 @@ import {
 } from "lucide-react";
 
 import { EXPIRING_SOON_DAYS } from "@/lib/vaultCompliance";
+import { documentStatusBadge, formatDay, sentenceCase } from "@/lib/statusLabels";
+
+/** Documents mounted per step; "Show more" adds the next step. */
+const DOCUMENT_PAGE_SIZE = 20;
 
 export const VaultEnhanced = () => {
   const { documents, vehicles, uploadDocument, deleteDocument, loading } = useLocationFilteredFleet();
@@ -60,6 +64,7 @@ export const VaultEnhanced = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [previewDoc, setPreviewDoc] = useState<{ url: string; name: string } | null>(null);
   const [signDocId, setSignDocId] = useState<string | null>(null);
+  const [docsShown, setDocsShown] = useState(DOCUMENT_PAGE_SIZE);
 
   // Deep-link: ?sign=<tenantDocId> opens the signing ceremony
   useEffect(() => {
@@ -72,25 +77,15 @@ export const VaultEnhanced = () => {
     }
   }, [searchParams, setSearchParams]);
 
-  // Deep-link: read view param to auto-select tab
+  // The open tab lives in the address as ?tab=<id>; the shared tab bar reads and writes it, and still
+  // honours the older ?view=<id> links (`urlAliases` below). The one thing left to do here is the
+  // legacy name ?view=damage, which is the Claims tab.
   useEffect(() => {
-    const view = searchParams.get('view');
-    if (view === 'claims' || view === 'damage') {
-      setActiveTab('claims');
-      const newParams = new URLSearchParams(searchParams);
-      newParams.delete('view');
-      setSearchParams(newParams, { replace: true });
-    } else if (view === 'payments') {
-      setActiveTab('payments');
-      const newParams = new URLSearchParams(searchParams);
-      newParams.delete('view');
-      setSearchParams(newParams, { replace: true });
-    } else if (view === 'verification') {
-      setActiveTab('verification');
-      const newParams = new URLSearchParams(searchParams);
-      newParams.delete('view');
-      setSearchParams(newParams, { replace: true });
-    }
+    if (searchParams.get('view') !== 'damage') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('view');
+    next.set('tab', 'claims');
+    setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
   // Calculate urgent alert from real documents
@@ -115,7 +110,7 @@ export const VaultEnhanced = () => {
     const vehicleName = vehicle ? `${vehicle.year || ''} ${vehicle.make || ''} ${vehicle.model || ''}`.trim() : null;
 
     return {
-      title: `${doc.type || 'Document'} expiring soon`,
+      title: `${sentenceCase(doc.type) || 'Document'} expiring soon`,
       document: doc.name,
       vehicle: vehicleName,
       daysLeft,
@@ -124,9 +119,10 @@ export const VaultEnhanced = () => {
   }, [documents, vehicles]);
 
   // Filter documents by search
+  // Every matching document; the list mounts DOCUMENT_PAGE_SIZE at a time and says how many there are.
   const filteredDocuments = useMemo(() => {
     const docs = Array.isArray(documents) ? documents : [];
-    if (!searchQuery.trim()) return docs.slice(0, 20);
+    if (!searchQuery.trim()) return docs;
     
     const q = searchQuery.toLowerCase();
     return docs.filter(d =>
@@ -135,8 +131,12 @@ export const VaultEnhanced = () => {
       (d as any).doc_ref?.toLowerCase().includes(q) ||
       (d as any).signed_by_name?.toLowerCase().includes(q) ||
       (d as any).booking_id?.toLowerCase().includes(q)
-    ).slice(0, 20);
+    );
   }, [documents, searchQuery]);
+
+  useEffect(() => { setDocsShown(DOCUMENT_PAGE_SIZE); }, [searchQuery]);
+  const shownDocuments = filteredDocuments.slice(0, docsShown);
+  const documentsLeft = filteredDocuments.length - shownDocuments.length;
 
   const handleDownload = async (doc: any) => {
     if (!doc.file_url) {
@@ -165,12 +165,6 @@ export const VaultEnhanced = () => {
     } else {
       toast({ title: "No file available", variant: "destructive" });
     }
-  };
-
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   if (loading) {
@@ -228,6 +222,7 @@ export const VaultEnhanced = () => {
         defaultValue="documents"
         value={activeTab}
         onValueChange={setActiveTab}
+        urlAliases={["view"]}
         data-tour="vault-tabs"
       >
         <TabsContent value="documents" className="space-y-4 sm:space-y-6">
@@ -263,7 +258,7 @@ export const VaultEnhanced = () => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 flex-shrink-0 sm:h-8 sm:w-8"
+                className="h-10 w-10 flex-shrink-0 lg:h-8 lg:w-8"
                 aria-label="Dismiss this alert"
                 onClick={() => setAlertDismissed(true)}
               >
@@ -280,7 +275,7 @@ export const VaultEnhanced = () => {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="min-h-10 text-xs sm:min-h-8"
+                  className="min-h-10 text-xs lg:min-h-8"
                   onClick={() => setShowUploadDialog(true)}
                 >
                   <Upload className="w-3 h-3 mr-1.5" aria-hidden="true" />
@@ -300,7 +295,14 @@ export const VaultEnhanced = () => {
       {/* Documents: one surface, one flat row per document */}
       <Card variant="flat" className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
-          <h2 className="text-lg font-semibold">Documents</h2>
+          <h2 className="text-lg font-semibold">
+            Documents
+            {filteredDocuments.length > 0 && (
+              <span className="text-sm font-normal text-muted-foreground tabular-nums">
+                {" "}· {documentsLeft > 0 ? `${shownDocuments.length} of ${filteredDocuments.length}` : filteredDocuments.length}
+              </span>
+            )}
+          </h2>
           <Button className="min-h-10" onClick={() => setShowUploadDialog(true)}>
             <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
             Upload
@@ -326,14 +328,15 @@ export const VaultEnhanced = () => {
               title={searchQuery ? "No documents match your search" : "No documents yet"}
               description={searchQuery ? "Try a different search term." : "Upload your first document to track insurance, registration, inspections, and compliance."}
               action={!searchQuery ? {
-                label: "Upload Document",
+                label: "Upload document",
                 onClick: () => setShowUploadDialog(true)
               } : undefined}
             />
           </div>
         ) : (
+          <>
           <ul className="divide-y divide-border/60 border-t border-border/60">
-            {filteredDocuments.map((row) => {
+            {shownDocuments.map((row) => {
               // Signing fields are on the row but not yet in the generated document type.
               const doc = row as typeof row & {
                 signed_at?: string | null;
@@ -342,36 +345,41 @@ export const VaultEnhanced = () => {
                 is_default?: boolean | null;
               };
               const signedAt = doc.signed_at;
+              const status = documentStatusBadge(doc.status, { signed: !!signedAt });
               return (
-                <li key={doc.id} className="flex items-center gap-3 px-4 py-3 sm:px-6">
+                // Phone: the name gets the full width and two lines; the status and the two actions sit on
+                // their own row underneath. From sm they move back beside the name.
+                <li key={doc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 sm:flex-nowrap sm:px-6">
                   <FileText className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="truncate text-sm font-medium">{doc.name}</h3>
+                  <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                    <div className="flex items-start gap-2">
+                      <h3 className="line-clamp-2 min-w-0 text-sm font-medium [overflow-wrap:anywhere] sm:line-clamp-1">{doc.name}</h3>
                       {doc.is_default && (
-                        <Badge variant="secondary" className="text-xs px-1.5 py-0 flex-shrink-0">Default</Badge>
+                        <Badge variant="neutral" className="text-xs px-1.5 py-0 flex-shrink-0">Default</Badge>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {doc.doc_ref && <span className="font-mono">{doc.doc_ref} · </span>}
-                      {doc.type?.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())} · {formatDate(doc.created_at)}
+                      {doc.doc_ref && <span className="whitespace-nowrap font-mono">{doc.doc_ref} · </span>}
+                      {doc.type ? `${sentenceCase(doc.type)} · ` : ""}
+                      <span className="tabular-nums">{formatDay(doc.created_at, "No date")}</span>
                       {doc.signed_by_name && ` · Signed by ${doc.signed_by_name}`}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      {signedAt ? `Signed ${formatDate(signedAt)}` : `Expires ${formatDate(doc.expires_at)}`}
+                      {signedAt
+                        ? `Signed ${formatDay(signedAt)}`
+                        : doc.expires_at
+                          ? `Expires ${formatDay(doc.expires_at)}`
+                          : "No expiry"}
                     </p>
                   </div>
-                  <Badge className={`text-xs flex-shrink-0 whitespace-nowrap ${
-                    signedAt ? 'bg-primary/10 text-primary' :
-                    doc.status === 'active' ? 'bg-success/10 text-success-text' : 'bg-warning/10 text-warning-text'
-                  }`}>
-                    {signedAt ? 'Signed' : doc.status}
+                  <Badge variant={status.variant} className="flex-shrink-0 whitespace-nowrap text-xs">
+                    {status.label}
                   </Badge>
-                  <div className="flex shrink-0">
+                  <div className="ml-auto flex shrink-0 sm:ml-0">
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-10 w-10 sm:h-8 sm:w-8 p-0"
+                      className="h-10 w-10 lg:h-8 lg:w-8 p-0"
                       aria-label={`View ${doc.name || "document"}`}
                       onClick={() => handleView(doc)}
                     >
@@ -380,7 +388,7 @@ export const VaultEnhanced = () => {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-10 w-10 sm:h-8 sm:w-8 p-0"
+                      className="h-10 w-10 lg:h-8 lg:w-8 p-0"
                       aria-label={`Download ${doc.name || "document"}`}
                       onClick={() => handleDownload(doc)}
                     >
@@ -391,6 +399,15 @@ export const VaultEnhanced = () => {
               );
             })}
           </ul>
+          {documentsLeft > 0 && (
+            <div className="flex justify-center border-t border-border/60 py-3">
+              <Button variant="outline" className="min-h-10" onClick={() => setDocsShown((n) => n + DOCUMENT_PAGE_SIZE)}>
+                Show {Math.min(DOCUMENT_PAGE_SIZE, documentsLeft)} more
+                <span className="ml-1 font-normal text-muted-foreground tabular-nums">({documentsLeft} left)</span>
+              </Button>
+            </div>
+          )}
+          </>
         )}
       </Card>
         </TabsContent>

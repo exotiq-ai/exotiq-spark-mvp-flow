@@ -293,7 +293,7 @@ export const PhotoReviewQueue = ({ vehicles }: PhotoReviewQueueProps) => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-semibold">Review Queue</h2>
+          <h2 className="text-xl font-semibold">Review queue</h2>
           <p className="text-sm text-muted-foreground">
             {queue.length} photo{queue.length !== 1 ? 's' : ''} pending review
           </p>
@@ -423,7 +423,7 @@ export const PhotoReviewQueue = ({ vehicles }: PhotoReviewQueueProps) => {
               <div className="p-4 border-t bg-muted/30">
                 <div className="flex items-center gap-2 mb-2">
                   <Sparkles className="h-4 w-4 text-accent-text" />
-                  <span className="text-sm font-medium">AI Analysis</span>
+                  <span className="text-sm font-medium">AI analysis</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div>
@@ -453,7 +453,7 @@ export const PhotoReviewQueue = ({ vehicles }: PhotoReviewQueueProps) => {
           <div className="space-y-4">
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">Assign to Vehicle</CardTitle>
+                <CardTitle className="text-base">Assign to vehicle</CardTitle>
                 <CardDescription>
                   Select which vehicle this photo belongs to
                 </CardDescription>
@@ -523,7 +523,7 @@ export const PhotoReviewQueue = ({ vehicles }: PhotoReviewQueueProps) => {
                     ) : (
                       <Check className="h-4 w-4 mr-2" />
                     )}
-                    Match to Vehicle
+                    Match to vehicle
                   </Button>
                   <div className="grid grid-cols-2 gap-2">
                     <Button
@@ -582,10 +582,10 @@ export const PhotoReviewQueue = ({ vehicles }: PhotoReviewQueueProps) => {
                       <Square className="h-5 w-5 text-muted-foreground" />
                     )}
                     <span>
-                      {allSelected ? 'Deselect All' : 'Select All'}
+                      {allSelected ? 'Deselect all' : 'Select all'}
                     </span>
                   </button>
-                  <Badge variant="secondary" className="text-xs">
+                  <Badge variant="neutral" className="text-xs">
                     {selectedPhotoIds.size} of {queue.length} selected
                   </Badge>
                 </div>
@@ -654,7 +654,7 @@ export const PhotoReviewQueue = ({ vehicles }: PhotoReviewQueueProps) => {
                       disabled={queue.length === 0 || isProcessing}
                     >
                       <X className="h-4 w-4 sm:mr-2" />
-                      <span className="hidden sm:inline">Reject All</span>
+                      <span className="hidden sm:inline">Reject all</span>
                     </Button>
                   </div>
                 </div>
@@ -704,7 +704,7 @@ export const PhotoReviewQueue = ({ vehicles }: PhotoReviewQueueProps) => {
                       {photo.suggested_make && (
                         <div className="absolute top-2 right-2">
                           <Badge 
-                            variant="secondary" 
+                            variant="neutral" 
                             className="text-[10px] bg-background/90"
                           >
                             <Sparkles className="h-3 w-3 mr-1" />

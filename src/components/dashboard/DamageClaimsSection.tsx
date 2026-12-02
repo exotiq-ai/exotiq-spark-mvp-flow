@@ -26,6 +26,7 @@ import { format } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
 import { useMoney } from "@/hooks/useMoney";
 import { EntityCommentThread } from "@/components/comments/EntityCommentThread";
+import { claimSeverityBadge, claimStatusBadge, sentenceCase } from "@/lib/statusLabels";
 
 export const DamageClaimsSection = () => {
   const { damageClaims, vehicles, maintenance } = useLocationFilteredFleet();
@@ -108,27 +109,6 @@ export const DamageClaimsSection = () => {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'open': return 'bg-warning/10 text-warning-text border-warning/30';
-      // "In progress" is not a warning: the Gulf Blue tint.
-      case 'pending_review': return 'bg-primary/10 text-primary border-primary/20';
-      case 'resolved': return 'bg-success/10 text-success-text border-success/30';
-      case 'rejected': return 'bg-destructive/10 text-destructive-text border-destructive/30';
-      default: return 'bg-muted text-muted-foreground';
-    }
-  };
-
-  const getSeverityColor = (severity: string) => {
-    switch (severity) {
-      // Minor damage is still damage, not a success: neutral.
-      case 'minor': return 'bg-muted text-muted-foreground border-border';
-      case 'moderate': return 'bg-warning/10 text-warning-text border-warning/30';
-      case 'major': return 'bg-destructive/10 text-destructive-text border-destructive/30';
-      default: return 'bg-muted text-muted-foreground';
-    }
-  };
-
   return (
     <>
       <DamageReportDialog
@@ -190,12 +170,10 @@ export const DamageClaimsSection = () => {
                   variant="outline"
                   size="sm"
                   aria-pressed={statusFilter === status}
-                  className={`min-h-10 md:min-h-9 ${statusFilter === status ? "border-primary bg-primary/10 hover:bg-primary/10" : ""}`}
+                  className={`min-h-10 lg:min-h-9 ${statusFilter === status ? "border-primary bg-primary/10 hover:bg-primary/10" : ""}`}
                   onClick={() => setStatusFilter(status)}
                 >
-                  {status === 'all' ? 'All' : 
-                   status === 'pending_review' ? 'Pending review' : 
-                   status.charAt(0).toUpperCase() + status.slice(1)}
+                  {status === 'all' ? 'All' : claimStatusBadge(status).label}
                 </Button>
               ))}
             </div>
@@ -227,26 +205,26 @@ export const DamageClaimsSection = () => {
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
                           <h3 className="min-w-0 font-semibold">
+                            {/* A stand-alone text link that is an action: 40 px tall on touch widths. */}
                             <button
                               type="button"
-                              className="max-w-full truncate text-left hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                              className="inline-flex min-h-10 max-w-full items-center text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm lg:min-h-0"
                               onClick={() => handleVehicleClick(claim.vehicle_id)}
                             >
-                              {vehicle?.name || 'Unknown Vehicle'}
+                              <span className="truncate">{vehicle?.name || 'Unknown vehicle'}</span>
                             </button>
                           </h3>
-                          <Badge className={getSeverityColor(claim.severity)}>
-                            {claim.severity}
+                          <Badge variant={claimSeverityBadge(claim.severity).variant}>
+                            {claimSeverityBadge(claim.severity).label}
                           </Badge>
                         </div>
                         <p className="text-sm text-muted-foreground line-clamp-2">{claim.description}</p>
                       </div>
                       {/* self-start: in the phone column layout the badge otherwise stretches to full width. */}
-                      <Badge className={`${getStatusColor(claim.claim_status || 'open')} flex-shrink-0 self-start whitespace-nowrap`}>
+                      <Badge variant={claimStatusBadge(claim.claim_status).variant} className="flex-shrink-0 self-start whitespace-nowrap">
                         <span className="flex items-center gap-1">
                           {getStatusIcon(claim.claim_status || 'open')}
-                          {claim.claim_status === 'pending_review' ? 'Pending review' : 
-                           (claim.claim_status || 'open').replace('_', ' ')}
+                          {claimStatusBadge(claim.claim_status).label}
                         </span>
                       </Badge>
                     </div>
@@ -254,7 +232,7 @@ export const DamageClaimsSection = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
                       <div>
                         <span className="text-muted-foreground">Type:</span>
-                        <span className="ml-2 font-medium capitalize">{claim.claim_type}</span>
+                        <span className="ml-2 font-medium">{sentenceCase(claim.claim_type) || "Not set"}</span>
                       </div>
                       <div>
                         <span className="text-muted-foreground">Estimated:</span>
@@ -294,7 +272,7 @@ export const DamageClaimsSection = () => {
                             });
                           }}
                           aria-expanded={expandedThreads.has(claim.id)}
-                          className="flex min-h-10 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm md:min-h-8"
+                          className="flex min-h-10 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm lg:min-h-8"
                         >
                           <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                           {expandedThreads.has(claim.id) ? "Hide discussion" : "Discuss"}

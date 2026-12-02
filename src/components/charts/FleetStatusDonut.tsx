@@ -2,10 +2,10 @@ import { useState, useMemo } from "react";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { fleetStatusCounts } from "@/lib/fleetMetrics";
+import { fleetStatusCounts, type FleetStatusCounts } from "@/lib/fleetMetrics";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 
-interface DonutSegment {
+export interface DonutSegment {
   label: string;
   value: number;
   color: string;
@@ -14,25 +14,28 @@ interface DonutSegment {
   destination: string;
 }
 
+/**
+ * The fleet split as three linked segments. The same split as the "Vehicles out" tile and list
+ * (src/lib/fleetMetrics.ts), so the three agree. They are states, so they take the state colours: free
+ * (success), earning (Gulf Blue), in the shop (warning). Destinations go through moduleIdToPath with params
+ * the module actually reads ("/fleet?status=available" was a 404; MotorIQ has no maintenance view).
+ */
+export const fleetStatusSegments = (counts: FleetStatusCounts): DonutSegment[] => [
+  { label: 'Available', value: counts.available, color: 'hsl(var(--success))', route: moduleIdToPath('fleet'), destination: 'Fleet' },
+  { label: 'On rent', value: counts.onRent, color: 'hsl(var(--primary))', route: moduleIdToPath('book'), destination: 'Bookings' },
+  { label: 'Maintenance', value: counts.maintenance, color: 'hsl(var(--warning))', route: moduleIdToPath('fleet', { tab: 'maintenance' }), destination: 'Fleet maintenance' },
+];
+
 export const FleetStatusDonut = () => {
   const { vehicles, bookings } = useLocationFilteredFleet();
   const navigate = useNavigate();
   const [hoveredSegment, setHoveredSegment] = useState<string | null>(null);
   const isMobile = useIsMobile();
 
-  const segments: DonutSegment[] = useMemo(() => {
-    // The same split as the "Vehicles Out" tile and list (src/lib/fleetMetrics.ts), so the three agree.
-    const counts = fleetStatusCounts(vehicles, bookings, new Date());
-
-    // The three are states, so they take the state colours: free (success), earning (Gulf Blue), in the shop (warning).
-    // Destinations go through moduleIdToPath with params the module actually reads
-    // ("/fleet?status=available" was a 404; MotorIQ has no maintenance view).
-    return [
-      { label: 'Available', value: counts.available, color: 'hsl(var(--success))', route: moduleIdToPath('fleet'), destination: 'Fleet' },
-      { label: 'On rent', value: counts.onRent, color: 'hsl(var(--primary))', route: moduleIdToPath('book'), destination: 'Bookings' },
-      { label: 'Maintenance', value: counts.maintenance, color: 'hsl(var(--warning))', route: moduleIdToPath('fleet', { tab: 'maintenance' }), destination: 'Fleet maintenance' },
-    ];
-  }, [vehicles, bookings]);
+  const segments: DonutSegment[] = useMemo(
+    () => fleetStatusSegments(fleetStatusCounts(vehicles, bookings, new Date())),
+    [vehicles, bookings],
+  );
 
   const total = segments.reduce((sum, seg) => sum + seg.value, 0);
   const size = isMobile ? 140 : 180;

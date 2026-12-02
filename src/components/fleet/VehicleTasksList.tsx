@@ -1,3 +1,4 @@
+import { sentenceCaseKey } from "@/lib/workOrderLabels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,9 +64,9 @@ export const VehicleTasksList = ({
           <p className="text-sm font-medium text-foreground">No active tasks</p>
           <p className="text-xs text-muted-foreground mt-1">Create a task to get started</p>
         </div>
-        <Button size="sm" onClick={onCreateTask}>
+        <Button size="sm" variant="outline" className="h-10 lg:h-9" onClick={onCreateTask}>
           <Plus className="h-4 w-4 mr-1" />
-          Create Task
+          Create task
         </Button>
       </div>
     );
@@ -74,10 +75,10 @@ export const VehicleTasksList = ({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {activeTasks.length} Active Task{activeTasks.length !== 1 ? "s" : ""}
+        <span className="text-xs font-medium text-muted-foreground">
+          {activeTasks.length} active task{activeTasks.length !== 1 ? "s" : ""}
         </span>
-        <Button size="sm" variant="outline" onClick={onCreateTask}>
+        <Button size="sm" variant="outline" className="h-10 lg:h-9" onClick={onCreateTask}>
           <Plus className="h-3.5 w-3.5 mr-1" />
           New
         </Button>
@@ -105,8 +106,8 @@ export const VehicleTasksList = ({
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{task.title}</p>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <Badge variant="outline" className="text-xs px-1.5 py-0 capitalize">
-                    {task.task_type.replace("_", " ")}
+                  <Badge variant="outline" className="text-xs px-1.5 py-0">
+                    {sentenceCaseKey(task.task_type)}
                   </Badge>
                   {task.due_at && (
                     <span className="text-xs text-muted-foreground flex items-center gap-0.5">
@@ -122,7 +123,7 @@ export const VehicleTasksList = ({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 px-2 text-xs"
+                    className="h-10 lg:h-7 px-2 text-xs"
                     onClick={(e) => {
                       e.stopPropagation();
                       onClaimTask(task.id);
@@ -136,7 +137,7 @@ export const VehicleTasksList = ({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 px-2 text-xs text-success-text hover:text-success-text"
+                    className="h-10 lg:h-7 px-2 text-xs text-success-text hover:text-success-text"
                     onClick={(e) => {
                       e.stopPropagation();
                       onCompleteTask(task.id);

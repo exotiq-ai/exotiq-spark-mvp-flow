@@ -46,3 +46,20 @@ export function sortOutstandingPayments<T extends PaymentDueInput>(rows: T[], no
     return paymentDueReference(a) - paymentDueReference(b);
   });
 }
+
+/** The Payments list filter. The three summary figures above the list are its controls. */
+export type PaymentDueFilter = 'all' | 'overdue' | 'not_due';
+
+/** The list heading names what is listed, so the active filter is stated once, in words. */
+export const PAYMENT_FILTER_HEADING: Record<PaymentDueFilter, string> = {
+  all: 'Outstanding payments',
+  overdue: 'Overdue payments',
+  not_due: 'Payments not yet due',
+};
+
+/** What pressing a summary figure does, for assistive tech. */
+export const PAYMENT_FILTER_ACTION: Record<PaymentDueFilter, string> = {
+  all: 'Show all outstanding payments',
+  overdue: 'Show only overdue payments',
+  not_due: 'Show only payments not yet due',
+};

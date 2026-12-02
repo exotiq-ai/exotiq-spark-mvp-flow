@@ -1,18 +1,29 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SettingsSection } from '@/components/dashboard/settings/SettingsSection';
+import { FilterChips } from '@/components/dashboard/settings/FilterChips';
 import { useTeamActivity } from '@/hooks/useTeamActivity';
-import { activityCategory, activityDetail, activityLabel, type ActivityCategory } from '@/lib/teamHubLabels';
-import { formatDistanceToNow } from 'date-fns';
+import {
+  activityBookingId,
+  activityCategory,
+  activityDetailParts,
+  activityLabel,
+  latestWindowNote,
+  type ActivityCategory,
+} from '@/lib/teamHubLabels';
+import { feedTime } from '@/lib/teamDateTime';
+import { moduleIdToPath } from '@/lib/moduleRoutes';
 import { RefreshCw } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 
 // Rows shown at first, and added by each "Show more" (the list grows with the page; it used to sit in
 // a fixed 400 px scroll box that cut the last row in half).
 const PAGE_SIZE = 25;
+// The newest events are loaded and filtered in the browser; a filter says so when the list is full.
+const LOAD_LIMIT = 100;
 
 const ROW = 'flex items-start gap-3 px-4 py-3 sm:px-5';
 
@@ -32,11 +43,15 @@ interface ActivityItemProps {
 }
 
 // One flat row: who, what they did, and what it was about (booking, car, customer, amount) where the record
-// says. No chip and no icon: the sentence carries it, and the time sits in its own column.
+// says. No chip and no icon: the sentence carries it. The booking reference opens that booking. From `sm` up
+// the time has its own column; on a phone it ends the detail line, so a row is two lines, not four.
 const ActivityItem = ({ activity }: ActivityItemProps) => {
   const label = activityLabel(activity.activity_type);
+  // No photo: the person's initials (the image only draws when there is one).
   const initials = activity.user_name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
-  const description = activityDetail(activity.metadata, (amount) => formatCurrency(amount));
+  const detail = activityDetailParts(activity.metadata, (amount) => formatCurrency(amount));
+  const bookingId = activityBookingId(activity);
+  const when = feedTime(activity.created_at);
 
   return (
     <li className={ROW}>
@@ -48,21 +63,40 @@ const ActivityItem = ({ activity }: ActivityItemProps) => {
       </Avatar>
 
       <div className="flex-1 min-w-0">
+        {/* The separator is tied to the label's first word (no-break space), so it never ends a line. */}
         <p className="text-sm break-words">
-          <span className="font-medium text-foreground">{activity.user_name}</span>
-          <span className="text-muted-foreground" aria-hidden="true"> · </span>
+          <span className="font-medium text-foreground">{activity.user_name}</span>{' '}
+          <span className="text-muted-foreground" aria-hidden="true">·&nbsp;</span>
           <span className="text-foreground">{label}</span>
         </p>
-        {description && (
-          <p className="mt-0.5 text-sm text-muted-foreground break-words">{description}</p>
-        )}
+        <p className="mt-0.5 text-sm text-muted-foreground break-words">
+          {detail.booking &&
+            (bookingId ? (
+              // Inline link: the vertical padding widens the tap area to 40 px without moving the line.
+              <Link
+                to={moduleIdToPath('book', { bookingId })}
+                className="py-3 text-primary-text underline-offset-2 hover:underline lg:py-0"
+              >
+                {detail.booking}
+              </Link>
+            ) : (
+              detail.booking
+            ))}
+          {detail.booking && detail.rest && ' · '}
+          {detail.rest}
+          <time dateTime={activity.created_at} title={when.title} className="tabular-nums sm:hidden">
+            {(detail.booking || detail.rest) && ' · '}
+            {when.text}
+          </time>
+        </p>
       </div>
 
       <time
         dateTime={activity.created_at}
-        className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums"
+        title={when.title}
+        className="hidden shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums sm:block"
       >
-        {formatDistanceToNow(new Date(activity.created_at), { addSuffix: true })}
+        {when.text}
       </time>
     </li>
   );
@@ -80,12 +114,12 @@ const ActivitySkeleton = () => (
 
 type TabKey = 'all' | Exclude<ActivityCategory, 'other'>;
 
-const TABS: Array<{ key: TabKey; label: string }> = [
-  { key: 'all', label: 'All' },
-  { key: 'logins', label: 'Logins' },
-  { key: 'bookings', label: 'Bookings' },
-  { key: 'payments', label: 'Payments' },
-  { key: 'team', label: 'Team' },
+const FILTERS: Array<{ value: TabKey; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'logins', label: 'Logins' },
+  { value: 'bookings', label: 'Bookings' },
+  { value: 'payments', label: 'Payments' },
+  { value: 'team', label: 'Team' },
 ];
 
 const EMPTY_LABEL: Record<TabKey, string> = {
@@ -100,9 +134,9 @@ const EMPTY_LABEL: Record<TabKey, string> = {
 // day undercounted), "Logins Today" used a different rule from the Logins filter, and on a quiet day it was four
 // zeros. The filters below say the same thing with the rows themselves.
 export const TeamActivityDashboard = () => {
-  const [activeTab, setActiveTab] = useState<TabKey>('all');
+  const [filter, setFilter] = useState<TabKey>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const { activities, loading, error, refresh } = useTeamActivity({ limit: 100 });
+  const { activities, loading, error, refresh } = useTeamActivity({ limit: LOAD_LIMIT });
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleRefresh = async () => {
@@ -112,96 +146,92 @@ export const TeamActivityDashboard = () => {
   };
 
   // Every filter uses one rule (activityCategory).
-  const inTab = (key: TabKey) =>
-    key === 'all' ? activities : activities.filter(a => activityCategory(a.activity_type) === key);
+  const rows = filter === 'all' ? activities : activities.filter(a => activityCategory(a.activity_type) === filter);
+  const shown = rows.slice(0, visibleCount);
+  // A filter only sees the rows that were loaded: when the list is full, "none" means "none among the latest".
+  const windowNote = latestWindowNote({
+    loaded: activities.length,
+    limit: LOAD_LIMIT,
+    narrowed: filter !== 'all',
+    noun: 'events',
+  });
 
   return (
-    <Tabs
-      value={activeTab}
-      onValueChange={(value) => {
-        setActiveTab(value as TabKey);
-        setVisibleCount(PAGE_SIZE);
-      }}
+    <SettingsSection
+      title="Team activity"
+      description="What your team did, newest first. Updates as it happens."
+      action={
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-h-[40px] lg:min-h-0"
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+        >
+          <RefreshCw className={cn("h-4 w-4 mr-2", isRefreshing && "animate-spin")} aria-hidden="true" />
+          Refresh
+        </Button>
+      }
     >
-      <SettingsSection
-        title="Team activity"
-        description="What your team did, newest first. Updates as it happens."
-        action={
-          <Button
-            variant="outline"
-            size="sm"
-            className="min-h-[40px] md:min-h-0"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-          >
-            <RefreshCw className={cn("h-4 w-4 mr-2", isRefreshing && "animate-spin")} aria-hidden="true" />
-            Refresh
-          </Button>
-        }
-      >
-        <div className="px-4 py-3 sm:px-5">
-          <TabsList
-            aria-label="Filter activity"
-            className="flex h-auto w-full justify-start overflow-x-auto scrollbar-hide sm:inline-flex sm:w-auto"
-          >
-            {TABS.map(({ key, label }) => (
-              <TabsTrigger key={key} value={key} className="shrink-0 min-h-[40px] md:min-h-0">
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
+      {/* The same chips as Directory and Marketplace; they wrap on a phone, so no filter is off-screen. */}
+      <FilterChips
+        label="Filter activity"
+        className="px-4 py-3 sm:px-5"
+        options={FILTERS}
+        value={filter}
+        onChange={(value) => {
+          setFilter(value);
+          setVisibleCount(PAGE_SIZE);
+        }}
+      />
 
-        {TABS.map(({ key }) => {
-          const rows = inTab(key);
-          const shown = rows.slice(0, visibleCount);
-          return (
-            <TabsContent key={key} value={key} className="mt-0">
-              {loading ? (
-                <div className="divide-y divide-border">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <ActivitySkeleton key={i} />
-                  ))}
-                </div>
-              ) : error ? (
-                <div role="alert" className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
-                  <p className="text-sm">
-                    Couldn't load team activity. <span className="text-muted-foreground">{error}</span>
-                  </p>
-                  <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefreshing}>
-                    Retry
-                  </Button>
-                </div>
-              ) : rows.length === 0 ? (
-                <div className="px-4 py-12 text-center">
-                  <p className="text-sm font-medium text-foreground">No {EMPTY_LABEL[key]} to show</p>
-                  <p className="mt-1 text-sm text-muted-foreground">New activity appears here as it happens.</p>
-                </div>
-              ) : (
-                <>
-                  <ul className="divide-y divide-border">
-                    {shown.map((activity) => (
-                      <ActivityItem key={activity.id} activity={activity} />
-                    ))}
-                  </ul>
-                  {rows.length > shown.length && (
-                    <div className="border-t border-border px-4 py-3 text-center">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-h-[40px] md:min-h-0"
-                        onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-                      >
-                        Show {Math.min(PAGE_SIZE, rows.length - shown.length)} more
-                      </Button>
-                    </div>
-                  )}
-                </>
-              )}
-            </TabsContent>
-          );
-        })}
-      </SettingsSection>
-    </Tabs>
+      {loading ? (
+        <div className="divide-y divide-border">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <ActivitySkeleton key={i} />
+          ))}
+        </div>
+      ) : error ? (
+        <div role="alert" className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
+          <p className="text-sm">
+            Couldn't load team activity. <span className="text-muted-foreground">{error}</span>
+          </p>
+          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefreshing}>
+            Retry
+          </Button>
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="px-4 py-12 text-center">
+          <p className="text-sm font-medium text-foreground">
+            {windowNote ? `No ${EMPTY_LABEL[filter]} in the latest ${LOAD_LIMIT} events` : `No ${EMPTY_LABEL[filter]} to show`}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {windowNote ? 'Older events are not searched here.' : 'New activity appears here as it happens.'}
+          </p>
+        </div>
+      ) : (
+        <>
+          <ul className="divide-y divide-border">
+            {shown.map((activity) => (
+              <ActivityItem key={activity.id} activity={activity} />
+            ))}
+          </ul>
+          {rows.length > shown.length ? (
+            <div className="px-4 py-3 text-center">
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-[40px] lg:min-h-0"
+                onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+              >
+                Show {Math.min(PAGE_SIZE, rows.length - shown.length)} more
+              </Button>
+            </div>
+          ) : (
+            windowNote && <p className="px-4 py-3 text-center text-xs text-muted-foreground sm:px-5">{windowNote}</p>
+          )}
+        </>
+      )}
+    </SettingsSection>
   );
 };

@@ -24,10 +24,8 @@ describe('MotorIQ pace insights', () => {
     expect(one.headline).not.toMatch(/100%/);
     expect(one.body).toMatch(/normally 29% booked/);
     expect(one.speakable).not.toMatch(/100 percent/);
-    expect(one.metrics).toEqual([
-      { label: 'Booked now', value: '0%' },
-      { label: 'Usually by now', value: '29%' },
-    ]);
+    // Round 2: the headline says nothing is booked, so "Booked now 0%" is not repeated as a metric.
+    expect(one.metrics).toEqual([{ label: 'Usually by now', value: '29%' }]);
   });
 
   it('folds several empty groups into one card with one row per group', () => {
@@ -42,7 +40,7 @@ describe('MotorIQ pace insights', () => {
     expect(out[0].kind).toBe('pace');
     expect(out[0].headline).toBe('Nothing is booked for the next 7 days in 4 groups of cars');
     expect(out[0].metrics).toHaveLength(4);
-    expect(out[0].metrics[0]).toEqual({ label: 'Exotics, Miami', value: '0% now, usually 29%' });
+    expect(out[0].metrics[0]).toEqual({ label: 'Exotics, Miami', value: 'usually 29% by now' });
     expect(out[0].actions).toHaveLength(1);
     expect(out[0].confidence).toBe('medium');
     expect(out[0].provenance).toEqual([{ source: 'your bookings, last 60 days', n: 165, asOf: '2026-12-02' }]);

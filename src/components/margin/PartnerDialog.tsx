@@ -18,7 +18,7 @@ interface Props {
 }
 
 const PAYOUT_METHODS = [
-  { value: "ach", label: "ACH / Bank Transfer" },
+  { value: "ach", label: "ACH / bank transfer" },
   { value: "wire", label: "Wire" },
   { value: "check", label: "Check" },
   { value: "stripe", label: "Stripe Connect" },
@@ -80,7 +80,7 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>{partner ? "Edit Partner" : "New Partner"}</DialogTitle>
+          <DialogTitle>{partner ? "Edit partner" : "New partner"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} id="partner-form" className="space-y-4 py-2">
           <div className="space-y-2">
@@ -98,7 +98,7 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Payout Method</Label>
+            <Label>Payout method</Label>
             <Select value={payoutMethod} onValueChange={setPayoutMethod}>
               <SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger>
               <SelectContent>

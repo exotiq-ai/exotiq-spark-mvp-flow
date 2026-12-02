@@ -11,7 +11,10 @@ const Checkbox = React.forwardRef<
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      "peer h-4 w-4 shrink-0 rounded-sm border border-primary ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
+      // 4 px corners, written out: `rounded-sm` is calc(var(--radius) - 4px) = 8 px in this theme, which
+      // turned a 16 px box into a circle and made a multi-select read as a radio button.
+      // The box stays 16 px; below lg an invisible ::after grows what a finger can hit to 40 px.
+      "peer relative h-4 w-4 shrink-0 rounded-[4px] border border-primary after:absolute after:-inset-3 after:content-[''] lg:after:hidden ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
       className
     )}
     {...props}

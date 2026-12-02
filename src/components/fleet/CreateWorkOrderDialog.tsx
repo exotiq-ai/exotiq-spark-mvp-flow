@@ -10,6 +10,7 @@ import { useWorkOrders, type CreateWorkOrderInput, ISSUE_TYPES } from '@/hooks/u
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { workOrderPriorityLabel } from '@/lib/workOrderLabels';
 
 interface CreateWorkOrderDialogProps {
   open: boolean;
@@ -90,7 +91,7 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create Work Order</DialogTitle>
+          <DialogTitle>Create work order</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -116,7 +117,7 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
           {/* Issue Type + Priority */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Issue Type</Label>
+              <Label>Issue type</Label>
               <Select value={issueType} onValueChange={setIssueType}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -136,10 +137,11 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
                     type="button"
                     variant={priority === p ? 'default' : 'outline'}
                     size="sm"
-                    className={cn('flex-1 capitalize', priority === p && p === 'urgent' && 'bg-destructive hover:bg-destructive/90')}
+                    aria-pressed={priority === p}
+                    className={cn('flex-1', priority === p && p === 'urgent' && 'bg-destructive hover:bg-destructive/90')}
                     onClick={() => setPriority(p)}
                   >
-                    {p}
+                    {workOrderPriorityLabel(p)}
                   </Button>
                 ))}
               </div>
@@ -149,7 +151,7 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
           {/* Internal vs Outsourced */}
           <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/10">
             <div>
-              <p className="text-sm font-medium">Outsource to Vendor</p>
+              <p className="text-sm font-medium">Outsource to vendor</p>
               <p className="text-xs text-muted-foreground">Send to external service provider</p>
             </div>
             <Switch checked={isOutsourced} onCheckedChange={setIsOutsourced} aria-label="Toggle outsource" />
@@ -157,7 +159,7 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
 
           {isOutsourced && (
             <div className="space-y-2">
-              <Label>Vendor Name</Label>
+              <Label>Vendor name</Label>
               <Input placeholder="e.g., Premium Auto Care" value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
             </div>
           )}
@@ -169,7 +171,7 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
               <Input type="number" placeholder="0.00" value={estimateCost} onChange={(e) => setEstimateCost(e.target.value)} min="0" step="0.01" />
             </div>
             <div className="space-y-2">
-              <Label>Due Date</Label>
+              <Label>Due date</Label>
               <Input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
             </div>
           </div>
@@ -183,7 +185,7 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={loading || !vehicleId || !title}>
-              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating...</> : 'Create Work Order'}
+              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating...</> : 'Create work order'}
             </Button>
           </DialogFooter>
         </form>
