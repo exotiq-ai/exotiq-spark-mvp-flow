@@ -373,7 +373,7 @@ export const MarketplaceSection = () => {
         }
       >
         {vehicles.length > 0 && notReadyVehicles.length > 0 && (
-          <FilterChips<'not_ready' | 'all'>
+          <FilterChips
             label="Vehicles to show"
             className={cn(ROW, 'py-3')}
             options={[
@@ -381,7 +381,7 @@ export const MarketplaceSection = () => {
               { value: 'all', label: 'All', count: vehicles.length },
             ]}
             value={activeVehicleFilter}
-            onChange={setVehicleFilter}
+            onChange={(value) => setVehicleFilter(value === 'all' ? 'all' : 'not_ready')}
           />
         )}
 

@@ -198,7 +198,7 @@ export const TeamDirectorySection = () => {
 
           {/* Both groups are always named, so it is clear that inactive members exist. The chosen one is
               marked with the primary tint: the one filled button on this page is Invite member. */}
-          <FilterChips<"active" | "inactive">
+          <FilterChips
             label="Show members"
             className="shrink-0 [&>button]:flex-1 sm:[&>button]:flex-none"
             options={[
