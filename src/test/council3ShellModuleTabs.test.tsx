@@ -206,9 +206,10 @@ describe("ModuleTabs layout", () => {
       );
       expect(scrollTo).toHaveBeenCalled();
       // At scrollLeft 0 of an 800 px row in a 320 px box: more to the right, nothing to the left.
-      const cues = container.querySelectorAll('button[aria-hidden="true"]');
+      // The cue is a named button kept out of the Tab order (tabs are reached through the tab list).
+      const cues = container.querySelectorAll('button[tabindex="-1"]:not([role="tab"])');
       expect(cues).toHaveLength(1);
-      expect(cues[0].getAttribute("tabindex")).toBe("-1");
+      expect(cues[0].getAttribute("aria-label")).toBe("Show more tabs");
     } finally {
       HTMLElement.prototype.scrollTo = original.scrollTo;
       if (original.scrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", original.scrollWidth);

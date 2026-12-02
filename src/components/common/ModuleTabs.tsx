@@ -227,18 +227,18 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
               </div>
 
               {/* "More this way": a fade plus a chevron, shown only on an edge that has more. The
-                  chevrons are a pointer convenience; keyboard and screen-reader users reach every tab
-                  through the tab list itself, so they are hidden from both. */}
+                  chevrons are a pointer and touch convenience, so they are named but kept out of the
+                  Tab order: keyboard users reach every tab through the tab list itself. */}
               {edges.start && (
                 <div className="pointer-events-none absolute inset-y-0 left-0 bottom-px flex w-12 items-center justify-start bg-gradient-to-r from-background via-background/90 to-transparent">
                   <button
                     type="button"
                     tabIndex={-1}
-                    aria-hidden="true"
+                    aria-label="Show earlier tabs"
                     onClick={() => nudge(-1)}
-                    className="pointer-events-auto flex h-full w-8 items-center justify-center text-muted-foreground hover:text-foreground"
+                    className="pointer-events-auto flex h-full w-10 items-center justify-center text-muted-foreground hover:text-foreground"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -247,11 +247,11 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                   <button
                     type="button"
                     tabIndex={-1}
-                    aria-hidden="true"
+                    aria-label="Show more tabs"
                     onClick={() => nudge(1)}
-                    className="pointer-events-auto flex h-full w-8 items-center justify-center text-muted-foreground hover:text-foreground"
+                    className="pointer-events-auto flex h-full w-10 items-center justify-center text-muted-foreground hover:text-foreground"
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               )}
