@@ -9,6 +9,7 @@ export type RenterTemplateName =
   | "refundConfirmation"
   | "paymentExpired"
   | "operatorExpired"
+  | "verifyIdRequested"
   | "holdWarning"
   | "holdCancelled"
   | "bookingExtended";
@@ -18,7 +19,7 @@ export interface SendRenterEmailArgs {
   templateName: RenterTemplateName;
   to: string;
   subject: string;
-  variables: Record<string, string | number | undefined>;
+  variables: Record<string, string | number | boolean | undefined>;
   idempotencyKey: string;
   replyTo?: string;
   /** Tenant business name used as the From display name. */

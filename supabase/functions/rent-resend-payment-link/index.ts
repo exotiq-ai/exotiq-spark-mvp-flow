@@ -9,15 +9,9 @@
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.77.0";
-import { sendRenterEmail, resolveRenterReplyTo } from "../_shared/rentEmail.ts";
-import {
-  buildPayUrl,
-  formatCurrency,
-  formatDateRange,
-  formatPaymentDeadline,
-  formatPickupTime,
-  shortVehicleName,
-} from "../_shared/rentFormat.ts";
+import { sendRenterEmail } from "../_shared/rentEmail.ts";
+import { loadRenterEmailContext } from "../_shared/renterEmailContext.ts";
+import { renterSubject } from "../_shared/renterEmailVars.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -106,52 +100,18 @@ serve(async (req) => {
       return json({ error: "A payment link was just sent. Wait a minute before sending another." }, 429);
     }
 
-    const { data: team } = await admin
-      .from("teams")
-      .select("name, currency, timezone, support_email")
-      .eq("id", booking.team_id)
-      .single();
-
-    const currency = team?.currency ?? "USD";
-    const timezone = team?.timezone ?? "UTC";
-    // Display only — these are the already-stored amounts, recomputed for the
-    // email body exactly the way rent-approve-booking rendered them.
-    const rentalAmount = Number(booking.total_value ?? 0);
-    const exotiqAmount =
-      (Number(booking.platform_fee_cents ?? 0) + Number(booking.protection_total_cents ?? 0)) / 100;
-    const totalDue = rentalAmount + exotiqAmount;
-
-    const renterOrigin = Deno.env.get("RENTER_APP_ORIGIN") ?? "https://book.exotiq.rent";
-    const payUrl = buildPayUrl(booking.booking_ref, String(booking.confirmation_token), renterOrigin);
-
-    const vehicleName = booking.vehicle_name || "Vehicle";
-    const vehicleShort = shortVehicleName(vehicleName);
-    const operatorName = team?.name ?? "Operator";
+    const ctx = await loadRenterEmailContext(admin, booking.id);
+    if (!ctx) return json({ error: "Booking not found" }, 404);
 
     await sendRenterEmail({
       templateName: "paymentApproved",
       to: booking.customer_email,
-      subject: `Your payment link — ${vehicleShort} · ${operatorName}`,
-      variables: {
-        BOOKING_REF: booking.booking_ref,
-        OPERATOR_NAME: operatorName,
-        VEHICLE_NAME: vehicleName,
-        VEHICLE_SHORT: vehicleShort,
-        DATE_RANGE: formatDateRange(booking.start_date, booking.end_date),
-        PICKUP_TIME: formatPickupTime(booking.start_date, timezone),
-        LOCATION: booking.pickup_location,
-        RENTAL_AMOUNT: formatCurrency(rentalAmount, currency),
-        EXOTIQ_AMOUNT: formatCurrency(exotiqAmount, currency),
-        TOTAL_DUE: formatCurrency(totalDue, currency),
-        PAYMENT_DEADLINE: booking.payment_due_at
-          ? formatPaymentDeadline(String(booking.payment_due_at), timezone)
-          : "",
-        PAY_URL: payUrl,
-      },
+      subject: renterSubject("paymentLinkResend", ctx.variables),
+      variables: ctx.variables,
       // Distinct per send so the queue doesn't dedupe a deliberate resend.
       idempotencyKey: `resend-${booking.booking_ref}-${Date.now()}`,
-      replyTo: resolveRenterReplyTo(team?.support_email),
-      fromName: operatorName,
+      replyTo: ctx.replyTo,
+      fromName: ctx.variables.OPERATOR_NAME,
       tags: [
         { name: "booking_ref", value: booking.booking_ref },
         { name: "email_type", value: "payment_link_resend" },

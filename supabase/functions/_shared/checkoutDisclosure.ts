@@ -31,5 +31,5 @@ export function separateChargeNotice(b: ExotiqLegSnapshot, currency: string): st
     amount = `${(cents / 100).toFixed(2)} ${currency.toUpperCase()}`;
   }
   const protection = Number(b.protection_total_cents ?? 0) > 0 ? " and protection" : "";
-  return `This payment is the rental only. Your card will also be charged ${amount} by EXOTIQ RENT for trip fees${protection}, as a separate charge on your statement.`;
+  return `This payment is the rental only. Your card will also be charged ${amount} by EXOTIQ RENT for the service fee${protection}, as a separate charge on your statement.`;
 }

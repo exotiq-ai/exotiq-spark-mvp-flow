@@ -26,6 +26,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { teamConnectedAccountId, resolveStripeMode } from "../_shared/stripeMode.ts";
 import { dayKey, safeTimeZone } from "../_shared/motoriq/facts.ts";
 import { priceExtensionNights, type NightRateRow } from "../_shared/motoriq/extensionPricing.ts";
+import { sendRenterEmail } from "../_shared/rentEmail.ts";
+import { formatCurrency } from "../_shared/rentFormat.ts";
+import { loadRenterEmailContext } from "../_shared/renterEmailContext.ts";
+import { formatDay, renterSubject } from "../_shared/renterEmailVars.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -702,71 +706,36 @@ serve(async (req) => {
       // charge; log and continue.
       if (booking.customer_email) {
         try {
-          const [{ data: teamRow }, { data: vehicleRow }] = await Promise.all([
-            db
-              .from("teams")
-              .select("name, support_email")
-              .eq("id", booking.team_id)
-              .maybeSingle(),
-            booking.vehicle_id
-              ? db
-                  .from("vehicles")
-                  .select("year, make, model")
-                  .eq("id", booking.vehicle_id)
-                  .maybeSingle()
-              : Promise.resolve({ data: null }),
-          ]);
-          const operatorName = teamRow?.name ?? "Your operator";
-          const vehicleShort = vehicleRow
-            ? [vehicleRow.year, vehicleRow.make, vehicleRow.model].filter(Boolean).join(" ")
-            : "your booking";
-          const money = (cents: number) =>
-            `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-          const fmtDate = (iso: string) =>
-            new Date(iso).toLocaleDateString("en-US", {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            });
-          await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-renter-email`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-internal-token": Deno.env.get("INTERNAL_FUNCTION_TOKEN") ?? "",
-            },
-            body: JSON.stringify({
-              templateName: "bookingExtended",
-              to: booking.customer_email,
-              subject: `Booking ${booking.booking_ref} extended — ${money(addedSubtotalCents + addedExotiqLegCents)} charged · ${operatorName}`,
-              idempotencyKey: `ext-${extension.id}`,
-              fromName: operatorName,
-              replyTo:
-                teamRow?.support_email?.trim() ||
-                Deno.env.get("RENTER_EMAIL_REPLY_TO") ||
-                "support@exotiq.ai",
-              variables: {
-                BOOKING_REF: booking.booking_ref ?? "",
-                OPERATOR_NAME: operatorName,
-                VEHICLE_SHORT: vehicleShort,
-                ADDED_DAYS: String(addedDays),
-                NEW_END_DATE: fmtDate(newEnd.toISOString()),
-                RENTAL_TOTAL: money(addedSubtotalCents),
-                FEES_TOTAL: money(addedExotiqLegCents),
-                GRAND_TOTAL: money(addedSubtotalCents + addedExotiqLegCents),
-                RATE_PER_DAY: money(ratePerDayCents),
-                PROTECTION_TIER: (booking.protection_tier ?? "premium").toString(),
-                PROTECTION_TOTAL: money(addedProtectionCents),
-                STATE_FEE_TOTAL: money(addedStateFeeCents),
-                PLATFORM_FEE_TOTAL: money(addedPlatformFeeCents),
-                PROCESSING_FEE_TOTAL: money(addedProcessingFeeCents),
-                CHANNEL: (typeof channel === "string" ? channel : "phone"),
-              },
-              tags: [
-                { name: "email_type", value: "booking_extended" },
-                { name: "booking_ref", value: booking.booking_ref ?? "" },
-              ],
-            }),
+          // Read back after the update: the new return date and totals are the ones just written.
+          // This function pins supabase-js 2.57.2; the shared loader is typed against 2.77.0 (same runtime API).
+          const ctx = await loadRenterEmailContext(db as unknown as Parameters<typeof loadRenterEmailContext>[0], booking.id);
+          if (!ctx) throw new Error("booking not found for email");
+          const currency = String(ctx.team.currency ?? "USD");
+          const money = (cents: number) => formatCurrency(cents / 100, currency);
+          const v: Record<string, string> = {
+            ...ctx.variables,
+            ADDED_DAYS_LABEL: addedDays === 1 ? "1 day" : `${addedDays} days`,
+            NEW_RETURN_DAY: formatDay(newEnd.toISOString(), String(ctx.team.timezone ?? "UTC")),
+            RATE_PER_DAY: money(ratePerDayCents),
+            EXTENSION_RENTAL: money(addedSubtotalCents),
+            EXTENSION_SERVICE_FEE: money(addedExotiqLegCents),
+            EXTENSION_TOTAL: money(addedSubtotalCents + addedExotiqLegCents),
+            CHANNEL: ({ phone: "by phone", in_person: "in person", email: "by email" } as Record<string, string>)[
+              String(channel ?? "phone")
+            ] ?? "by phone",
+          };
+          await sendRenterEmail({
+            templateName: "bookingExtended",
+            to: booking.customer_email,
+            subject: renterSubject("bookingExtended", v),
+            idempotencyKey: `ext-${extension.id}`,
+            fromName: v.OPERATOR_NAME,
+            replyTo: ctx.replyTo,
+            variables: v,
+            tags: [
+              { name: "email_type", value: "booking_extended" },
+              { name: "booking_ref", value: booking.booking_ref ?? "" },
+            ],
           });
         } catch (emailErr) {
           log("bookingExtended email send failed (charge kept)", {
