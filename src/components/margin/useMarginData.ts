@@ -27,12 +27,19 @@ export interface FilteredPayment {
   created_at: string;
 }
 
-// Bookings that count toward margin/P&L. Pending = still a quote → excluded.
-// Cancelled/declined → excluded. Everything else (confirmed, active, completed) counts.
-export const REVENUE_EXCLUDED_STATUSES = new Set(['pending', 'cancelled', 'declined', 'quote', 'draft']);
-export const countsForRevenue = (status: string | null | undefined) =>
-  !REVENUE_EXCLUDED_STATUSES.has(String(status ?? '').toLowerCase());
-
+// The money rules live in src/lib/marginSummary.ts (pure, tested); re-exported here for the margin components.
+export {
+  REVENUE_EXCLUDED_STATUSES,
+  countsForRevenue,
+  sumCollected,
+  sumRefunds,
+  sumGross,
+  sumPlatformFees,
+  sumVehicleExpenses,
+  sumOverhead,
+  sumPendingPayouts,
+  sumPartnerPayouts,
+} from "@/lib/marginSummary";
 
 export interface FilteredExpense {
   id: string;
@@ -61,7 +68,10 @@ interface State {
   bookings: FilteredBooking[];
   payments: FilteredPayment[];
   expenses: FilteredExpense[];
+  /** Partner payouts created inside the selected period. Only these count against the period's P&L. */
   payouts: FilteredPayout[];
+  /** Every pending or scheduled payout, whatever its date: an obligation to show, never part of a period's net. */
+  pendingPayouts: FilteredPayout[];
   vehicleLocationMap: Record<string, string | null>;
 }
 
@@ -82,6 +92,7 @@ export function useMarginData(): State {
     payments: [],
     expenses: [],
     payouts: [],
+    pendingPayouts: [],
     vehicleLocationMap: {},
   });
 
@@ -113,7 +124,7 @@ export function useMarginData(): State {
           .eq("status", "confirmed")
           .gte("expense_date", startDay)
           .lte("expense_date", endDay),
-        // Payouts paid within window (drives "Paid in period" reporting)
+        // Payouts created within the window (the only ones that count against this period's net)
         supabase
           .from("partner_payouts")
           .select("id, vehicle_id, partner_id, status, net_to_partner, paid_at, created_at")
@@ -121,6 +132,7 @@ export function useMarginData(): State {
           .gte("created_at", startIso)
           .lte("created_at", endIso),
         // Pending obligations are timeless — surface any pending/scheduled payout for the team.
+        // They are kept apart from the in-window list so they never leak into a period's P&L.
         supabase
           .from("partner_payouts")
           .select("id, vehicle_id, partner_id, status, net_to_partner, paid_at, created_at")
@@ -168,22 +180,20 @@ export function useMarginData(): State {
         return true;
       });
 
-      // Merge in-window payouts + all-team pending obligations (dedup by id)
-      const payoutMap = new Map<string, FilteredPayout>();
-      [...((payoutRes.data || []) as any[]), ...((pendingPayoutRes.data || []) as any[])].forEach((p) => {
-        payoutMap.set(p.id, p as FilteredPayout);
-      });
-      let payouts = Array.from(payoutMap.values());
-      payouts = payouts.filter((p) => {
+      // In-window payouts and all-team pending obligations stay two separate lists: a pending payout
+      // from an earlier period is owed, but it is not a cost of the period being viewed.
+      const payoutInScope = (p: FilteredPayout) => {
         if (f.vehicleIds.length && (!p.vehicle_id || !f.vehicleIds.includes(p.vehicle_id))) return false;
         if (f.locationIds.length) {
           const loc = p.vehicle_id ? vehicleLocationMap[p.vehicle_id] : null;
           if (!loc || !f.locationIds.includes(loc)) return false;
         }
         return true;
-      });
+      };
+      const payouts = ((payoutRes.data || []) as FilteredPayout[]).filter(payoutInScope);
+      const pendingPayouts = ((pendingPayoutRes.data || []) as FilteredPayout[]).filter(payoutInScope);
 
-      setState({ loading: false, bookings, payments, expenses, payouts, vehicleLocationMap });
+      setState({ loading: false, bookings, payments, expenses, payouts, pendingPayouts, vehicleLocationMap });
     })();
     return () => { cancelled = true; };
   }, [
@@ -197,36 +207,3 @@ export function useMarginData(): State {
 
   return state;
 }
-
-// Math helpers
-export const sumCollected = (payments: FilteredPayment[]) =>
-  payments
-    .filter((p) => p.payment_type !== "refund" && (p.payment_status === "completed" || p.payment_status === "paid" || p.payment_status == null))
-    .reduce((s, p) => s + Number(p.amount || 0), 0);
-
-export const sumRefunds = (payments: FilteredPayment[]) =>
-  payments.filter((p) => p.payment_type === "refund").reduce((s, p) => s + Math.abs(Number(p.amount || 0)), 0);
-
-export const sumGross = (bookings: FilteredBooking[]) =>
-  bookings.filter((b) => countsForRevenue(b.status)).reduce((s, b) => s + Number(b.total_value || 0), 0);
-
-export const sumPlatformFees = (bookings: FilteredBooking[]) =>
-  bookings.filter((b) => countsForRevenue(b.status)).reduce((s, b) => s + Number(b.platform_fee_amount || 0), 0);
-
-export const sumVehicleExpenses = (expenses: FilteredExpense[]) =>
-  expenses
-    .filter((e) => e.vehicle_id != null)
-    .reduce((s, e) => s + Number(e.amount || 0) - Number(e.reimbursed_amount || 0), 0);
-
-export const sumOverhead = (expenses: FilteredExpense[]) =>
-  expenses
-    .filter((e) => e.vehicle_id == null)
-    .reduce((s, e) => s + Number(e.amount || 0) - Number(e.reimbursed_amount || 0), 0);
-
-export const sumPendingPayouts = (payouts: FilteredPayout[]) =>
-  payouts.filter((p) => p.status === "pending" || p.status === "scheduled").reduce((s, p) => s + Number(p.net_to_partner || 0), 0);
-
-// All real partner obligations in range (pending + paid), excluding voided — used for net margin
-export const sumPartnerPayouts = (payouts: FilteredPayout[]) =>
-  payouts.filter((p) => p.status !== "voided" && (p.status as string) !== "cancelled").reduce((s, p) => s + Number(p.net_to_partner || 0), 0);
-

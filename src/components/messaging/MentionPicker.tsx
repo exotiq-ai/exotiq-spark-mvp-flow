@@ -60,11 +60,11 @@ export const MentionPicker = ({ items, activeIndex, onPick }: MentionPickerProps
               <div className="flex flex-col min-w-0 flex-1">
                 <span className="text-sm font-medium truncate">{item.label}</span>
                 {item.sublabel && (
-                  <span className="text-[11px] text-muted-foreground truncate">{item.sublabel}</span>
+                  <span className="text-xs text-muted-foreground truncate">{item.sublabel}</span>
                 )}
               </div>
               {item.recipientCount > 1 && (
-                <span className="text-[10px] text-muted-foreground flex-shrink-0">
+                <span className="text-xs text-muted-foreground flex-shrink-0 tabular-nums" aria-label={`${item.recipientCount} people`}>
                   {item.recipientCount}
                 </span>
               )}

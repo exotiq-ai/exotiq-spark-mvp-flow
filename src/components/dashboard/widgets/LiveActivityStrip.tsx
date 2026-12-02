@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import {
   CalendarPlus,
+  CalendarCheck,
   Calendar,
   CalendarX,
   DollarSign,
@@ -16,6 +17,8 @@ import {
   Activity as ActivityIcon,
 } from "lucide-react";
 import { useTeamActivity } from "@/hooks/useTeamActivity";
+import { useModuleNavigation } from "@/hooks/useModuleNavigation";
+import { describeActivity } from "@/lib/dashboardActivity";
 
 /**
  * LiveActivityStrip — last 6 team events as a quiet vertical timeline.
@@ -36,27 +39,18 @@ const iconMap: Record<string, typeof ActivityIcon> = {
   message_sent: MessageCircle,
   login: LogIn,
   settings_updated: Settings,
+  marketplace_booking_created: CalendarPlus,
+  marketplace_booking_approved: CalendarCheck,
 };
 
-const labelMap: Record<string, string> = {
-  booking_created: "created a booking",
-  booking_updated: "updated a booking",
-  booking_cancelled: "cancelled a booking",
-  payment_recorded: "recorded a payment",
-  vehicle_added: "added a vehicle",
-  vehicle_updated: "updated a vehicle",
-  customer_added: "added a customer",
-  customer_updated: "updated a customer",
-  comment_added: "left a comment",
-  message_sent: "sent a message",
-  login: "signed in",
-  settings_updated: "updated settings",
-};
+// The wording for each event lives in src/lib/dashboardActivity.ts (describeActivity).
 
 const toneMap: Record<string, string> = {
   booking_created: "text-primary",
-  payment_recorded: "text-success",
-  booking_cancelled: "text-destructive",
+  marketplace_booking_created: "text-primary",
+  marketplace_booking_approved: "text-success-text",
+  payment_recorded: "text-success-text",
+  booking_cancelled: "text-destructive-text",
   vehicle_added: "text-primary",
   customer_added: "text-primary",
   comment_added: "text-foreground/70",
@@ -64,6 +58,7 @@ const toneMap: Record<string, string> = {
 
 export const LiveActivityStrip = () => {
   const { activities, loading } = useTeamActivity({ limit: 6 });
+  const nav = useModuleNavigation();
 
   const items = useMemo(() => activities.slice(0, 6), [activities]);
 
@@ -72,11 +67,6 @@ export const LiveActivityStrip = () => {
       <div className="flex items-baseline justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Recent activity
-          {items.length > 0 && (
-            <span className="ml-2 text-foreground/80 tracking-normal normal-case font-medium">
-              {items.length}
-            </span>
-          )}
         </h2>
       </div>
 
@@ -96,10 +86,10 @@ export const LiveActivityStrip = () => {
         ) : items.length === 0 ? (
           <div className="flex items-center gap-3 py-4 text-sm text-muted-foreground">
             <ActivityIcon className="h-4 w-4" />
-            No team activity yet today.
+            No team activity yet.
           </div>
         ) : (
-          <ol className="relative space-y-3 py-1">
+          <ol className="relative space-y-1.5 py-1">
             {/* hairline rail */}
             <span
               aria-hidden
@@ -108,18 +98,13 @@ export const LiveActivityStrip = () => {
             {items.map((a, i) => {
               const Icon = iconMap[a.activity_type] || ActivityIcon;
               const tone = toneMap[a.activity_type] || "text-muted-foreground";
-              const label = labelMap[a.activity_type] || a.activity_type.replace(/_/g, " ");
+              const line = describeActivity(a);
               const when = a.created_at
                 ? formatDistanceToNow(new Date(a.created_at), { addSuffix: true })
                 : "";
-              return (
-                <motion.li
-                  key={a.id}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, delay: i * 0.04 }}
-                  className="relative flex items-center gap-3 pl-0"
-                >
+              const bookingId = line.bookingId;
+              const content = (
+                <>
                   <span
                     className={cn(
                       "relative z-10 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full",
@@ -127,17 +112,45 @@ export const LiveActivityStrip = () => {
                       tone,
                     )}
                   >
-                    <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+                    <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
                   </span>
-                  <div className="flex-1 min-w-0 flex items-baseline gap-2">
-                    <p className="text-sm text-foreground truncate">
-                      <span className="font-medium">{a.user_name || "Teammate"}</span>{" "}
-                      <span className="text-muted-foreground">{label}</span>
-                    </p>
-                    <span className="text-[11px] text-muted-foreground/70 tabular-nums whitespace-nowrap ml-auto">
+                  {/* Phone: the line wraps to two rows with the time beneath, so six rows do not
+                      all truncate to the same few words. From 640 px: one line, time on the right. */}
+                  <span className="flex-1 min-w-0 block sm:flex sm:items-baseline sm:gap-2">
+                    <span className="block text-sm text-foreground line-clamp-2 sm:line-clamp-none sm:truncate">
+                      {line.actor && <span className="font-medium">{line.actor} </span>}
+                      <span className={line.actor ? "text-muted-foreground" : "font-medium"}>
+                        {line.text}
+                      </span>
+                      {line.detail && (
+                        <span className="text-muted-foreground tabular-nums"> · {line.detail}</span>
+                      )}
+                    </span>
+                    <span className="block text-xs text-muted-foreground tabular-nums whitespace-nowrap sm:ml-auto">
                       {when}
                     </span>
-                  </div>
+                  </span>
+                </>
+              );
+              return (
+                <motion.li
+                  key={a.id}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: i * 0.04 }}
+                  className="relative"
+                >
+                  {bookingId ? (
+                    <button
+                      type="button"
+                      onClick={() => nav.goToBookingDetails(bookingId)}
+                      className="w-full min-h-[40px] flex items-center gap-3 text-left rounded-md hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <div className="min-h-[40px] flex items-center gap-3">{content}</div>
+                  )}
                 </motion.li>
               );
             })}

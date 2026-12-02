@@ -11,6 +11,8 @@ import { PartnerDialog } from "./PartnerDialog";
 import { PartnerStatementDrawer } from "./PartnerStatementDrawer";
 import { formatCurrency } from "@/lib/marginCsv";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
+import { useConfirmDialog } from "./useConfirmDialog";
 
 interface PartnerStats {
   activeVehicles: number;
@@ -26,6 +28,7 @@ export function PartnersTab() {
   const [editing, setEditing] = useState<VehiclePartner | null>(null);
   const [statementOpen, setStatementOpen] = useState(false);
   const [statementPartner, setStatementPartner] = useState<VehiclePartner | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
 
   useEffect(() => {
     if (!currentTeam?.id) return;
@@ -59,12 +62,19 @@ export function PartnersTab() {
   );
 
   const handleDeactivate = async (p: VehiclePartner) => {
-    if (!confirm(`Deactivate ${p.name}? Vehicles assigned to them will keep their assignment but future payouts won't be auto-generated.`)) return;
+    const ok = await confirm({
+      title: `Deactivate ${p.name}?`,
+      description:
+        "Vehicles assigned to them will keep their assignment, but future payouts won't be auto-generated.",
+      confirmLabel: "Deactivate partner",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await deactivate(p.id);
       toast.success("Partner deactivated");
-    } catch (e: any) {
-      toast.error(e?.message || "Failed");
+    } catch (e: unknown) {
+      toast.error(describeError(e, "Could not deactivate the partner"));
     }
   };
 
@@ -113,21 +123,35 @@ export function PartnersTab() {
                         <TableCell className="text-sm capitalize">{p.payout_method?.replace("_", " ") || "—"}</TableCell>
                         <TableCell className="text-right">{s.activeVehicles}</TableCell>
                         <TableCell className="text-right">{formatCurrency(s.lifetimePaid)}</TableCell>
-                        <TableCell className="text-right text-amber-700 dark:text-amber-400">{formatCurrency(s.outstanding)}</TableCell>
+                        <TableCell className="text-right text-warning-tinted tabular-nums">{formatCurrency(s.outstanding)}</TableCell>
                         <TableCell>
                           {p.is_active ? (
-                            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20">Active</Badge>
+                            <Badge variant="outline" className="bg-success/10 text-success border-success/20">Active</Badge>
                           ) : (
                             <Badge variant="outline" className="text-muted-foreground">Inactive</Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-right space-x-1" onClick={(e) => e.stopPropagation()}>
-                          <Button size="sm" variant="ghost" onClick={() => { setEditing(p); setDialogOpen(true); }}>
-                            <Pencil className="h-3.5 w-3.5" />
+                        <TableCell className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-10 w-10 p-0 md:h-9 md:w-9"
+                            aria-label={`Edit partner ${p.name}`}
+                            title="Edit partner"
+                            onClick={() => { setEditing(p); setDialogOpen(true); }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           </Button>
                           {p.is_active && (
-                            <Button size="sm" variant="ghost" onClick={() => handleDeactivate(p)}>
-                              <PowerOff className="h-3.5 w-3.5" />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-10 w-10 p-0 md:h-9 md:w-9"
+                              aria-label={`Deactivate partner ${p.name}`}
+                              title="Deactivate partner"
+                              onClick={() => handleDeactivate(p)}
+                            >
+                              <PowerOff className="h-3.5 w-3.5" aria-hidden="true" />
                             </Button>
                           )}
                         </TableCell>
@@ -141,6 +165,7 @@ export function PartnersTab() {
         </CardContent>
       </Card>
       <PartnerDialog open={dialogOpen} onOpenChange={setDialogOpen} partner={editing} />
+      {confirmDialog}
       <PartnerStatementDrawer
         partner={statementPartner}
         open={statementOpen}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Card } from "@/components/ui/card";
+import { describeError } from "@/lib/describeError";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -246,7 +246,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
       setDemandMultiplier(1.0);
       setSegmentMultipliers(null);
       setPeakDate(null);
-      setEventsError(err instanceof Error ? err.message : 'Could not load event intelligence');
+      setEventsError(describeError(err, 'Could not load event intelligence'));
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -391,23 +391,17 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
   const highImpactEvents = filteredEvents.filter(e => e.impactScore >= 70);
 
   return (
-    <Card className="card-premium p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-gradient-to-br from-accent/20 to-primary/20 rounded-xl">
-            <TrendingUp className="h-6 w-6 text-accent" />
-          </div>
-          <div>
-            <h3 className="text-xl font-semibold">Demand Forecast</h3>
-            <p className="text-sm text-muted-foreground">AI-powered rental demand prediction</p>
-          </div>
-        </div>
+    // No outer card: this already sits inside the "Demand Forecast" tab, and the panels below are cards
+    // themselves (a card of cards left about 285px of content on a phone).
+    <section aria-label="Demand forecast">
+      {/* Header: the tab names the page, so no second "Demand Forecast" title */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <p className="text-sm text-muted-foreground">AI-powered rental demand prediction</p>
         <TooltipProvider>
           <Tooltip>
-            <TooltipTrigger>
-              <Badge variant="outline" className="text-xs">
-                <Sparkles className="h-3 w-3 mr-1" />
+            <TooltipTrigger className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Badge variant="outline" className="text-xs whitespace-nowrap">
+                <Sparkles className="h-3 w-3 mr-1" aria-hidden="true" />
                 MotorIQ Intelligence
               </Badge>
             </TooltipTrigger>
@@ -421,17 +415,17 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
       {/* Controls */}
       <div className="flex flex-wrap gap-3 mb-4">
         <Select value={selectedCity} onValueChange={setSelectedCity}>
-          <SelectTrigger className="w-[180px]">
-            <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
+          <SelectTrigger className="w-full whitespace-nowrap sm:w-[230px]" aria-label="City">
+            <MapPin className="h-4 w-4 mr-2 shrink-0 text-muted-foreground" aria-hidden="true" />
             <SelectValue placeholder="Select city..." />
           </SelectTrigger>
           <SelectContent className="bg-background border">
             {CITIES.map((city) => (
               <SelectItem key={city.value} value={city.value}>
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 whitespace-nowrap">
                   {city.label}
                   {city.isDefault && (
-                    <Badge variant="outline" className="text-[10px] py-0 px-1">Default</Badge>
+                    <Badge variant="outline" className="text-xs py-0 px-1">Default</Badge>
                   )}
                 </span>
               </SelectItem>
@@ -440,8 +434,8 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
         </Select>
         
         <Select value={quickRange} onValueChange={handleQuickRangeChange}>
-          <SelectTrigger className="w-[130px]">
-            <CalendarDays className="h-4 w-4 mr-2 text-muted-foreground" />
+          <SelectTrigger className="w-[130px]" aria-label="Date range">
+            <CalendarDays className="h-4 w-4 mr-2 text-muted-foreground" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="bg-background border">
@@ -560,14 +554,15 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
 
       {/* Tabs: Forecast + AI Pricing (Impact Analysis merged into Forecast) */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-4">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="forecast" className="gap-2">
-            <BarChart3 className="h-4 w-4" />
-            <span className="hidden sm:inline">Demand</span> Forecast
+        <TabsList className="grid h-auto w-full grid-cols-2">
+          {/* Named for what they show, so the first one does not repeat the page tab "Demand Forecast". */}
+          <TabsTrigger value="forecast" className="gap-2 min-h-10 sm:min-h-0">
+            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+            <span>Event outlook</span>
           </TabsTrigger>
-          <TabsTrigger value="ai-pricing" className="gap-2">
-            <Brain className="h-4 w-4" />
-            AI <span className="hidden sm:inline">Pricing</span>
+          <TabsTrigger value="ai-pricing" className="gap-2 min-h-10 sm:min-h-0">
+            <Brain className="h-4 w-4" aria-hidden="true" />
+            <span>AI pricing</span>
           </TabsTrigger>
         </TabsList>
 
@@ -868,6 +863,6 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
         </TabsContent>
       </Tabs>
 
-    </Card>
+    </section>
   );
 };

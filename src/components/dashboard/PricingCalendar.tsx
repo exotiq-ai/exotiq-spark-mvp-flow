@@ -351,16 +351,18 @@ export const PricingCalendar = () => {
         )}
 
         {/* Header */}
-        <div className="flex items-center justify-between mb-4 sm:mb-6">
+        {/* Wraps: on a phone the month row, the toggle and a 180px select on one line pushed the
+            vehicle filter off-screen, where the page clips it. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-4 sm:mb-6">
           <div className="flex items-center gap-2 sm:gap-4">
-            <Button variant="ghost" size="icon" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
-              <ChevronLeft className="h-4 w-4" />
+            <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <h3 className="text-lg sm:text-xl font-semibold">
+            <h3 className="text-lg sm:text-xl font-semibold whitespace-nowrap" aria-live="polite">
               {format(currentMonth, 'MMMM yyyy')}
             </h3>
-            <Button variant="ghost" size="icon" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>
-              <ChevronRight className="h-4 w-4" />
+            <Button variant="ghost" size="icon" aria-label="Next month" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
             {eventsLoading && (
               <Badge variant="outline" className="text-xs animate-pulse">
@@ -370,7 +372,7 @@ export const PricingCalendar = () => {
             )}
           </div>
           
-          <div className="flex items-center gap-3">
+          <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
             {/* Demand Heatmap Toggle */}
             <div className="flex items-center gap-2">
               <Switch 
@@ -379,13 +381,13 @@ export const PricingCalendar = () => {
                 onCheckedChange={setShowOccupancy}
               />
               <Label htmlFor="heatmap-toggle" className="text-xs text-muted-foreground cursor-pointer">
-                <Eye className="h-3.5 w-3.5 inline mr-1" />
+                <Eye className="h-3.5 w-3.5 inline mr-1" aria-hidden="true" />
                 Occupancy
               </Label>
             </div>
             
             <Select value={vehicleFilter} onValueChange={setVehicleFilter}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="min-w-0 flex-1 sm:w-[180px] sm:flex-none" aria-label="Show the calendar for">
                 <SelectValue placeholder="All Vehicles" />
               </SelectTrigger>
               <SelectContent>
@@ -515,7 +517,7 @@ export const PricingCalendar = () => {
                             topCat?.stripe || 'from-accent/30 to-accent/5'
                           )} />
                           <div className="absolute top-0.5 right-0.5 z-10">
-                            <Badge className="text-[8px] px-1 py-0 bg-accent/80 text-white leading-tight">
+                            <Badge className="text-[11px] px-1 py-0 bg-accent/80 text-white leading-tight" aria-label={`${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}`}>
                               {dayEvents.length}
                             </Badge>
                           </div>

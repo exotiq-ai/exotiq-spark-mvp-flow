@@ -19,7 +19,7 @@ export const HappeningNow = () => {
         <CollapsibleSection
           id="fleet-status"
           title="Fleet Status"
-          icon={<PieChart className="h-4 w-4 text-primary" />}
+          icon={<PieChart className="h-4 w-4 text-primary" aria-hidden="true" />}
         >
           <FleetStatusDonut />
         </CollapsibleSection>

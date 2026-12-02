@@ -10,6 +10,7 @@ import { useFleetTasks } from "@/hooks/useFleetTasks";
 import { useWorkOrders } from "@/hooks/useWorkOrders";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { lateReturnsAt, pickupsAwaitingCheckoutAt } from "@/lib/fleetMetrics";
 import { 
   AlertTriangle, 
   Clock, 
@@ -58,21 +59,14 @@ export const AttentionRequiredTab = () => {
   const navigate = useNavigate();
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
-  // Late returns with booking details
-  const lateReturns = bookings.filter(b => 
-    (b.status === 'active' || b.status === 'confirmed') && 
-    isPast(new Date(b.end_date)) &&
-    new Date(b.start_date) <= new Date()
-  );
+  // Late returns and pending pickups come from src/lib/fleetMetrics.ts: the same late-return list as
+  // Happening Now, and a booking is never counted in both buckets (a stale booking used to be both).
+  const now = new Date();
+  const lateReturns = lateReturnsAt(bookings, now);
+  const pendingPickups = pickupsAwaitingCheckoutAt(bookings, now);
 
-  // Pending pickups with booking details
-  const pendingPickups = bookings.filter(b => {
-    const startDate = new Date(b.start_date);
-    return b.status === 'confirmed' && (isToday(startDate) || isPast(startDate));
-  });
-
-  // Overdue payments
-  const overduePayments = payments.filter(p => 
+  // Payments still to be collected. `pending` is not yet overdue, so the row is labelled "Unpaid".
+  const unpaidPayments = payments.filter(p =>
     p.payment_status === 'pending' || p.payment_status === 'overdue'
   );
 
@@ -106,7 +100,7 @@ export const AttentionRequiredTab = () => {
       count: lateReturns.length, 
       color: 'text-destructive',
       bgColor: 'bg-destructive/10',
-      action: () => navigate(moduleIdToPath("book", { filter: "overdue" })),
+      action: () => navigate(moduleIdToPath("book")),
       items: lateReturns.slice(0, 5).map(b => {
         const vehicle = vehicles.find(v => v.id === b.vehicle_id);
         return {
@@ -124,7 +118,7 @@ export const AttentionRequiredTab = () => {
       count: pendingPickups.length, 
       color: 'text-warning',
       bgColor: 'bg-warning/10',
-      action: () => navigate(moduleIdToPath("book", { filter: "pending-pickup" })),
+      action: () => navigate(moduleIdToPath("book")),
       items: pendingPickups.slice(0, 5).map(b => {
         const vehicle = vehicles.find(v => v.id === b.vehicle_id);
         return {
@@ -137,19 +131,24 @@ export const AttentionRequiredTab = () => {
     },
     { 
       id: 'payments', 
-      label: 'Overdue Payments', 
+      label: 'Unpaid Payments', 
       icon: CreditCard, 
-      count: overduePayments.length, 
+      count: unpaidPayments.length, 
       color: 'text-warning',
       bgColor: 'bg-warning/10',
-      action: () => navigate(moduleIdToPath("vault", { tab: "payments", filter: "overdue" })),
-      items: overduePayments.slice(0, 5).map(p => {
+      // Vault reads `view`; a single payment opens on its booking's payment record.
+      action: () => navigate(moduleIdToPath("vault", { view: "payments" })),
+      items: unpaidPayments.slice(0, 5).map(p => {
         const booking = bookings.find(b => b.id === p.booking_id);
         return {
           id: p.id,
           label: formatCurrency(p.amount || 0),
           sublabel: booking?.customer_name || 'Unknown Customer',
-          onClick: () => navigate(moduleIdToPath("vault", { tab: "payments", paymentId: p.id }))
+          onClick: () => navigate(
+            p.booking_id
+              ? moduleIdToPath("book", { paymentBookingId: p.booking_id })
+              : moduleIdToPath("vault", { view: "payments" }),
+          )
         };
       })
     },
@@ -160,14 +159,15 @@ export const AttentionRequiredTab = () => {
       count: overdueTasks.length, 
       color: 'text-destructive',
       bgColor: 'bg-destructive/10',
-      action: () => navigate(moduleIdToPath("motoriq", { tab: "tasks" })),
+      // Tasks live in Fleet → Maintenance (MotorIQ is pricing and has no task view).
+      action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
       items: overdueTasks.slice(0, 5).map(t => {
         const vehicle = vehicles.find(v => v.id === t.vehicle_id);
         return {
           id: t.id,
           label: `${t.task_type}: ${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'}`,
           sublabel: t.due_at ? `Due ${format(new Date(t.due_at), 'MMM d')}` : 'No due date',
-          onClick: () => navigate(moduleIdToPath("motoriq", { tab: "tasks", taskId: t.id }))
+          onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", taskId: t.id }))
         };
       })
     },
@@ -214,12 +214,12 @@ export const AttentionRequiredTab = () => {
       count: expiringDocs.length, 
       color: 'text-muted-foreground',
       bgColor: 'bg-muted/50',
-      action: () => navigate(moduleIdToPath("book", { tab: "customers", filter: "expiring" })),
+      action: () => navigate(moduleIdToPath("customers")),
       items: expiringDocs.slice(0, 5).map(c => ({
         id: c.id,
         label: c.full_name,
         sublabel: c.license_expiry ? `License expires ${format(new Date(c.license_expiry), 'MMM d')}` : 'Insurance expiring',
-        onClick: () => navigate(moduleIdToPath("book", { tab: "customers", customerId: c.id }))
+        onClick: () => navigate(moduleIdToPath("customers", { customerId: c.id }))
       }))
     },
     { 
@@ -229,14 +229,14 @@ export const AttentionRequiredTab = () => {
       count: maintenanceDue.length, 
       color: 'text-muted-foreground',
       bgColor: 'bg-muted/50',
-      action: () => navigate(moduleIdToPath("motoriq", { filter: "due" })),
+      action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
       items: maintenanceDue.slice(0, 5).map(m => {
         const vehicle = vehicles.find(v => v.id === m.vehicle_id);
         return {
           id: m.id,
           label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown Vehicle',
           sublabel: `${m.maintenance_type} • ${format(new Date(m.scheduled_date), 'MMM d')}`,
-          onClick: () => navigate(moduleIdToPath("motoriq", { maintenanceId: m.id }))
+          onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" }))
         };
       })
     },
@@ -251,8 +251,8 @@ export const AttentionRequiredTab = () => {
   if (totalAlerts === 0) {
     return (
       <Card className="p-8 text-center">
-        <CheckCircle2 className="h-12 w-12 text-success mx-auto mb-4" />
-        <h3 className="text-lg font-semibold mb-2">All Clear</h3>
+        <CheckCircle2 className="h-12 w-12 text-success mx-auto mb-4" aria-hidden="true" />
+        <h2 className="text-lg font-semibold mb-2">All Clear</h2>
         <p className="text-sm text-muted-foreground">No items require your attention right now.</p>
       </Card>
     );
@@ -260,21 +260,18 @@ export const AttentionRequiredTab = () => {
 
   return (
     <div className="space-y-4">
-      {/* Summary header */}
-      <Card className="p-4 bg-card/50">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-warning/10">
-              <AlertTriangle className="h-5 w-5 text-warning" />
-            </div>
-            <div>
-              <h3 className="font-semibold">{totalAlerts} Items Need Attention</h3>
-              <p className="text-sm text-muted-foreground">Review and resolve these issues</p>
-            </div>
+      {/* Summary header: the total is stated once */}
+      <Card className="p-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-warning/10">
+            <AlertTriangle className="h-5 w-5 text-warning" aria-hidden="true" />
           </div>
-          <Badge variant="destructive" className="text-lg px-3 py-1">
-            {totalAlerts}
-          </Badge>
+          <div>
+            <h2 className="font-semibold">
+              {totalAlerts} {totalAlerts === 1 ? "Item Needs" : "Items Need"} Attention
+            </h2>
+            <p className="text-sm text-muted-foreground">Review and resolve these issues</p>
+          </div>
         </div>
       </Card>
 
@@ -288,11 +285,14 @@ export const AttentionRequiredTab = () => {
             <Card key={category.id} className="overflow-hidden">
               {/* Category header */}
               <button
+                type="button"
                 onClick={() => toggleCategory(category.id)}
-                className={`w-full flex items-center justify-between gap-2 px-4 py-3 ${category.bgColor} hover:opacity-90 transition-opacity`}
+                aria-expanded={isExpanded}
+                aria-controls={`attention-${category.id}`}
+                className={`w-full flex items-center justify-between gap-2 px-4 py-3 min-h-11 ${category.bgColor} hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
               >
                 <div className="flex items-center gap-3">
-                  <Icon className={`h-5 w-5 ${category.color}`} />
+                  <Icon className={`h-5 w-5 ${category.color}`} aria-hidden="true" />
                   <span className="font-medium">{category.label}</span>
                   <Badge variant="secondary" className="text-xs">
                     {category.count}
@@ -300,21 +300,22 @@ export const AttentionRequiredTab = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   {isExpanded ? (
-                    <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                    <ChevronDown className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   ) : (
-                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                    <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   )}
                 </div>
               </button>
 
               {/* Expanded items */}
               {isExpanded && category.items.length > 0 && (
-                <div className="p-3 space-y-2 bg-background">
+                <div id={`attention-${category.id}`} className="p-3 space-y-2 bg-background">
                   {category.items.map((item) => (
                     <button
                       key={item.id}
+                      type="button"
                       onClick={item.onClick}
-                      className="w-full flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+                      className="w-full flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate">{item.label}</p>
@@ -322,14 +323,14 @@ export const AttentionRequiredTab = () => {
                           <p className="text-xs text-muted-foreground truncate">{item.sublabel}</p>
                         )}
                       </div>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" aria-hidden="true" />
                     </button>
                   ))}
                   {category.count > 5 && (
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="w-full"
+                      className="w-full min-h-10"
                       onClick={category.action}
                     >
                       View all {category.count} {category.label.toLowerCase()}

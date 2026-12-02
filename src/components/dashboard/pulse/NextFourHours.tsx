@@ -76,7 +76,7 @@ export const NextFourHours = () => {
     <CollapsibleSection
       id="next-4-hours"
       title="Next 4 Hours"
-      icon={<Clock className="h-4 w-4 text-primary" />}
+      icon={<Clock className="h-4 w-4 text-primary" aria-hidden="true" />}
       badge={events.length}
     >
       {events.length === 0 ? (
@@ -88,34 +88,32 @@ export const NextFourHours = () => {
           {events.slice(0, 4).map((event) => {
             const isPickup = event.type === 'pickup';
             const Icon = isPickup ? ArrowUpRight : ArrowDownLeft;
-            const color = isPickup ? 'text-success' : 'text-warning';
+            const color = isPickup ? 'text-success' : 'text-warning-tinted';
             const bgColor = isPickup ? 'bg-success/10' : 'bg-warning/10';
             
             return (
               <div
                 key={event.id}
-                className={`flex items-center justify-between p-2 rounded-lg ${bgColor} cursor-pointer hover:opacity-80 transition-opacity`}
-                onClick={() => handleEventClick(event.bookingId)}
+                className={`flex items-center justify-between rounded-lg ${bgColor}`}
               >
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <Icon className={`h-4 w-4 ${color} flex-shrink-0`} />
+                <button
+                  type="button"
+                  onClick={() => handleEventClick(event.bookingId)}
+                  aria-label={`${isPickup ? 'Pickup' : 'Return'} at ${format(event.time, 'h:mm a')}: ${event.vehicleName}, ${event.customerName}. View booking`}
+                  className="flex min-h-10 items-center gap-2 flex-1 min-w-0 p-2 rounded-lg text-left hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Icon className={`h-4 w-4 ${color} flex-shrink-0`} aria-hidden="true" />
                   <span className="text-sm font-medium">{format(event.time, 'h:mm a')}</span>
                   <span className="text-sm truncate">{event.vehicleName}</span>
                   <span className="text-xs text-muted-foreground truncate hidden sm:inline">
                     • {event.customerName}
                   </span>
-                </div>
+                </button>
                 {event.phone && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 flex-shrink-0"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      window.location.href = `tel:${event.phone}`;
-                    }}
-                  >
-                    <Phone className="h-3 w-3" />
+                  <Button variant="ghost" size="icon" className="h-10 w-10 flex-shrink-0" asChild>
+                    <a href={`tel:${event.phone}`} aria-label={`Call ${event.customerName}`}>
+                      <Phone className="h-4 w-4" aria-hidden="true" />
+                    </a>
                   </Button>
                 )}
               </div>
@@ -126,7 +124,7 @@ export const NextFourHours = () => {
             <Button 
               variant="ghost" 
               size="sm"
-              className="w-full"
+              className="w-full min-h-10"
               onClick={() => navigate(moduleIdToPath("book", { tab: "calendar" }))}
             >
               +{events.length - 4} more

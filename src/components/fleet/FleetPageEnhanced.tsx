@@ -7,7 +7,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -26,6 +25,11 @@ import { useVehiclePhotos } from '@/hooks/useVehiclePhotos';
 import { useTeam } from '@/contexts/TeamContext';
 import { supabase } from '@/integrations/supabase/client';
 import { FleetVehicleCard } from './FleetVehicleCard';
+import { TrashVehicleDialog } from './TrashVehicleDialog';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
+import { PermissionGuard } from '@/components/common/PermissionGuard';
+import { trashVehiclesInBatch, batchTrashSummary } from '@/lib/fleetBatchTrash';
+import { describeError } from '@/lib/describeError';
 import { FleetListingBanner } from './FleetListingBanner';
 import { useMarketplaceReadiness, useMarketplaceFeeStatus } from '@/hooks/useMarketplaceReadiness';
 import { FleetFilters, FleetFiltersState, ViewMode, FleetFacets, DEFAULT_FLEET_FILTERS } from './FleetFilters';
@@ -77,7 +81,7 @@ export const FleetPageEnhanced = () => {
   const { goToBookingDetails } = useModuleNavigation();
   const isMobile = useIsMobile();
 
-  const { vehicles, bookings, loading, applyPriceOptimization, updateVehicle, refreshData, createVehicle, deleteVehicles, archiveVehicle, trashVehicle } = useLocationFilteredFleet() as any;
+  const { vehicles, bookings, loading, applyPriceOptimization, updateVehicle, refreshData, createVehicle, archiveVehicle, trashVehicle } = useLocationFilteredFleet() as any;
   const { tasks, myTasks, unassignedTasks, createTask, updateTaskStatus, claimTask } = useFleetTasks();
   const { activeOrders: activeWorkOrders } = useWorkOrders();
   const { blocks: blockedDates, refresh: refreshBlockedDates } = useVehicleBlockedDates();
@@ -134,6 +138,9 @@ export const FleetPageEnhanced = () => {
   // Selection state for batch operations
   const [selectedVehicleIds, setSelectedVehicleIds] = useState<Set<string>>(new Set());
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showBatchTrashConfirm, setShowBatchTrashConfirm] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<{ id: string; name: string } | null>(null);
+  const [trashTarget, setTrashTarget] = useState<{ id: string; name: string } | null>(null);
 
   // Undo-toast delete refs
   const deleteTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -492,41 +499,46 @@ export const FleetPageEnhanced = () => {
     }
   };
 
-  // Archive (Manager+): hides from active fleet, reversible from Settings → Archived
-  const handleArchiveVehicle = useCallback(async (vehicle: any) => {
-    const ok = window.confirm(
-      `Archive ${vehicle.name}?\n\nThis hides it from your Fleet, calendar, and booking pickers. All history stays intact. You can restore it anytime from Settings → Archived. Archived vehicles aren't billed.`
-    );
-    if (!ok) return;
-    await archiveVehicle(vehicle.id);
-  }, [archiveVehicle]);
+  // Archive (Manager+): hides from active fleet, reversible from Settings → Archived.
+  // Asks in the app's own dialog (below) instead of the browser's confirm box.
+  const handleArchiveVehicle = useCallback((vehicle: { id: string; name: string }) => {
+    setArchiveTarget({ id: vehicle.id, name: vehicle.name });
+  }, []);
 
-  // Delete (Owner only): sends to Trash for 30 days, then permanently removed
-  const handleDeleteVehicle = useCallback(async (vehicle: any) => {
-    const confirmName = window.prompt(
-      `Delete ${vehicle.name}?\n\nThis vehicle will move to Trash for 30 days, then be permanently removed. You can restore it anytime before then from Settings → Trash.\n\nHistorical records (bookings, inspections, customer history) keep the vehicle name — but the vehicle itself will be gone.\n\nHeads up: vehicles in Trash still count toward your subscription until they're permanently removed.\n\nType the vehicle name to confirm:`
-    );
-    if (confirmName === null) return;
-    if (confirmName.trim() !== vehicle.name.trim()) {
-      sonnerToast.error('Name did not match. Vehicle was not deleted.');
-      return;
-    }
+  // Delete (Owner only): sends to Trash for 30 days, then permanently removed.
+  // The type-the-name check lives in TrashVehicleDialog.
+  const handleDeleteVehicle = useCallback((vehicle: { id: string; name: string }) => {
+    setTrashTarget({ id: vehicle.id, name: vehicle.name });
+  }, []);
+
+  const confirmTrashVehicle = useCallback(async (vehicle: { id: string; name: string }) => {
     const result = await trashVehicle(vehicle.id);
     if (!result.ok) {
-      sonnerToast.error(result.error || "Couldn't delete vehicle");
+      sonnerToast.error(describeError(result.error, "Couldn't delete vehicle"));
       return;
     }
+    setTrashTarget(null);
     const purgeDate = new Date();
     purgeDate.setDate(purgeDate.getDate() + 30);
     sonnerToast.success(`Moved to Trash. Auto-removes ${purgeDate.toLocaleDateString()}.`);
   }, [trashVehicle]);
 
-  const handleBatchDelete = async () => {
-    if (selectedVehicleIds.size === 0) return;
+  // Batch: the same Trash call as the single-car menu, one car at a time, after a confirmation that
+  // states the count. Cars that could not be moved stay on screen and stay selected.
+  const handleBatchTrash = async () => {
+    const ids = Array.from(selectedVehicleIds);
+    if (ids.length === 0) return;
     setIsDeleting(true);
     try {
-      await deleteVehicles(Array.from(selectedVehicleIds));
-      setSelectedVehicleIds(new Set());
+      const result = await trashVehiclesInBatch(ids, trashVehicle);
+      setSelectedVehicleIds(new Set(result.failed.map((f) => f.id)));
+      const summary = batchTrashSummary(result);
+      if (result.failed.length === 0) {
+        sonnerToast.success(summary, { description: 'Restore from Settings → Trash within 30 days.' });
+      } else {
+        const firstReason = result.failed.find((f) => f.error)?.error;
+        sonnerToast.error(summary, { description: firstReason ? describeError(firstReason) : undefined });
+      }
     } finally {
       setIsDeleting(false);
     }
@@ -581,19 +593,34 @@ export const FleetPageEnhanced = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Ops Mode Toggle - only show on Fleet tab */}
+          {/* View switch - only on the Fleet tab. Two labelled options at every width (the old
+              icon-only switch had no words on phones). */}
           {activeTab === 'fleet' && (
-            <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/50 border">
-              <Monitor className={cn('h-4 w-4', !isOpsMode && 'text-primary')} />
-              <Switch
-                checked={isOpsMode}
-                onCheckedChange={setIsOpsMode}
-                aria-label="Toggle ops mode"
-              />
-              <Smartphone className={cn('h-4 w-4', isOpsMode && 'text-primary')} />
-              <span className="text-xs text-muted-foreground hidden sm:inline">
-                {isOpsMode ? 'Ops Mode' : 'Admin View'}
-              </span>
+            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-muted/50 border" role="group" aria-label="Fleet view">
+              <button
+                type="button"
+                aria-pressed={!isOpsMode}
+                onClick={() => setIsOpsMode(false)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-md px-3 min-h-[40px] sm:min-h-[32px] text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  !isOpsMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Monitor className="h-4 w-4" />
+                Admin view
+              </button>
+              <button
+                type="button"
+                aria-pressed={isOpsMode}
+                onClick={() => setIsOpsMode(true)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-md px-3 min-h-[40px] sm:min-h-[32px] text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  isOpsMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <Smartphone className="h-4 w-4" />
+                Ops mode
+              </button>
             </div>
           )}
 
@@ -664,15 +691,18 @@ export const FleetPageEnhanced = () => {
                 <span className="text-sm text-muted-foreground">
                   {selectedVehicleIds.size} selected
                 </span>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={handleBatchDelete}
-                  disabled={isDeleting}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Delete Selected
-                </Button>
+                {/* Owner only, like "Delete vehicle…" on a single car, and it asks first. */}
+                <PermissionGuard role="owner">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setShowBatchTrashConfirm(true)}
+                    disabled={isDeleting}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Move to Trash
+                  </Button>
+                </PermissionGuard>
               </div>
             )}
           </div>
@@ -881,6 +911,40 @@ export const FleetPageEnhanced = () => {
         nextBooking={detailsVehicle ? getNextBooking(detailsVehicle.id) : undefined}
         onOpenBooking={(bookingId) => { setDetailsVehicle(null); goToBookingDetails(bookingId); }}
 
+      />
+
+      <ConfirmationDialog
+        open={showBatchTrashConfirm}
+        onOpenChange={setShowBatchTrashConfirm}
+        title={`Move ${selectedVehicleIds.size} ${selectedVehicleIds.size === 1 ? 'vehicle' : 'vehicles'} to Trash?`}
+        description="They stay in Trash for 30 days, then are permanently removed. You can restore them before then from Settings → Trash. A vehicle with bookings that block deletion is left where it is."
+        confirmText="Move to Trash"
+        cancelText="Keep vehicles"
+        variant="destructive"
+        onConfirm={() => {
+          setShowBatchTrashConfirm(false);
+          void handleBatchTrash();
+        }}
+      />
+
+      <ConfirmationDialog
+        open={!!archiveTarget}
+        onOpenChange={(open) => { if (!open) setArchiveTarget(null); }}
+        title={`Archive ${archiveTarget?.name ?? 'vehicle'}?`}
+        description="This hides it from your Fleet, calendar, and booking pickers. All history stays intact. You can restore it anytime from Settings → Archived. Archived vehicles aren't billed."
+        confirmText="Archive"
+        cancelText="Cancel"
+        onConfirm={() => {
+          const target = archiveTarget;
+          setArchiveTarget(null);
+          if (target) void archiveVehicle(target.id);
+        }}
+      />
+
+      <TrashVehicleDialog
+        vehicle={trashTarget}
+        onOpenChange={(open) => { if (!open) setTrashTarget(null); }}
+        onConfirm={confirmTrashVehicle}
       />
 
       {/* Edit Vehicle Dialog */}

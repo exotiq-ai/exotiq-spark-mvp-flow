@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useProfile } from "@/hooks/useProfile";
 import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
-import { pathToModuleId, moduleIdToPath, MODULE_TITLES, moduleLabel } from "@/lib/moduleRoutes";
+import { pathToModuleId, moduleIdToPath, moduleRouteAction, MODULE_TITLES, moduleLabel } from "@/lib/moduleRoutes";
+import { OPEN_TEAM_CHAT_EVENT } from "@/lib/shellEvents";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/ui/logo";
@@ -64,7 +65,6 @@ import { FloatingActionMenu } from "@/components/mobile/FloatingActionMenu";
 import { useTeamMessaging } from "@/hooks/useTeamMessaging";
 import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { Calendar as CalendarIcon, DollarSign, UserPlus, FileText, Sparkles } from "lucide-react";
 import { RariSidebar } from "@/components/rari/RariSidebar";
 import { AddLocationDialog } from "@/components/dialogs/AddLocationDialog";
 import { toast } from "sonner";
@@ -90,6 +90,29 @@ const DashboardInner = () => {
   useEffect(() => {
     setStoredModule(activeModule);
   }, [activeModule]);
+
+  // Addresses with no page of their own. /dashboard/messages (a bookmark, a link from search) opens
+  // the chat panel; an unknown address goes to the dashboard instead of drawing it under a wrong name.
+  useEffect(() => {
+    const action = moduleRouteAction(activeModule);
+    if (action.openChat) {
+      setChatOpen(true);
+      setChatMinimized(false);
+    }
+    if (action.redirectTo) {
+      nav({ pathname: action.redirectTo, search: location.search }, { replace: true });
+    }
+  }, [activeModule, location.search, nav]);
+
+  // Search and the phone menu ask for team chat with an event, so it opens over the current page.
+  useEffect(() => {
+    const openChat = () => {
+      setChatOpen(true);
+      setChatMinimized(false);
+    };
+    window.addEventListener(OPEN_TEAM_CHAT_EVENT, openChat);
+    return () => window.removeEventListener(OPEN_TEAM_CHAT_EVENT, openChat);
+  }, []);
   
   // Keyboard shortcuts with Rari toggle
   useKeyboardShortcuts({ onToggleRari: rariSidebar.toggle });
@@ -244,13 +267,20 @@ const DashboardInner = () => {
   };
 
 
-  // FAB actions filtered by role - operational only (Rari has dedicated FAB on desktop, AI tab on mobile)
+  // Starts a new booking from any page: Bookings opens its "new booking" dialog for ?action=new.
+  const startNewBooking = () => {
+    track('fab_new_booking_direct', { from_module: activeModule });
+    nav(moduleIdToPath('book', { action: 'new' }));
+  };
+
+  // Phone "+" menu, filtered by role. "New Booking" used to only switch to the Bookings page;
+  // it now opens the new-booking dialog, as its label says.
   const allFabActions = [
     {
       id: "new-booking",
       label: "New Booking",
-      icon: <CalendarIcon className="h-4 w-4" />,
-      onClick: () => handleModuleChange("book"),
+      icon: <Calendar className="h-4 w-4" />,
+      onClick: startNewBooking,
       color: "bg-primary text-primary-foreground",
       minRole: 'operator' as const,
     },
@@ -264,7 +294,6 @@ const DashboardInner = () => {
     },
   ];
 
-  // Filter FAB actions based on role
   const fabActions = allFabActions.filter(action => 
     !action.minRole || hasRoleOrHigher(action.minRole)
   );
@@ -508,7 +537,7 @@ const DashboardInner = () => {
       </nav>
 
         {/* Mobile Bottom Navigation - 4 Items + More Menu */}
-        <div className="mobile-nav">
+        <nav className="mobile-nav" aria-label="Primary">
           <div className="grid grid-cols-4 gap-1 px-2 py-2.5">
             {[
               { id: "dashboard", label: "Home", icon: Home },
@@ -533,9 +562,10 @@ const DashboardInner = () => {
                       : "text-muted-foreground active:bg-muted/50"
                   )}
                   aria-label={item.label}
+                  aria-current={isActive ? "page" : undefined}
                 >
                   <Icon className="h-5 w-5 mb-0.5" strokeWidth={isActive ? 2.5 : 2} />
-                  <span className="text-[10px] font-semibold tracking-tight">{item.label}</span>
+                  <span className="text-xs font-semibold tracking-tight">{item.label}</span>
                 </motion.button>
               );
             })}
@@ -548,16 +578,14 @@ const DashboardInner = () => {
               isSuperAdmin={isSuperAdmin}
             />
           </div>
-        </div>
+        </nav>
 
-        {/* Floating Action Button for quick actions - hide in Settings */}
-        {activeModule !== "settings" && (
+        {/* Phone "+" button. Hidden in Settings, and when the role has no quick actions (a view-only
+            user used to get a button that opened an empty menu). On Bookings it starts a booking directly. */}
+        {activeModule !== "settings" && fabActions.length > 0 && (
           <FloatingActionMenu
             actions={fabActions}
-            onMainClick={activeModule === "book" ? () => {
-              track('fab_new_booking_direct', { from_module: activeModule });
-              nav(moduleIdToPath('book', { action: 'new' }));
-            } : undefined}
+            onMainClick={activeModule === "book" ? startNewBooking : undefined}
           />
         )}
 

@@ -240,7 +240,7 @@ export const ComplianceSection = () => {
                     <div className="min-w-0">
                       <p className="font-medium">{sp.name}</p>
                       <p className="text-xs text-muted-foreground mt-0.5">{sp.purpose}</p>
-                      <p className="text-[11px] text-muted-foreground mt-1">
+                      <p className="text-xs text-muted-foreground mt-1">
                         {sp.region}
                         {sp.transfer_mechanism ? ` · ${sp.transfer_mechanism}` : ""}
                       </p>
@@ -302,11 +302,11 @@ export const ComplianceSection = () => {
                       {row.entity}.{row.field}
                     </span>
                     <div className="flex gap-1">
-                      <Badge variant="outline" className="text-[10px] capitalize">
+                      <Badge variant="outline" className="text-xs capitalize">
                         {row.category.replace(/_/g, " ")}
                       </Badge>
                       {row.never_transfer && (
-                        <Badge variant="destructive" className="text-[10px]">
+                        <Badge variant="destructive" className="text-xs">
                           never transfer
                         </Badge>
                       )}
@@ -315,7 +315,7 @@ export const ComplianceSection = () => {
                   {row.description && (
                     <p className="text-xs text-muted-foreground">{row.description}</p>
                   )}
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Lawful basis: {row.lawful_basis.replace(/_/g, " ")}
                     {row.retention_days
                       ? ` · Retention ${row.retention_days} days`

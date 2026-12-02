@@ -107,10 +107,10 @@ export const TeamGroupsPanel = () => {
   return (
     <div className="space-y-4">
       <Card className="p-6">
-        <div className="flex items-start justify-between gap-4 mb-4">
-          <div>
+        <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0">
             <h3 className="font-semibold text-lg flex items-center gap-2">
-              <Users className="h-4 w-4" />
+              <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
               Team Groups
             </h3>
             <p className="text-sm text-muted-foreground mt-1">
@@ -120,8 +120,8 @@ export const TeamGroupsPanel = () => {
           </div>
           <Dialog open={showCreate} onOpenChange={setShowCreate}>
             <DialogTrigger asChild>
-              <Button size="sm" className="gap-2">
-                <Plus className="h-4 w-4" />
+              <Button size="sm" className="w-full gap-2 min-h-[40px] shrink-0 sm:w-auto md:min-h-0">
+                <Plus className="h-4 w-4" aria-hidden="true" />
                 New group
               </Button>
             </DialogTrigger>
@@ -134,8 +134,9 @@ export const TeamGroupsPanel = () => {
               </DialogHeader>
               <div className="space-y-4 py-2">
                 <div className="space-y-2">
-                  <Label>Display name</Label>
+                  <Label htmlFor="team-group-name">Display name</Label>
                   <Input
+                    id="team-group-name"
                     value={newName}
                     onChange={(e) => {
                       setNewName(e.target.value);
@@ -145,12 +146,13 @@ export const TeamGroupsPanel = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Mention handle</Label>
+                  <Label htmlFor="team-group-handle">Mention handle</Label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">
+                    <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">
                       @
                     </span>
                     <Input
+                      id="team-group-handle"
                       value={newSlug}
                       onChange={(e) => setNewSlug(slugify(e.target.value))}
                       placeholder="sales"
@@ -159,8 +161,9 @@ export const TeamGroupsPanel = () => {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Description (optional)</Label>
+                  <Label htmlFor="team-group-description">Description (optional)</Label>
                   <Textarea
+                    id="team-group-description"
                     value={newDesc}
                     onChange={(e) => setNewDesc(e.target.value)}
                     placeholder="What is this group for?"
@@ -190,11 +193,11 @@ export const TeamGroupsPanel = () => {
             {groups.map((g) => (
               <div
                 key={g.id}
-                className="flex items-center justify-between gap-3 p-3 rounded-lg border bg-card/50"
+                className="flex items-center justify-between gap-2 p-3 rounded-lg border bg-card/50 sm:gap-3"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="secondary" className="font-mono">@{g.slug}</Badge>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Badge variant="outline" className="font-mono shrink-0 max-w-[50%] truncate">@{g.slug}</Badge>
                     <span className="font-medium truncate">{g.name}</span>
                   </div>
                   {g.description && (
@@ -206,13 +209,13 @@ export const TeamGroupsPanel = () => {
                     {g.member_ids.length} {g.member_ids.length === 1 ? "member" : "members"}
                   </p>
                 </div>
-                <Button variant="outline" size="sm" onClick={() => setEditing(g)}>
+                <Button variant="outline" size="sm" className="shrink-0 min-h-[40px] md:min-h-0" onClick={() => setEditing(g)}>
                   Members
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon" className="text-destructive">
-                      <Trash2 className="h-4 w-4" />
+                    <Button variant="ghost" size="icon" className="text-destructive shrink-0" aria-label={`Delete group @${g.slug}`}>
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>

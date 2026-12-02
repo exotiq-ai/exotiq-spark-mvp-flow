@@ -20,7 +20,13 @@ import {
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { cn, formatCurrencyCompact } from "@/lib/utils";
+import { describeFunctionError } from "@/lib/functionError";
+import { digestWeekLabel, isDigestStale } from "@/lib/dashboardDigest";
 import { DeltaChip } from "./widgets/DeltaChip";
+
+/** What the figures are based on, in the operator's words (it used to print table names). */
+const DIGEST_BASIS =
+  "Based on your bookings and vehicles. Revenue counts only the rental days that fall inside this week.";
 
 interface DigestData {
   id: string;
@@ -54,8 +60,9 @@ interface DigestData {
 }
 
 interface WeeklyDigestCardProps {
-  bookings: any[];
-  vehicles: any[];
+  /** Passed by the brief; the digest itself is built on the server, so neither is read here. */
+  bookings: unknown[];
+  vehicles: unknown[];
   /** "card" = full digest card (week view); "strip" = single-row glance (today view) */
   variant?: "card" | "strip";
   onExpand?: () => void;
@@ -123,7 +130,9 @@ export const WeeklyDigestCard = ({
       }
     } catch (err) {
       console.error("Failed to generate digest:", err);
-      toast.error("Failed to generate weekly digest");
+      toast.error("Could not generate the weekly digest", {
+        description: await describeFunctionError(err),
+      });
     } finally {
       setGenerating(false);
     }
@@ -133,17 +142,23 @@ export const WeeklyDigestCard = ({
   const isNew =
     digest &&
     Date.now() - new Date(digest.created_at).getTime() < 24 * 60 * 60 * 1000;
+  // A digest is kept until someone regenerates it, so it can be weeks old.
+  const stale = digest
+    ? isDigestStale(digest.week_start, digest.summary_json?.coverage?.week_end)
+    : false;
 
   // ── STRIP VARIANT ────────────────────────────────────────────────────────
-  // One-line week glance for the Today view footer.
+  // One-line week glance for the Today view footer. It always names the dates it covers, and an
+  // old digest is not shown as the current week: the strip offers a fresh summary instead (the
+  // old one is still on the "This Week" view, with its dates).
   if (variant === "strip") {
-    if (!digest || !summary) {
+    if (!digest || !summary || stale) {
       return (
         <button
           type="button"
           onClick={handleGenerateDigest}
           disabled={generating}
-          className="w-full flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-[12.5px] text-muted-foreground hover:text-foreground transition-colors"
+          className="w-full min-h-[44px] flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
           <span className="flex items-center gap-2">
             {generating ? (
@@ -164,22 +179,22 @@ export const WeeklyDigestCard = ({
         <button
           type="button"
           onClick={handleClick}
-          className="w-full flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-[12.5px] hover:bg-muted/30 transition-colors group"
+          className="w-full min-h-[44px] flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-xs hover:bg-muted/30 transition-colors group"
         >
-          <span className="flex items-center gap-3 min-w-0 text-muted-foreground">
-            <span className="uppercase tracking-[0.14em] text-[10.5px] font-medium text-foreground/70">
-              Week
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0 text-left text-muted-foreground">
+            <span className="uppercase tracking-[0.14em] text-[11px] font-medium text-foreground/70 whitespace-nowrap">
+              {digestWeekLabel(digest.week_start, summary.coverage?.week_end)}
             </span>
-            <span className="tabular-nums text-foreground font-medium">
+            <span className="tabular-nums text-foreground font-medium whitespace-nowrap">
               {formatCurrencyCompact(wir.revenue)}
             </span>
             <span aria-hidden>·</span>
-            <span className="tabular-nums">
-              {wir.bookingsCompleted} bookings
+            <span className="tabular-nums whitespace-nowrap">
+              {wir.bookingsCompleted} {wir.bookingsCompleted === 1 ? "booking" : "bookings"}
             </span>
             <span aria-hidden>·</span>
-            <span className="tabular-nums">
-              {wir.utilizationChange.to}% util
+            <span className="tabular-nums whitespace-nowrap">
+              {wir.utilizationChange.to}% utilization
             </span>
             {wir.revenueChange !== 0 && (
               <DeltaChip delta={wir.revenueChange} unit="%" title="vs last week" />
@@ -241,37 +256,33 @@ export const WeeklyDigestCard = ({
 
   return (
     <>
-      <Card
-        className="p-4 border-border/60 cursor-pointer hover:border-primary/40 transition-colors group"
-        onClick={() => setShowFullDigest(true)}
-      >
+      {/* A plain card with two real buttons. The whole card used to be the click target (a div
+          with a button inside it), which a keyboard could not reach. */}
+      <Card className="p-4 border-border/60">
         {/* Slim header row */}
-        <div className="flex items-center justify-between gap-3 text-[12px] text-muted-foreground">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="font-medium text-foreground/80 truncate">
+        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+            <span className="font-medium text-foreground/80">
               {headerLine}
             </span>
             <span aria-hidden>·</span>
-            <span className="truncate">Generated {generatedAgo}</span>
+            <span>Generated {generatedAgo}</span>
             {isNew && (
-              <Badge className="bg-success/15 text-success text-[10px] px-1.5 py-0 border-0 h-4">
+              <Badge variant="success" className="px-1.5 py-0 h-5">
                 New
               </Badge>
             )}
           </div>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleGenerateDigest();
-            }}
+            onClick={handleGenerateDigest}
             disabled={generating}
-            className="text-[11px] hover:text-foreground transition-colors flex items-center gap-1"
+            className="flex-shrink-0 inline-flex items-center gap-1 min-h-[40px] px-2 -my-2 -mr-2 text-xs rounded-sm hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           >
             <RefreshCw
               className={cn("h-3 w-3", generating && "animate-spin")}
             />
-            Regenerate
+            {stale ? "Summarize this week" : "Regenerate"}
           </button>
         </div>
 
@@ -302,21 +313,23 @@ export const WeeklyDigestCard = ({
 
         {/* Top action — pull-quote, no panel */}
         {summary?.topAction && (
-          <p className="mt-4 text-[14px] leading-snug italic text-foreground/90 max-w-[68ch]">
+          <p className="mt-4 text-sm leading-snug italic text-foreground/90 max-w-[68ch]">
             {summary.topAction}
           </p>
         )}
 
-        {/* Sources hairline — hide null-city technical noise */}
-        <p className="mt-3 pt-2 border-t border-border/40 text-[10.5px] text-muted-foreground/80 tabular-nums">
-          {(summary?.data_sources && summary.data_sources.length > 0
-            ? summary.data_sources.join(" · ")
-            : "bookings · vehicles")}
-          {summary?.coverage?.city_resolved
-            ? ` · ${summary.coverage.city_resolved}`
-            : ""}
-          {" · revenue overlap-weighted"}
-        </p>
+        {/* What the figures are based on, and the way into the full digest */}
+        <div className="mt-3 pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <p className="text-xs text-muted-foreground">{DIGEST_BASIS}</p>
+          <button
+            type="button"
+            onClick={() => setShowFullDigest(true)}
+            className="inline-flex items-center gap-1 min-h-[40px] -my-1 text-xs font-medium text-primary hover:underline underline-offset-4 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Open full digest
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </Card>
 
       <FullDigestDialog
@@ -346,7 +359,7 @@ const KpiCell = ({
   compact?: boolean;
 }) => (
   <div className="px-0 sm:px-4 first:sm:pl-0 last:sm:pr-0 min-w-0">
-    <div className="text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground font-medium">
+    <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground font-medium">
       {label}
     </div>
     <div
@@ -358,7 +371,7 @@ const KpiCell = ({
       {value}
     </div>
     {(sub || deltaPct !== undefined) && (
-      <div className="mt-1 flex items-center gap-1.5 text-[11px] tabular-nums">
+      <div className="mt-1 flex items-center gap-1.5 text-xs tabular-nums">
         {deltaPct !== undefined && deltaPct !== 0 && (
           <DeltaChip delta={deltaPct} unit="%" />
         )}
@@ -401,15 +414,8 @@ const FullDigestDialog = ({
           <DialogTitle className="text-base font-semibold">
             {headerLine}
           </DialogTitle>
-          <p className="text-[11.5px] text-muted-foreground">
-            Generated{" "}
-            {format(new Date(digest.created_at), "MMM d, h:mm a")} ·{" "}
-            {(summary.data_sources && summary.data_sources.length > 0
-              ? summary.data_sources.join(" · ")
-              : "bookings · vehicles")}
-            {summary.coverage?.city_resolved
-              ? ` · ${summary.coverage.city_resolved}`
-              : ""}
+          <p className="text-xs text-muted-foreground">
+            Generated {format(new Date(digest.created_at), "MMM d, h:mm a")}. {DIGEST_BASIS}
           </p>
         </DialogHeader>
 
@@ -443,7 +449,7 @@ const FullDigestDialog = ({
 
             {/* Top action — pull-quote */}
             {summary.topAction && (
-              <p className="text-[14.5px] leading-snug italic text-foreground/90 max-w-[68ch]">
+              <p className="text-sm leading-snug italic text-foreground/90 max-w-[68ch]">
                 {summary.topAction}
               </p>
             )}
@@ -452,7 +458,7 @@ const FullDigestDialog = ({
 
             {/* Outlook */}
             <div>
-              <h4 className="text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground font-medium mb-2">
+              <h4 className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground font-medium mb-2">
                 Next week
               </h4>
               {summary.nextWeekOutlook.events.length > 0 ? (
@@ -460,7 +466,7 @@ const FullDigestDialog = ({
                   {summary.nextWeekOutlook.events.map((event, i) => (
                     <li
                       key={i}
-                      className="flex items-center gap-3 py-1.5 min-h-[28px] text-[13px]"
+                      className="flex items-center gap-3 py-1.5 min-h-[28px] text-sm"
                     >
                       <span className="tabular-nums text-muted-foreground w-20 flex-shrink-0">
                         {event.date}
@@ -470,9 +476,9 @@ const FullDigestDialog = ({
                       </span>
                       <span
                         className={cn(
-                          "inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-semibold",
+                          "inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-semibold",
                           event.impact === "high"
-                            ? "bg-warning/20 text-warning"
+                            ? "bg-warning/20 text-warning-text"
                             : event.impact === "medium"
                               ? "bg-muted text-foreground"
                               : "bg-muted/60 text-muted-foreground",
@@ -485,15 +491,15 @@ const FullDigestDialog = ({
                   ))}
                 </ul>
               ) : (
-                <p className="text-[12.5px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   No major events detected for next week.
                 </p>
               )}
               {(summary.nextWeekOutlook.demandSurge > 0 ||
                 summary.nextWeekOutlook.vehiclesRecommended > 0) && (
-                <div className="mt-2 flex items-center gap-4 text-[12px] text-muted-foreground tabular-nums">
+                <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground tabular-nums">
                   {summary.nextWeekOutlook.demandSurge > 0 && (
-                    <span className="text-success">
+                    <span className="text-success-text">
                       +{summary.nextWeekOutlook.demandSurge}% demand
                     </span>
                   )}

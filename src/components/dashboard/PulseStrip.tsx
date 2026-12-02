@@ -98,20 +98,22 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
             {revenue.deltaPct !== null && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                  "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-medium tabular-nums whitespace-nowrap",
                   revenue.deltaPct >= 0
-                    ? "bg-success/10 text-success"
-                    : "bg-destructive/10 text-destructive",
+                    ? "bg-success/10 text-success-text"
+                    : "bg-destructive/10 text-destructive-text",
                 )}
-                title={`Booked revenue vs prior 30 days`}
+                title="Booked revenue, last 30 days against the 30 days before"
               >
                 {revenue.deltaPct >= 0 ? (
-                  <TrendingUp className="h-2.5 w-2.5" />
+                  <TrendingUp className="h-2.5 w-2.5" aria-hidden />
                 ) : (
-                  <TrendingDown className="h-2.5 w-2.5" />
+                  <TrendingDown className="h-2.5 w-2.5" aria-hidden />
                 )}
                 {revenue.deltaPct >= 0 ? "+" : ""}
                 {revenue.deltaPct}%
+                {/* Says what the figure compares: next to "$0 today" a bare "-15%" read as today's change. */}
+                <span className="font-normal opacity-80">&nbsp;30d</span>
               </span>
             )}
           </span>
@@ -119,6 +121,8 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
         onClick={() => onModuleClick("margin")}
       >
         <RevenueLineChart compact compactRange="30D" compactHeight={56} />
+        {/* Says what the line is: it sat unlabelled beside "$0 today". */}
+        <span className="mt-1.5 block text-xs text-muted-foreground">Booked revenue, last 30 days</span>
       </Tile>
 
 
@@ -130,10 +134,12 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
         <FleetBar out={fleet.out} available={fleet.available} maintenance={fleet.maintenance} />
       </Tile>
 
+      {/* Two columns (tablet): the third tile takes the full row instead of sitting alone in half of it. */}
       <Tile
         label="Next 4 hours"
         sub={upcoming.length > 0 ? `${upcoming.length} scheduled` : "Nothing on the horizon"}
         onClick={() => onModuleClick("book")}
+        className="sm:col-span-2 lg:col-span-1"
       >
         {upcoming.length === 0 ? (
           <HorizonTimeline />
@@ -145,9 +151,9 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
                 className="flex items-center gap-2.5 text-sm"
               >
                 {u.kind === "pickup" ? (
-                  <ArrowUpRight className="h-3.5 w-3.5 text-success flex-shrink-0" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-success-text flex-shrink-0" aria-label="Pickup" />
                 ) : (
-                  <ArrowDownLeft className="h-3.5 w-3.5 text-warning flex-shrink-0" />
+                  <ArrowDownLeft className="h-3.5 w-3.5 text-warning-text flex-shrink-0" aria-label="Return" />
                 )}
                 <span className="font-medium text-foreground truncate flex-1 min-w-0">
                   {u.label}
@@ -171,11 +177,13 @@ const Tile = ({
   sub,
   onClick,
   children,
+  className,
 }: {
   label: string;
   sub: React.ReactNode;
   onClick: () => void;
   children: React.ReactNode;
+  className?: string;
 }) => (
   <button
     type="button"
@@ -184,13 +192,14 @@ const Tile = ({
       "group text-left rounded-xl border border-border/60 bg-card/40 p-4 sm:p-5",
       "transition-all hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       "min-h-[120px] flex flex-col",
+      className,
     )}
   >
     <div className="flex items-baseline justify-between gap-2 mb-3">
       <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </span>
-      <span className="text-xs text-muted-foreground/80 truncate">{sub}</span>
+      <span className="text-xs text-muted-foreground truncate">{sub}</span>
     </div>
     <div className="flex-1 flex flex-col justify-end">{children}</div>
   </button>
@@ -216,7 +225,7 @@ const HorizonTimeline = () => {
           />
         ))}
       </div>
-      <div className="flex justify-between text-[10px] text-muted-foreground/70 tabular-nums">
+      <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
         {ticks.map((t) => (
           <span key={t}>{t}</span>
         ))}
@@ -255,7 +264,7 @@ const FleetBar = ({
           <div className="bg-warning/70" style={{ width: seg(maintenance) }} />
         )}
       </div>
-      <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <Legend dot="bg-primary" label={`${out} out`} />
         <Legend dot="bg-success/70" label={`${available} free`} />
         {maintenance > 0 && (

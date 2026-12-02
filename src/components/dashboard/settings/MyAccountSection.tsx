@@ -4,18 +4,14 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { AvatarUpload } from "./AvatarUpload";
 import { 
   User, 
-  Mail, 
-  Phone, 
   Building, 
   Save,
   Lock,
   LogOut,
-  Shield,
   RotateCcw,
   Building2,
   Sparkles
@@ -25,6 +21,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { CompanyLogoUpload } from "@/components/shared/CompanyLogoUpload";
 import { cn } from "@/lib/utils";
+import { describeError } from "@/lib/describeError";
 
 interface Profile {
   full_name: string | null;
@@ -138,11 +135,9 @@ export const MyAccountSection = () => {
         description: "Your account information has been saved."
       });
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Failed to update profile. Please try again.";
       toast({
-        title: "Error",
-        description: message,
+        title: "Couldn't save your profile",
+        description: describeError(error, "Failed to update profile. Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -184,8 +179,8 @@ export const MyAccountSection = () => {
       setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to update password. Please try again.",
+        title: "Couldn't update your password",
+        description: describeError(error, "Failed to update password. Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -206,13 +201,13 @@ export const MyAccountSection = () => {
       {/* Profile Card */}
       <Card className="card-premium p-6">
         <div className="flex items-center space-x-3 mb-6">
-          <User className="w-5 h-5 text-primary" />
-          <h3 className="text-xl font-semibold">Profile Information</h3>
+          <User className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+          <h3 className="text-lg font-semibold">Profile Information</h3>
         </div>
 
         <div className="flex flex-col md:flex-row gap-8">
           {/* Avatar Section */}
-          <div className="flex flex-col items-center space-y-4">
+          <div className="flex flex-col items-center space-y-4 md:self-start">
             <AvatarUpload
               currentAvatarUrl={profile?.avatar_url || null}
               displayName={formData.fullName || 'User'}
@@ -224,11 +219,10 @@ export const MyAccountSection = () => {
           <div className="flex-1 grid gap-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
-                  <User className="w-4 h-4 text-muted-foreground" />
-                  Full Name
-                </Label>
+                <Label htmlFor="account-full-name">Full Name</Label>
                 <Input
+                  id="account-full-name"
+                  autoComplete="name"
                   value={formData.fullName}
                   onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
                   placeholder="John Doe"
@@ -236,13 +230,12 @@ export const MyAccountSection = () => {
               </div>
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
-                  <span className="text-muted-foreground font-mono">@</span>
-                  Handle
-                </Label>
+                <Label htmlFor="account-handle">Handle</Label>
                 <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">@</span>
+                  <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">@</span>
                   <Input
+                    id="account-handle"
+                    aria-describedby="account-handle-hint"
                     value={formData.handle}
                     onChange={(e) =>
                       setFormData(prev => ({ ...prev, handle: e.target.value.toLowerCase() }))
@@ -252,7 +245,7 @@ export const MyAccountSection = () => {
                     maxLength={24}
                   />
                 </div>
-                <p className={cn(
+                <p id="account-handle-hint" aria-live="polite" className={cn(
                   "text-xs",
                   handleError ? "text-destructive" :
                     handleAvailable === true ? "text-success" :
@@ -271,24 +264,23 @@ export const MyAccountSection = () => {
 
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-muted-foreground" />
-                  Email Address
-                </Label>
+                <Label htmlFor="account-email">Email Address</Label>
                 <Input
+                  id="account-email"
+                  aria-describedby="account-email-hint"
                   value={formData.email}
                   disabled
                   className="bg-muted/50"
                 />
-                <p className="text-xs text-muted-foreground">Email cannot be changed</p>
+                <p id="account-email-hint" className="text-xs text-muted-foreground">Email cannot be changed</p>
               </div>
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-muted-foreground" />
-                  Phone Number
-                </Label>
+                <Label htmlFor="account-phone">Phone Number</Label>
                 <Input
+                  id="account-phone"
+                  type="tel"
+                  autoComplete="tel"
                   value={formData.phone}
                   onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
                   placeholder="+1 (555) 000-0000"
@@ -296,11 +288,9 @@ export const MyAccountSection = () => {
               </div>
 
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
-                  <Building className="w-4 h-4 text-muted-foreground" />
-                  Company Name
-                </Label>
+                <Label htmlFor="account-company-name">Company Name</Label>
                 <Input
+                  id="account-company-name"
                   value={formData.companyName}
                   onChange={(e) => setFormData(prev => ({ ...prev, companyName: e.target.value }))}
                   placeholder="Your Company"
@@ -309,8 +299,8 @@ export const MyAccountSection = () => {
             </div>
 
             <div className="flex justify-end">
-              <Button onClick={handleSaveProfile} disabled={isLoading} className="btn-premium">
-                <Save className="w-4 h-4 mr-2" />
+              <Button onClick={handleSaveProfile} disabled={isLoading} className="btn-premium w-full sm:w-auto">
+                <Save className="w-4 h-4 mr-2" aria-hidden="true" />
                 Save Changes
               </Button>
             </div>
@@ -321,8 +311,8 @@ export const MyAccountSection = () => {
       {/* Company Branding */}
       <Card className="card-premium p-6">
         <div className="flex items-center space-x-3 mb-6">
-          <Building className="w-5 h-5 text-primary" />
-          <h3 className="text-xl font-semibold">Company Branding</h3>
+          <Building className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+          <h3 className="text-lg font-semibold">Company Branding</h3>
         </div>
         <CompanyLogoUpload />
       </Card>
@@ -330,14 +320,16 @@ export const MyAccountSection = () => {
       {/* Password Section */}
       <Card className="card-premium p-6">
         <div className="flex items-center space-x-3 mb-6">
-          <Lock className="w-5 h-5 text-primary" />
-          <h3 className="text-xl font-semibold">Change Password</h3>
+          <Lock className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+          <h3 className="text-lg font-semibold">Change Password</h3>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-2">
-            <Label>Current Password</Label>
+            <Label htmlFor="account-current-password">Current Password</Label>
             <Input
+              id="account-current-password"
+              autoComplete="current-password"
               type="password"
               value={passwordData.currentPassword}
               onChange={(e) => setPasswordData(prev => ({ ...prev, currentPassword: e.target.value }))}
@@ -346,8 +338,10 @@ export const MyAccountSection = () => {
           </div>
 
           <div className="space-y-2">
-            <Label>New Password</Label>
+            <Label htmlFor="account-new-password">New Password</Label>
             <Input
+              id="account-new-password"
+              autoComplete="new-password"
               type="password"
               value={passwordData.newPassword}
               onChange={(e) => setPasswordData(prev => ({ ...prev, newPassword: e.target.value }))}
@@ -356,8 +350,10 @@ export const MyAccountSection = () => {
           </div>
 
           <div className="space-y-2">
-            <Label>Confirm New Password</Label>
+            <Label htmlFor="account-confirm-password">Confirm New Password</Label>
             <Input
+              id="account-confirm-password"
+              autoComplete="new-password"
               type="password"
               value={passwordData.confirmPassword}
               onChange={(e) => setPasswordData(prev => ({ ...prev, confirmPassword: e.target.value }))}
@@ -372,7 +368,7 @@ export const MyAccountSection = () => {
             disabled={isLoading || !passwordData.newPassword}
             variant="outline"
           >
-            <Lock className="w-4 h-4 mr-2" />
+            <Lock className="w-4 h-4 mr-2" aria-hidden="true" />
             Update Password
           </Button>
         </div>
@@ -381,8 +377,8 @@ export const MyAccountSection = () => {
       {/* Setup & Tour Section */}
       <Card className="card-premium p-6">
         <div className="flex items-center space-x-3 mb-6">
-          <Sparkles className="w-5 h-5 text-primary" />
-          <h3 className="text-xl font-semibold">Setup & Tour</h3>
+          <Sparkles className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+          <h3 className="text-lg font-semibold">Setup & Tour</h3>
         </div>
 
         <div className="space-y-4">
@@ -398,7 +394,7 @@ export const MyAccountSection = () => {
               variant="outline" 
               onClick={() => navigate('/onboarding?edit=true')}
             >
-              <Building2 className="w-4 h-4 mr-2" />
+              <Building2 className="w-4 h-4 mr-2" aria-hidden="true" />
               Edit Setup
             </Button>
           </div>
@@ -431,7 +427,7 @@ export const MyAccountSection = () => {
                 setTimeout(() => window.dispatchEvent(new Event('start-demo-tour')), 500);
               }}
             >
-              <RotateCcw className="w-4 h-4 mr-2" />
+              <RotateCcw className="w-4 h-4 mr-2" aria-hidden="true" />
               Restart Tour
             </Button>
           </div>
@@ -448,7 +444,7 @@ export const MyAccountSection = () => {
             </p>
           </div>
           <Button variant="destructive" onClick={handleSignOut}>
-            <LogOut className="w-4 h-4 mr-2" />
+            <LogOut className="w-4 h-4 mr-2" aria-hidden="true" />
             Sign Out
           </Button>
         </div>

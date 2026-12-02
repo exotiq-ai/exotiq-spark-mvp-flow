@@ -45,38 +45,47 @@ export const CollapsibleSection = ({
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <Card className={cn("overflow-hidden", className)}>
-        <CollapsibleTrigger asChild>
-          <div 
-            className={cn(
-              "flex items-center justify-between p-4 cursor-pointer hover:bg-muted/30 transition-colors",
-              headerClassName
+        {/* The chevron button is the real control (named, keyboard-reachable, aria-expanded from Radix).
+            Clicking anywhere on the header row is a mouse shortcut for the same toggle. */}
+        <div
+          className={cn(
+            "flex items-center justify-between p-4 cursor-pointer hover:bg-muted/30 transition-colors",
+            headerClassName
+          )}
+          onClick={() => setIsOpen((open) => !open)}
+        >
+          <div className="flex items-center gap-2">
+            {icon}
+            <h3 className="font-semibold">{title}</h3>
+            {badge !== undefined && (
+              <Badge variant={badgeVariant} className="ml-1">
+                {badge}
+              </Badge>
             )}
-          >
-            <div className="flex items-center gap-2">
-              {icon}
-              <h3 className="font-semibold">{title}</h3>
-              {badge !== undefined && (
-                <Badge variant={badgeVariant} className="ml-1">
-                  {badge}
-                </Badge>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              {actions && (
-                <div onClick={(e) => e.stopPropagation()}>
-                  {actions}
-                </div>
-              )}
-              <Button variant="ghost" size="icon" className="h-8 w-8">
+          </div>
+          <div className="flex items-center gap-2">
+            {actions && (
+              <div onClick={(e) => e.stopPropagation()}>
+                {actions}
+              </div>
+            )}
+            <CollapsibleTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 md:h-8 md:w-8"
+                aria-label={`${isOpen ? "Collapse" : "Expand"} ${title}`}
+                onClick={(e) => e.stopPropagation()}
+              >
                 {isOpen ? (
-                  <ChevronUp className="h-4 w-4" />
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
                 )}
               </Button>
-            </div>
+            </CollapsibleTrigger>
           </div>
-        </CollapsibleTrigger>
+        </div>
         <CollapsibleContent>
           <div className="px-4 pb-4">
             {children}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Info, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useMoney } from "@/hooks/useMoney";
@@ -72,12 +72,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
     <div className="space-y-5">
       {/* The read */}
       <section className="rounded-xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4" aria-label="MotorIQ summary">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary">
-            <Sparkles className="h-3.5 w-3.5" /> MotorIQ read
-          </div>
-          <div className="text-[11px] text-muted-foreground">{snapshot.scope} · as of {niceRange(snapshot.asOf, snapshot.asOf)} ({placeName(snapshot.timeZone)} time)</div>
-        </div>
+        <p className="text-xs text-muted-foreground">{snapshot.scope} · as of {niceRange(snapshot.asOf, snapshot.asOf)} ({placeName(snapshot.timeZone)} time)</p>
         <p className="mt-1.5 text-base font-semibold leading-snug sm:text-lg">{snapshot.summary}</p>
         {(!state.eventsReady || state.blockedUnavailable) && (
           <p className="mt-1 text-xs text-muted-foreground">
@@ -85,8 +80,8 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
             {state.blockedUnavailable ? "Blocked dates could not be read, so days you blocked count as available. " : ""}
           </p>
         )}
-        <details className="mt-2 text-xs text-muted-foreground">
-          <summary className="inline-flex min-h-8 cursor-pointer select-none items-center gap-1 py-1.5 hover:text-foreground"><Info className="h-3 w-3" /> How MotorIQ decides</summary>
+        <details className="group mt-2 text-xs text-muted-foreground">
+          <summary className="inline-flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground sm:min-h-8 [&::-webkit-details-marker]:hidden"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden="true" /> How MotorIQ decides</summary>
           <ul className="mt-1.5 list-disc space-y-1 pl-4">
             <li>Everything here is computed from your own bookings, vehicles and blocked dates. Nothing comes from a stored "utilization" or "suggested rate" value.</li>
             <li><strong>Base rates</strong> move only when the next 7 days are filling clearly faster or slower than they normally do at this point in the week (your last 60 days), and never by more than +25% or -15% at once.</li>
@@ -108,9 +103,10 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       {/* What deserves attention */}
       <section aria-label="What deserves attention">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium">What deserves your attention</h2>
+          {/* A section heading outranks the card titles (text-base semibold) under it. */}
+          <h2 className="text-lg font-semibold">What deserves your attention</h2>
           {canApply && baseChanges > 0 && (
-            <Button size="sm" variant="outline" className="min-h-9" onClick={() => onApplyRates(undefined)}>Review all rate changes</Button>
+            <Button size="sm" variant="outline" className="min-h-10 sm:min-h-9" onClick={() => onApplyRates(undefined)}>Review all rate changes</Button>
           )}
         </div>
         {snapshot.insights.length === 0 ? (
@@ -130,8 +126,8 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       {/* Cars */}
       <section aria-label="Your cars" className="rounded-xl border">
         <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
-          <h2 className="text-sm font-medium">Your cars <span className="font-normal text-muted-foreground">· {cars.length}</span></h2>
-          <span className="text-[11px] text-muted-foreground">needs a decision first</span>
+          <h2 className="text-lg font-semibold">Your cars <span className="text-sm font-normal text-muted-foreground">· {cars.length}</span></h2>
+          <span className="text-xs text-muted-foreground">needs a decision first</span>
         </div>
         <ul className="divide-y">
           {shownCars.map((v) => (
@@ -141,7 +137,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
         {cars.length > 8 && (
           <Button variant="ghost" className="h-10 w-full gap-1 rounded-t-none text-xs" onClick={() => setShowAllCars((s) => !s)}>
             {showAllCars ? "Show fewer" : `Show all ${cars.length} cars`}
-            <ChevronDown className={cn("h-3 w-3 transition-transform", showAllCars && "rotate-180")} />
+            <ChevronDown className={cn("h-3 w-3 transition-transform", showAllCars && "rotate-180")} aria-hidden="true" />
           </Button>
         )}
       </section>
@@ -154,7 +150,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
               <span className="block text-sm font-medium">Price vs. utilization</span>
               <span className="block text-xs text-muted-foreground">Each car against similar cars in its market</span>
             </span>
-            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", chartOpen && "rotate-180")} />
+            <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", chartOpen && "rotate-180")} aria-hidden="true" />
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent className="px-4 pb-4">
@@ -172,21 +168,21 @@ const CarRow = ({ v, rec, money, onOpen }: { v: VehicleFacts; rec?: PriceRecomme
       <button type="button" onClick={onOpen} className="flex min-h-14 w-full flex-col gap-2 px-4 py-3 text-left hover:bg-muted/30 sm:grid sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)] sm:items-center sm:gap-3" aria-label={`${v.name}: open rate editor`}>
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{v.name}</span>
-          <span className="block text-[11px] text-muted-foreground">{SEGMENT_LABELS[v.segment]}</span>
+          <span className="block text-xs text-muted-foreground">{SEGMENT_LABELS[v.segment]}</span>
         </span>
         <span className="min-w-0">
-          <span className="block text-[11px] text-muted-foreground">Next 7 days</span>
+          <span className="block text-xs text-muted-foreground">Next 7 days</span>
           <span className="flex items-center gap-2">
             <span className="h-1.5 w-full max-w-[90px] overflow-hidden rounded-full bg-muted/60"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round((fwd ?? 0) * 100)}%` }} /></span>
             <span className="text-xs tabular-nums">{pc(fwd)}</span>
           </span>
         </span>
         <span>
-          <span className="block text-[11px] text-muted-foreground">Last 30 days</span>
+          <span className="block text-xs text-muted-foreground">Last 30 days</span>
           <span className="text-sm tabular-nums">{pc(v.trailing30.share)}</span>
         </span>
         <span>
-          <span className="block text-[11px] text-muted-foreground">Listed rate</span>
+          <span className="block text-xs text-muted-foreground">Listed rate</span>
           <span className="text-sm tabular-nums">{money(v.currentRate)}</span>
         </span>
         <span className="min-w-0"><Suggestion rec={rec} money={money} /></span>
@@ -203,11 +199,11 @@ const Suggestion = ({ rec, money }: { rec?: PriceRecommendation; money: (n: numb
       {rec.action === "hold" ? (
         <span className="text-xs text-muted-foreground">Keep rate</span>
       ) : (
-        <span className={cn("text-xs font-medium tabular-nums", rec.action === "raise" ? "text-success" : "text-warning")}>
+        <span className={cn("text-xs font-medium tabular-nums", rec.action === "raise" ? "text-success" : "text-warning-tinted")}>
           {rec.action === "raise" ? "Raise" : "Lower"} to {money(rec.recommendedRate)} ({rec.changePct > 0 ? "+" : ""}{Math.round(rec.changePct * 100)}%)
         </span>
       )}
-      {quote && <span className="text-[11px] text-muted-foreground">{niceRange(quote.from, quote.to)}: quote {money(quote.rate)}</span>}
+      {quote && <span className="text-xs text-muted-foreground">{niceRange(quote.from, quote.to)}: quote {money(quote.rate)}</span>}
     </span>
   );
 };

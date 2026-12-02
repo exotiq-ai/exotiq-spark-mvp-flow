@@ -86,6 +86,14 @@
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
+    /* State colours as TEXT (text-success-text, text-warning-text, text-destructive-text).
+       The three above are tuned as fills: as words or numbers on white they reach only
+       2.1–3.8:1. These partners are the same hues, dark enough for 4.5:1 on the page
+       background and on a 10% tint of the fill. */
+    --success-text: 142 72% 29%;
+    --warning-text: 32 95% 34%;
+    --destructive-text: 0 72% 45%;
+
     /* UI Elements */
     --card: 0 0% 100%;
     --card-foreground: 220 13% 9%;
@@ -182,6 +190,11 @@
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
+    /* State colours as text, on the dark surfaces */
+    --success-text: 142 69% 58%;
+    --warning-text: 38 92% 62%;
+    --destructive-text: 0 91% 74%;
+
     --muted: 220 13% 18%;
     --muted-foreground: 215 20% 72%;
 
@@ -238,6 +251,19 @@
     font-family: 'Dfaalt', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
     font-weight: 700;
     letter-spacing: -0.02em;
+  }
+
+  /* Small headings (section and card titles, names). The display face has a narrow space, and with
+     negative tracking at 14–18 px the words ran together ("Teamdefaults", "PhotosbyVehicle").
+     No tightening here, and a little extra room between words. h1 and h2 are left as they were. */
+  h3, h4, h5, h6 {
+    letter-spacing: 0;
+    word-spacing: 0.08em;
+  }
+
+  /* Text selection in the brand colour instead of the browser default. */
+  ::selection {
+    background-color: hsl(var(--primary) / 0.2);
   }
 }
 
@@ -313,12 +339,14 @@
      CARD PATTERNS
      ============================================ */
   
+  /* Containers, not controls: no lift or deeper shadow on hover. (They used to react to the
+     pointer although nothing happens when they are pressed.) */
   .card-premium {
-    @apply bg-card border-2 border-border rounded-2xl p-6 shadow-sm hover:shadow-md transition-smooth;
+    @apply bg-card border-2 border-border rounded-2xl p-6 shadow-sm transition-smooth;
   }
   
   .card-module {
-    @apply bg-card border-2 border-border rounded-2xl p-8 shadow-md hover:shadow-lg transition-smooth transform hover:-translate-y-1;
+    @apply bg-card border-2 border-border rounded-2xl p-8 shadow-md transition-smooth;
   }
 
   /* Glassmorphism Components */
@@ -336,7 +364,12 @@
      ============================================ */
   
   .stat-card {
-    @apply bg-card border-2 border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-smooth;
+    @apply bg-card border-2 border-border rounded-xl p-6 shadow-sm transition-smooth;
+  }
+
+  /* Figures that should line up digit under digit: money, counts, dates in a column. */
+  .num {
+    font-variant-numeric: tabular-nums;
   }
   
   /* Use semantic colors for metrics */
@@ -443,7 +476,7 @@
   }
 
   .mobile-nav-button span {
-    @apply truncate max-w-full text-[10px] font-semibold tracking-tight;
+    @apply truncate max-w-full text-xs font-semibold tracking-tight;
   }
 
   /* Hover and scale effects */

@@ -87,26 +87,29 @@ export const TeamMessaging = ({
           }
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
           className={cn(
-            "fixed z-50 shadow-2xl overflow-hidden bg-background border border-border",
+            // Phone: the panel fills the screen and the body takes what the header leaves (it was a fixed
+            // 500 px, which left the composer mid-screen or clipped it). From md up: a 500 px floating panel.
+            "fixed z-50 shadow-2xl overflow-hidden bg-background border border-border flex flex-col",
             isMinimized 
               ? "bottom-4 right-4 w-64 rounded-xl" 
               : "inset-0 md:inset-auto md:bottom-4 md:right-4 md:rounded-xl md:w-[400px] lg:w-[700px]"
           )}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-4 py-3 bg-muted/50 border-b border-border">
+          <div className="flex shrink-0 items-center justify-between px-4 py-2 md:py-3 bg-muted/50 border-b border-border">
             <div className="flex items-center gap-2">
               {showMobileThread && !isMinimized && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 md:hidden"
+                  className="h-10 w-10 md:h-8 md:w-8 lg:hidden"
                   onClick={handleBackToList}
+                  aria-label="Back to conversations"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
-              <MessageSquare className="h-5 w-5 text-primary" />
+              <MessageSquare className="h-5 w-5 text-primary" aria-hidden="true" />
               <span className="font-semibold">Team Chat</span>
               {totalUnread > 0 && (
                 <Badge variant="destructive" className="text-xs px-1.5 py-0">
@@ -118,29 +121,31 @@ export const TeamMessaging = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="h-10 w-10 md:h-8 md:w-8"
                 onClick={onToggleMinimize}
+                aria-label={isMinimized ? 'Expand team chat' : 'Minimize team chat'}
               >
-                {isMinimized ? <Maximize2 className="h-4 w-4" /> : <Minimize2 className="h-4 w-4" />}
+                {isMinimized ? <Maximize2 className="h-4 w-4" aria-hidden="true" /> : <Minimize2 className="h-4 w-4" aria-hidden="true" />}
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="h-10 w-10 md:h-8 md:w-8"
                 onClick={onClose}
+                aria-label="Close team chat"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
 
           {/* Content */}
           {!isMinimized && (
-            <div className="flex h-[500px]">
+            <div className="flex flex-1 min-h-0 md:flex-none md:h-[500px] md:max-h-[calc(100dvh-6rem)]">
               {/* Conversation List - Hidden on mobile when thread is open */}
               <div className={cn(
-                "w-full md:w-[280px] border-r border-border flex-shrink-0",
-                showMobileThread && "hidden md:block"
+                "w-full lg:w-[280px] border-r border-border flex-shrink-0",
+                showMobileThread && "hidden lg:block"
               )}>
                 <ConversationList
                   conversations={conversations}
@@ -153,8 +158,8 @@ export const TeamMessaging = ({
 
               {/* Message Thread */}
               <div className={cn(
-                "flex-1",
-                !showMobileThread && "hidden md:block"
+                "flex-1 min-w-0",
+                !showMobileThread && "hidden lg:block"
               )}>
                 {activeConversation ? (
                   <MessageThread
@@ -208,9 +213,10 @@ export const TeamMessagingTrigger = ({
     whileHover={{ scale: 1.05 }}
     whileTap={{ scale: 0.95 }}
     onClick={onClick}
+    aria-label={unreadCount > 0 ? `Open team chat, ${unreadCount} unread` : 'Open team chat'}
     className="fixed bottom-24 md:bottom-4 right-4 z-40 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:shadow-xl transition-shadow"
   >
-    <MessageSquare className="h-6 w-6" />
+    <MessageSquare className="h-6 w-6" aria-hidden="true" />
     {unreadCount > 0 && (
       <div className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-xs font-bold min-w-[20px] h-5 rounded-full flex items-center justify-center px-1">
         {unreadCount > 99 ? '99+' : unreadCount}

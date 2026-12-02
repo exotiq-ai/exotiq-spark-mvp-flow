@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { moduleIdToPath } from '@/lib/moduleRoutes';
+import { requestTeamChat } from '@/lib/shellEvents';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { supabase } from '@/integrations/supabase/client';
 import { exportToCSV } from '@/lib/exportUtils';
@@ -183,7 +184,8 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
       icon: <MessageSquare className="h-4 w-4" />,
       keywords: ['messages', 'chat', 'team', 'communication'],
       onSelect: () => {
-        navigate(moduleIdToPath('messages'));
+        // Team chat is a panel, not a page: open it over whatever the user is looking at.
+        requestTeamChat();
         onOpenChange(false);
       },
       category: 'navigation',

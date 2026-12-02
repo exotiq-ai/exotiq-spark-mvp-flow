@@ -31,6 +31,7 @@ import { DeactivateUserDialog } from "@/components/dialogs/DeactivateUserDialog"
 import { EditUserRoleDialog } from "@/components/dialogs/EditUserRoleDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Database } from "@/integrations/supabase/types";
+import { describeError } from "@/lib/describeError";
 
 type AppRole = Database["public"]["Enums"]["app_role"];
 
@@ -45,11 +46,12 @@ interface TeamMember {
 }
 
 const roleConfig: Record<AppRole, { icon: React.ElementType; color: string; label: string }> = {
-  owner: { icon: Shield, color: "bg-primary text-primary-foreground", label: "Owner" },
-  admin: { icon: Shield, color: "bg-destructive/10 text-destructive", label: "Admin" },
-  manager: { icon: Users, color: "bg-warning/10 text-warning", label: "Manager" },
-  operator: { icon: Wrench, color: "bg-success/10 text-success", label: "Operator" },
-  viewer: { icon: Eye, color: "bg-muted text-muted-foreground", label: "Viewer" },
+  // Each carries its own hover so a static badge does not flash the Badge default (primary) on hover.
+  owner: { icon: Shield, color: "bg-primary text-primary-foreground hover:bg-primary", label: "Owner" },
+  admin: { icon: Shield, color: "bg-destructive/10 text-destructive hover:bg-destructive/10", label: "Admin" },
+  manager: { icon: Users, color: "bg-warning/10 text-warning hover:bg-warning/10", label: "Manager" },
+  operator: { icon: Wrench, color: "bg-success/10 text-success hover:bg-success/10", label: "Operator" },
+  viewer: { icon: Eye, color: "bg-muted text-muted-foreground hover:bg-muted", label: "Viewer" },
 };
 
 export const TeamDirectorySection = () => {
@@ -61,6 +63,7 @@ export const TeamDirectorySection = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
   
   const [deactivateUser, setDeactivateUser] = useState<TeamMember | null>(null);
@@ -81,7 +84,12 @@ export const TeamDirectorySection = () => {
       if (error) throw error;
 
       const members: TeamMember[] = (teamMembersData || []).map(tm => {
-        const profile = tm.profiles as any;
+        const profile = tm.profiles as unknown as {
+          full_name: string | null;
+          email: string | null;
+          avatar_url: string | null;
+          is_active: boolean | null;
+        } | null;
         return {
           id: tm.user_id,
           name: profile?.full_name || profile?.email?.split("@")[0] || "Unknown",
@@ -104,13 +112,11 @@ export const TeamDirectorySection = () => {
       });
 
       setTeamMembers(members);
+      setLoadError(null);
     } catch (error) {
       console.error("Error fetching team members:", error);
-      toast({
-        title: "Error",
-        description: "Failed to load team members",
-        variant: "destructive",
-      });
+      // Shown in place of the list: a failed load must not read as "No team members found".
+      setLoadError(describeError(error));
     } finally {
       setLoading(false);
     }
@@ -134,10 +140,10 @@ export const TeamDirectorySection = () => {
       });
 
       fetchTeamMembers();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Failed to reactivate user",
-        description: error.message,
+        description: describeError(error),
         variant: "destructive",
       });
     }
@@ -178,33 +184,53 @@ export const TeamDirectorySection = () => {
       <Card className="p-6">
         <div className="space-y-4">
           {/* Header with stats */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search team members..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <Input
+                aria-label="Search team members"
+                placeholder="Search team members..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
             </div>
-            
-            <div className="flex items-center gap-2">
+
+            {/* Both groups are always named, so it is clear that inactive members exist. */}
+            <div role="group" aria-label="Show members" className="flex items-center gap-2 shrink-0">
+              <Button
+                variant={!showInactive ? "default" : "outline"}
+                size="sm"
+                className="flex-1 min-h-[40px] sm:flex-none md:min-h-0 tabular-nums"
+                aria-pressed={!showInactive}
+                onClick={() => setShowInactive(false)}
+              >
+                Active {activeCount}
+              </Button>
               <Button
                 variant={showInactive ? "default" : "outline"}
                 size="sm"
-                onClick={() => setShowInactive(!showInactive)}
+                className="flex-1 min-h-[40px] sm:flex-none md:min-h-0 tabular-nums"
+                aria-pressed={showInactive}
+                onClick={() => setShowInactive(true)}
               >
-                {showInactive ? `Inactive (${inactiveCount})` : `Active (${activeCount})`}
+                Inactive {inactiveCount}
               </Button>
             </div>
           </div>
 
           {/* Team list */}
           <div className="divide-y">
-            {filteredMembers.length === 0 ? (
+            {loadError ? (
+              <div role="alert" className="py-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm">
+                  Couldn't load team members. <span className="text-muted-foreground">{loadError}</span>
+                </p>
+                <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchTeamMembers}>
+                  Retry
+                </Button>
+              </div>
+            ) : filteredMembers.length === 0 ? (
               <div className="py-8 text-center text-muted-foreground">
                 {showInactive ? "No inactive members" : "No team members found"}
               </div>
@@ -216,41 +242,41 @@ export const TeamDirectorySection = () => {
                 return (
                   <div 
                     key={member.id} 
-                    className={`flex items-center justify-between py-4 ${!member.is_active ? 'opacity-60' : ''}`}
+                    className={`flex items-center justify-between gap-3 py-4 ${!member.is_active ? 'opacity-60' : ''}`}
                   >
-                    <div className="flex items-center gap-3">
-                      <Avatar>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar className="shrink-0">
                         <AvatarImage src={member.avatar_url || undefined} />
                         <AvatarFallback>
                           {member.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)}
                         </AvatarFallback>
                       </Avatar>
                       
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{member.name}</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-medium truncate">{member.name}</span>
                           {member.isCurrentUser && (
-                            <Badge variant="outline" className="text-xs">You</Badge>
+                            <Badge variant="outline" className="text-xs shrink-0">You</Badge>
                           )}
                           {!member.is_active && (
-                            <Badge variant="secondary" className="text-xs">Inactive</Badge>
+                            <Badge variant="outline" className="text-xs shrink-0">Inactive</Badge>
                           )}
                         </div>
-                        <p className="text-sm text-muted-foreground">{member.email}</p>
+                        <p className="text-sm text-muted-foreground truncate">{member.email}</p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-1 sm:gap-3 shrink-0">
                       <Badge className={config.color}>
-                        <Icon className="w-3 h-3 mr-1" />
+                        <Icon className="w-3 h-3 mr-1" aria-hidden="true" />
                         {config.label}
                       </Badge>
 
                       {isAdmin && !member.isCurrentUser && (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreVertical className="h-4 w-4" />
+                            <Button variant="ghost" size="icon" aria-label={`Actions for ${member.name}`}>
+                              <MoreVertical className="h-4 w-4" aria-hidden="true" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -308,10 +334,20 @@ export const TeamDirectorySection = () => {
           status: editUser.is_active ? 'active' : 'inactive',
         } : null}
         onSave={async (userId, role, permissions) => {
-          await supabase
+          const { error } = await supabase
             .from('user_roles')
             .update({ role, permissions })
             .eq('user_id', userId);
+          if (error) {
+            toast({
+              title: "Couldn't change the role",
+              description: describeError(error),
+              variant: "destructive",
+            });
+            // The dialog closes only when onSave resolves; rethrowing keeps it open on a refused update.
+            throw error;
+          }
+          toast({ title: "Role updated" });
           fetchTeamMembers();
         }}
       />

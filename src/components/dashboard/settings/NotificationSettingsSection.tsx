@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { SettingSwitchRow } from "./SettingSwitchRow";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
+import { canSavePreferences } from "@/lib/notificationPrefsGuard";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -40,6 +44,7 @@ interface NotificationPreferences {
 export const NotificationSettingsSection = () => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [testingSlack, setTestingSlack] = useState(false);
   const [showWebhook, setShowWebhook] = useState(false);
@@ -65,6 +70,7 @@ export const NotificationSettingsSection = () => {
   const fetchPreferences = async () => {
     if (!user) return;
 
+    setLoading(true);
     try {
       const { data, error } = await supabase
         .from("notification_preferences")
@@ -80,8 +86,12 @@ export const NotificationSettingsSection = () => {
         // Create default preferences
         setPreferences(prev => ({ ...prev, user_id: user.id }));
       }
+      setLoadError(null);
     } catch (error) {
       console.error("Error fetching preferences:", error);
+      // The form is not shown after a failed load: saving it would write the built-in defaults over
+      // the stored preferences.
+      setLoadError(describeError(error));
     } finally {
       setLoading(false);
     }
@@ -89,6 +99,7 @@ export const NotificationSettingsSection = () => {
 
   const savePreferences = async () => {
     if (!user) return;
+    if (!canSavePreferences({ loading, loadFailed: loadError !== null, saving })) return;
 
     setSaving(true);
     try {
@@ -104,7 +115,7 @@ export const NotificationSettingsSection = () => {
       toast.success("Notification preferences saved");
     } catch (error) {
       console.error("Error saving preferences:", error);
-      toast.error("Failed to save preferences");
+      toast.error("Couldn't save your preferences", { description: describeError(error) });
     } finally {
       setSaving(false);
     }
@@ -118,7 +129,7 @@ export const NotificationSettingsSection = () => {
 
     setTestingSlack(true);
     try {
-      const { data, error } = await supabase.functions.invoke("slack-notify", {
+      const { error } = await supabase.functions.invoke("slack-notify", {
         body: {
           webhookUrl: preferences.slack_webhook_url,
           message: "🎉 exotiq Slack integration test successful!",
@@ -131,7 +142,9 @@ export const NotificationSettingsSection = () => {
       toast.success("Test message sent to Slack!");
     } catch (error) {
       console.error("Slack test failed:", error);
-      toast.error("Failed to send test message. Please check your webhook URL.");
+      toast.error("Couldn't send the test message. Check your webhook URL.", {
+        description: await describeFunctionError(error, ""),
+      });
     } finally {
       setTestingSlack(false);
     }
@@ -147,8 +160,29 @@ export const NotificationSettingsSection = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" aria-label="Loading" />
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Card>
+        <CardContent className="p-6">
+          <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2 text-sm">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+              <p>
+                Couldn't load your notification preferences.{" "}
+                <span className="text-muted-foreground">{loadError}</span>
+              </p>
+            </div>
+            <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchPreferences}>
+              Retry
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
@@ -158,59 +192,41 @@ export const NotificationSettingsSection = () => {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Mail className="w-5 h-5 text-primary" />
-            <CardTitle>Email Notifications</CardTitle>
+            <Mail className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+            <CardTitle className="text-lg">Email Notifications</CardTitle>
           </div>
           <CardDescription>
             Configure when you receive email notifications
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="email-mentions" className="text-base">@Mentions</Label>
-              <p className="text-sm text-muted-foreground">
-                Receive an email when someone mentions you in a message
-              </p>
-            </div>
-            <Switch
-              id="email-mentions"
-              checked={preferences.email_mentions}
-              onCheckedChange={(checked) => updatePreference("email_mentions", checked)}
-            />
-          </div>
+          <SettingSwitchRow
+            id="email-mentions"
+            label="@Mentions"
+            description="Receive an email when someone mentions you in a message"
+            checked={preferences.email_mentions}
+            onCheckedChange={(checked) => updatePreference("email_mentions", checked)}
+          />
 
           <Separator />
 
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="email-dm" className="text-base">Direct Messages</Label>
-              <p className="text-sm text-muted-foreground">
-                Receive an email for new direct messages when offline
-              </p>
-            </div>
-            <Switch
-              id="email-dm"
-              checked={preferences.email_direct_messages}
-              onCheckedChange={(checked) => updatePreference("email_direct_messages", checked)}
-            />
-          </div>
+          <SettingSwitchRow
+            id="email-dm"
+            label="Direct Messages"
+            description="Receive an email for new direct messages when offline"
+            checked={preferences.email_direct_messages}
+            onCheckedChange={(checked) => updatePreference("email_direct_messages", checked)}
+          />
 
           <Separator />
 
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="email-updates" className="text-base">Team Updates</Label>
-              <p className="text-sm text-muted-foreground">
-                Weekly digest of team activity and updates
-              </p>
-            </div>
-            <Switch
-              id="email-updates"
-              checked={preferences.email_team_updates}
-              onCheckedChange={(checked) => updatePreference("email_team_updates", checked)}
-            />
-          </div>
+          <SettingSwitchRow
+            id="email-updates"
+            label="Team Updates"
+            description="Weekly digest of team activity and updates"
+            checked={preferences.email_team_updates}
+            onCheckedChange={(checked) => updatePreference("email_team_updates", checked)}
+          />
         </CardContent>
       </Card>
 
@@ -219,10 +235,10 @@ export const NotificationSettingsSection = () => {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Slack className="w-5 h-5 text-[#4A154B]" />
-              <CardTitle>Slack Integration</CardTitle>
+              <Slack className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+              <CardTitle className="text-lg">Slack Integration</CardTitle>
             </div>
-            <Badge variant={preferences.slack_enabled ? "default" : "secondary"}>
+            <Badge variant="outline" className={preferences.slack_enabled ? "border-success/30 bg-success/10 text-success" : "text-muted-foreground"}>
               {preferences.slack_enabled ? "Connected" : "Disabled"}
             </Badge>
           </div>
@@ -231,19 +247,13 @@ export const NotificationSettingsSection = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="slack-enabled" className="text-base">Enable Slack Notifications</Label>
-              <p className="text-sm text-muted-foreground">
-                Send notifications to your connected Slack channel
-              </p>
-            </div>
-            <Switch
-              id="slack-enabled"
-              checked={preferences.slack_enabled}
-              onCheckedChange={(checked) => updatePreference("slack_enabled", checked)}
-            />
-          </div>
+          <SettingSwitchRow
+            id="slack-enabled"
+            label="Enable Slack Notifications"
+            description="Send notifications to your connected Slack channel"
+            checked={preferences.slack_enabled}
+            onCheckedChange={(checked) => updatePreference("slack_enabled", checked)}
+          />
 
           <Separator />
 
@@ -263,10 +273,12 @@ export const NotificationSettingsSection = () => {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 md:right-1 md:h-7 md:w-7"
                   onClick={() => setShowWebhook(!showWebhook)}
+                  aria-label={showWebhook ? "Hide webhook URL" : "Show webhook URL"}
+                  aria-pressed={showWebhook}
                 >
-                  {showWebhook ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showWebhook ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </Button>
               </div>
               <Button
@@ -274,7 +286,7 @@ export const NotificationSettingsSection = () => {
                 onClick={testSlackWebhook}
                 disabled={testingSlack || !preferences.slack_webhook_url}
               >
-                {testingSlack ? <Loader2 className="w-4 h-4 animate-spin" /> : "Test"}
+                {testingSlack ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Sending test" /> : "Test"}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -295,36 +307,48 @@ export const NotificationSettingsSection = () => {
               <Separator />
               
               <div className="space-y-4">
-                <Label className="text-base">Notification Types</Label>
+                <p className="text-sm font-medium">Notification Types</p>
                 
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4 text-muted-foreground" />
+                <div className="flex items-center justify-between gap-4">
+                  <Label
+                    htmlFor="slack-mentions"
+                    className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 font-normal md:min-h-0"
+                  >
+                    <MessageSquare className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                     <span className="text-sm">@Mentions</span>
-                  </div>
+                  </Label>
                   <Switch
+                    id="slack-mentions"
                     checked={preferences.slack_mentions}
                     onCheckedChange={(checked) => updatePreference("slack_mentions", checked)}
                   />
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-muted-foreground" />
+                <div className="flex items-center justify-between gap-4">
+                  <Label
+                    htmlFor="slack-bookings"
+                    className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 font-normal md:min-h-0"
+                  >
+                    <Calendar className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                     <span className="text-sm">New Bookings</span>
-                  </div>
+                  </Label>
                   <Switch
+                    id="slack-bookings"
                     checked={preferences.slack_bookings}
                     onCheckedChange={(checked) => updatePreference("slack_bookings", checked)}
                   />
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="w-4 h-4 text-muted-foreground" />
+                <div className="flex items-center justify-between gap-4">
+                  <Label
+                    htmlFor="slack-payments"
+                    className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 font-normal md:min-h-0"
+                  >
+                    <DollarSign className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
                     <span className="text-sm">Payments Received</span>
-                  </div>
+                  </Label>
                   <Switch
+                    id="slack-payments"
                     checked={preferences.slack_payments}
                     onCheckedChange={(checked) => updatePreference("slack_payments", checked)}
                   />
@@ -339,41 +363,39 @@ export const NotificationSettingsSection = () => {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-primary" />
-            <CardTitle>In-App Notifications</CardTitle>
+            <Bell className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+            <CardTitle className="text-lg">In-App Notifications</CardTitle>
           </div>
           <CardDescription>
             Configure browser and in-app notification settings
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="push-enabled" className="text-base">Enable Notifications</Label>
-              <p className="text-sm text-muted-foreground">
-                Show real-time notifications in the app
-              </p>
-            </div>
-            <Switch
-              id="push-enabled"
-              checked={preferences.push_enabled}
-              onCheckedChange={(checked) => updatePreference("push_enabled", checked)}
-            />
-          </div>
+          <SettingSwitchRow
+            id="push-enabled"
+            label="Enable Notifications"
+            description="Show real-time notifications in the app"
+            checked={preferences.push_enabled}
+            onCheckedChange={(checked) => updatePreference("push_enabled", checked)}
+          />
         </CardContent>
       </Card>
 
       {/* Save Button */}
       <div className="flex justify-end">
-        <Button onClick={savePreferences} disabled={saving}>
+        <Button
+          onClick={savePreferences}
+          disabled={!canSavePreferences({ loading, loadFailed: loadError !== null, saving })}
+          className="w-full sm:w-auto"
+        >
           {saving ? (
             <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
               Saving...
             </>
           ) : (
             <>
-              <Check className="w-4 h-4 mr-2" />
+              <Check className="w-4 h-4 mr-2" aria-hidden="true" />
               Save Preferences
             </>
           )}

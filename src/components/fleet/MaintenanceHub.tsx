@@ -3,7 +3,6 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { VehicleThumbnail } from '@/components/common/VehicleThumbnail';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SkeletonVehicleCard } from '@/components/ui/skeleton-specialized';
@@ -16,24 +15,25 @@ import {
   Plus, Search, Wrench, Clock, Ban, ChevronRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatDistanceToNow, isPast } from 'date-fns';
+import { isPast } from 'date-fns';
+import { workOrderDueLabel, workOrderPriorityLabel } from '@/lib/workOrderLabels';
 
 const STATUS_COLORS: Record<string, string> = {
   new: 'bg-blue-500/10 text-blue-600 border-blue-500/30',
-  triaged: 'bg-amber-500/10 text-amber-600 border-amber-500/30',
+  triaged: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
   scheduled: 'bg-primary/10 text-primary border-primary/30',
   in_progress: 'bg-primary/10 text-primary border-primary/30',
-  blocked_parts: 'bg-destructive/10 text-destructive border-destructive/30',
-  blocked_vendor: 'bg-destructive/10 text-destructive border-destructive/30',
-  qa_review: 'bg-amber-500/10 text-amber-600 border-amber-500/30',
-  completed: 'bg-success/10 text-success border-success/30',
+  blocked_parts: 'bg-destructive/10 text-destructive-text border-destructive/30',
+  blocked_vendor: 'bg-destructive/10 text-destructive-text border-destructive/30',
+  qa_review: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30',
+  completed: 'bg-success/10 text-success-text border-success/30',
   cancelled: 'bg-muted text-muted-foreground border-border',
 };
 
 const PRIORITY_COLORS: Record<string, string> = {
   low: 'bg-muted text-muted-foreground',
   normal: 'bg-secondary text-secondary-foreground',
-  urgent: 'bg-destructive/10 text-destructive',
+  urgent: 'bg-destructive/10 text-destructive-text',
 };
 
 type StatusFilter = 'active' | 'blocked' | 'completed' | 'all';
@@ -199,82 +199,91 @@ export const MaintenanceHub = () => {
           action={!search ? { label: 'Create Work Order', onClick: () => setShowCreate(true) } : undefined}
         />
       ) : (
-        <ScrollArea className="max-h-[calc(100vh-380px)]">
-          <div className="space-y-2 pr-2">
+        // The list scrolls with the page: the old fixed-height box clipped orders it could not scroll to.
+        <div className="space-y-2">
             {filteredOrders.map(order => {
               const vehicle = vehicleMap[order.vehicle_id];
-              const isOverdue = order.due_at && isPast(new Date(order.due_at)) && !['completed', 'cancelled'].includes(order.status);
+              const isOverdue = !!order.due_at && isPast(new Date(order.due_at)) && !['completed', 'cancelled'].includes(order.status);
               const statusLabel = WORK_ORDER_STATUSES.find(s => s.value === order.status)?.label || order.status;
               const isBlocked = order.status === 'blocked_parts' || order.status === 'blocked_vendor';
+
+              const badges = (
+                <>
+                  <Badge variant="outline" className={cn('text-xs', STATUS_COLORS[order.status] || '')}>
+                    {statusLabel}
+                  </Badge>
+                  <Badge variant="outline" className={cn('text-xs', PRIORITY_COLORS[order.priority] || '')}>
+                    {workOrderPriorityLabel(order.priority)}
+                  </Badge>
+                </>
+              );
 
               return (
                 <Card
                   key={order.id}
                   className={cn(
                     'p-4 cursor-pointer transition-all hover:shadow-md hover:border-primary/20',
-                    isOverdue && 'border-l-4 border-l-destructive',
-                    isBlocked && !isOverdue && 'border-l-4 border-l-amber-500'
+                    isOverdue && 'border-destructive/50 bg-destructive/5',
+                    isBlocked && !isOverdue && 'border-amber-500/50 bg-amber-500/5'
                   )}
                   onClick={() => setSelectedOrder(order)}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && setSelectedOrder(order)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedOrder(order);
+                    }
+                  }}
                   aria-label={`Work order: ${order.title}`}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-start sm:items-center gap-3 sm:gap-4">
                     <VehicleThumbnail
                       vehicleName={vehicle?.name || 'Unknown'}
                       imageUrl={vehicle?.image_url}
                       size="md"
+                      className="w-14 h-14 sm:w-24 sm:h-16"
                     />
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-medium text-foreground truncate">{order.title}</h4>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className="font-medium text-foreground line-clamp-2 sm:line-clamp-1 min-w-0">{order.title}</h3>
                         {order.out_of_rotation && (
-                          <Badge variant="outline" className="text-xs border-amber-500/50 text-amber-600 flex-shrink-0">
+                          <Badge variant="outline" className="text-xs border-amber-500/50 text-amber-700 dark:text-amber-400 flex-shrink-0">
                             <Ban className="h-3 w-3 mr-1" />
                             Out of Service
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-                        <span className="truncate">{vehicle?.name || 'Unknown Vehicle'}</span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground mt-1">
+                        <span className="min-w-0 break-words">{vehicle?.name || 'Unknown Vehicle'}</span>
                         {order.due_at && (
-                          <>
-                            <span>•</span>
-                            <span className={cn('flex items-center gap-1', isOverdue && 'text-destructive font-medium')}>
-                              <Clock className="h-3 w-3" />
-                              {isOverdue ? 'Overdue' : 'Due'} {formatDistanceToNow(new Date(order.due_at), { addSuffix: true })}
-                            </span>
-                          </>
+                          <span className={cn('flex items-center gap-1 whitespace-nowrap', isOverdue && 'text-destructive-text font-medium')}>
+                            <Clock className="h-3 w-3" />
+                            {workOrderDueLabel(order.due_at, isOverdue)}
+                          </span>
                         )}
                       </div>
+
+                      {(order.estimate_cost || order.actual_cost) && (
+                        <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-xs text-muted-foreground">
+                          {order.estimate_cost && <span>Est: ${Number(order.estimate_cost).toLocaleString()}</span>}
+                          {order.actual_cost && <span>Actual: ${Number(order.actual_cost).toLocaleString()}</span>}
+                        </div>
+                      )}
+
+                      {/* Phone: status and priority wrap under the text instead of squeezing the title out. */}
+                      <div className="flex flex-wrap gap-1.5 mt-2 sm:hidden">{badges}</div>
                     </div>
 
-                    <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                      <Badge variant="outline" className={cn('text-xs', STATUS_COLORS[order.status] || '')}>
-                        {statusLabel}
-                      </Badge>
-                      <Badge variant="outline" className={cn('text-xs', PRIORITY_COLORS[order.priority] || '')}>
-                        {order.priority}
-                      </Badge>
-                    </div>
+                    <div className="hidden sm:flex flex-col items-end gap-1.5 flex-shrink-0">{badges}</div>
 
                     <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 hidden sm:block" />
                   </div>
-
-                  {(order.estimate_cost || order.actual_cost) && (
-                    <div className="flex gap-4 mt-2 text-xs text-muted-foreground ml-16">
-                      {order.estimate_cost && <span>Est: ${Number(order.estimate_cost).toLocaleString()}</span>}
-                      {order.actual_cost && <span>Actual: ${Number(order.actual_cost).toLocaleString()}</span>}
-                    </div>
-                  )}
                 </Card>
               );
             })}
-          </div>
-        </ScrollArea>
+        </div>
       )}
 
       {/* Work Order Detail Sheet */}

@@ -75,7 +75,13 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
           )}
           
           {pinnedMessages.length > 1 && (
-            <Button variant="ghost" size="icon" className="h-6 w-6">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6"
+              aria-label={isExpanded ? 'Hide pinned messages' : 'Show all pinned messages'}
+              aria-expanded={isExpanded}
+            >
               {isExpanded ? (
                 <ChevronUp className="h-3 w-3" />
               ) : (
@@ -92,6 +98,7 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
               e.stopPropagation();
               onUnpin(latestPinned.message_id);
             }}
+            aria-label="Unpin message"
           >
             <X className="h-3 w-3" />
           </Button>
@@ -136,6 +143,7 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
                     size="icon"
                     className="h-6 w-6 text-muted-foreground hover:text-destructive shrink-0"
                     onClick={() => onUnpin(pinned.message_id)}
+                    aria-label="Unpin message"
                   >
                     <X className="h-3 w-3" />
                   </Button>

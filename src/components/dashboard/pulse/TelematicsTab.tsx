@@ -5,7 +5,8 @@ import { useDemo } from "@/contexts/DemoContext";
 import { 
   User,
   Gauge,
-  Plug
+  Plug,
+  Info
 } from "lucide-react";
 
 // Demo data for showcase purposes
@@ -118,7 +119,7 @@ export const TelematicsTab = () => {
           </div>
           <div>
             <h3 className="font-semibold">Driver Performance</h3>
-            <p className="text-sm text-muted-foreground">Real-time telematics data</p>
+            <p className="text-sm text-muted-foreground">Sample telematics data</p>
           </div>
         </div>
         <Badge variant="outline" className="text-xs text-muted-foreground border-muted-foreground/30">
@@ -183,9 +184,10 @@ export const TelematicsTab = () => {
       </div>
 
       {/* CTA */}
-      <Card className="p-4 bg-muted/30 text-center">
-        <p className="text-sm text-muted-foreground">
-          💡 This is demo data. Connect your telematics provider for live tracking and driver behavior monitoring.
+      <Card className="p-4 bg-muted/30">
+        <p className="flex items-start justify-center gap-2 text-sm text-muted-foreground">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>This is demo data. Connect your telematics provider for live tracking and driver behavior monitoring.</span>
         </p>
       </Card>
     </div>

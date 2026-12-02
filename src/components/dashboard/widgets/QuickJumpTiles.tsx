@@ -8,6 +8,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
+import { bookingsForToday } from "@/lib/todaysBookings";
 import { useMemo } from "react";
 
 interface QuickJumpTilesProps {
@@ -22,15 +23,9 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
   const { vehicles, bookings } = useLocationFilteredFleet();
 
   const { todayBookings, vehicleCount, pendingCount } = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    const todayB = bookings.filter((b) => {
-      const start = new Date(b.start_date);
-      return start >= today && start < tomorrow;
-    }).length;
+    // Same rule as the Bookings page's "Today" (cancelled bookings are not today's work), so
+    // the two screens show the same number.
+    const todayB = bookingsForToday(bookings).length;
 
     const pending = bookings.filter((b) => b.status === "pending").length;
 
@@ -52,7 +47,7 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
     {
       id: "fleet",
       label: "Fleet",
-      meta: `${vehicleCount} vehicles`,
+      meta: `${vehicleCount} ${vehicleCount === 1 ? "vehicle" : "vehicles"}`,
       icon: Car,
       badge: null,
     },
@@ -99,13 +94,13 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
             />
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-medium text-foreground">{tile.label}</span>
-              <span className="text-[11px] text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {tile.meta}
               </span>
             </div>
             <div className="flex items-center justify-between">
               {tile.badge ? (
-                <span className="text-[10px] font-medium uppercase tracking-wider text-warning">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-warning-text">
                   {tile.badge}
                 </span>
               ) : (

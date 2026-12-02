@@ -9,6 +9,8 @@ import { Plus, Pause, Play, Pencil, Trash2, Repeat } from "lucide-react";
 import { formatCurrency } from "@/lib/marginCsv";
 import { RecurringTemplateDialog } from "./RecurringTemplateDialog";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
+import { useConfirmDialog } from "./useConfirmDialog";
 
 type Template = {
   id: string;
@@ -53,20 +55,28 @@ export function RecurringTemplatesTab() {
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+
   const togglePause = async (t: Template) => {
     const { error } = await supabase
       .from("recurring_expense_templates")
       .update({ is_active: !t.is_active })
       .eq("id", t.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(describeError(error, "Could not update the template"));
     toast.success(t.is_active ? "Paused" : "Resumed");
     refresh();
   };
 
   const remove = async (t: Template) => {
-    if (!confirm(`Delete "${t.name}"? This won't remove past expenses, only stop future ones.`)) return;
+    const ok = await confirm({
+      title: `Delete "${t.name}"?`,
+      description: "This won't remove past expenses, only stop future ones.",
+      confirmLabel: "Delete template",
+      destructive: true,
+    });
+    if (!ok) return;
     const { error } = await supabase.from("recurring_expense_templates").delete().eq("id", t.id);
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(describeError(error, "Could not delete the template"));
     toast.success("Deleted");
     refresh();
   };
@@ -124,14 +134,14 @@ export function RecurringTemplatesTab() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
-                        <Button size="icon" variant="ghost" onClick={() => togglePause(t)} title={t.is_active ? "Pause" : "Resume"}>
-                          {t.is_active ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                        <Button size="icon" variant="ghost" onClick={() => togglePause(t)} title={t.is_active ? "Pause" : "Resume"} aria-label={`${t.is_active ? "Pause" : "Resume"} ${t.name}`}>
+                          {t.is_active ? <Pause className="h-3 w-3" aria-hidden="true" /> : <Play className="h-3 w-3" aria-hidden="true" />}
                         </Button>
-                        <Button size="icon" variant="ghost" onClick={() => { setEditing(t); setOpen(true); }} title="Edit">
-                          <Pencil className="h-3 w-3" />
+                        <Button size="icon" variant="ghost" onClick={() => { setEditing(t); setOpen(true); }} title="Edit" aria-label={`Edit ${t.name}`}>
+                          <Pencil className="h-3 w-3" aria-hidden="true" />
                         </Button>
-                        <Button size="icon" variant="ghost" onClick={() => remove(t)} title="Delete">
-                          <Trash2 className="h-3 w-3" />
+                        <Button size="icon" variant="ghost" onClick={() => remove(t)} title="Delete" aria-label={`Delete ${t.name}`}>
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
                         </Button>
                       </div>
                     </TableCell>
@@ -143,6 +153,7 @@ export function RecurringTemplatesTab() {
         </div>
       </CardContent>
       <RecurringTemplateDialog open={open} onOpenChange={setOpen} onSaved={refresh} initial={editing as any} />
+      {confirmDialog}
     </Card>
   );
 }

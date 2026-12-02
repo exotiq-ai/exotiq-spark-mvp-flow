@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { describeError } from "@/lib/describeError";
 
 interface AvatarUploadProps {
   currentAvatarUrl: string | null;
@@ -112,7 +113,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
       console.error('Error uploading avatar:', error);
       toast({
         title: "Upload failed",
-        description: "Failed to upload avatar. Please try again.",
+        description: describeError(error, "Failed to upload avatar. Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -152,7 +153,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
       console.error('Error removing avatar:', error);
       toast({
         title: "Error",
-        description: "Failed to remove avatar. Please try again.",
+        description: describeError(error, "Failed to remove avatar. Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -164,24 +165,24 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
     <>
       <div className="flex flex-col items-center space-y-4">
         <Avatar className="w-24 h-24">
-          <AvatarImage src={currentAvatarUrl || undefined} />
+          <AvatarImage src={currentAvatarUrl || undefined} alt="" />
           <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
             {initials}
           </AvatarFallback>
         </Avatar>
         
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <Button
             variant="outline"
             size="sm"
-            className="gap-2"
+            className="gap-2 min-h-[40px] md:min-h-0"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
           >
             {isUploading ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Camera className="w-4 h-4" />
+              <Camera className="w-4 h-4" aria-hidden="true" />
             )}
             Change Photo
           </Button>
@@ -192,9 +193,11 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
               size="sm"
               onClick={handleRemoveAvatar}
               disabled={isUploading}
-              className="text-destructive hover:text-destructive"
+              className="gap-1 text-destructive hover:text-destructive min-h-[40px] md:min-h-0"
+              aria-label="Remove photo"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
+              Remove
             </Button>
           )}
         </div>
@@ -221,7 +224,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
           <div className="flex flex-col items-center space-y-4 py-4">
             {previewUrl && (
               <Avatar className="w-32 h-32">
-                <AvatarImage src={previewUrl} />
+                <AvatarImage src={previewUrl} alt="New profile photo preview" />
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
             )}

@@ -62,8 +62,8 @@ export const ReadReceipts = ({ readers, teamMembers, isOwn, isSent = true }: Rea
       <Tooltip>
         <TooltipTrigger asChild>
           <div className="flex items-center justify-end mt-0.5 gap-1">
-            <CheckCheck className="h-3 w-3 text-primary" />
-            <span className="text-[10px] text-muted-foreground">
+            <CheckCheck className="h-3 w-3 text-primary" aria-hidden="true" />
+            <span className="text-xs text-muted-foreground tabular-nums" aria-label={`Read by ${readerProfiles.length}`}>
               {readerProfiles.length}
             </span>
           </div>

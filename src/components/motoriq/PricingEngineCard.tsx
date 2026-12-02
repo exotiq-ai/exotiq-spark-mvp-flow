@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
-import { Calendar, Check, Copy, Pencil, Sparkles, Tag, TrendingDown, TrendingUp, Undo2 } from "lucide-react";
+import { Calendar, Check, ChevronDown, ChevronRight, Copy, Pencil, Tag, TrendingDown, TrendingUp, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useMoney } from "@/hooks/useMoney";
 import type { MotorIQState } from "@/hooks/useMotorIQ";
@@ -11,8 +10,10 @@ import type { EventRate, PriceRecommendation, VehicleFacts } from "@/lib/motoriq
 import { quoteState, type RateOverride } from "@/lib/motoriq/dateRates";
 import { useRateOverrideActions } from "@/hooks/useRateOverrideActions";
 import { cn } from "@/lib/utils";
+import { describeError } from "@/lib/describeError";
+import { defaultPricingFilter, pricingRowsShown, PRICING_PAGE_SIZE, type PricingFilter } from "@/lib/motoriqPricingView";
 
-type Filter = "all" | "changes" | "quotes" | "holds";
+type Filter = PricingFilter;
 
 interface Props {
   state: MotorIQState;
@@ -26,7 +27,9 @@ const CONF = { high: "High confidence", medium: "Medium confidence", low: "Low c
 
 export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }: Props) => {
   const { money } = useMoney();
-  const [filter, setFilter] = useState<Filter>("all");
+  // null until the operator picks a view; until then the first view that has something in it is shown.
+  const [pickedFilter, setPickedFilter] = useState<Filter | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const { snapshot } = state;
   const { apply, revoke } = useRateOverrideActions();
   const [busy, setBusy] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
 
   const run = async (key: string, work: () => Promise<void>, done: string) => {
     setBusy(key);
-    try { await work(); toast.success(done); } catch (e) { toast.error(e instanceof Error ? e.message : "Could not save the date rate."); } finally { setBusy(null); }
+    try { await work(); toast.success(done); } catch (e) { toast.error(describeError(e, "Could not save the date rate.")); } finally { setBusy(null); }
   };
   const applyQuote = (r: PriceRecommendation, e: EventRate) =>
     run(`${r.vehicleId}|${e.from}`, () => apply({
@@ -68,9 +71,12 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
     quotes: rows.filter((x) => x.r.eventRates.length > 0).length,
     holds: rows.filter((x) => x.r.action === "hold").length,
   };
-  const shown = rows.filter((x) =>
+  const filter: Filter = pickedFilter ?? defaultPricingFilter(counts);
+  const matching = rows.filter((x) =>
     filter === "all" ? true : filter === "changes" ? x.r.action !== "hold" : filter === "quotes" ? x.r.eventRates.length > 0 : x.r.action === "hold",
   );
+  // Ten cars at a time: every car as a full card made a 17,000 px page on a phone.
+  const shown = pricingRowsShown(matching, showAll);
 
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); toast.success("Quote copied"); } catch { toast.error("Could not copy"); }
@@ -78,18 +84,18 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary"><Sparkles className="h-3.5 w-3.5" /> Rates for the next 7 days</div>
-        <p className="mt-1.5 text-base font-semibold leading-snug sm:text-lg">{snapshot.summary}</p>
+      <section className="rounded-xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4" aria-label="Rates for the next 7 days">
+        <p className="text-base font-semibold leading-snug sm:text-lg">{snapshot.summary}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Every suggestion below shows what it rests on. Base-rate changes come from how fast the week is filling compared with your usual pace; event premiums are quotes for specific dates. Apply one and it prices only those dates; your base rate never changes.
         </p>
         {canApply && counts.changes > 0 && (
-          <Button className="mt-3 min-h-10" onClick={() => onApplyRates(undefined)}><TrendingUp className="mr-1.5 h-4 w-4" />Review {counts.changes} rate {counts.changes === 1 ? "change" : "changes"}</Button>
+          <Button className="mt-3 min-h-10" onClick={() => onApplyRates(undefined)}><TrendingUp className="mr-1.5 h-4 w-4" aria-hidden="true" />Review {counts.changes} rate {counts.changes === 1 ? "change" : "changes"}</Button>
         )}
       </section>
 
-      <div role="tablist" aria-label="Filter cars" className="flex flex-wrap gap-2">
+      {/* Filter buttons, not tabs: there is no tab panel and no arrow-key model. */}
+      <div role="group" aria-label="Filter cars" className="flex flex-wrap gap-2">
         {([
           ["all", "All cars"],
           ["changes", "Rate changes"],
@@ -98,18 +104,18 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
         ] as Array<[Filter, string]>).map(([id, label]) => (
           <button
             key={id}
-            role="tab"
-            aria-selected={filter === id}
-            onClick={() => setFilter(id)}
+            type="button"
+            aria-pressed={filter === id}
+            onClick={() => { setPickedFilter(id); setShowAll(false); }}
             className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors", filter === id ? "border-primary bg-primary/15" : "text-muted-foreground hover:bg-muted/40")}
           >
             {label}
-            <span className="rounded-full bg-muted/60 px-1.5 text-[10px] tabular-nums">{counts[id]}</span>
+            <span className="rounded-full bg-muted/60 px-1.5 text-xs tabular-nums">{counts[id]}</span>
           </button>
         ))}
       </div>
 
-      {shown.length === 0 ? (
+      {matching.length === 0 ? (
         <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing in this view.</div>
       ) : (
         <ul className="space-y-2.5">
@@ -122,6 +128,12 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
             />
           ))}
         </ul>
+      )}
+      {matching.length > PRICING_PAGE_SIZE && (
+        <Button variant="ghost" className="h-10 w-full gap-1 text-xs" aria-expanded={showAll} onClick={() => setShowAll((s) => !s)}>
+          {showAll ? "Show fewer" : `Show all ${matching.length} cars`}
+          <ChevronDown className={cn("h-3 w-3 transition-transform", showAll && "rotate-180")} aria-hidden="true" />
+        </Button>
       )}
     </div>
   );
@@ -148,14 +160,14 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
         </div>
         <div className="text-right">
           {change ? (
-            <div className={cn("flex items-center justify-end gap-1 text-base font-semibold tabular-nums", r.action === "raise" ? "text-success" : "text-warning")}>
-              {r.action === "raise" ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
+            <div className={cn("flex items-center justify-end gap-1 text-base font-semibold tabular-nums", r.action === "raise" ? "text-success" : "text-warning-tinted")}>
+              {r.action === "raise" ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
               {money(r.currentRate)} to {money(r.recommendedRate)} <span className="text-xs font-normal">({r.changePct > 0 ? "+" : ""}{Math.round(r.changePct * 100)}%)</span>
             </div>
           ) : (
             <div className="text-base font-semibold tabular-nums">Keep {money(r.currentRate)}</div>
           )}
-          <div className="text-[11px] text-muted-foreground">{CONF[r.confidence]}</div>
+          <div className="text-xs text-muted-foreground">{CONF[r.confidence]}</div>
         </div>
       </div>
 
@@ -167,20 +179,20 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
             return (
               <li key={`${e.from}-${e.to}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent/10 px-3 py-2 text-sm">
                 <span className="min-w-0">
-                  <Calendar className="mr-1.5 inline h-3.5 w-3.5 text-accent" />
+                  <Calendar className="mr-1.5 inline h-3.5 w-3.5 text-accent" aria-hidden="true" />
                   <strong>{niceRange(e.from, e.to)}</strong>: quote {money(e.rate)} <span className="text-xs text-muted-foreground">(+{e.premiumPct}% · {e.names.slice(0, 2).join(", ")})</span>
                   {applied && !stale && <span className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-success"><Check className="h-3 w-3" />Applied</span>}
-                  {stale && <span className="ml-2 text-xs text-warning">Applied at {money(Number(applied!.daily_rate))}; the quote has moved</span>}
+                  {stale && <span className="ml-2 text-xs text-warning-tinted">Applied at {money(Number(applied!.daily_rate))}; the quote has moved</span>}
                   {manual && <span className="ml-2 text-xs text-muted-foreground">You set {money(Number(manual.daily_rate))} by hand for these dates, which takes priority.</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   {canApply && applied && (
-                    <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" disabled={busy === applied.id} onClick={() => onRevert(applied.id)}><Undo2 className="mr-1 h-3.5 w-3.5" />Revert</Button>
+                    <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" disabled={busy === applied.id} onClick={() => onRevert(applied.id)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>
                   )}
                   {canApply && (!applied || stale) && !manual && (
-                    <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" disabled={busy === key} onClick={() => onApplyQuote(e)}>{stale ? "Update" : "Apply quote"}</Button>
+                    <Button size="sm" variant="outline" className="h-10 px-2.5 text-xs sm:h-8" disabled={busy === key} onClick={() => onApplyQuote(e)}>{stale ? "Update" : "Apply quote"}</Button>
                   )}
-                  <Button size="sm" variant="ghost" className="h-8 px-2" onClick={() => onCopy(`${niceRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy quote for ${niceRange(e.from, e.to)}`}><Copy className="h-3.5 w-3.5" /></Button>
+                  <Button size="sm" variant="ghost" className="h-10 w-10 px-0 sm:h-8 sm:w-8" onClick={() => onCopy(`${niceRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy quote for ${niceRange(e.from, e.to)}`}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button>
                 </span>
               </li>
             );
@@ -188,17 +200,20 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
           {others.map((o) => (
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
               <span className="min-w-0">
-                <Tag className="mr-1.5 inline h-3.5 w-3.5 text-warning" />
+                <Tag className="mr-1.5 inline h-3.5 w-3.5 text-warning" aria-hidden="true" />
                 <strong>{niceRange(o.start_date, o.end_date)}</strong>: {money(Number(o.daily_rate))}/day <span className="text-xs text-muted-foreground">({o.source === "manual" ? "set by hand" : "MotorIQ quote"}{o.reason ? ` · ${o.reason}` : ""})</span>
               </span>
-              {canApply && <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" disabled={busy === o.id} onClick={() => onRevert(o.id)}><Undo2 className="mr-1 h-3.5 w-3.5" />Revert</Button>}
+              {canApply && <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" disabled={busy === o.id} onClick={() => onRevert(o.id)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>}
             </li>
           ))}
         </ul>
       )}
 
-      <details className="mt-2 text-xs text-muted-foreground">
-        <summary className="min-h-8 cursor-pointer select-none py-1.5 hover:text-foreground">Why {change ? "this change" : "keep it"}?</summary>
+      <details className="group mt-2 text-xs text-muted-foreground">
+        <summary className="flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground sm:min-h-8 [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+          Why {change ? "this change" : "keep it"}?
+        </summary>
         <div className="space-y-2 pt-1">
           {r.drivers.filter((d) => d.effectPct !== 0 || d.id === "realization").map((d) => (
             <p key={d.id}><span className="font-medium text-foreground">{d.label}.</span> {d.detail} <span className="opacity-70">Based on {d.provenance.source} ({d.provenance.n}), as of {d.provenance.asOf}.</span></p>
@@ -210,9 +225,8 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
       </details>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {change && canApply && <Button size="sm" className="min-h-9" onClick={onApply}>Apply {money(r.recommendedRate)}</Button>}
-        <Button size="sm" variant="outline" className="min-h-9" onClick={onEdit}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit rate</Button>
-        {!change && <Badge variant="outline" className="text-[11px] font-normal">No change suggested</Badge>}
+        {change && canApply && <Button size="sm" className="min-h-10 sm:min-h-9" onClick={onApply}>Apply {money(r.recommendedRate)}</Button>}
+        <Button size="sm" variant="outline" className="min-h-10 sm:min-h-9" onClick={onEdit}><Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Edit rate</Button>
       </div>
     </li>
   );

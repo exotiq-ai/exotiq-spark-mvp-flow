@@ -539,7 +539,7 @@ IMPORTANT CONTEXT FOR THIS SESSION:
             {isConnected ? (
               <Phone className={cn("w-8 h-8 text-gulf-blue transition-all", isSpeaking && 'animate-pulse-soft')} />
             ) : (
-              <PhoneOff className="w-8 h-8 text-muted-foreground" />
+              <Mic className="w-8 h-8 text-muted-foreground" aria-hidden="true" />
             )}
           </div>
         </div>
@@ -581,21 +581,10 @@ IMPORTANT CONTEXT FOR THIS SESSION:
               </ul>
             </div>
 
-            {/* Quick Action Suggestions */}
-            <div className="mb-4">
-              <p className="text-xs font-medium text-muted-foreground mb-2">Quick Commands:</p>
-              <div className="flex flex-wrap gap-2 justify-center">
-                <Badge variant="outline" className="cursor-default text-xs">
-                  "Show me today's revenue"
-                </Badge>
-                <Badge variant="outline" className="cursor-default text-xs">
-                  "Check Ferrari availability"
-                </Badge>
-                <Badge variant="outline" className="cursor-default text-xs">
-                  "List upcoming bookings"
-                </Badge>
-              </div>
-            </div>
+            {/* Example phrases: plain text, because they are things to say, not buttons to tap */}
+            <p className="mb-4 text-xs text-muted-foreground max-w-sm mx-auto">
+              Try saying: "Show me today's revenue", "Check Ferrari availability" or "List upcoming bookings".
+            </p>
             
             {status === 'connecting' ? (
               <AIThinking variant="gradient" text="Connecting to Rari..." />

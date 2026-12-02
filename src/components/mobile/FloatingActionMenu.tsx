@@ -68,7 +68,7 @@ export const FloatingActionMenu = ({ actions, className, onMainClick }: Floating
       {isMenuMode && (
         <AnimatePresence>
           {isOpen && (
-            <div className="absolute bottom-16 right-0 flex flex-col-reverse gap-2.5">
+            <div className="absolute bottom-14 right-0 flex flex-col-reverse gap-2.5">
               {actions.map((action, index) => (
                 <motion.button
                   key={action.id}
@@ -108,32 +108,28 @@ export const FloatingActionMenu = ({ actions, className, onMainClick }: Floating
         </AnimatePresence>
       )}
 
-      {/* Main FAB Button - Enhanced with Glassmorphism */}
+      {/* Main button. One flat disc, 48 px: big enough to hit, small enough to cover less of the
+          row behind it. (The old inline shadow used hsla() with space-separated colour tokens,
+          which is invalid CSS, so the browser dropped it.) */}
       <motion.button
+        type="button"
         whileTap={{ scale: 0.9 }}
-        whileHover={{ scale: 1.05 }}
         onClick={handleMainClick}
         className={cn(
-          "w-14 h-14 rounded-full flex items-center justify-center",
-          "backdrop-blur-xl border transition-all duration-300",
-          "shadow-[0_8px_30px_rgba(0,0,0,0.12),0_4px_12px_rgba(0,0,0,0.08)]",
-          "hover:shadow-[0_12px_40px_rgba(0,0,0,0.16),0_6px_16px_rgba(0,0,0,0.1)]",
+          "w-12 h-12 rounded-full flex items-center justify-center border shadow-lg transition-colors duration-200",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           isOpen
-            ? "bg-muted/80 text-foreground border-border/80 shadow-lg"
-            : "bg-gradient-to-br from-primary via-primary to-primary-dark text-primary-foreground border-primary-light/30 shadow-[0_8px_30px_hsl(var(--primary)/0.35),0_0_60px_hsl(var(--primary)/0.15)]"
+            ? "bg-muted text-foreground border-border"
+            : "bg-primary text-primary-foreground border-transparent"
         )}
-        style={{
-          boxShadow: isOpen 
-            ? undefined 
-            : '0 8px 30px hsla(var(--primary), 0.35), 0 0 60px hsla(var(--primary), 0.15), inset 0 1px 1px rgba(255,255,255,0.15)'
-        }}
         aria-label={isOpen ? "Close menu" : (onMainClick ? "New booking" : "Open quick actions")}
+        aria-expanded={isMenuMode ? isOpen : undefined}
       >
         <motion.div
           animate={{ rotate: isOpen ? 45 : 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 20 }}
         >
-          <Plus className="h-6 w-6" strokeWidth={2.5} />
+          <Plus className="h-5 w-5" strokeWidth={2.5} />
         </motion.div>
       </motion.button>
     </div>

@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 export default {
 	darkMode: ["class"],
@@ -44,7 +45,8 @@ export default {
 				},
 				destructive: {
 					DEFAULT: 'hsl(var(--destructive))',
-					foreground: 'hsl(var(--destructive-foreground))'
+					foreground: 'hsl(var(--destructive-foreground))',
+					text: 'hsl(var(--destructive-text))'
 				},
 				muted: {
 					DEFAULT: 'hsl(var(--muted))',
@@ -77,12 +79,14 @@ export default {
 				},
 				success: {
 					DEFAULT: 'hsl(var(--success))',
-					foreground: 'hsl(var(--success-foreground))'
+					foreground: 'hsl(var(--success-foreground))',
+					text: 'hsl(var(--success-text))'
 				},
 				warning: {
 					DEFAULT: 'hsl(var(--warning))',
 					foreground: 'hsl(var(--warning-foreground))',
-					tinted: 'hsl(var(--warning-tinted-foreground))'
+					tinted: 'hsl(var(--warning-tinted-foreground))',
+					text: 'hsl(var(--warning-text))'
 				},
 				popover: {
 					DEFAULT: 'hsl(var(--popover))',
@@ -279,5 +283,5 @@ export default {
 			}
 		}
 	},
-	plugins: [require("tailwindcss-animate")],
+	plugins: [tailwindcssAnimate],
 } satisfies Config;

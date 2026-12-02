@@ -30,9 +30,12 @@ export const AskRariQuickAction = ({
           variant="ghost"
           onClick={() => setShowRari(true)}
           className={cn("h-8 w-8 p-0", className)}
-          title={prompt}
+          // The name and tooltip are the short label. They used to be the whole prompt, so a
+          // screen reader read a paragraph as the button's name.
+          aria-label={label}
+          title={label}
         >
-          <Sparkles className="h-4 w-4 text-primary" />
+          <Sparkles className="h-4 w-4 text-primary" aria-hidden />
         </Button>
 
         <Dialog open={showRari} onOpenChange={setShowRari}>

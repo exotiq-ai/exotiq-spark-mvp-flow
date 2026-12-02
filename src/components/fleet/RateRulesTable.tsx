@@ -263,6 +263,31 @@ export const RateRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: stri
         })}
         {visible.length === 0 && <li className="text-sm text-muted-foreground px-3">No car matches “{query}”.</li>}
       </ul>
+
+      {/* With unsaved edits, Save follows the screen so a change far down the list does not mean
+          scrolling back to the top. Fixed, not sticky: the page's main area clips sticky children.
+          On phones it sits above the bottom bar and stops short of the floating "+" button. */}
+      {canEdit && changed.length > 0 && (
+        <div
+          role="region"
+          aria-label="Unsaved pricing changes"
+          className="fixed z-30 left-4 right-20 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:left-1/2 md:right-auto md:-translate-x-1/2 md:bottom-6 flex items-center justify-between gap-2 rounded-xl border bg-background p-2 pl-3 shadow-lg"
+        >
+          <span className="text-sm font-medium tabular-nums whitespace-nowrap">
+            {changed.length} unsaved
+          </span>
+          <div className="flex gap-2">
+            <Button variant="ghost" className="h-10" onClick={discard} disabled={saving} aria-label="Discard unsaved changes">
+              <Undo2 className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Discard</span>
+            </Button>
+            <Button className="h-10" onClick={save} disabled={saving}>
+              {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+              Save
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart, Line, ReferenceArea } from "recharts";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
-import { useChartData, getRangeBounds, type ChartRange } from "@/hooks/useChartData";
+import { useChartData, type ChartRange } from "@/hooks/useChartData";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { RevenueBreakdownDialog } from "@/components/dialogs/RevenueBreakdownDialog";
 import { exportToCSV } from "@/utils/chartExport";
 import { Download, TrendingUp, TrendingDown } from "lucide-react";
@@ -129,10 +130,10 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
     return money(v);
   };
 
+  // Payments is a tab of Bookings. This used to go to /dashboard/payments, which is not a page
+  // (it drew the dashboard under that address); the from/to dates it sent were read by nothing.
   const jumpToPayments = () => {
-    const { start, end } = getRangeBounds(range);
-    const fmt = (d: Date) => d.toISOString().slice(0, 10);
-    navigate(`/dashboard/payments?from=${fmt(start)}&to=${fmt(end)}`);
+    navigate(moduleIdToPath('book', { tab: 'payments' }));
   };
 
   // Compact mode: bare chart for embedding in another tile. No card, no toolbar, no tiles.
@@ -233,7 +234,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
                 {deltaPct !== null && (
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      deltaPct >= 0 ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'
+                      deltaPct >= 0 ? 'bg-success/10 text-success-text' : 'bg-destructive/10 text-destructive-text'
                     }`}
                     title={`${chartLabel} vs prior ${range}`}
                   >
@@ -324,7 +325,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
             transition={{ duration: 0.4, delay: 0.2 }}
           >
             <div className="p-2 sm:p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-              <p className="text-[10px] sm:text-xs text-muted-foreground mb-1">Range Total ({range})</p>
+              <p className="text-xs text-muted-foreground mb-1">Range Total ({range})</p>
               <motion.p
                 className="text-lg sm:text-2xl font-bold text-primary"
                 initial={{ opacity: 0 }}
@@ -335,7 +336,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
               </motion.p>
             </div>
             <div className="p-2 sm:p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-              <p className="text-[10px] sm:text-xs text-muted-foreground mb-1">Avg/Day</p>
+              <p className="text-xs text-muted-foreground mb-1">Avg/Day</p>
               <motion.p
                 className="text-lg sm:text-2xl font-bold"
                 initial={{ opacity: 0 }}

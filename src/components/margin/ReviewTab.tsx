@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { formatCurrency } from "@/lib/marginCsv";
 import { ReceiptUploadDialog } from "./ReceiptUploadDialog";
 import { isFeatureEnabled } from "@/lib/featureFlags";
+import { describeError } from "@/lib/describeError";
 
 type ReviewExpense = {
   id: string;
@@ -127,7 +128,7 @@ export function ReviewTab() {
       p_booking_id: bookingId,
       p_notes: p.notes ?? null,
     });
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(describeError(error, "Could not approve the expense"));
     toast.success("Expense approved", {
       action: {
         label: "View",
@@ -144,7 +145,7 @@ export function ReviewTab() {
       p_action: "reject",
       p_notes: reason,
     });
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(describeError(error, "Could not reject the expense"));
     toast.success("Expense rejected");
     refresh();
   };
@@ -152,7 +153,7 @@ export function ReviewTab() {
   return (
     <>
       <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-3">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               Review Queue
@@ -164,22 +165,27 @@ export function ReviewTab() {
           </div>
           {/* DPA §3.8: receipt OCR routes through AI Gateway → Gemini.
               Re-enable only after migrating to a direct non-Lovable OCR path. */}
-          <Button
-            size="sm"
-            onClick={() => setUploadOpen(true)}
-            disabled={!isFeatureEnabled('receiptScanning')}
-            title={isFeatureEnabled('receiptScanning') ? undefined : 'Receipt scanning coming soon — pending compliant OCR path'}
-          >
-            <Upload className="h-4 w-4 mr-2" /> Upload Receipts
-          </Button>
+          {/* While the flag is off the reason is plain text, not a disabled button whose reason only
+              shows on hover (touch users never see a title). */}
+          {isFeatureEnabled('receiptScanning') ? (
+            <Button size="sm" className="min-h-10 sm:min-h-9 shrink-0" onClick={() => setUploadOpen(true)}>
+              <Upload className="h-4 w-4 mr-2" aria-hidden="true" /> Upload Receipts
+            </Button>
+          ) : (
+            <p className="text-xs text-muted-foreground sm:max-w-[220px] sm:text-right">
+              Receipt scanning is not available yet.
+            </p>
+          )}
         </CardHeader>
         <CardContent className="space-y-3">
           {loading ? (
             <div className="text-center text-muted-foreground py-8 text-sm">Loading…</div>
           ) : rows.length === 0 ? (
             <div className="text-center text-muted-foreground py-12 text-sm">
-              <Check className="h-6 w-6 mx-auto mb-2 opacity-50" />
-              Inbox zero. New AI-parsed receipts, big-ticket maintenance, and damage claims will appear here.
+              <Check className="h-6 w-6 mx-auto mb-2 opacity-50" aria-hidden="true" />
+              {isFeatureEnabled('receiptScanning')
+                ? "Inbox zero. New AI-parsed receipts, big-ticket maintenance, and damage claims will appear here."
+                : "Inbox zero. Big-ticket maintenance and damage claims will appear here."}
             </div>
           ) : (
             rows.map((row) => {

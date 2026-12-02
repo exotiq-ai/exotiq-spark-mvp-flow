@@ -10,6 +10,7 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMoney } from "@/hooks/useMoney";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
 
 const TYPES = [
   "fuel", "insurance", "maintenance", "cleaning", "storage", "registration",
@@ -53,7 +54,7 @@ export function AddExpenseDialog({
       const path = `${currentTeam.id}/${Date.now()}-${receipt.name}`;
       const { error: upErr } = await supabase.storage.from("expense-receipts").upload(path, receipt);
       if (upErr) {
-        toast.error(`Receipt upload failed: ${upErr.message}`);
+        toast.error(`Receipt upload failed: ${describeError(upErr, "the file could not be saved")}`);
         setSaving(false);
         return;
       }
@@ -73,7 +74,7 @@ export function AddExpenseDialog({
     });
     setSaving(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(describeError(error, "Could not add the expense"));
       return;
     }
     toast.success("Expense added");

@@ -4,25 +4,29 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+// Hover feedback is colour and shadow only. Every variant used to grow 1–3% on hover as well, which
+// made dense toolbars twitch and nudged neighbouring borders; the press (active) scale stays.
+// Outline and ghost keep the page's text colour on hover: their old hover colour was the accent's
+// foreground (white), which on a 10% tint in the light theme was white on near-white.
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium ring-offset-background transition-all duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 active:scale-[0.97] touch-manipulation",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90 hover:scale-[1.02] shadow-md hover:shadow-lg active:shadow-sm",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-md hover:shadow-lg active:shadow-sm",
         destructive:
-          "bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:scale-[1.02] shadow-md hover:shadow-lg active:shadow-sm",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-md hover:shadow-lg active:shadow-sm",
         outline:
-          "border-2 border-border bg-card text-foreground hover:bg-accent/10 hover:text-accent-foreground hover:border-accent/50 hover:scale-[1.01] dark:border-border dark:bg-card dark:text-foreground",
+          "border-2 border-border bg-card text-foreground hover:bg-accent/10 hover:text-foreground hover:border-accent/50 dark:border-border dark:bg-card dark:text-foreground",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80 hover:scale-[1.02] shadow-sm hover:shadow-md",
-        ghost: "text-foreground hover:bg-accent/10 hover:text-accent-foreground hover:scale-[1.02] dark:text-foreground dark:hover:bg-accent/10",
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80 shadow-sm hover:shadow-md",
+        ghost: "text-foreground hover:bg-accent/10 hover:text-foreground dark:text-foreground dark:hover:bg-accent/10",
         link: "text-primary underline-offset-4 hover:underline hover:text-primary-dark",
-        premium: "bg-primary text-primary-foreground hover:bg-primary-dark shadow-lg hover:shadow-xl hover:scale-[1.03] active:scale-[0.98]",
-        accent: "bg-accent text-accent-foreground hover:bg-accent/90 shadow-lg hover:shadow-xl hover:scale-[1.02]",
-        success: "bg-success text-success-foreground hover:bg-success/90 hover:scale-[1.02] shadow-md hover:shadow-lg",
-        warning: "bg-warning text-warning-foreground hover:bg-warning/90 hover:scale-[1.02] shadow-md hover:shadow-lg",
-        glass: "bg-background/60 backdrop-blur-xl border border-border/50 text-foreground hover:bg-background/80 hover:scale-[1.02] shadow-sm hover:shadow-md",
+        premium: "bg-primary text-primary-foreground hover:bg-primary-dark shadow-lg hover:shadow-xl active:scale-[0.98]",
+        accent: "bg-accent text-accent-foreground hover:bg-accent/90 shadow-lg hover:shadow-xl",
+        success: "bg-success text-success-foreground hover:bg-success/90 shadow-md hover:shadow-lg",
+        warning: "bg-warning text-warning-foreground hover:bg-warning/90 shadow-md hover:shadow-lg",
+        glass: "bg-background/60 backdrop-blur-xl border border-border/50 text-foreground hover:bg-background/80 shadow-sm hover:shadow-md",
       },
       size: {
         default: "h-10 px-4 py-2",

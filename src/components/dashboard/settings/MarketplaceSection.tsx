@@ -35,6 +35,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { renterStorefrontUrl, renterStorefrontDisplayUrl } from '@/lib/renterApp';
+import { describeError } from '@/lib/describeError';
+import { orderVehiclesForReadiness, vehicleListingLabel } from '@/lib/marketplaceReadinessDisplay';
 
 const CTA_PATHS: Record<string, string> = {
   stripe_charges_enabled: '/dashboard/settings?tab=payments',
@@ -64,6 +66,9 @@ export const MarketplaceSection = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [requesting, setRequesting] = useState(false);
+  // A finished checklist folds to its "9/9 complete" line; the vehicle list opens on what still needs work.
+  const [showFinishedChecklist, setShowFinishedChecklist] = useState(false);
+  const [vehicleFilter, setVehicleFilter] = useState<'not_ready' | 'all' | null>(null);
 
   const teamId = currentTeam?.id;
   const { data, isLoading, error, refetch } = useMarketplaceReadiness(teamId);
@@ -89,7 +94,7 @@ export const MarketplaceSection = () => {
     } catch (err: unknown) {
       toast({
         title: 'Request failed',
-        description: err instanceof Error ? err.message : 'Could not submit review request.',
+        description: describeError(err, 'Could not submit review request.'),
         variant: 'destructive',
       });
     } finally {
@@ -110,7 +115,7 @@ export const MarketplaceSection = () => {
   if (isLoading) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground py-8">
-        <Loader2 className="h-4 w-4 animate-spin" /> Loading marketplace readiness…
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading marketplace readiness…
       </div>
     );
   }
@@ -118,9 +123,14 @@ export const MarketplaceSection = () => {
   if (error || !data) {
     return (
       <Card className="p-6 border-destructive/50">
-        <div className="flex items-start gap-2 text-sm text-destructive">
-          <AlertCircle className="h-4 w-4 mt-0.5" />
-          <span>Failed to load readiness: {(error as Error)?.message ?? 'unknown error'}</span>
+        <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2 text-sm text-destructive">
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+            <span>Couldn't load marketplace readiness. {describeError(error, '')}</span>
+          </div>
+          <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={() => refetch()}>
+            Retry
+          </Button>
         </div>
       </Card>
     );
@@ -134,26 +144,33 @@ export const MarketplaceSection = () => {
   const isRejected = feeRow?.marketplace_request_status === 'rejected';
   const isReady = data.real_ready ?? data.ready;
   const feeConfirmed = !!feeRow?.platform_fee_confirmed_at;
+  const checklistDone = entries.length > 0 && passing === entries.length;
+  const checklistOpen = !checklistDone || showFinishedChecklist;
+
+  const vehicles = orderVehiclesForReadiness(data.vehicles ?? []);
+  const notReadyVehicles = vehicles.filter((vehicle) => !vehicle.ready);
+  const activeVehicleFilter = notReadyVehicles.length === 0 ? 'all' : vehicleFilter ?? 'not_ready';
+  const shownVehicles = activeVehicleFilter === 'not_ready' ? notReadyVehicles : vehicles;
 
   return (
     <div className="space-y-6">
       {/* Status header */}
       <Card className="p-6">
         <div className="flex items-start gap-4">
-          <div className="p-3 rounded-xl bg-primary/10">
-            <Store className="h-6 w-6 text-primary" />
+          <div className="p-3 rounded-xl bg-primary/10 shrink-0">
+            <Store className="h-6 w-6 text-primary" aria-hidden="true" />
           </div>
           <div className="flex-1 min-w-0 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-lg font-semibold">Public marketplace</h2>
               {isLive ? (
-                <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30">Live</Badge>
+                <Badge className="bg-success/10 text-success border-success/30 hover:bg-success/10">Live</Badge>
               ) : isRequested ? (
-                <Badge variant="secondary">Review pending</Badge>
+                <Badge variant="outline">Review pending</Badge>
               ) : isRejected ? (
                 <Badge variant="destructive">Rejected</Badge>
               ) : (
-                <Badge variant="secondary">Not visible</Badge>
+                <Badge variant="outline">Not visible</Badge>
               )}
             </div>
             <p className="text-sm text-muted-foreground">
@@ -172,10 +189,10 @@ export const MarketplaceSection = () => {
                   size="sm"
                   onClick={() => window.open(renterStorefrontUrl(feeRow.slug), '_blank')}
                 >
-                  <ExternalLink className="h-4 w-4 mr-2" />
+                  <ExternalLink className="h-4 w-4 mr-2" aria-hidden="true" />
                   Open public storefront
                 </Button>
-                <code className="text-xs text-muted-foreground select-all">
+                <code className="text-xs text-muted-foreground select-all break-all">
                   {renterStorefrontDisplayUrl(feeRow.slug)}
                 </code>
                 <Button
@@ -190,7 +207,7 @@ export const MarketplaceSection = () => {
                     }
                   }}
                 >
-                  <Copy className="h-4 w-4 mr-2" />
+                  <Copy className="h-4 w-4 mr-2" aria-hidden="true" />
                   Copy link
                 </Button>
               </div>
@@ -202,41 +219,56 @@ export const MarketplaceSection = () => {
       {/* Go-live checklist */}
       <Card className="p-6 space-y-5">
         <div className="space-y-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <h3 className="text-base font-semibold">Go-live checklist</h3>
-            <span className="text-sm text-muted-foreground">{passing}/{entries.length} complete</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-sm text-muted-foreground tabular-nums">{passing}/{entries.length} complete</span>
+              {checklistDone && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-10 md:h-7 px-2 text-xs"
+                  aria-expanded={showFinishedChecklist}
+                  aria-controls="marketplace-go-live-checklist"
+                  onClick={() => setShowFinishedChecklist((open) => !open)}
+                >
+                  {showFinishedChecklist ? 'Hide' : 'Show'}
+                </Button>
+              )}
+            </div>
           </div>
-          <Progress value={progress} className="h-2" />
+          <Progress value={progress} className="h-2" aria-label="Go-live checklist progress" />
         </div>
 
-        <div className="grid gap-2">
+        {checklistOpen && (
+        <div id="marketplace-go-live-checklist" className="grid gap-2">
           {entries.map(([key, ok]) => {
             const ctaPath = CTA_PATHS[key];
             return (
               <div
                 key={key}
                 className={cn(
-                  'flex items-start gap-3 p-3 rounded-lg border transition-colors',
+                  'flex items-start gap-3 p-3 rounded-lg border',
                   ok ? 'bg-muted/30 border-border' : 'bg-background border-border'
                 )}
               >
                 {ok ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 mt-0.5 flex-shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-success mt-0.5 flex-shrink-0" aria-label="Done" />
                 ) : (
-                  <XCircle className="h-5 w-5 text-destructive mt-0.5 flex-shrink-0" />
+                  <XCircle className="h-5 w-5 text-destructive mt-0.5 flex-shrink-0" aria-label="Not done" />
                 )}
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                    <span className={cn('text-sm font-medium', ok ? 'text-foreground' : 'text-foreground')}>{CHECK_LABELS[key] ?? key}</span>
+                    <span className="text-sm font-medium text-foreground">{CHECK_LABELS[key] ?? key}</span>
                     {!ok && ctaPath && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 px-2 text-xs w-fit"
+                        className="h-10 md:h-7 px-2 text-xs w-fit"
                         onClick={() => handleNavigate(ctaPath)}
                       >
                         {CTA_LABELS[key] ?? 'Fix'}
-                        <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                        <ChevronRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
                       </Button>
                     )}
                   </div>
@@ -258,15 +290,16 @@ export const MarketplaceSection = () => {
             );
           })}
         </div>
+        )}
 
         {/* Platform fee card */}
         <div className="p-4 rounded-lg border border-border bg-muted/30 space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               {feeConfirmed ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <CheckCircle2 className="h-4 w-4 text-success" aria-label="Done" />
               ) : (
-                <XCircle className="h-4 w-4 text-destructive" />
+                <XCircle className="h-4 w-4 text-destructive" aria-label="Not done" />
               )}
               <span className="text-sm font-medium">Platform fee acknowledged</span>
             </div>
@@ -293,9 +326,9 @@ export const MarketplaceSection = () => {
               className="w-full sm:w-auto"
             >
               {requesting ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
               ) : (
-                <ArrowRight className="h-4 w-4 mr-2" />
+                <ArrowRight className="h-4 w-4 mr-2" aria-hidden="true" />
               )}
               {isRequested ? 'Review requested' : isRejected ? 'Request review again' : 'Request marketplace review'}
             </Button>
@@ -312,29 +345,54 @@ export const MarketplaceSection = () => {
       <Card className="p-6 space-y-4">
         <CardHeader className="p-0">
           <div className="flex items-center gap-2">
-            <Car className="h-5 w-5 text-primary" />
+            <Car className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
             <CardTitle className="text-base">Vehicle readiness</CardTitle>
           </div>
           <CardDescription className="p-0">
-            {data.ready_vehicle_count} of {data.vehicles?.length ?? 0} vehicles are ready to publish.
+            {data.ready_vehicle_count} of {vehicles.length} vehicles are ready to publish.
           </CardDescription>
         </CardHeader>
 
+        {vehicles.length > 0 && notReadyVehicles.length > 0 && (
+          <div role="group" aria-label="Vehicles to show" className="flex flex-wrap gap-2">
+            <Button
+              variant={activeVehicleFilter === 'not_ready' ? 'default' : 'outline'}
+              size="sm"
+              className="min-h-[40px] md:min-h-0 tabular-nums"
+              aria-pressed={activeVehicleFilter === 'not_ready'}
+              onClick={() => setVehicleFilter('not_ready')}
+            >
+              Not ready ({notReadyVehicles.length})
+            </Button>
+            <Button
+              variant={activeVehicleFilter === 'all' ? 'default' : 'outline'}
+              size="sm"
+              className="min-h-[40px] md:min-h-0 tabular-nums"
+              aria-pressed={activeVehicleFilter === 'all'}
+              onClick={() => setVehicleFilter('all')}
+            >
+              All ({vehicles.length})
+            </Button>
+          </div>
+        )}
+
         <Accordion type="single" collapsible className="w-full">
-          {data.vehicles?.map((vehicle) => (
+          {shownVehicles.map((vehicle) => {
+            const listingLabel = vehicleListingLabel(vehicle);
+            return (
             <AccordionItem key={vehicle.id} value={vehicle.id} className="border-b last:border-b-0">
-              <AccordionTrigger className="text-sm hover:no-underline py-3">
-                <div className="flex items-center gap-2 text-left">
+              <AccordionTrigger className="text-sm hover:no-underline py-3 min-h-[44px]">
+                <div className="flex items-center gap-2 text-left min-w-0 flex-wrap">
                   {vehicle.ready ? (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 flex-shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-success flex-shrink-0" aria-label="Ready" />
                   ) : (
-                    <XCircle className="h-4 w-4 text-destructive flex-shrink-0" />
+                    <XCircle className="h-4 w-4 text-destructive flex-shrink-0" aria-label="Not ready" />
                   )}
                   <span className={cn('font-medium', vehicle.ready ? 'text-foreground' : 'text-muted-foreground')}>
                     {vehicle.label}
                   </span>
-                  {vehicle.marketplace_visible && (
-                    <Badge variant="outline" className="text-[10px] h-5">Visible</Badge>
+                  {listingLabel && (
+                    <Badge variant="outline" className="text-xs h-5 font-medium">{listingLabel}</Badge>
                   )}
                 </div>
               </AccordionTrigger>
@@ -344,9 +402,9 @@ export const MarketplaceSection = () => {
                     Object.entries(vehicle.checks).map(([checkKey, ok]) => (
                       <div key={checkKey} className="flex items-center gap-2 text-xs">
                         {ok ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" aria-label="Done" />
                         ) : (
-                          <XCircle className="h-3.5 w-3.5 text-destructive" />
+                          <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" aria-label="Not done" />
                         )}
                         <span className={ok ? 'text-foreground' : 'text-muted-foreground'}>
                           {VEHICLE_CHECK_LABELS[checkKey] ?? checkKey}
@@ -357,14 +415,14 @@ export const MarketplaceSection = () => {
                     Object.entries(vehicle.suggestions).map(([sKey, ok]) => (
                       <div key={sKey} className="flex items-center gap-2 text-xs">
                         {ok ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" aria-label="Done" />
                         ) : (
-                          <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
+                          <AlertCircle className="h-3.5 w-3.5 text-warning shrink-0" aria-label="Suggested" />
                         )}
                         <span className="text-muted-foreground">
                           {VEHICLE_SUGGESTION_LABELS[sKey] ?? sKey}
                         </span>
-                        <Badge variant="outline" className="text-[10px] h-4 px-1">Recommended</Badge>
+                        <Badge variant="outline" className="text-xs h-5 px-1.5 font-medium">Recommended</Badge>
                       </div>
                     ))}
                   {vehicle.checks && vehicle.checks.hero_photo_set === false && (
@@ -376,17 +434,18 @@ export const MarketplaceSection = () => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-7 px-2 text-xs w-fit"
+                    className="h-10 md:h-7 px-2 text-xs w-fit"
                     onClick={() => handleNavigate(`/dashboard/fleet?vehicle=${vehicle.id}`)}
                   >
                     Open vehicle
-                    <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                    <ChevronRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
                   </Button>
                 </div>
               </AccordionContent>
             </AccordionItem>
-          ))}
-          {(!data.vehicles || data.vehicles.length === 0) && (
+            );
+          })}
+          {vehicles.length === 0 && (
             <div className="text-sm text-muted-foreground py-4">No vehicles found. Add vehicles in Fleet to publish them.</div>
           )}
         </Accordion>

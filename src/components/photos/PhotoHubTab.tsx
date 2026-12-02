@@ -34,6 +34,10 @@ import { PhotoReviewQueue } from './PhotoReviewQueue';
 import { VehiclePhotoManager } from './VehiclePhotoManager';
 import { AddVehicleFromPhotoWizard } from './AddVehicleFromPhotoWizard';
 import { EmptyState } from '@/components/common/EmptyState';
+import { describeFunctionError } from '@/lib/functionError';
+
+/** Cars listed under "Vehicles Missing Photos" before "Show all". */
+const MISSING_PREVIEW = 3;
 
 interface Vehicle {
   id: string;
@@ -60,6 +64,9 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
   const [addVehicleWizardOpen, setAddVehicleWizardOpen] = useState(false);
   const [isCleaningUp, setIsCleaningUp] = useState(false);
   const previousQueueCountRef = useRef<number>(queueCount);
+
+  const [showAllMissing, setShowAllMissing] = useState(false);
+  const vehiclesMissingPhotos = vehicles.filter(v => !photoCountByVehicle[v.id]);
 
   const loading = vehiclesLoading || statsLoading;
   const hasError = photosError || queueError;
@@ -106,7 +113,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
       refetchQueue?.();
     } catch (error) {
       toast.error('Cleanup failed', {
-        description: error instanceof Error ? error.message : 'Unknown error',
+        description: await describeFunctionError(error, 'The cleanup did not finish. Please try again.'),
       });
     } finally {
       setIsCleaningUp(false);
@@ -119,10 +126,10 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
         <CardContent className="py-12">
           <div className="text-center space-y-4">
             <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
-              <AlertTriangle className="h-6 w-6 text-destructive" />
+              <AlertTriangle className="h-6 w-6 text-destructive-text" />
             </div>
             <div>
-              <h3 className="font-semibold text-destructive">Failed to load Photo Hub</h3>
+              <h3 className="font-semibold text-destructive-text">Failed to load Photo Hub</h3>
               <p className="text-sm text-muted-foreground mt-1">
                 {photosError || queueError || 'Unable to connect to the database'}
               </p>
@@ -170,7 +177,12 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
             Manage vehicle photos with AI-powered analysis
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        {/* Bulk Upload leads and takes the full row on phones; the rest wrap under it. */}
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={() => setUploadModalOpen(true)} className="w-full sm:w-auto sm:order-last">
+            <Upload className="h-4 w-4 mr-2" />
+            Bulk Upload
+          </Button>
           {queueCount > 0 && (
             <Button 
               variant="outline" 
@@ -206,10 +218,6 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
           <Button variant="outline" onClick={() => setAddVehicleWizardOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
             New Vehicle
-          </Button>
-          <Button onClick={() => setUploadModalOpen(true)}>
-            <Upload className="h-4 w-4 mr-2" />
-            Bulk Upload
           </Button>
         </div>
       </div>
@@ -258,7 +266,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
             <span className="font-medium text-foreground">Session Summary</span>
             {sessionStats.savedBytes > 0 && (
               <span className="flex items-center gap-1 text-muted-foreground">
-                <TrendingDown className="h-3.5 w-3.5 text-success" />
+                <TrendingDown className="h-3.5 w-3.5 text-success-text" />
                 Saved {formatBytes(sessionStats.savedBytes)} ({Math.round(sessionStats.compressionRatio * 100)}% smaller)
               </span>
             )}
@@ -303,21 +311,21 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
-                  {vehicles
-                    .filter(v => !photoCountByVehicle[v.id] || photoCountByVehicle[v.id] === 0)
-                    .slice(0, 3)
+                  {(showAllMissing ? vehiclesMissingPhotos : vehiclesMissingPhotos.slice(0, MISSING_PREVIEW))
                     .map(vehicle => (
                       <div 
                         key={vehicle.id}
-                        className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
+                        className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/50"
                       >
-                        <div className="flex items-center gap-2">
-                          <Car className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">{vehicle.name}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Car className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                          <span className="text-sm font-medium truncate">{vehicle.name}</span>
                         </div>
                         <Button 
                           variant="ghost" 
                           size="sm" 
+                          className="h-10 sm:h-9 flex-shrink-0"
+                          aria-label={`Add photos for ${vehicle.name}`}
                           onClick={() => {
                             setUploadForVehicle(vehicle.id);
                             setUploadModalOpen(true);
@@ -328,6 +336,18 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                         </Button>
                       </div>
                     ))}
+                  {vehiclesMissingPhotos.length > MISSING_PREVIEW && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full h-10 sm:h-9"
+                      aria-expanded={showAllMissing}
+                      onClick={() => setShowAllMissing((v) => !v)}
+                    >
+                      {showAllMissing ? 'Show fewer' : `Show all ${vehiclesMissingPhotos.length}`}
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -345,35 +365,15 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex items-center gap-4">
-                <div className="relative h-20 w-20">
-                  <svg className="h-20 w-20 -rotate-90">
-                    <circle
-                      cx="40"
-                      cy="40"
-                      r="36"
-                      className="fill-none stroke-muted stroke-[8]"
-                    />
-                    <circle
-                      cx="40"
-                      cy="40"
-                      r="36"
-                      className={cn(
-                        'fill-none stroke-[8] transition-all duration-500',
-                        stats.averageQualityScore >= 80 
-                          ? 'stroke-success' 
-                          : stats.averageQualityScore >= 50 
-                            ? 'stroke-amber-500' 
-                            : 'stroke-destructive'
-                      )}
-                      strokeLinecap="round"
-                      strokeDasharray={`${(stats.averageQualityScore / 100) * 226} 226`}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-xl font-bold">{stats.averageQualityScore}%</span>
-                  </div>
-                </div>
+              <div className="flex items-baseline gap-4">
+                <span
+                  className={cn(
+                    'text-3xl font-bold tabular-nums',
+                    stats.averageQualityScore < 50 && 'text-destructive-text'
+                  )}
+                >
+                  {stats.averageQualityScore}%
+                </span>
                 <div className="flex-1">
                   <p className="text-sm text-muted-foreground">
                     {stats.averageQualityScore >= 80 
@@ -398,7 +398,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
               Photos by Vehicle
             </CardTitle>
             <CardDescription>
-              Click a vehicle to manage its photos
+              Click a vehicle to manage its photos. A complete listing has 11.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -415,29 +415,29 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                   <CollapsibleTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="w-full justify-between hover:bg-muted/50 h-auto py-3"
+                      className="w-full justify-between gap-3 hover:bg-muted/50 h-auto py-3 whitespace-normal"
                     >
-                      <div className="flex items-center gap-3">
-                        <Car className="h-4 w-4 text-muted-foreground" />
-                        <div className="text-left">
-                          <p className="font-medium">{vehicle.name}</p>
-                          <p className="text-xs text-muted-foreground">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Car className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                        <div className="text-left min-w-0">
+                          <p className="font-medium truncate">{vehicle.name}</p>
+                          <p className="text-xs text-muted-foreground truncate">
                             {vehicle.year} {vehicle.make} {vehicle.model}
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-shrink-0">
                         <Badge 
                           variant="outline" 
                           className={cn(
                             'text-xs',
-                            count >= 8 && 'border-success/50 text-success',
-                            count >= 4 && count < 8 && 'border-amber-500/50 text-amber-600',
+                            count >= 8 && 'border-success/50 text-success-text',
+                            count >= 4 && count < 8 && 'border-amber-500/50 text-amber-700 dark:text-amber-400',
                             count < 4 && 'border-muted-foreground/30 text-muted-foreground'
                           )}
                         >
                           <Camera className="h-3 w-3 mr-1" />
-                          {count}/11
+                          <span aria-label={`${count} of 11 photos`}>{count}/11</span>
                         </Badge>
                         {isExpanded ? (
                           <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -545,8 +545,8 @@ const StatCard = ({
               ) : (
                 <p className={cn(
                   'text-2xl font-bold',
-                  highlight && 'text-success',
-                  warning && 'text-amber-600'
+                  highlight && 'text-success-text',
+                  warning && 'text-amber-700 dark:text-amber-400'
                 )}>
                   {value}
                 </p>
@@ -561,7 +561,7 @@ const StatCard = ({
             )}>
               <Icon className={cn(
                 'h-5 w-5',
-                highlight ? 'text-success' : warning ? 'text-amber-500' : 'text-primary'
+                highlight ? 'text-success-text' : warning ? 'text-amber-500' : 'text-primary'
               )} />
             </div>
           </div>

@@ -4,7 +4,6 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useUserRole } from "@/hooks/useUserRole";
-import { useTeam } from "@/contexts/TeamContext";
 import { useProfile } from "@/hooks/useProfile";
 import { useRariInsightsCount } from "@/hooks/useRariInsightsCount";
 import { 
@@ -30,6 +29,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { featureFlags } from "@/lib/featureFlags";
 import { useIsTablet } from "@/hooks/use-mobile";
 import { resolveSidebarCollapsed } from "@/lib/sidebarCollapse";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
 
 interface DashboardSidebarEnhancedProps {
   activeModule: string;
@@ -54,6 +54,7 @@ interface NavItem {
 
 // Role display mapping
 const roleDisplayNames: Record<string, string> = {
+  owner: 'Owner',
   admin: 'Administrator',
   manager: 'Manager',
   operator: 'Operator',
@@ -65,13 +66,15 @@ const UserProfileSection = ({ collapsed }: { collapsed: boolean }) => {
   const { profile, displayName } = useProfile();
   const { role, loading } = useUserRole();
   
-  const roleLabel = role ? roleDisplayNames[role] : 'Loading...';
+  // No label for a role this list does not know: better no badge than an empty pill.
+  const roleLabel = role ? roleDisplayNames[role] : undefined;
   const initials = displayName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
   
   return (
     <div className="p-3 border-t border-sidebar-border">
+      {/* Not a control: it had a hover fill and a pointer cursor but did nothing when pressed. */}
       <div className={cn(
-        "flex items-center rounded-xl p-2.5 hover:bg-sidebar-accent transition-colors cursor-pointer",
+        "flex items-center rounded-xl p-2.5",
         collapsed ? "justify-center" : "space-x-3"
       )}>
         <Avatar className="w-8 h-8 flex-shrink-0">
@@ -87,11 +90,11 @@ const UserProfileSection = ({ collapsed }: { collapsed: boolean }) => {
             <div className="flex items-center gap-1.5">
               {loading ? (
                 <span className="text-xs text-muted-foreground">Loading...</span>
-              ) : (
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+              ) : roleLabel ? (
+                <Badge variant="neutral" className="text-xs font-medium px-1.5 py-0">
                   {roleLabel}
                 </Badge>
-              )}
+              ) : null}
             </div>
           </div>
         )}
@@ -136,6 +139,7 @@ const RariQuickAccess = ({
           collapsed ? "justify-center p-3" : "justify-start p-3 space-x-3"
         )}
         title={collapsed ? "Ask Rari AI" : undefined}
+        aria-label={totalBadge > 0 ? `Ask Rari, ${totalBadge} new insights` : "Ask Rari"}
       >
         <div className={cn(
           "flex items-center justify-center rounded-lg",
@@ -148,7 +152,7 @@ const RariQuickAccess = ({
         {!collapsed && (
           <div className="flex-1 text-left">
             <p className="text-sm font-semibold text-foreground">Ask Rari</p>
-            <p className="text-[11px] text-muted-foreground">Voice AI Assistant</p>
+            <p className="text-xs text-muted-foreground">Voice AI Assistant</p>
           </div>
         )}
         
@@ -179,7 +183,6 @@ export const DashboardSidebarEnhanced = ({
   const collapsed = resolveSidebarCollapsed(savedCollapsed, isTablet);
   const [expandedGroups, setExpandedGroups] = useLocalStorage<string[]>("sidebarExpandedGroups", ["operations", "intelligence"]);
   const { hasRoleOrHigher, isReadOnly, loading: roleLoading } = useUserRole();
-  const { currentTeam } = useTeam();
 
   // Role hierarchy for filtering
   const roleHierarchy: Record<string, number> = {
@@ -251,40 +254,19 @@ export const DashboardSidebarEnhanced = ({
   return (
     <aside 
       className={cn(
-        "hidden md:flex flex-col h-screen bg-sidebar-background border-r border-sidebar-border transition-all duration-300 sticky top-0",
+        "hidden md:flex flex-col h-screen bg-sidebar-background border-r border-sidebar-border transition-[width] duration-300 sticky top-0",
         collapsed ? "w-[72px]" : "w-[240px]"
       )}
     >
-      {/* Logo Section */}
-      <div className="p-4 border-b border-sidebar-border">
-        {collapsed ? (
-          <div className="flex flex-col items-center gap-2">
-            {currentTeam?.logo_url ? (
-              <img
-                src={currentTeam.logo_url}
-                alt={currentTeam.name || "Company"}
-                className="w-9 h-9 object-contain rounded-lg"
-              />
-            ) : (
-              <Logo size="sm" iconOnly />
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-2">
-            <Logo size="lg" className="h-10" />
-            {currentTeam?.logo_url && (
-              <img
-                src={currentTeam.logo_url}
-                alt={currentTeam.name || "Company"}
-                className="h-7 w-auto max-w-[140px] object-contain opacity-90"
-              />
-            )}
-          </div>
-        )}
+      {/* Logo Section. The exotiq mark only: the team's own logo is in the header beside it
+          (both used to show both). Collapsed, the emblem alone; a wide team wordmark squeezed
+          into 36 px was unreadable. Same height as the header, so the two bottom rules meet. */}
+      <div className="h-16 px-4 flex items-center justify-center border-b border-sidebar-border">
+        {collapsed ? <Logo size="md" iconOnly /> : <Logo size="lg" className="h-10" />}
       </div>
 
       {/* Navigation Groups */}
-      <nav className="flex-1 p-3 space-y-2 overflow-y-auto">
+      <nav className="flex-1 p-3 space-y-2 overflow-y-auto" aria-label="Main">
         {navGroups.map((group) => {
           const isExpanded = isGroupExpanded(group.id);
           const hasActiveItem = group.items.some(
@@ -296,7 +278,9 @@ export const DashboardSidebarEnhanced = ({
               {/* Group Header - Only show when not collapsed */}
               {!collapsed && (
                 <button
+                  type="button"
                   onClick={() => toggleGroup(group.id)}
+                  aria-expanded={isExpanded}
                   className={cn(
                     "w-full flex items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors",
                     hasActiveItem ? "text-primary" : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50"
@@ -326,15 +310,27 @@ export const DashboardSidebarEnhanced = ({
                       const isActive = activeModule === item.id || 
                         (item.id === "motoriq" && activeModule === "optimize");
                       
+                      // A real link, so a page can be opened in a new tab and is announced as
+                      // the current page. A plain click still goes through onModuleChange.
+                      const href = item.id === "super-admin" ? "/super-admin" : moduleIdToPath(item.id);
+
                       return (
-                        <button
+                        <a
                           key={item.id}
-                          onClick={() => onModuleChange(item.id)}
+                          href={href}
+                          onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                            e.preventDefault();
+                            onModuleChange(item.id);
+                          }}
+                          aria-current={isActive ? "page" : undefined}
+                          aria-label={collapsed ? item.name : undefined}
                           data-tour={`nav-${item.id}`}
                           data-testid={`sidebar-nav-${item.id}`}
                           className={cn(
                             "w-full flex items-center rounded-lg transition-all duration-200 group relative",
-                            "min-h-[40px]",
+                            // index.css gives every link a glow on hover in dark mode; not for nav rows.
+                            "min-h-[40px] hover:![text-shadow:none]",
                             collapsed ? "justify-center p-2.5" : "justify-start p-2.5 pl-6 space-x-3",
                             isActive 
                               ? "bg-primary/10 text-primary" 
@@ -364,7 +360,7 @@ export const DashboardSidebarEnhanced = ({
                               {item.name}
                             </span>
                           )}
-                        </button>
+                        </a>
                       );
                     })}
                   </motion.div>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { OPEN_GLOBAL_SEARCH_EVENT, requestTeamChat } from "@/lib/shellEvents";
 import {
   CommandDialog,
   CommandEmpty,
@@ -73,6 +74,14 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
 
   // ⌘K opens this search
   useGlobalSearchShortcut(() => setOpen(true));
+
+  // So does a search button elsewhere in the shell (tablet header, phone "More" sheet), where
+  // this component's own trigger is hidden. One dialog, several ways in.
+  useEffect(() => {
+    const openSearch = () => setOpen(true);
+    window.addEventListener(OPEN_GLOBAL_SEARCH_EVENT, openSearch);
+    return () => window.removeEventListener(OPEN_GLOBAL_SEARCH_EVENT, openSearch);
+  }, []);
 
   // Load recent searches from localStorage
   useEffect(() => {
@@ -243,7 +252,8 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
       title: "Team Messages",
       subtitle: "Internal communications",
       icon: MessageSquare,
-      action: () => navigate(moduleIdToPath("messages"))
+      // Team chat is a panel, not a page: open it over whatever the user is looking at.
+      action: () => requestTeamChat()
     },
     {
       id: "settings",
@@ -363,11 +373,11 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
 
   const getStatusColor = (status?: string) => {
     switch (status?.toLowerCase()) {
-      case "available": return "bg-success/10 text-success";
+      case "available": return "bg-success/10 text-success-text";
       case "rented": return "bg-primary/10 text-primary";
-      case "maintenance": return "bg-warning/10 text-warning";
-      case "confirmed": return "bg-success/10 text-success";
-      case "pending": return "bg-warning/10 text-warning";
+      case "maintenance": return "bg-warning/10 text-warning-text";
+      case "confirmed": return "bg-success/10 text-success-text";
+      case "pending": return "bg-warning/10 text-warning-text";
       default: return "bg-muted text-muted-foreground";
     }
   };

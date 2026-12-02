@@ -9,6 +9,8 @@ import { MapPin, Plus, Pencil, Star, Phone, Mail, Clock } from "lucide-react";
 import { AddLocationDialog } from "@/components/dialogs/AddLocationDialog";
 import { EditLocationDialog } from "@/components/dialogs/EditLocationDialog";
 import { cn } from "@/lib/utils";
+import { describeError } from "@/lib/describeError";
+import { formatLocationAddress, formatTimeZoneLabel } from "@/lib/locationDisplay";
 
 export const LocationsSection = () => {
   const { locations, currentTeam, refreshTeam, isOwner } = useTeam();
@@ -23,10 +25,12 @@ export const LocationsSection = () => {
     setSettingDefault(locationId);
     try {
       // First, remove default from all locations
-      await supabase
+      const { error: clearError } = await supabase
         .from('locations')
         .update({ is_default: false })
         .eq('team_id', currentTeam.id);
+
+      if (clearError) throw clearError;
 
       // Then set the new default
       const { error } = await supabase
@@ -45,8 +49,8 @@ export const LocationsSection = () => {
     } catch (error) {
       console.error('Error setting default location:', error);
       toast({
-        title: "Error",
-        description: "Failed to update default location.",
+        title: "Couldn't change the default location",
+        description: describeError(error),
         variant: "destructive",
       });
     } finally {
@@ -67,10 +71,10 @@ export const LocationsSection = () => {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader className="space-y-4">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <MapPin className="h-5 w-5" />
+        <CardHeader className="flex flex-col gap-4 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <MapPin className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
               Locations
             </CardTitle>
             <CardDescription className="mt-1.5">
@@ -78,8 +82,8 @@ export const LocationsSection = () => {
             </CardDescription>
           </div>
           {isOwner && (
-            <Button onClick={() => setAddDialogOpen(true)} className="w-full sm:w-auto">
-              <Plus className="h-4 w-4 mr-2" />
+            <Button onClick={() => setAddDialogOpen(true)} className="w-full shrink-0 sm:w-auto">
+              <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
               Add Location
             </Button>
           )}
@@ -87,7 +91,7 @@ export const LocationsSection = () => {
         <CardContent>
           {locations.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              <MapPin className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <MapPin className="h-12 w-12 mx-auto mb-4 opacity-50" aria-hidden="true" />
               <p>No locations configured yet.</p>
               {isOwner && (
                 <Button 
@@ -102,22 +106,22 @@ export const LocationsSection = () => {
             </div>
           ) : (
             <div className="space-y-4">
-              {locations.map((location) => (
+              {locations.map((location) => {
+                const addressLine = formatLocationAddress(location);
+                return (
                 <div 
                   key={location.id} 
                   className={cn(
-                    "flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 p-4 border rounded-lg transition-colors",
-                    location.is_active 
-                      ? "hover:bg-muted/50" 
-                      : "opacity-60 bg-muted/30"
+                    "flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 p-4 border rounded-lg",
+                    !location.is_active && "opacity-60 bg-muted/30"
                   )}
                 >
                   <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h4 className="font-medium">{location.name}</h4>
                       {location.is_default && (
-                        <Badge variant="secondary" className="text-xs">
-                          <Star className="h-3 w-3 mr-1" />
+                        <Badge variant="outline" className="text-xs">
+                          <Star className="h-3 w-3 mr-1" aria-hidden="true" />
                           Default
                         </Badge>
                       )}
@@ -128,31 +132,27 @@ export const LocationsSection = () => {
                       )}
                     </div>
                     
-                    {(location.address || location.city) && (
-                      <p className="text-sm text-muted-foreground">
-                        {[location.address, location.city, location.state, location.zip_code]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </p>
+                    {addressLine && (
+                      <p className="text-sm text-muted-foreground break-words">{addressLine}</p>
                     )}
                     
                     <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
                       {location.phone && (
                         <span className="flex items-center gap-1">
-                          <Phone className="h-3 w-3" />
+                          <Phone className="h-3 w-3" aria-hidden="true" />
                           {location.phone}
                         </span>
                       )}
                       {location.email && (
                         <span className="flex items-center gap-1">
-                          <Mail className="h-3 w-3" />
+                          <Mail className="h-3 w-3" aria-hidden="true" />
                           <span className="truncate max-w-[180px]">{location.email}</span>
                         </span>
                       )}
                       {location.timezone && (
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {location.timezone}
+                        <span className="flex items-center gap-1" title={location.timezone}>
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {formatTimeZoneLabel(location.timezone)}
                         </span>
                       )}
                     </div>
@@ -166,7 +166,7 @@ export const LocationsSection = () => {
                           size="sm"
                           onClick={() => handleSetDefault(location.id)}
                           disabled={settingDefault === location.id}
-                          className="h-8 text-xs"
+                          className="h-10 md:h-8 text-xs"
                         >
                           {settingDefault === location.id ? 'Setting...' : 'Set Default'}
                         </Button>
@@ -175,14 +175,16 @@ export const LocationsSection = () => {
                         variant="ghost"
                         size="icon"
                         onClick={() => setEditingLocation(location)}
-                        className="h-8 w-8"
+                        className="h-10 w-10 md:h-8 md:w-8"
+                        aria-label={`Edit ${location.name}`}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>

@@ -291,7 +291,7 @@ const NarrativeLede = ({ text }: { text: string }) => {
   const splitAt = text.search(/[.!?]\s/);
   const lede = splitAt === -1 ? text : text.slice(0, splitAt + 1);
   return (
-    <p className="text-[14.5px] leading-[1.6] text-foreground">{lede}</p>
+    <p className="text-sm leading-[1.6] text-foreground">{lede}</p>
   );
 };
 
@@ -345,7 +345,8 @@ const TieredPunchList = ({
         <button
           type="button"
           onClick={onToggleShowAll}
-          className="text-[11px] text-muted-foreground hover:text-foreground transition-colors pt-1"
+          aria-expanded={showAllIssues}
+          className="inline-flex items-center min-h-[40px] px-2 text-xs text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {showAllIssues ? "Show top 5" : `See ${issues.length - 5} more`}
         </button>
@@ -379,25 +380,33 @@ const IssueRow = ({
         onClick={onClick}
         disabled={!clickable}
         className={cn(
-          "group w-full text-left flex items-center gap-3",
+          "group w-full text-left flex items-center gap-3 px-2",
           "transition-colors hover:bg-muted/40 disabled:hover:bg-transparent disabled:cursor-default",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm",
-          isCritical
-            ? "min-h-[44px] py-2 pl-3 pr-2 border-l-2 border-destructive"
-            : "min-h-[36px] py-1.5 px-2",
+          isCritical ? "min-h-[44px] py-2" : "min-h-[40px] py-1.5",
         )}
       >
-        <div className="flex-1 min-w-0 flex items-baseline gap-2 flex-wrap">
+        {/* Severity is a leading dot (red = needs you now) plus weight, not a coloured bar down
+            one side of a rounded row. */}
+        <span
+          aria-hidden
+          className={cn(
+            "h-2 w-2 rounded-full flex-shrink-0",
+            isCritical ? "bg-destructive" : "bg-muted-foreground/30",
+          )}
+        />
+        <div className="flex-1 min-w-0 flex items-baseline gap-x-2 flex-wrap">
           <p
             className={cn(
-              "leading-snug truncate text-foreground",
-              isCritical ? "text-[14px] font-semibold" : "text-[13.5px] font-medium",
+              "text-sm leading-snug truncate text-foreground",
+              isCritical ? "font-semibold" : "font-medium",
             )}
           >
+            {isCritical && <span className="sr-only">Urgent: </span>}
             {issue.title}
           </p>
           {issue.detail && (
-            <p className="text-[12px] text-muted-foreground truncate">
+            <p className="text-xs text-muted-foreground truncate">
               · {issue.detail}
             </p>
           )}
@@ -436,10 +445,12 @@ const BriefHeader = ({
 }) => (
   <header className="flex items-start justify-between gap-3 flex-wrap">
     <div className="min-w-0">
-      <h1 className="text-[18px] sm:text-[19px] font-semibold tracking-tight text-foreground leading-tight truncate">
+      {/* No negative tracking, a little word spacing: at this size the display face ran the
+          words together ("Good afternoon,Gregory."). */}
+      <h1 className="text-lg sm:text-xl font-semibold tracking-normal [word-spacing:0.08em] text-foreground leading-tight truncate">
         {greeting}, {name}.
       </h1>
-      <p className="mt-0.5 text-[12px] text-muted-foreground truncate">
+      <p className="mt-0.5 text-xs text-muted-foreground truncate">
         {dateLabel}
         {company ? ` · ${company}` : ""}
       </p>
@@ -474,7 +485,7 @@ const ModeToggle = ({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
         aria-selected={mode === id}
         onClick={() => onChange(id)}
         className={cn(
-          "px-3 py-1.5 rounded-full font-medium transition-colors flex items-center gap-1.5 min-h-[32px]",
+          "px-3.5 py-1.5 rounded-full font-medium transition-colors flex items-center gap-1.5 min-h-[40px]",
           mode === id
             ? "bg-background text-foreground shadow-sm"
             : "text-muted-foreground hover:text-foreground",

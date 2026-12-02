@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ExotiqLogo, ExotiqLogoBranded } from "@/components/common/ExotiqLogo";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProfile } from "@/hooks/useProfile";
-import { LogOut, MessageSquare } from "lucide-react";
+import { LogOut, MessageSquare, Search } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { EnhancedGlobalSearch } from "@/components/common/EnhancedGlobalSearch";
+import { requestGlobalSearch } from "@/lib/shellEvents";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { UnifiedNotificationCenter } from "@/components/common/UnifiedNotificationCenter";
 import { LocationSwitcher } from "@/components/common/LocationSwitcher";
@@ -49,22 +49,18 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
   return (
     <>
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="container flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-4 px-3 sm:px-4">
+      {/* Same gutters and max width as the page below, so the header and the content share an edge. */}
+      <div className="mobile-padding">
+      <div className="max-w-7xl mx-auto flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-4">
+        {/* The exotiq mark lives in the sidebar, which is always beside this header; here it was a
+            second copy 60 px away. The header carries the team's own logo instead, once. */}
         <div className="flex flex-row items-center gap-2 sm:gap-3 min-w-0">
-          {currentTeam?.logo_url ? (
-            <>
-              <ExotiqLogo variant="auto" size="sm" />
-              <img
-                src={currentTeam.logo_url}
-                alt={currentTeam.name || "Company logo"}
-                className="h-7 sm:h-8 w-auto object-contain max-w-[96px] lg:max-w-[160px]"
-              />
-            </>
-          ) : (
-            <>
-              <ExotiqLogoBranded variant="gulf-blue" size="sm" className="sm:hidden" />
-              <ExotiqLogoBranded variant="gulf-blue" size="md" className="hidden sm:flex" />
-            </>
+          {currentTeam?.logo_url && (
+            <img
+              src={currentTeam.logo_url}
+              alt={currentTeam.name || "Company logo"}
+              className="h-7 sm:h-8 w-auto object-contain max-w-[96px] lg:max-w-[160px]"
+            />
           )}
           <LocationSwitcher onAddLocation={() => setAddLocationOpen(true)} />
         </div>
@@ -75,6 +71,17 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
         </div>
 
         <div className="flex items-center space-x-2">
+          {/* Below 1024 px the search box is hidden; this opens the same dialog. */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={requestGlobalSearch}
+            aria-label="Search"
+          >
+            <Search className="h-5 w-5" />
+          </Button>
+
           <UnifiedNotificationCenter />
           
           {/* Team Chat Button */}
@@ -104,7 +111,7 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+              <Button variant="ghost" className="relative h-10 w-10 rounded-full" aria-label="Account menu">
                 <Avatar>
                   <AvatarImage src={profile?.avatar_url || undefined} />
                   <AvatarFallback className="bg-primary text-primary-foreground">
@@ -136,6 +143,7 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      </div>
       </div>
     </header>
 

@@ -17,6 +17,8 @@ import { toCsv, downloadCsv, formatCurrency } from "@/lib/marginCsv";
 import { allowedActions, type PayoutAction } from "@/lib/payoutTransitions";
 import { useUserRole } from "@/hooks/useUserRole";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
+import { useConfirmDialog } from "./useConfirmDialog";
 
 const PAYOUT_METHODS = ["ACH", "Check", "Wire", "Stripe", "Cash", "Other"];
 
@@ -44,9 +46,9 @@ interface Payout {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  pending: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20",
-  scheduled: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20",
-  paid: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20",
+  pending: "bg-warning/10 text-warning-tinted border-warning/20",
+  scheduled: "bg-primary/10 text-primary border-primary/20",
+  paid: "bg-success/10 text-success border-success/20",
   voided: "bg-muted text-muted-foreground",
 };
 
@@ -73,6 +75,7 @@ export function PartnerPayoutsTab() {
   const [voidTarget, setVoidTarget] = useState<Payout | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
 
   const refresh = async () => {
     if (!currentTeam?.id) return;
@@ -103,7 +106,7 @@ export function PartnerPayoutsTab() {
     setLoading(false);
   };
 
-  useEffect(() => { refresh(); /* eslint-disable-next-line */ }, [currentTeam?.id]);
+  useEffect(() => { refresh();   }, [currentTeam?.id]);
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {
@@ -131,7 +134,8 @@ export function PartnerPayoutsTab() {
 
   const toggleSelect = (id: string) => {
     const next = new Set(selected);
-    next.has(id) ? next.delete(id) : next.add(id);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
     setSelected(next);
   };
 
@@ -145,7 +149,8 @@ export function PartnerPayoutsTab() {
 
   const toggleExpand = (id: string) => {
     const next = new Set(expanded);
-    next.has(id) ? next.delete(id) : next.add(id);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
     setExpanded(next);
   };
 
@@ -176,8 +181,8 @@ export function PartnerPayoutsTab() {
       setBulkOpen(false);
       setBulkRef("");
       refresh();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to mark paid");
+    } catch (e: unknown) {
+      toast.error(describeError(e, "Could not mark the payout paid"));
     } finally {
       setBusy(false);
     }
@@ -193,36 +198,46 @@ export function PartnerPayoutsTab() {
       setVoidTarget(null);
       setVoidReason("");
       refresh();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to void");
+    } catch (e: unknown) {
+      toast.error(describeError(e, "Could not void the payout"));
     } finally {
       setBusy(false);
     }
   };
 
   const reopen = async (payout: Payout) => {
-    if (!confirm(`Re-open this voided payout? It returns to pending and clears void details.`)) return;
+    const ok = await confirm({
+      title: "Re-open this voided payout?",
+      description: "It returns to pending and clears the void details.",
+      confirmLabel: "Re-open payout",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await transition(payout.id, "reopen");
       toast.success("Payout re-opened");
       refresh();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to re-open");
+    } catch (e: unknown) {
+      toast.error(describeError(e, "Could not re-open the payout"));
     } finally {
       setBusy(false);
     }
   };
 
   const recompute = async (payout: Payout) => {
-    if (!confirm(`Recompute this payout from the current booking? Only pending payouts can be refreshed.`)) return;
+    const ok = await confirm({
+      title: "Recompute this payout from the current booking?",
+      description: "Only pending payouts can be refreshed.",
+      confirmLabel: "Recompute payout",
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await transition(payout.id, "recompute" as any);
       toast.success("Payout recomputed from booking");
       refresh();
-    } catch (e: any) {
-      toast.error(e?.message || "Failed to recompute");
+    } catch (e: unknown) {
+      toast.error(describeError(e, "Could not recompute the payout"));
     } finally {
       setBusy(false);
     }
@@ -350,12 +365,22 @@ export function PartnerPayoutsTab() {
                       <TableRow key={`${r.id}-row`}>
                         <TableCell>
                           {r.status === "pending" && (
-                            <Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleSelect(r.id)} />
+                            <Checkbox
+                              checked={selected.has(r.id)}
+                              onCheckedChange={() => toggleSelect(r.id)}
+                              aria-label={`Select payout for ${partners[r.partner_id] || "partner"}, ${vehicles[r.vehicle_id] || "vehicle"}, booking ${bk?.reference || r.booking_id.slice(0, 8)}`}
+                            />
                           )}
                         </TableCell>
                         <TableCell>
-                          <button onClick={() => toggleExpand(r.id)} className="text-muted-foreground hover:text-foreground">
-                            {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                          <button
+                            type="button"
+                            onClick={() => toggleExpand(r.id)}
+                            aria-expanded={isOpen}
+                            aria-label={`${isOpen ? "Hide" : "Show"} payout details for booking ${bk?.reference || r.booking_id.slice(0, 8)}`}
+                            className="grid h-10 w-10 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:w-8"
+                          >
+                            {isOpen ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
                           </button>
                         </TableCell>
                         <TableCell className="text-sm">{new Date(r.created_at).toLocaleDateString()}</TableCell>
@@ -368,8 +393,12 @@ export function PartnerPayoutsTab() {
                           <div className="flex items-center gap-2">
                             <Badge variant="outline" className={STATUS_STYLES[r.status] || ""}>{r.status}</Badge>
                             {r.reconcile_flag && (
-                              <span title={r.reconcile_note || "Booking changed after payout — review required"}>
-                                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                              <span
+                                role="img"
+                                aria-label={r.reconcile_note || "Booking changed after payout — review required"}
+                                title={r.reconcile_note || "Booking changed after payout — review required"}
+                              >
+                                <AlertTriangle className="h-3.5 w-3.5 text-warning-tinted" aria-hidden="true" />
                               </span>
                             )}
                           </div>
@@ -471,6 +500,7 @@ export function PartnerPayoutsTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
     </div>
   );
 }
@@ -498,8 +528,8 @@ function RowActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-8 w-8" disabled={busy}>
-          <MoreHorizontal className="h-4 w-4" />
+        <Button variant="ghost" size="icon" className="h-10 w-10 md:h-8 md:w-8" disabled={busy} aria-label="Payout actions">
+          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

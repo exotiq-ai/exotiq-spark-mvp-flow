@@ -4,7 +4,6 @@ import { cn } from "@/lib/utils";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import {
-  isSameDay,
   onRentVehicleIdsAt,
   pickupsOnDay,
   returnsOnDay,
@@ -35,6 +34,18 @@ const formatMoney = (n: number) => {
 };
 
 const identity = (n: number) => n.toLocaleString();
+
+interface RailCell {
+  key: string;
+  label: string;
+  value: number;
+  delta: number;
+  format: (n: number) => string;
+  /** 7-day collections, drawn faintly behind the "Collected" cell. */
+  spark?: number[];
+  /** Small second line under the label. */
+  subline?: string;
+}
 
 export const HeroKpiRail = ({
   onRent,
@@ -83,11 +94,7 @@ export const HeroKpiRail = ({
     return { yOnRent, yPickups, yReturns, yCollected, collectedSeries: days, utilization7dAvg };
   }, [bookings, payments, vehicles]);
 
-  // Suppress noise from silent-void days (avoid endless red 0→0 chips)
-  const _ = isSameDay; // keep import if unused later
-  void _;
-
-  const cells = [
+  const cells: RailCell[] = [
     { key: "out", label: "Out", value: onRent, delta: onRent - yOnRent, format: identity },
     { key: "pickups", label: "Pickups", value: pickupsToday, delta: pickupsToday - yPickups, format: identity },
     { key: "returns", label: "Returns", value: returnsToday, delta: returnsToday - yReturns, format: identity },
@@ -106,16 +113,20 @@ export const HeroKpiRail = ({
           value: utilization,
           delta: 0,
           format: (n: number) => `${n}%`,
-          subline: `7-day avg: ${utilization7dAvg}%`,
+          subline: `7-day avg ${utilization7dAvg}%`,
         },
   ];
+
+  // When the fourth cell is already Utilization, a line below repeating it adds nothing; it is
+  // only printed when that cell shows Collected instead.
+  const fourthIsUtilization = cells[3].key === "utilization";
 
   return (
     <div className="space-y-2">
     <dl
       className={cn(
         "grid grid-cols-2 sm:grid-cols-4 gap-y-4",
-        "divide-y sm:divide-y-0 sm:divide-x divide-border/50",
+        "sm:divide-x divide-border/50",
       )}
       aria-label="Today's fleet KPIs"
     >
@@ -128,9 +139,12 @@ export const HeroKpiRail = ({
           className={cn(
             "relative px-0 sm:px-5 first:sm:pl-0 last:sm:pr-0 py-2 sm:py-0",
             "min-w-0",
+            // Phone (two columns): one rule across the top of the second row. `divide-y` drew it
+            // above three of the four cells, so the first row was half-ruled.
+            i >= 2 && "border-t border-border/50 sm:border-t-0",
           )}
         >
-          {"spark" in cell && cell.spark && (
+          {cell.spark && (
             <MiniSparkline values={cell.spark} className="absolute inset-x-0 bottom-1 h-6 opacity-[0.18]" />
           )}
           <KpiCell
@@ -140,13 +154,16 @@ export const HeroKpiRail = ({
             unit={cell.key === "collected" ? undefined : ""}
             format={cell.format}
             delay={i * 0.05}
+            subline={cell.subline}
           />
         </motion.div>
       ))}
     </dl>
-      <p className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground px-0 sm:px-5">
-        Utilization today {utilization}% · 7-day avg {utilization7dAvg}%
-      </p>
+      {!fourthIsUtilization && (
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground tabular-nums">
+          Utilization today {utilization}% · 7-day avg {utilization7dAvg}%
+        </p>
+      )}
     </div>
   );
 };
@@ -158,9 +175,10 @@ interface KpiCellProps {
   unit?: string;
   format: (n: number) => string;
   delay: number;
+  subline?: string;
 }
 
-const KpiCell = ({ label, value, delta, format, delay }: KpiCellProps) => {
+const KpiCell = ({ label, value, delta, format, delay, subline }: KpiCellProps) => {
   const { value: animated } = useCountUp({
     end: value,
     duration: 700,
@@ -180,9 +198,12 @@ const KpiCell = ({ label, value, delta, format, delay }: KpiCellProps) => {
           <DeltaChip delta={delta} title="vs yesterday" />
         )}
       </div>
-      <dt className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+      <dt className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </dt>
+      {subline && (
+        <dd className="m-0 text-xs text-muted-foreground tabular-nums">{subline}</dd>
+      )}
     </div>
   );
 };

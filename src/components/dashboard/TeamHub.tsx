@@ -11,55 +11,68 @@ import { TeamGroupsPanel } from "./TeamGroupsPanel";
 import { useUserRole } from "@/hooks/useUserRole";
 import { InviteUserDialog } from "@/components/dialogs/InviteUserDialog";
 
-export const TeamHub = () => {
+interface TeamHubProps {
+  /** True when shown inside Settings → Team, where the page already has its own h1. */
+  embedded?: boolean;
+}
+
+// Labelled on every width (an icon-only row of six glyphs was the phone navigation), at least 44 px tall
+// below md, and never squeezed: the row scrolls sideways instead of crushing its icons.
+const TAB_TRIGGER = "shrink-0 gap-2 min-h-[44px] md:min-h-0";
+const TAB_ICON = "h-4 w-4 shrink-0";
+
+export const TeamHub = ({ embedded = false }: TeamHubProps) => {
   const { isAdmin } = useUserRole();
   const [showInviteDialog, setShowInviteDialog] = useState(false);
+  // Bumped after an invitation is sent, so the Invitations tab reloads its list.
+  const [inviteRefreshKey, setInviteRefreshKey] = useState(0);
+  const Heading = embedded ? "h2" : "h1";
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold">Team Hub</h2>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <Heading className="text-2xl font-bold">Team Hub</Heading>
           <p className="text-muted-foreground">Manage your team members, activity, and settings</p>
         </div>
         {isAdmin && (
-          <Button onClick={() => setShowInviteDialog(true)} className="gap-2">
-            <UserPlus className="h-4 w-4" />
+          <Button onClick={() => setShowInviteDialog(true)} className="w-full gap-2 sm:w-auto shrink-0">
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
             Invite Member
           </Button>
         )}
       </div>
 
       <Tabs defaultValue="activity" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-6 lg:w-[700px]">
-          <TabsTrigger value="activity" className="flex items-center gap-2">
-            <Activity className="h-4 w-4" />
-            <span className="hidden sm:inline">Activity</span>
+        <TabsList className="flex h-auto w-full justify-start overflow-x-auto scrollbar-hide md:inline-flex md:w-auto md:max-w-full">
+          <TabsTrigger value="activity" className={TAB_TRIGGER}>
+            <Activity className={TAB_ICON} aria-hidden="true" />
+            Activity
           </TabsTrigger>
-          <TabsTrigger value="directory" className="flex items-center gap-2">
-            <Users className="h-4 w-4" />
-            <span className="hidden sm:inline">Directory</span>
+          <TabsTrigger value="directory" className={TAB_TRIGGER}>
+            <Users className={TAB_ICON} aria-hidden="true" />
+            Directory
           </TabsTrigger>
-          <TabsTrigger value="groups" className="flex items-center gap-2">
-            <AtSign className="h-4 w-4" />
-            <span className="hidden sm:inline">Groups</span>
+          <TabsTrigger value="groups" className={TAB_TRIGGER}>
+            <AtSign className={TAB_ICON} aria-hidden="true" />
+            Groups
           </TabsTrigger>
           {isAdmin && (
-            <TabsTrigger value="invitations" className="flex items-center gap-2">
-              <UserPlus className="h-4 w-4" />
-              <span className="hidden sm:inline">Invitations</span>
+            <TabsTrigger value="invitations" className={TAB_TRIGGER}>
+              <UserPlus className={TAB_ICON} aria-hidden="true" />
+              Invitations
             </TabsTrigger>
           )}
           {isAdmin && (
-            <TabsTrigger value="audit" className="flex items-center gap-2">
-              <History className="h-4 w-4" />
-              <span className="hidden sm:inline">Audit Log</span>
+            <TabsTrigger value="audit" className={TAB_TRIGGER}>
+              <History className={TAB_ICON} aria-hidden="true" />
+              Audit Log
             </TabsTrigger>
           )}
           {isAdmin && (
-            <TabsTrigger value="settings" className="flex items-center gap-2">
-              <Settings className="h-4 w-4" />
-              <span className="hidden sm:inline">Settings</span>
+            <TabsTrigger value="settings" className={TAB_TRIGGER}>
+              <Settings className={TAB_ICON} aria-hidden="true" />
+              Settings
             </TabsTrigger>
           )}
         </TabsList>
@@ -78,7 +91,7 @@ export const TeamHub = () => {
 
         {isAdmin && (
           <TabsContent value="invitations">
-            <TeamInvitationsSection />
+            <TeamInvitationsSection refreshKey={inviteRefreshKey} />
           </TabsContent>
         )}
 
@@ -95,11 +108,14 @@ export const TeamHub = () => {
         )}
       </Tabs>
 
-      {/* Invite User Dialog */}
+      {/* The one invite entry point for the hub. */}
       <InviteUserDialog
         open={showInviteDialog}
         onOpenChange={setShowInviteDialog}
-        onSuccess={() => setShowInviteDialog(false)}
+        onSuccess={() => {
+          setShowInviteDialog(false);
+          setInviteRefreshKey((k) => k + 1);
+        }}
       />
     </div>
   );

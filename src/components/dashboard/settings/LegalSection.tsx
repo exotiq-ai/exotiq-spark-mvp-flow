@@ -25,6 +25,10 @@ import {
   type LegalDocType,
 } from "@/lib/legal/versions";
 import { featureFlags } from "@/lib/featureFlags";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
+import { canOfferAccept, legalLoadPhase, legalRowState } from "@/lib/legalAcceptanceState";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ComplianceSection } from "./ComplianceSection";
 
 interface AcceptanceRow {
@@ -67,6 +71,8 @@ export const LegalSection = () => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<AcceptanceRow[]>([]);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dpaAgreed, setDpaAgreed] = useState(false);
   const [submittingDpa, setSubmittingDpa] = useState(false);
 
@@ -91,12 +97,17 @@ export const LegalSection = () => {
       .limit(200);
     if (error) {
       console.error("Failed to load acceptances", error);
-      toast({ title: "Could not load legal history", variant: "destructive" });
+      // Shown inline (with Retry) in place of the rows: a failed load must never read as "Not yet accepted".
+      setLoadError(describeError(error));
     } else {
       setRows((data ?? []) as unknown as AcceptanceRow[]);
+      setHasLoaded(true);
+      setLoadError(null);
     }
     setLoading(false);
   };
+
+  const phase = legalLoadPhase({ loading, hasLoaded, loadFailed: loadError !== null });
 
   useEffect(() => {
     load();
@@ -113,7 +124,28 @@ export const LegalSection = () => {
     }
   }
 
-  const dpaAccepted = currentByDoc.get("dpa")?.version === LEGAL_DOCS.dpa.version;
+  const dpaState = legalRowState({
+    phase,
+    acceptedVersion: currentByDoc.get("dpa")?.version,
+    currentVersion: LEGAL_DOCS.dpa.version,
+  });
+  const dpaAccepted = dpaState === "accepted";
+
+  const loadErrorNotice = (
+    <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-2 text-sm">
+        <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
+        <p>
+          Couldn't load your acceptance record.{" "}
+          <span className="text-muted-foreground">{loadError}</span>
+        </p>
+      </div>
+      <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={load} disabled={loading}>
+        {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+        Retry
+      </Button>
+    </div>
+  );
 
   const handleAcceptDpa = async () => {
     if (!dpaAgreed || submittingDpa) return;
@@ -136,7 +168,7 @@ export const LegalSection = () => {
       await load();
     } catch (e) {
       console.error(e);
-      toast({ title: "Could not record DPA acceptance", variant: "destructive" });
+      toast({ title: "Could not record DPA acceptance", description: await describeFunctionError(e), variant: "destructive" });
     } finally {
       setSubmittingDpa(false);
     }
@@ -179,7 +211,7 @@ export const LegalSection = () => {
       await load();
     } catch (e) {
       console.error(e);
-      toast({ title: "Could not record acceptance", variant: "destructive" });
+      toast({ title: "Could not record acceptance", description: await describeFunctionError(e), variant: "destructive" });
     } finally {
       setSubmittingAccept(false);
     }
@@ -208,8 +240,8 @@ export const LegalSection = () => {
     <TooltipProvider delayDuration={200}>
       <div className="space-y-6">
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-semibold">Legal & Agreements</h2>
+          <ShieldCheck className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-lg font-semibold">Legal & Agreements</h2>
         </div>
 
         {/* Current published versions */}
@@ -224,24 +256,23 @@ export const LegalSection = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ul className="divide-y divide-border">
+            {phase === "error" && <div className="pb-3 mb-1 border-b border-border">{loadErrorNotice}</div>}
+            <ul className="divide-y divide-border" aria-busy={phase === "loading"}>
               {(Object.keys(LEGAL_DOCS) as LegalDocType[]).map((t) => {
                 const doc = LEGAL_DOCS[t];
-                const accepted = currentByDoc.get(t);
-                const isCurrent = accepted?.version === doc.version;
-                const status: "accepted" | "older" | "missing" = isCurrent
-                  ? "accepted"
-                  : accepted
-                    ? "older"
-                    : "missing";
+                const status = legalRowState({
+                  phase,
+                  acceptedVersion: currentByDoc.get(t)?.version,
+                  currentVersion: doc.version,
+                });
                 return (
-                  <li key={t} className="flex items-center justify-between gap-3 py-3">
+                  <li key={t} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
                     <div className="min-w-0">
                       <a
                         href={doc.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-medium hover:underline"
+                        className="inline-flex min-h-[40px] items-center font-medium hover:underline md:min-h-0"
                       >
                         {doc.label}
                       </a>
@@ -253,9 +284,11 @@ export const LegalSection = () => {
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      {status === "accepted" ? (
-                        <Badge variant="secondary" className="gap-1">
-                          <CheckCircle2 className="h-3 w-3" />
+                      {status === "loading" ? (
+                        <Skeleton className="h-5 w-24 rounded-full" />
+                      ) : status === "error" ? null : status === "accepted" ? (
+                        <Badge className="gap-1 border-transparent bg-success/10 text-success hover:bg-success/10">
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                           Accepted
                         </Badge>
                       ) : status === "older" ? (
@@ -263,7 +296,7 @@ export const LegalSection = () => {
                       ) : (
                         <Badge variant="outline">Not yet accepted</Badge>
                       )}
-                      {status !== "accepted" && (
+                      {canOfferAccept(status) && (
                         canAcceptForTeam ? (
                           <Button
                             size="sm"
@@ -275,7 +308,7 @@ export const LegalSection = () => {
                         ) : (
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <span className="text-[11px] text-muted-foreground italic">
+                              <span className="text-xs text-muted-foreground italic">
                                 Owner/admin only
                               </span>
                             </TooltipTrigger>
@@ -303,7 +336,13 @@ export const LegalSection = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {dpaAccepted ? (
+            {dpaState === "loading" ? (
+              <Skeleton className="h-10 w-full" />
+            ) : dpaState === "error" ? (
+              <p className="text-sm text-muted-foreground">
+                Shown once your acceptance record has loaded.
+              </p>
+            ) : dpaAccepted ? (
               <Alert>
                 <CheckCircle2 className="h-4 w-4" />
                 <AlertDescription>
@@ -344,24 +383,34 @@ export const LegalSection = () => {
 
         {/* History + export */}
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
+          <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <CardTitle className="text-base">Acceptance history</CardTitle>
               <CardDescription>
                 Tamper-evident record of every agreement you've accepted on this account.
               </CardDescription>
             </div>
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={rows.length === 0}>
-              <Download className="h-4 w-4 mr-2" />
-              Export JSON
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 self-start sm:self-auto"
+              onClick={handleExport}
+              disabled={phase !== "ready" || rows.length === 0}
+            >
+              <Download className="h-4 w-4 mr-2" aria-hidden="true" />
+              Download record
             </Button>
           </CardHeader>
           <CardContent>
-            {loading ? (
+            {phase === "loading" ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 Loading…
               </div>
+            ) : phase === "error" ? (
+              <p className="text-sm text-muted-foreground">
+                Shown once your acceptance record has loaded. Use Retry above.
+              </p>
             ) : rows.length === 0 ? (
               <p className="text-sm text-muted-foreground">No acceptances on file yet.</p>
             ) : (
@@ -373,7 +422,7 @@ export const LegalSection = () => {
                         <FileText className="h-3 w-3 mr-1" />
                         {r.event_type.replace(/_/g, " ")}
                       </Badge>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         {new Date(r.accepted_at).toLocaleString()}
                       </span>
                     </div>
@@ -386,7 +435,7 @@ export const LegalSection = () => {
                       ))}
                     </div>
                     {r.ip_address && (
-                      <p className="text-[11px] text-muted-foreground mt-2">
+                      <p className="text-xs text-muted-foreground mt-2">
                         IP {r.ip_address}
                       </p>
                     )}

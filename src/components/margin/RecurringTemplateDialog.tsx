@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
 
 const TYPES = [
   "fuel","insurance","maintenance","cleaning","storage","registration","detailing",
@@ -79,7 +80,7 @@ export function RecurringTemplateDialog({
       ? await supabase.from("recurring_expense_templates").update(payload).eq("id", initial.id)
       : await supabase.from("recurring_expense_templates").insert(payload);
     setSaving(false);
-    if (res.error) return toast.error(res.error.message);
+    if (res.error) return toast.error(describeError(res.error, "Could not save the template"));
     toast.success(initial?.id ? "Template updated" : "Recurring expense added");
     onSaved();
     onOpenChange(false);

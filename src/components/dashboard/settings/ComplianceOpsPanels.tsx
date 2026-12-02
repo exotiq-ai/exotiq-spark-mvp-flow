@@ -138,18 +138,18 @@ export const RetentionSweepsPanel = () => {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="font-medium text-sm">{p.entity_type}</p>
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           {p.retention_days}d
                         </Badge>
                         <Badge
                           variant={p.enabled ? "default" : "secondary"}
-                          className="text-[10px]"
+                          className="text-xs"
                         >
                           {p.enabled ? "enforcing" : "dry-run"}
                         </Badge>
                       </div>
                       {latest && (
-                        <p className="text-[11px] text-muted-foreground mt-1">
+                        <p className="text-xs text-muted-foreground mt-1">
                           Last sweep {new Date(latest.ran_at).toLocaleString()}:{" "}
                           {latest.would_delete_count} rows past window
                           {latest.deleted_count > 0
@@ -242,17 +242,17 @@ export const DsrRequestsPanel = () => {
                     <p className="text-sm font-medium">
                       {r.subject_email ?? r.subject_user_id ?? r.subject_customer_id ?? "—"}
                     </p>
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-xs">
                       {r.request_type}
                     </Badge>
                     <Badge
                       variant={r.status === "fulfilled" ? "default" : "secondary"}
-                      className="text-[10px]"
+                      className="text-xs"
                     >
                       {r.status}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Opened {new Date(r.created_at).toLocaleString()}
                     {r.fulfilled_at
                       ? ` · fulfilled ${new Date(r.fulfilled_at).toLocaleString()}`
@@ -338,7 +338,7 @@ export const AccessLogPanel = () => {
                 <span className="text-muted-foreground shrink-0 w-36">
                   {new Date(r.created_at).toLocaleString()}
                 </span>
-                <span className="shrink-0 w-12 uppercase text-[10px] text-muted-foreground">
+                <span className="shrink-0 w-12 uppercase text-xs text-muted-foreground">
                   {r.action}
                 </span>
                 <span className="shrink-0 w-40 truncate">{r.entity}</span>

@@ -1,19 +1,14 @@
-import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useUserSettings } from "@/hooks/useUserSettings";
-import { useMoney } from "@/hooks/useMoney";
-import { useTeam } from "@/contexts/TeamContext";
-import { PermissionGuard } from "@/components/common/PermissionGuard";
-import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
-import { Save, Building2, Clock, Bell, Loader2, ShieldCheck } from "lucide-react";
+import { Save, Building2, Bell, Loader2, ShieldCheck } from "lucide-react";
+import { SettingSwitchRow } from "./settings/SettingSwitchRow";
 
 interface TeamSettings {
   companyName: string;
@@ -35,18 +30,6 @@ const defaultSettings: TeamSettings = {
 
 export const TeamSettingsSection = () => {
   const { toast } = useToast();
-  const { currency } = useMoney();
-  const { currentTeam, refreshTeam } = useTeam();
-
-  // Team-scoped deposit policy — persisted directly on teams.default_deposit_cents
-  const [depositDollars, setDepositDollars] = useState<string>("");
-  const [savingDeposit, setSavingDeposit] = useState(false);
-
-  useEffect(() => {
-    const cents = currentTeam?.default_deposit_cents;
-    setDepositDollars(cents == null ? "" : String(Math.round(cents / 100)));
-  }, [currentTeam?.id, currentTeam?.default_deposit_cents]);
-
   const {
     settings,
     updateSetting,
@@ -65,36 +48,6 @@ export const TeamSettingsSection = () => {
         title: "Settings saved",
         description: "Team settings have been updated successfully",
       });
-    }
-  };
-
-  const handleSaveDeposit = async () => {
-    if (!currentTeam?.id) return;
-    const trimmed = depositDollars.trim();
-    let cents: number | null = null;
-    if (trimmed !== "") {
-      const dollars = Number(trimmed);
-      if (!Number.isFinite(dollars) || dollars < 0) {
-        toast({ title: "Invalid amount", description: "Deposit must be zero or greater", variant: "destructive" });
-        return;
-      }
-      cents = Math.round(dollars * 100);
-    }
-    setSavingDeposit(true);
-    try {
-      const { error } = await supabase
-        .from('teams')
-        .update({
-          default_deposit_cents: cents,
-        })
-        .eq('id', currentTeam.id);
-      if (error) throw error;
-      await refreshTeam();
-      toast({ title: "Deposit updated", description: "Pickup deposit reference amount saved" });
-    } catch (err: any) {
-      toast({ title: "Save failed", description: err?.message || "Could not update deposit", variant: "destructive" });
-    } finally {
-      setSavingDeposit(false);
     }
   };
 
@@ -119,7 +72,7 @@ export const TeamSettingsSection = () => {
       {/* Company Info */}
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
-          <Building2 className="w-5 h-5 text-primary" />
+          <Building2 className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Company Information</h3>
         </div>
         
@@ -140,7 +93,7 @@ export const TeamSettingsSection = () => {
               value={settings.timezone} 
               onValueChange={(value) => updateSetting('timezone', value)}
             >
-              <SelectTrigger>
+              <SelectTrigger id="timezone">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -159,61 +112,55 @@ export const TeamSettingsSection = () => {
       {/* Notifications */}
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
-          <Bell className="w-5 h-5 text-primary" />
+          <Bell className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Team Notifications</h3>
         </div>
         
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <Label>New member joins</Label>
-              <p className="text-sm text-muted-foreground">Get notified when someone joins the team</p>
-            </div>
-            <Switch
-              checked={settings.notifyOnNewMember}
-              onCheckedChange={(checked) => updateSetting('notifyOnNewMember', checked)}
-            />
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div>
-              <Label>Role changes</Label>
-              <p className="text-sm text-muted-foreground">Get notified when roles are updated</p>
-            </div>
-            <Switch
-              checked={settings.notifyOnRoleChange}
-              onCheckedChange={(checked) => updateSetting('notifyOnRoleChange', checked)}
-            />
-          </div>
+          <SettingSwitchRow
+            id="team-notify-new-member"
+            label="New member joins"
+            description="Get notified when someone joins the team"
+            checked={settings.notifyOnNewMember}
+            onCheckedChange={(checked) => updateSetting('notifyOnNewMember', checked)}
+          />
+          <SettingSwitchRow
+            id="team-notify-role-change"
+            label="Role changes"
+            description="Get notified when roles are updated"
+            checked={settings.notifyOnRoleChange}
+            onCheckedChange={(checked) => updateSetting('notifyOnRoleChange', checked)}
+          />
         </div>
       </Card>
 
       {/* Security */}
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
-          <Clock className="w-5 h-5 text-primary" />
+          <ShieldCheck className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Security</h3>
         </div>
         
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <Label>Require two-factor authentication</Label>
-              <p className="text-sm text-muted-foreground">All team members must use 2FA</p>
-            </div>
-            <Switch
-              checked={settings.requireTwoFactor}
-              onCheckedChange={(checked) => updateSetting('requireTwoFactor', checked)}
-            />
-          </div>
+          <SettingSwitchRow
+            id="team-require-2fa"
+            label="Require two-factor authentication"
+            description="All team members must use 2FA"
+            checked={settings.requireTwoFactor}
+            onCheckedChange={(checked) => updateSetting('requireTwoFactor', checked)}
+          />
           
           <div className="space-y-2">
-            <Label htmlFor="sessionTimeout">Session timeout (minutes)</Label>
+            <Label htmlFor="sessionTimeout">Session timeout</Label>
+            {/* Read per signed-in user (useSessionHealth), so say so rather than imply a team-wide policy. */}
+            <p className="text-sm text-muted-foreground">
+              Signs you out after this long without activity. Applies to your own sign-in.
+            </p>
             <Select 
               value={settings.sessionTimeout} 
               onValueChange={(value) => updateSetting('sessionTimeout', value)}
             >
-              <SelectTrigger className="w-[200px]">
+              <SelectTrigger id="sessionTimeout" className="w-full sm:w-[200px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -239,11 +186,11 @@ export const TeamSettingsSection = () => {
       </Card>
 
       <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={isSaving}>
+        <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
           {isSaving ? (
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
           ) : (
-            <Save className="w-4 h-4 mr-2" />
+            <Save className="w-4 h-4 mr-2" aria-hidden="true" />
           )}
           {isSaving ? 'Saving...' : 'Save Settings'}
         </Button>

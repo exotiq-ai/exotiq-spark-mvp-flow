@@ -63,6 +63,7 @@ export const MessageSearchBar: React.FC<MessageSearchBarProps> = ({
           <Input
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
+            aria-label="Search messages"
             placeholder="Search messages..."
             className="pl-9 pr-9 h-9 bg-background/50"
           />
@@ -73,6 +74,7 @@ export const MessageSearchBar: React.FC<MessageSearchBarProps> = ({
               size="icon"
               className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
               onClick={handleClear}
+              aria-label="Clear search"
             >
               <X className="h-3 w-3" />
             </Button>

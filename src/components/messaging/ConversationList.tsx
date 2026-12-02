@@ -17,8 +17,11 @@ import {
   Users,
   MessageCircle,
   Megaphone,
+  Image as ImageIcon,
+  Paperclip,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { hasUnread, unreadBadgeText, lastMessagePreview } from '@/lib/teamChatDisplay';
 
 interface ConversationListProps {
   conversations: Conversation[];
@@ -102,15 +105,17 @@ export const ConversationList = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-10 w-10 md:h-8 md:w-8"
             onClick={onNewConversation}
+            aria-label="New conversation"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <Input
+            aria-label="Search conversations"
             placeholder="Search conversations..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -144,6 +149,8 @@ export const ConversationList = ({
               filteredConversations.map((conv) => {
                 const Icon = getConversationIcon(conv);
                 const isActive = activeConversation?.id === conv.id;
+                const unread = hasUnread(conv.unread_count);
+                const preview = conv.last_message ? lastMessagePreview(conv.last_message) : null;
                 
                 return (
                   <motion.button
@@ -180,9 +187,12 @@ export const ConversationList = ({
                           className="absolute -bottom-0.5 -right-0.5"
                         />
                       )}
-                      {conv.unread_count && conv.unread_count > 0 && (
-                        <div className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center">
-                          {conv.unread_count > 99 ? '99+' : conv.unread_count}
+                      {unread && (
+                        <div
+                          className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[11px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center tabular-nums"
+                          aria-label={`${conv.unread_count} unread`}
+                        >
+                          {unreadBadgeText(conv.unread_count ?? 0)}
                         </div>
                       )}
                     </div>
@@ -192,12 +202,12 @@ export const ConversationList = ({
                       <div className="flex items-center justify-between gap-2">
                         <span className={cn(
                           "font-medium text-sm truncate",
-                          conv.unread_count && conv.unread_count > 0 && "font-semibold"
+                          unread && "font-semibold"
                         )}>
                           {getConversationName(conv)}
                         </span>
                         {conv.last_message && (
-                          <span className="text-[10px] text-muted-foreground flex-shrink-0">
+                          <span className="text-xs text-muted-foreground flex-shrink-0">
                             {formatDistanceToNow(new Date(conv.last_message.created_at), { addSuffix: false })}
                           </span>
                         )}
@@ -205,20 +215,24 @@ export const ConversationList = ({
                       
                       <div className="flex items-center gap-1.5 mt-0.5">
                         {conv.is_company_wide && (
-                          <Badge variant="outline" className="text-[10px] px-1 py-0 bg-warning/10 text-warning border-warning/30">
+                          <Badge variant="outline" className="text-[11px] uppercase tracking-wide px-1 py-0 bg-warning/10 text-warning border-warning/30 shrink-0">
                             Company
                           </Badge>
                         )}
-                        {conv.last_message ? (
+                        {preview ? (
                           <p className={cn(
-                            "text-xs truncate",
-                            conv.unread_count && conv.unread_count > 0 
+                            "text-xs truncate min-w-0",
+                            unread
                               ? "text-foreground font-medium" 
                               : "text-muted-foreground"
                           )}>
-                            {conv.last_message.message_type === 'image' ? '📷 Image' :
-                             conv.last_message.message_type === 'file' ? '📎 File' :
-                             conv.last_message.content}
+                            {preview.kind === 'image' && (
+                              <ImageIcon className="inline h-3 w-3 mr-1 align-[-1px]" aria-hidden="true" />
+                            )}
+                            {preview.kind === 'file' && (
+                              <Paperclip className="inline h-3 w-3 mr-1 align-[-1px]" aria-hidden="true" />
+                            )}
+                            {preview.text}
                           </p>
                         ) : (
                           <p className="text-xs text-muted-foreground italic">No messages yet</p>

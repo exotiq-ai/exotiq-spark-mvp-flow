@@ -19,6 +19,7 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useSearchParams } from "react-router-dom";
+import { describeError } from "@/lib/describeError";
 
 interface GCalConfig {
   connected_email: string;
@@ -115,8 +116,8 @@ export const IntegrationsSection = () => {
       } else {
         throw new Error(result.error || "Failed to get auth URL");
       }
-    } catch (err: any) {
-      toast({ title: "Connection Failed", description: err.message, variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Connection Failed", description: describeError(err), variant: "destructive" });
       setIsConnecting(false);
     }
   };
@@ -125,16 +126,19 @@ export const IntegrationsSection = () => {
     if (!currentTeam?.id) return;
     setIsDisconnecting(true);
     try {
-      await supabase
+      const { error } = await supabase
         .from("team_integrations")
         .update({ is_active: false })
         .eq("team_id", currentTeam.id)
         .eq("integration_type", "google_calendar");
 
+      // Only say "Disconnected" when it was.
+      if (error) throw error;
+
       setGcalIntegration(null);
       toast({ title: "Disconnected", description: "Google Calendar has been disconnected. Events already synced will remain." });
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Couldn't disconnect Google Calendar", description: describeError(err), variant: "destructive" });
     } finally {
       setIsDisconnecting(false);
     }
@@ -171,11 +175,26 @@ export const IntegrationsSection = () => {
         }).catch(() => null)
       );
 
-      await Promise.all(promises);
-      toast({ title: "Sync Complete", description: `Synced ${bookings.length} booking(s) to Google Calendar.` });
+      // Count what actually went through: a failed request used to be reported as synced.
+      const results = await Promise.all(promises);
+      const synced = results.filter((res) => res?.ok).length;
+      if (synced === 0) {
+        toast({
+          title: "Sync Failed",
+          description: "None of the bookings could be sent to Google Calendar. Try again in a moment.",
+          variant: "destructive",
+        });
+      } else if (synced < bookings.length) {
+        toast({
+          title: "Sync partly complete",
+          description: `Synced ${synced} of ${bookings.length} bookings to Google Calendar. Run it again for the rest.`,
+        });
+      } else {
+        toast({ title: "Sync Complete", description: `Synced ${synced} booking(s) to Google Calendar.` });
+      }
       fetchIntegration();
-    } catch (err: any) {
-      toast({ title: "Sync Failed", description: err.message, variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Sync Failed", description: describeError(err), variant: "destructive" });
     } finally {
       setIsSyncing(false);
     }
@@ -186,11 +205,11 @@ export const IntegrationsSection = () => {
       {/* Overview */}
       <Card className="card-premium p-6">
         <div className="flex items-center space-x-3 mb-4">
-          <Plug className="w-5 h-5 text-primary" />
-          <h3 className="text-xl font-semibold">Integrations</h3>
+          <Plug className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-lg font-semibold">Integrations</h2>
         </div>
         <p className="text-muted-foreground">
-          Connect third-party services to extend EXOTIQ functionality. All integrations are tenant-specific and securely managed.
+          Connect other services to Exotiq. Each connection belongs to your team only.
         </p>
       </Card>
 
@@ -200,18 +219,18 @@ export const IntegrationsSection = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-lg bg-muted/30">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2 rounded-lg bg-background border shrink-0">
-              <Calendar className="w-5 h-5 text-primary" />
+              <Calendar className="w-5 h-5 text-primary" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="font-medium">Google Calendar</h4>
                 {gcalIntegration ? (
-                  <Badge className="bg-success/10 text-success border-success/30">
-                    <Check className="w-3 h-3 mr-1" />
+                  <Badge className="bg-success/10 text-success border-success/30 hover:bg-success/10">
+                    <Check className="w-3 h-3 mr-1" aria-hidden="true" />
                     Connected
                   </Badge>
                 ) : (
-                  <Badge variant="secondary">Not Connected</Badge>
+                  <Badge variant="outline" className="text-muted-foreground">Not Connected</Badge>
                 )}
               </div>
               <p className="text-sm text-muted-foreground">
@@ -229,7 +248,7 @@ export const IntegrationsSection = () => {
 
           <div className="flex items-center gap-2 shrink-0 sm:ml-auto">
             {loading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" aria-label="Loading" />
             ) : gcalIntegration ? (
               <>
                 <Button
@@ -237,19 +256,20 @@ export const IntegrationsSection = () => {
                   size="sm"
                   onClick={handleSyncNow}
                   disabled={isSyncing}
-                  className="h-8 w-8 p-0"
+                  className="h-10 w-10 md:h-8 md:w-8 p-0"
                   title="Sync unsynced bookings"
+                  aria-label="Sync unsynced bookings to Google Calendar"
                 >
-                  <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} aria-hidden="true" />
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={handleDisconnect}
                   disabled={isDisconnecting}
-                  className="h-8"
+                  className="h-10 md:h-8"
                 >
-                  {isDisconnecting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
+                  {isDisconnecting ? <Loader2 className="w-4 h-4 animate-spin mr-1" aria-hidden="true" /> : null}
                   Disconnect
                 </Button>
               </>
@@ -258,12 +278,12 @@ export const IntegrationsSection = () => {
                 size="sm"
                 onClick={handleConnect}
                 disabled={isConnecting}
-                className="btn-premium h-8"
+                className="btn-premium h-10 md:h-8"
               >
                 {isConnecting ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" aria-hidden="true" />
                 ) : (
-                  <ExternalLink className="w-4 h-4 mr-2" />
+                  <ExternalLink className="w-4 h-4 mr-2" aria-hidden="true" />
                 )}
                 Connect
               </Button>
@@ -278,13 +298,13 @@ export const IntegrationsSection = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-lg bg-muted/30">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-background border shrink-0">
-              <Sparkles className="w-5 h-5 text-primary" />
+              <Sparkles className="w-5 h-5 text-primary" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="font-medium">AI Services</h4>
-                <Badge className="bg-success/10 text-success border-success/30">
-                  <Check className="w-3 h-3 mr-1" />
+                <Badge className="bg-success/10 text-success border-success/30 hover:bg-success/10">
+                  <Check className="w-3 h-3 mr-1" aria-hidden="true" />
                   Active
                 </Badge>
               </div>
@@ -300,13 +320,13 @@ export const IntegrationsSection = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-lg bg-muted/30">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-background border shrink-0">
-              <ShieldCheck className="w-5 h-5 text-primary" />
+              <ShieldCheck className="w-5 h-5 text-primary" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="font-medium">Vault eSign</h4>
-                <Badge className="bg-success/10 text-success border-success/30">
-                  <Check className="w-3 h-3 mr-1" />
+                <Badge className="bg-success/10 text-success border-success/30 hover:bg-success/10">
+                  <Check className="w-3 h-3 mr-1" aria-hidden="true" />
                   Active
                 </Badge>
               </div>

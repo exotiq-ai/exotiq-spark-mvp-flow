@@ -47,6 +47,8 @@ export const PulseEnhanced = () => {
 
   return (
     <div className="space-y-4">
+      {/* The page heading for screen readers and the heading outline; the tab bar is the visible title. */}
+      <h1 className="sr-only">Pulse</h1>
       {/* Tabbed navigation with Rari action */}
       <ModuleTabs 
         tabs={pulseTabs} 
@@ -62,7 +64,7 @@ export const PulseEnhanced = () => {
         {/* Compact location indicator */}
         {showLocationIndicator && (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground px-1 py-1.5 -mt-2 mb-2">
-            <MapPin className="h-3 w-3 text-primary" />
+            <MapPin className="h-3 w-3 text-primary" aria-hidden="true" />
             <span>{currentLocation?.name}</span>
           </div>
         )}

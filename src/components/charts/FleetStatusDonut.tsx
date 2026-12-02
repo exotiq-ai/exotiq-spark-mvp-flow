@@ -3,6 +3,8 @@ import { motion } from "framer-motion";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { fleetStatusCounts } from "@/lib/fleetMetrics";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
 
 interface DonutSegment {
   label: string;
@@ -10,6 +12,8 @@ interface DonutSegment {
   color: string;
   colorVar: string;
   route: string;
+  /** Where the legend button leads, for its accessible name. */
+  destination: string;
 }
 
 export const FleetStatusDonut = () => {
@@ -20,35 +24,15 @@ export const FleetStatusDonut = () => {
   const isMobile = useIsMobile();
 
   const segments: DonutSegment[] = useMemo(() => {
-    // Exclude retired vehicles from operational counts
-    const activeVehicles = vehicles.filter(v => v.status !== 'retired');
-    
-    // Calculate booked vehicles dynamically from active bookings
-    const today = new Date();
-    const todayStart = new Date(today);
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date(today);
-    todayEnd.setHours(23, 59, 59, 999);
+    // The same split as the "Vehicles Out" tile and list (src/lib/fleetMetrics.ts), so the three agree.
+    const counts = fleetStatusCounts(vehicles, bookings, new Date());
 
-    // Find vehicles with confirmed bookings spanning today
-    const bookedVehicleIds = new Set(
-      bookings
-        .filter(b => 
-          b.status === 'confirmed' &&
-          new Date(b.start_date) <= todayEnd &&
-          new Date(b.end_date) >= todayStart
-        )
-        .map(b => b.vehicle_id)
-    );
-
-    const booked = bookedVehicleIds.size;
-    const maintenance = activeVehicles.filter(v => v.status === 'maintenance').length;
-    const available = Math.max(0, activeVehicles.length - booked - maintenance);
-
+    // Destinations go through moduleIdToPath with params the module actually reads
+    // ("/fleet?status=available" was a 404; MotorIQ has no maintenance view).
     return [
-      { label: 'Available', value: available, color: 'hsl(var(--success))', colorVar: '--success', route: '/fleet?status=available' },
-      { label: 'Booked', value: booked, color: 'hsl(var(--primary))', colorVar: '--primary', route: '/dashboard?module=book&filter=active' },
-      { label: 'Maintenance', value: maintenance, color: 'hsl(var(--warning))', colorVar: '--warning', route: '/dashboard?module=motoriq' },
+      { label: 'Available', value: counts.available, color: 'hsl(var(--success))', colorVar: '--success', route: moduleIdToPath('fleet'), destination: 'Fleet' },
+      { label: 'On rent', value: counts.onRent, color: 'hsl(var(--primary))', colorVar: '--primary', route: moduleIdToPath('book'), destination: 'Bookings' },
+      { label: 'Maintenance', value: counts.maintenance, color: 'hsl(var(--warning))', colorVar: '--warning', route: moduleIdToPath('fleet', { tab: 'maintenance' }), destination: 'Fleet maintenance' },
     ];
   }, [vehicles, bookings]);
 
@@ -113,6 +97,7 @@ export const FleetStatusDonut = () => {
           height={size} 
           viewBox={`0 0 ${size} ${size}`}
           className="transform -rotate-90"
+          aria-hidden="true"
         >
           {/* Background circle */}
           <circle
@@ -133,7 +118,7 @@ export const FleetStatusDonut = () => {
               fill="none"
               stroke={segment.color}
               strokeWidth={hoveredSegment === segment.label ? strokeWidth + 4 : strokeWidth}
-              strokeLinecap="round"
+              strokeLinecap="butt"
               initial={{ pathLength: 0, opacity: 0 }}
               animate={{ 
                 pathLength: animationProgress, 
@@ -180,12 +165,14 @@ export const FleetStatusDonut = () => {
       </div>
 
       {/* Legend - clickable */}
-      <div className="flex flex-wrap justify-center gap-4">
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
         {segmentPaths.map((segment, index) => (
           <motion.button
             key={segment.label}
+            type="button"
             onClick={() => handleSegmentClick(segment.route)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-200 ${
+            aria-label={`${segment.value} ${segment.label}. Open ${segment.destination}`}
+            className={`flex items-center gap-2 px-3 min-h-10 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               hoveredSegment === segment.label 
                 ? 'bg-muted scale-105' 
                 : 'hover:bg-muted/50'

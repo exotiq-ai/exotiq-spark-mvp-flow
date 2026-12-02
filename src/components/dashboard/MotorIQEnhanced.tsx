@@ -79,13 +79,17 @@ export const MotorIQEnhanced = () => {
       />
 
       <div className="w-full space-y-4 overflow-x-hidden sm:space-y-6">
+        {/* The page heading for screen readers and the heading outline; the tab bar is the visible title. */}
+        <h1 className="sr-only">MotorIQ</h1>
         <ModuleTabs
           tabs={[
-            { id: "overview", label: "Overview", shortLabel: "Home", icon: Brain },
-            { id: "calendar", label: "Calendar", shortLabel: "Cal", icon: Calendar },
-            { id: "pricing", label: "Dynamic Pricing", shortLabel: "Price", icon: DollarSign },
-            { id: "forecast", label: "Demand Forecast", shortLabel: "Trends", icon: BarChart3 },
-            { id: "rate-tiers", label: "Rate Tiers", shortLabel: "Rates", icon: Layers },
+            // Phone labels are the desktop names, shortened but never renamed ("Home" and "Trends" were
+            // different words, and "Home" also clashed with the bottom navigation).
+            { id: "overview", label: "Overview", shortLabel: "Overview", icon: Brain },
+            { id: "calendar", label: "Calendar", shortLabel: "Calendar", icon: Calendar },
+            { id: "pricing", label: "Dynamic Pricing", shortLabel: "Pricing", icon: DollarSign },
+            { id: "forecast", label: "Demand Forecast", shortLabel: "Forecast", icon: BarChart3 },
+            { id: "rate-tiers", label: "Rate Tiers", shortLabel: "Rate Tiers", icon: Layers },
           ]}
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as TabId)}

@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
 import { usePartners, type VehiclePartner } from "@/hooks/usePartners";
 
 interface Props {
@@ -68,8 +69,8 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
         toast.success("Partner created");
       }
       onOpenChange(false);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to save partner");
+    } catch (err: unknown) {
+      toast.error(describeError(err, "Could not save the partner"));
     } finally {
       setSaving(false);
     }

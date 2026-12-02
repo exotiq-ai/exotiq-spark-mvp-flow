@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { ChevronDown, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface DriverTrendProps {
@@ -73,10 +73,11 @@ export const DriverPerformanceTrend = ({ driverName, currentScore, vehicle, stat
         variant="ghost"
         size="sm"
         onClick={() => setExpanded(true)}
-        className="w-full justify-between text-xs text-muted-foreground hover:text-foreground"
+        aria-expanded={false}
+        className="w-full min-h-10 justify-between text-xs text-muted-foreground hover:text-foreground"
       >
         <span>View Performance Trend</span>
-        <span>▼</span>
+        <ChevronDown className="h-4 w-4" aria-hidden="true" />
       </Button>
     );
   }

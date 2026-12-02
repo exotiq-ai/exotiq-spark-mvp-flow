@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 
-import { generateVehicleColors } from "@/lib/conflictDetection";
+import { generateVehicleColors, findOverlappingBookingIds, dayHasBookingConflict } from "@/lib/conflictDetection";
 import { getBookingStatusBadgeClass, getBookingStatusLabel, isPendingStatus, isConfirmedStatus } from "@/lib/bookingStatus";
 import { VehicleImageDialog } from "@/components/dialogs/VehicleImageDialog";
 import { EnhancedBookingDialog } from "@/components/dialogs/EnhancedBookingDialog";
@@ -100,10 +100,16 @@ const BookingPreviewCard = ({
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <User className="h-4 w-4 text-muted-foreground" />
-          <span className={`font-medium text-sm ${booking.customer_id && onCustomerClick ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
-            onClick={(e) => { if (booking.customer_id && onCustomerClick) { e.stopPropagation(); onCustomerClick(booking.customer_id); } }}
-          >{booking.customer_name}</span>
-          <Badge variant="outline" className={`ml-auto text-[10px] ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
+          {booking.customer_id && onCustomerClick ? (
+            <button
+              type="button"
+              className="font-medium text-sm text-left hover:text-primary transition-colors"
+              onClick={(e) => { e.stopPropagation(); onCustomerClick(booking.customer_id); }}
+            >{booking.customer_name}</button>
+          ) : (
+            <span className="font-medium text-sm">{booking.customer_name}</span>
+          )}
+          <Badge variant="outline" className={`ml-auto text-xs ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Clock className="h-3 w-3" />
@@ -115,7 +121,7 @@ const BookingPreviewCard = ({
         </div>
         <div className="flex items-center gap-2 text-xs">
           <DollarSign className="h-3 w-3 text-muted-foreground" />
-          <span className="font-semibold text-success">{formatCurrency(Number(booking.total_value))}</span>
+          <span className="font-semibold text-success-text">{formatCurrency(Number(booking.total_value))}</span>
         </div>
       </div>
       <div className="flex gap-2 mt-3 pt-3 border-t">
@@ -165,19 +171,19 @@ const DayDetailContent = ({
       <div className="grid grid-cols-3 gap-2 mb-4">
         <div className="p-2.5 rounded-xl bg-muted/30 text-center">
           <div className="text-lg font-bold">{selectedDayBookings.length}</div>
-          <div className="text-[10px] text-muted-foreground">Bookings</div>
+          <div className="text-xs text-muted-foreground">Bookings</div>
         </div>
         <div className="p-2.5 rounded-xl bg-success/10 text-center">
-          <div className="text-lg font-bold text-success">
+          <div className="text-lg font-bold text-success-text">
             {formatCurrency(selectedDayBookings.reduce((sum, b) => sum + Number(b.total_value || 0), 0))}
           </div>
-          <div className="text-[10px] text-muted-foreground">Revenue</div>
+          <div className="text-xs text-muted-foreground">Revenue</div>
         </div>
         <div className="p-2.5 rounded-xl bg-primary/10 text-center">
           <div className="text-lg font-bold text-primary">
             {new Set(selectedDayBookings.map(b => b.vehicle_id)).size}
           </div>
-          <div className="text-[10px] text-muted-foreground">Vehicles</div>
+          <div className="text-xs text-muted-foreground">Vehicles</div>
         </div>
       </div>
 
@@ -203,7 +209,6 @@ const DayDetailContent = ({
                 transition={{ delay: 0.05 + index * 0.03 }}
                 onClick={() => onBookingClick(booking.id)}
                 className="relative p-3 rounded-xl border cursor-pointer hover:shadow-md hover:border-primary/40 transition-all group overflow-hidden"
-                style={{ borderLeftWidth: '3px', borderLeftColor: vehicleColor }}
               >
                 <div className="relative">
                   <div className="flex items-start justify-between gap-2 mb-1.5">
@@ -215,14 +220,21 @@ const DayDetailContent = ({
                       )}
                       <div>
                         <h5 className="font-semibold text-sm group-hover:text-primary transition-colors leading-tight">
+                          <span className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle" style={{ backgroundColor: vehicleColor || '#888' }} aria-hidden="true" />
                           {vehicle?.name || booking.vehicle_name || 'Unknown'}
                         </h5>
-                        <p className={`text-xs text-muted-foreground ${booking.customer_id ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
-                          onClick={(e) => { if (booking.customer_id) { e.stopPropagation(); goToCustomerProfile(booking.customer_id); } }}
-                        >{booking.customer_name}</p>
+                        {booking.customer_id ? (
+                          <button
+                            type="button"
+                            className="block text-left text-xs text-muted-foreground hover:text-primary transition-colors"
+                            onClick={(e) => { e.stopPropagation(); goToCustomerProfile(booking.customer_id); }}
+                          >{booking.customer_name}</button>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">{booking.customer_name}</p>
+                        )}
                       </div>
                     </div>
-                    <Badge variant="outline" className={`text-[10px] flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
+                    <Badge variant="outline" className={`text-xs flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
                   </div>
                   <div className="grid grid-cols-2 gap-1 text-xs mb-1.5">
                     <div className="flex items-center gap-1 text-muted-foreground">
@@ -235,25 +247,25 @@ const DayDetailContent = ({
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-1.5 border-t border-dashed">
-                    <span className="font-bold text-success text-sm">
+                    <span className="font-bold text-success-text text-sm">
                       {formatCurrency(Number(booking.total_value))}
                     </span>
                     <div className="flex gap-0.5">
                       {booking.customer_phone && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7"
+                        <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-8 lg:w-8" aria-label={`Call ${booking.customer_name}`}
                           onClick={(e) => { e.stopPropagation(); window.location.href = `tel:${booking.customer_phone}`; }}>
-                          <Phone className="h-3 w-3" />
+                          <Phone className="h-3.5 w-3.5" />
                         </Button>
                       )}
                       {booking.customer_email && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7"
+                        <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-8 lg:w-8" aria-label={`Email ${booking.customer_name}`}
                           onClick={(e) => { e.stopPropagation(); window.location.href = `mailto:${booking.customer_email}`; }}>
-                          <Mail className="h-3 w-3" />
+                          <Mail className="h-3.5 w-3.5" />
                         </Button>
                       )}
-                      <Button variant="ghost" size="icon" className="h-7 w-7"
+                      <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-8 lg:w-8" aria-label="Open booking"
                         onClick={(e) => { e.stopPropagation(); onBookingClick(booking.id); }}>
-                        <ExternalLink className="h-3 w-3" />
+                        <ExternalLink className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </div>
@@ -349,26 +361,12 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
     });
   }, [bookings, selectedVehicle, viewStart.getTime(), viewEnd.getTime()]);
 
-  // Helper: detect conflict bookings (same vehicle, overlapping dates)
-  const conflictBookingIds = useMemo(() => {
-    const ids = new Set<string>();
-    const byVehicle: Record<string, any[]> = {};
-    allFilteredBookings.forEach(b => {
-      if (!b.vehicle_id) return;
-      (byVehicle[b.vehicle_id] ||= []).push(b);
-    });
-    Object.values(byVehicle).forEach(vBookings => {
-      for (let i = 0; i < vBookings.length; i++) {
-        for (let j = i + 1; j < vBookings.length; j++) {
-          const a = vBookings[i], b = vBookings[j];
-          if (new Date(a.start_date) < new Date(b.end_date) && new Date(b.start_date) < new Date(a.end_date)) {
-            ids.add(a.id); ids.add(b.id);
-          }
-        }
-      }
-    });
-    return ids;
-  }, [allFilteredBookings]);
+  // Bookings that overlap another live booking for the same car. Cancelled, completed, declined,
+  // refunded and lapsed bookings never count (see findOverlappingBookingIds).
+  const conflictBookingIds = useMemo(
+    () => findOverlappingBookingIds(allFilteredBookings),
+    [allFilteredBookings],
+  );
 
   // Helper: "returns soon" = end_date within 48h from now
   const returnsSoonIds = useMemo(() => {
@@ -438,19 +436,11 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
     totalBookings: filteredBookings.length,
     totalRevenue: filteredBookings.reduce((sum, b) => sum + Number(b.total_value || 0), 0),
     activeVehicles: new Set(filteredBookings.map(b => b.vehicle_id).filter(Boolean)).size,
-    conflicts: daysInMonth.filter(d => {
-      const dayBookings = getBookingsForDayStatic(filteredBookings, d);
-      const vehicleIds = new Set(dayBookings.map(b => b.vehicle_id));
-      return dayBookings.length > vehicleIds.size;
-    }).length,
+    conflictDays: daysInMonth.filter(d => dayHasBookingConflict(getBookingsForDayStatic(filteredBookings, d))).length,
   }), [filteredBookings, daysInMonth]);
 
   const getBookingsForDay = (day: Date) => getBookingsForDayStatic(filteredBookings, day);
-  const hasConflicts = (day: Date) => {
-    const dayBookings = getBookingsForDay(day);
-    const vehicleIds = new Set(dayBookings.map(b => b.vehicle_id));
-    return dayBookings.length > vehicleIds.size;
-  };
+  const hasConflicts = (day: Date) => dayHasBookingConflict(getBookingsForDay(day));
 
   const navigatePrev = () => {
     if (viewMode === 'month') {
@@ -553,16 +543,16 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
         >
           <Card className="p-3 sm:p-5 border shadow-sm" role="region" aria-label="Booking calendar">
             {/* Row 1: Nav + view toggle + actions */}
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-1 sm:gap-2">
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={navigatePrev} aria-label={viewMode === 'month' ? 'Previous month' : 'Previous week'}>
+                <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" onClick={navigatePrev} aria-label={viewMode === 'month' ? 'Previous month' : 'Previous week'}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
                 <motion.h3 
                   key={viewMode === 'month' ? format(currentDate, 'MMMM yyyy') : `week-${format(weekStart, 'MMM d')}`}
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="text-base sm:text-xl font-bold min-w-[140px] sm:min-w-[180px] text-center" 
+                  className="text-base sm:text-xl font-bold min-w-[128px] sm:min-w-[180px] text-center" 
                   aria-live="polite"
                 >
                   {viewMode === 'month' 
@@ -570,14 +560,14 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     : `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 6), 'MMM d, yyyy')}`
                   }
                 </motion.h3>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={navigateNext} aria-label={viewMode === 'month' ? 'Next month' : 'Next week'}>
+                <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" onClick={navigateNext} aria-label={viewMode === 'month' ? 'Next month' : 'Next week'}>
                   <ChevronRight className="h-4 w-4" />
                 </Button>
                 {!isCurrentMonth && (
                   <Button 
                     variant="outline" 
                     size="sm" 
-                    className="h-7 px-2.5 text-xs font-medium rounded-full"
+                    className="h-10 sm:h-7 px-3 sm:px-2.5 text-xs font-medium rounded-full"
                     onClick={goToToday}
                   >
                     Today
@@ -585,20 +575,21 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'month' | 'week')} className="hidden sm:flex">
-                  <ToggleGroupItem value="month" aria-label="Month view" className="h-8 w-8 p-0">
+              {/* On phones this group drops to its own line and the car filter takes the spare width. */}
+              <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'month' | 'week')}>
+                  <ToggleGroupItem value="month" aria-label="Month view" className="h-10 w-10 sm:h-8 sm:w-8 p-0">
                     <LayoutGrid className="h-4 w-4" />
                   </ToggleGroupItem>
-                  <ToggleGroupItem value="week" aria-label="Week view" className="h-8 w-8 p-0">
+                  <ToggleGroupItem value="week" aria-label="Week view" className="h-10 w-10 sm:h-8 sm:w-8 p-0">
                     <List className="h-4 w-4" />
                   </ToggleGroupItem>
                 </ToggleGroup>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleExportCalendar} title="Export .ics">
+                <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8 flex-shrink-0" onClick={handleExportCalendar} title="Export .ics" aria-label="Export calendar (.ics)">
                   <Download className="h-4 w-4" />
                 </Button>
                 <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
-                  <SelectTrigger className="w-[130px] sm:w-[170px] h-8 text-xs sm:text-sm" aria-label="Filter by vehicle">
+                  <SelectTrigger className="flex-1 min-w-0 sm:flex-none sm:w-[170px] h-10 sm:h-8 text-sm" aria-label="Filter by vehicle">
                     <Filter className="h-3.5 w-3.5 mr-1.5 flex-shrink-0" />
                     <SelectValue placeholder="All Vehicles" />
                   </SelectTrigger>
@@ -618,10 +609,11 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search customer, vehicle..."
-                  className="h-8 pl-8 text-xs sm:text-sm"
+                  aria-label="Search bookings by customer or vehicle"
+                  className="h-10 sm:h-8 pl-8 text-sm"
                 />
                 {searchQuery && (
-                  <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6" onClick={() => setSearchQuery('')}>
+                  <Button variant="ghost" size="icon" className="absolute right-0 sm:right-1 top-1/2 -translate-y-1/2 h-10 w-10 sm:h-6 sm:w-6" onClick={() => setSearchQuery('')} aria-label="Clear search">
                     <X className="h-3 w-3" />
                   </Button>
                 )}
@@ -636,50 +628,58 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
             {/* Row 3: Status filter chips */}
             <div className="flex flex-wrap items-center gap-1.5 mb-3">
               <button
+                type="button"
                 onClick={() => toggleStatusFilter('pending')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                aria-pressed={statusFilters.has('pending')}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-2.5 min-h-[40px] sm:min-h-0 sm:py-1 rounded-full text-xs font-medium border transition-colors ${
                   statusFilters.has('pending')
-                    ? 'bg-warning/20 text-warning border-warning/40'
-                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-warning/10 hover:text-warning hover:border-warning/30'
+                    ? 'bg-warning/20 text-warning-text border-warning/40'
+                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-warning/10 hover:text-warning-text hover:border-warning/30'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-warning" />
                 Pending
                 {filterCounts.pending > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[10px] font-bold leading-none">{filterCounts.pending}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[11px] font-bold leading-none tabular-nums">{filterCounts.pending}</span>
                 )}
               </button>
               <button
+                type="button"
                 onClick={() => toggleStatusFilter('confirmed')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                aria-pressed={statusFilters.has('confirmed')}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-2.5 min-h-[40px] sm:min-h-0 sm:py-1 rounded-full text-xs font-medium border transition-colors ${
                   statusFilters.has('confirmed')
-                    ? 'bg-success/20 text-success border-success/40'
-                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-success/10 hover:text-success hover:border-success/30'
+                    ? 'bg-success/20 text-success-text border-success/40'
+                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-success/10 hover:text-success-text hover:border-success/30'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-success" />
                 Confirmed
                 {filterCounts.confirmed > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[10px] font-bold leading-none">{filterCounts.confirmed}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[11px] font-bold leading-none tabular-nums">{filterCounts.confirmed}</span>
                 )}
               </button>
               <button
+                type="button"
                 onClick={() => toggleStatusFilter('conflicts')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                aria-pressed={statusFilters.has('conflicts')}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-2.5 min-h-[40px] sm:min-h-0 sm:py-1 rounded-full text-xs font-medium border transition-colors ${
                   statusFilters.has('conflicts')
-                    ? 'bg-destructive/20 text-destructive border-destructive/40'
-                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30'
+                    ? 'bg-destructive/20 text-destructive-text border-destructive/40'
+                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-destructive/10 hover:text-destructive-text hover:border-destructive/30'
                 }`}
               >
                 <AlertTriangle className="h-3 w-3" />
-                Conflicts
+                Overlapping
                 {filterCounts.conflicts > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[10px] font-bold leading-none">{filterCounts.conflicts}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[11px] font-bold leading-none tabular-nums">{filterCounts.conflicts}</span>
                 )}
               </button>
               <button
+                type="button"
                 onClick={() => toggleStatusFilter('returns')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                aria-pressed={statusFilters.has('returns')}
+                className={`inline-flex items-center gap-1.5 px-3 sm:px-2.5 min-h-[40px] sm:min-h-0 sm:py-1 rounded-full text-xs font-medium border transition-colors ${
                   statusFilters.has('returns')
                     ? 'bg-primary/20 text-primary border-primary/40'
                     : 'bg-muted/30 text-muted-foreground border-border hover:bg-primary/10 hover:text-primary hover:border-primary/30'
@@ -688,13 +688,14 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 <Clock className="h-3 w-3" />
                 Returns Soon
                 {filterCounts.returns > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[10px] font-bold leading-none">{filterCounts.returns}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[11px] font-bold leading-none tabular-nums">{filterCounts.returns}</span>
                 )}
               </button>
               {isFilterActive && (
                 <button
+                  type="button"
                   onClick={() => setStatusFilters(new Set())}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex items-center gap-1 px-3 sm:px-2 min-h-[40px] sm:min-h-0 sm:py-1 rounded-full text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X className="h-3 w-3" />
                   Clear
@@ -707,22 +708,24 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted/50 text-xs">
                 <CalendarIcon className="h-3 w-3 text-muted-foreground" />
                 <span className="font-medium">{monthStats.totalBookings}</span>
-                <span className="text-muted-foreground hidden sm:inline">bookings</span>
+                <span className="text-muted-foreground">{monthStats.totalBookings === 1 ? 'booking' : 'bookings'}</span>
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/10 text-xs">
-                <DollarSign className="h-3 w-3 text-success" />
-                <span className="font-medium text-success">{formatCurrency(monthStats.totalRevenue)}</span>
+                <DollarSign className="h-3 w-3 text-success-text" />
+                <span className="font-medium text-success-text">{formatCurrency(monthStats.totalRevenue)}</span>
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-xs">
                 <Car className="h-3 w-3 text-primary" />
                 <span className="font-medium text-primary">{monthStats.activeVehicles}</span>
-                <span className="text-muted-foreground hidden sm:inline">vehicles</span>
+                <span className="text-muted-foreground">{monthStats.activeVehicles === 1 ? 'vehicle' : 'vehicles'}</span>
               </div>
-              {monthStats.conflicts > 0 && (
+              {monthStats.conflictDays > 0 && (
                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-destructive/10 text-xs">
-                  <AlertTriangle className="h-3 w-3 text-destructive" />
-                  <span className="font-medium text-destructive">{monthStats.conflicts}</span>
-                  <span className="text-muted-foreground hidden sm:inline">conflicts</span>
+                  <AlertTriangle className="h-3 w-3 text-destructive-text" />
+                  <span className="font-medium text-destructive-text">{monthStats.conflictDays}</span>
+                  <span className="text-muted-foreground">
+                    {monthStats.conflictDays === 1 ? 'day with an overlap' : 'days with an overlap'}
+                  </span>
                 </div>
               )}
             </div>
@@ -744,7 +747,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                   }}
                 >
                   {dayHeaders.map((day, i) => (
-                    <div key={i} className="text-center font-medium text-[10px] sm:text-xs text-muted-foreground py-1.5 sm:py-2 border-r border-b border-border/40 bg-muted/20">
+                    <div key={i} className="text-center font-medium text-[11px] sm:text-xs text-muted-foreground py-1.5 sm:py-2 border-r border-b border-border/40 bg-muted/20">
                       {day}
                     </div>
                   ))}
@@ -791,10 +794,10 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                             </span>
                           )}
                           {hasConflict && (
-                            <AlertTriangle className={`h-3 w-3 flex-shrink-0 ${isSelected ? 'text-primary-foreground' : 'text-destructive'}`} />
+                            <AlertTriangle aria-label="Overlapping bookings" className={`h-3 w-3 flex-shrink-0 ${isSelected ? 'text-primary-foreground' : 'text-destructive-text'}`} />
                           )}
                           {bookingsCount > 0 && !isMobile && (
-                            <span className={`text-[9px] font-medium px-1 rounded-full ${
+                            <span className={`text-[11px] font-medium px-1 rounded-full tabular-nums ${
                               isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
                             }`}>
                               {bookingsCount}
@@ -812,7 +815,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                               />
                             ))}
                             {bookingsCount > 3 && (
-                              <span className={`text-[8px] ${isSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+                              <span className={`text-[11px] leading-none ${isSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
                                 +{bookingsCount - 3}
                               </span>
                             )}
@@ -834,7 +837,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                 <HoverCard key={booking.id} openDelay={300} closeDelay={100}>
                                   <HoverCardTrigger asChild>
                                     <div 
-                                      className={`text-[10px] lg:text-[11px] px-1 py-0.5 rounded truncate cursor-pointer transition-all leading-tight ${
+                                      className={`text-[11px] lg:text-xs px-1 py-0.5 rounded-r truncate cursor-pointer transition-all leading-tight ${
                                         isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : ''
                                       }`}
                                       style={!isSelected ? { 
@@ -859,7 +862,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                               );
                             })}
                             {bookingsCount > 2 && (
-                              <div className={`text-[9px] text-center ${isSelected ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                              <div className={`text-[11px] text-center ${isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>
                                 +{bookingsCount - 2} more
                               </div>
                             )}
@@ -871,9 +874,9 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 </motion.div>
 
                 {/* Legend */}
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 pt-3 border-t text-[10px] sm:text-xs">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 pt-3 border-t text-xs">
                   <div className="flex items-center gap-1.5">
-                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary text-primary-foreground text-[8px] font-bold">1</span>
+                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold" aria-hidden="true">1</span>
                     <span className="text-muted-foreground">Today</span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -885,8 +888,8 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     <span className="text-muted-foreground">5+ bookings</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <AlertTriangle className="h-3 w-3 text-destructive" />
-                    <span className="text-muted-foreground">Conflict</span>
+                    <AlertTriangle className="h-3 w-3 text-destructive-text" />
+                    <span className="text-muted-foreground">Overlapping bookings</span>
                   </div>
                 </div>
               </>
@@ -905,12 +908,12 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                             {format(day, 'EEEE')}
                           </span>
                           <span className="text-xs text-muted-foreground">{format(day, 'MMM d')}</span>
-                          {isToday && <Badge variant="default" className="text-[10px] h-5 px-1.5">Today</Badge>}
+                          {isToday && <Badge variant="default" className="text-xs h-5 px-1.5">Today</Badge>}
                         </div>
                         <div className="flex items-center gap-2 text-xs">
                           <span className="font-medium">{dayBookings.length} booking{dayBookings.length !== 1 ? 's' : ''}</span>
                           {dayBookings.length > 0 && (
-                            <span className="text-success font-semibold">
+                            <span className="text-success-text font-semibold">
                               {formatCurrency(dayBookings.reduce((sum, b) => sum + Number(b.total_value || 0), 0))}
                             </span>
                           )}
@@ -933,8 +936,16 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                   animate={{ opacity: 1, y: 0 }}
                                   transition={{ delay: dayIdx * 0.02 + index * 0.03 }}
                                   onClick={() => handleBookingClick(booking.id)}
-                                  className="relative p-3 rounded-xl border cursor-pointer hover:shadow-md hover:border-primary/40 transition-all group overflow-hidden"
-                                  style={{ borderLeftWidth: '3px', borderLeftColor: vehicleColor }}
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label={`Open booking: ${vehicle?.name || booking.vehicle_name || 'Unknown'}, ${booking.customer_name}`}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      handleBookingClick(booking.id);
+                                    }
+                                  }}
+                                  className="relative p-3 rounded-xl border cursor-pointer hover:shadow-md hover:border-primary/40 transition-all group overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                                 >
                                   {vehicleImage && (
                                     <div className="absolute right-0 top-0 w-20 h-full opacity-[0.07] group-hover:opacity-[0.14] transition-opacity">
@@ -950,14 +961,15 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                       )}
                                       <div className="min-w-0">
                                         <h5 className="font-semibold text-sm group-hover:text-primary transition-colors truncate">
+                                          <span className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle" style={{ backgroundColor: vehicleColor || '#888' }} aria-hidden="true" />
                                           {vehicle?.name || booking.vehicle_name || 'Unknown'}
                                         </h5>
                                         <p className="text-xs text-muted-foreground truncate">{booking.customer_name}</p>
                                       </div>
                                     </div>
                                     <div className="flex items-center gap-2 flex-shrink-0">
-                                      <span className="font-bold text-success text-sm">{formatCurrency(Number(booking.total_value))}</span>
-                                      <Badge variant="outline" className={`text-[10px] ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
+                                      <span className="font-bold text-success-text text-sm">{formatCurrency(Number(booking.total_value))}</span>
+                                      <Badge variant="outline" className={`text-xs ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
                                     </div>
                                   </div>
                                   <div className="relative flex items-center gap-4 mt-2 text-xs text-muted-foreground">
@@ -1001,7 +1013,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     <h4 className="text-base sm:text-lg font-bold">{format(selectedDate, 'EEEE')}</h4>
                     <p className="text-xs text-muted-foreground">{format(selectedDate, 'MMMM d, yyyy')}</p>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={clearSelection} className="h-8 w-8">
+                  <Button variant="ghost" size="icon" onClick={clearSelection} className="h-8 w-8" aria-label="Close day details">
                     <X className="h-4 w-4" />
                   </Button>
                 </div>

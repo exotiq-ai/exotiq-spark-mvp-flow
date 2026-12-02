@@ -33,6 +33,10 @@ import { PreviousBookingsCard } from "@/components/dashboard/PreviousBookingsCar
 import { motion, AnimatePresence } from "framer-motion";
 import { useMoney } from "@/hooks/useMoney";
 import { isPaidOrCaptured } from "@/lib/bookingPaymentState";
+import { bookingsForToday, countActiveRentals } from "@/lib/todaysBookings";
+import { getBookingStatusBadgeClass, getBookingStatusLabel } from "@/lib/bookingStatus";
+import { describeFunctionError } from "@/lib/functionError";
+import { describeError } from "@/lib/describeError";
 import { 
   Calendar as CalendarIcon, 
   Clock, 
@@ -41,8 +45,6 @@ import {
   DollarSign,
   Plus,
   Receipt,
-  CheckCircle,
-  Circle,
   AlertCircle,
   ChevronDown,
   ChevronUp,
@@ -80,14 +82,17 @@ const PendingApprovalsBar = ({
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <Card className="overflow-hidden border-warning/40">
         <CollapsibleTrigger asChild>
-          <div className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-muted/30 transition-colors">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-warning" />
+          <button
+            type="button"
+            className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+          >
+            <span className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-warning-text" />
               <span className="text-sm font-semibold">Pending Approval</span>
-              <Badge className="bg-warning/20 text-warning border-warning/30 text-xs">{pendingBookings.length}</Badge>
-            </div>
+              <Badge className="bg-warning/20 text-warning-text border-warning/30 text-xs">{pendingBookings.length}</Badge>
+            </span>
             {isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-          </div>
+          </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="px-4 pb-3 space-y-2">
@@ -105,12 +110,18 @@ const PendingApprovalsBar = ({
                   className="flex items-center justify-between p-3 bg-muted/30 rounded-lg"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className={`font-medium text-sm truncate ${booking.customer_id ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
-                      onClick={() => booking.customer_id && goToCustomerProfile(booking.customer_id)}
-                    >{booking.customer_name}</p>
+                    {booking.customer_id ? (
+                      <button
+                        type="button"
+                        className="block max-w-full text-left font-medium text-sm truncate hover:text-primary transition-colors"
+                        onClick={() => booking.customer_id && goToCustomerProfile(booking.customer_id)}
+                      >{booking.customer_name}</button>
+                    ) : (
+                      <p className="font-medium text-sm truncate">{booking.customer_name}</p>
+                    )}
                     <p className="text-xs text-muted-foreground truncate">
                       {getVehicleDisplay(booking)} · {formatDate(booking.start_date)}
-                      {awaitingId && <span className="ml-2 text-warning">· Awaiting renter ID</span>}
+                      {awaitingId && <span className="ml-2 text-warning-text">· Awaiting renter ID</span>}
                     </p>
                   </div>
                   <div className="flex gap-2 flex-shrink-0 ml-3">
@@ -309,48 +320,15 @@ export const BookEnhanced = () => {
   }, [bookings]);
 
 
-  const todayBookings = useMemo(() => {
-    const now = new Date();
-    const todayStart = new Date(now);
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date(now);
-    todayEnd.setHours(23, 59, 59, 999);
-    
-    return bookings.filter(b => {
-      const startDate = new Date(b.start_date);
-      const endDate = new Date(b.end_date);
-      // Starts today OR is actively spanning today
-      return (
-        (startDate >= todayStart && startDate <= todayEnd) ||
-        (startDate <= now && endDate >= now)
-      );
-    }).slice(0, 5);
-  }, [bookings]);
+  // Today = a pickup that starts today or a rental that is out right now. Cancelled, declined,
+  // refunded and lapsed bookings are left out of both the list and the count (src/lib/todaysBookings).
+  const allTodayBookings = useMemo(() => bookingsForToday(bookings), [bookings]);
+  const todayBookings = useMemo(() => allTodayBookings.slice(0, 5), [allTodayBookings]);
 
-  // Calculate live stats - only Active Rentals and Today's Bookings
-  const todayStats = useMemo(() => {
-    const now = new Date();
-    
-    // Active rentals (confirmed bookings spanning now)
-    const activeRentals = bookings.filter(b => 
-      b.status === 'confirmed' && 
-      new Date(b.start_date) <= now && 
-      new Date(b.end_date) >= now
-    ).length;
-    
-    // Today's total bookings count
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const todayBookingCount = bookings.filter(b => {
-      const startDate = new Date(b.start_date);
-      const endDate = new Date(b.end_date);
-      return (startDate >= today && startDate < tomorrow) || (startDate <= now && endDate >= now);
-    }).length;
-    
-    return { activeRentals, todayBookingCount };
-  }, [bookings]);
+  const todayStats = useMemo(() => ({
+    activeRentals: countActiveRentals(bookings),
+    todayBookingCount: allTodayBookings.length,
+  }), [bookings, allTodayBookings]);
 
   const handleViewDetails = (booking: Booking) => {
     goToBookingDetails(booking.id);
@@ -442,6 +420,7 @@ export const BookEnhanced = () => {
         }}
       />
 
+      <h1 className="sr-only">Bookings</h1>
       <ModuleTabs
         tabs={[
           // Full words on phones too: "Home" clashed with the bottom-bar Home, and three fit at 360 px.
@@ -531,18 +510,20 @@ export const BookEnhanced = () => {
             </div>
             {nextBooking ? (
               <div className="space-y-1">
-                <div 
-                  className="font-semibold text-sm truncate cursor-pointer hover:text-primary transition-colors"
+                <button
+                  type="button"
+                  className="block max-w-full text-left font-semibold text-sm truncate hover:text-primary transition-colors"
                   onClick={() => nextBooking.vehicle_id && handleVehicleClick(nextBooking.vehicle_id, nextBooking.end_date)}
                 >
                   {getVehicleDisplay(nextBooking)}
-                </div>
-                <div 
-                  className="text-xs text-muted-foreground truncate cursor-pointer hover:text-primary transition-colors"
+                </button>
+                <button
+                  type="button"
+                  className="block max-w-full text-left text-xs text-muted-foreground truncate hover:text-primary transition-colors"
                   onClick={() => { setSelectedBooking(nextBooking); setShowBookingDetails(true); }}
                 >
                   {nextBooking.customer_name}
-                </div>
+                </button>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <Clock className="h-3 w-3" />
@@ -562,7 +543,7 @@ export const BookEnhanced = () => {
 
         {/* Today's Schedule */}
         <Card className="card-module p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-semibold flex items-center">
                 <CalendarIcon className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-primary flex-shrink-0" />
@@ -573,10 +554,11 @@ export const BookEnhanced = () => {
                 prompt="Help me optimize today's booking schedule. Show me any conflicts, suggest better time slots, or identify opportunities for additional bookings."
               />
             </div>
-            <Button onClick={() => setShowNewBooking(true)} size="sm" variant="outline" className="w-full sm:w-auto">
-              <Plus className="h-4 w-4 mr-2" />
-              Add
-            </Button>
+            {allTodayBookings.length > todayBookings.length && (
+              <span className="text-xs text-muted-foreground">
+                Showing {todayBookings.length} of {allTodayBookings.length}
+              </span>
+            )}
           </div>
 
           <div className="space-y-3">
@@ -584,11 +566,7 @@ export const BookEnhanced = () => {
               <EmptyState
                 icon={<CalendarIcon className="h-16 w-16" />}
                 title="No bookings today"
-                description="Start by creating your first booking."
-                action={{
-                  label: "Create Booking",
-                  onClick: () => setShowNewBooking(true)
-                }}
+                description="No pickups today and no cars out on rental right now."
               />
             ) : (
               todayBookings.map((booking) => (
@@ -605,24 +583,30 @@ export const BookEnhanced = () => {
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <DataHealthBadge hasCustomer={!!booking.customer_id} hasVehicle={!!booking.vehicle_id} size="sm" />
-                      <span className="font-semibold cursor-pointer hover:text-primary transition-colors leading-tight"
+                    <div className="flex items-center gap-2 min-w-0">
+                      {/* Only shown when a link is missing: a green tick here read as "confirmed". */}
+                      {!(booking.customer_id && booking.vehicle_id) && (
+                        <DataHealthBadge hasCustomer={!!booking.customer_id} hasVehicle={!!booking.vehicle_id} size="sm" />
+                      )}
+                      <button
+                        type="button"
+                        className="min-w-0 text-left font-semibold hover:text-primary transition-colors leading-tight"
                         onClick={() => booking.vehicle_id && handleVehicleClick(booking.vehicle_id)}
-                      >{getVehicleDisplay(booking)}</span>
+                      >{getVehicleDisplay(booking)}</button>
                     </div>
-                    <div className="sm:hidden flex-shrink-0">
-                      {booking.status === 'confirmed' ? <CheckCircle className="h-5 w-5 text-success" /> :
-                       booking.status === 'pending' ? <Clock className="h-5 w-5 text-warning" /> :
-                       <Circle className="h-5 w-5 text-muted-foreground" />}
-                    </div>
+                    <Badge variant="outline" className={`sm:hidden flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>
+                      {getBookingStatusLabel(booking.status)}
+                    </Badge>
                     <AskRariQuickAction variant="icon" className="hidden sm:inline-flex"
                       prompt={`Tell me about this booking: ${getVehicleDisplay(booking)} for ${booking.customer_name}. Start: ${formatDate(booking.start_date)}, Status: ${booking.status}, Value: ${money(booking.total_value)}`}
                     />
                   </div>
-                  <div className="text-sm text-muted-foreground mt-0.5 cursor-pointer hover:text-primary transition-colors"
+                  <button
+                    type="button"
+                    className="block max-w-full text-left text-sm text-muted-foreground mt-0.5 py-1 sm:py-0 hover:text-primary transition-colors"
+                    aria-label={`Open booking for ${booking.customer_name}`}
                     onClick={() => { setSelectedBooking(booking); setShowBookingDetails(true); }}
-                  >{booking.customer_name}</div>
+                  >{booking.customer_name}</button>
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 sm:hidden">
                     <span>{formatDate(booking.start_date)}, {formatTime(booking.start_date)}</span>
                     <span>·</span>
@@ -640,11 +624,9 @@ export const BookEnhanced = () => {
                     <DollarSign className="h-3 w-3 text-muted-foreground" /><span>{money(booking.total_value)}</span>
                   </div>
                 </div>
-                <Badge className={`hidden sm:flex flex-shrink-0 ${
-                  booking.status === 'confirmed' ? 'bg-success/20 text-success border-success/30' :
-                  booking.status === 'pending' ? 'bg-warning/20 text-warning border-warning/30' :
-                  'bg-muted/20 text-muted-foreground'
-                }`}>{booking.status}</Badge>
+                <Badge variant="outline" className={`hidden sm:flex flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>
+                  {getBookingStatusLabel(booking.status)}
+                </Badge>
               </div>
             )))}
           </div>
@@ -695,21 +677,24 @@ export const BookEnhanced = () => {
           if (!id) return;
           setCancellingBookingId(null);
           const booking = bookings.find((b) => b.id === id);
-          const isPaid = isPaidOrCaptured(booking as any);
-          const bookingRef = (booking as any)?.booking_reference || (booking as any)?.booking_ref;
+          const isPaid = isPaidOrCaptured(booking);
+          const bookingRef = booking?.booking_ref;
           if (isPaid && bookingRef) {
             try {
               const { data, error } = await supabase.functions.invoke('rent-refund-booking', {
                 body: { booking_ref: bookingRef },
               });
-              if (error || (data && (data as any).error)) {
-                const msg = (data as any)?.error || error?.message || 'Refund failed';
+              const bodyError = (data as { error?: unknown } | null)?.error;
+              if (error || bodyError) {
+                const msg = error
+                  ? await describeFunctionError(error, 'The refund did not go through.')
+                  : describeError(bodyError, 'The refund did not go through.');
                 toast.error(`Refund failed: ${msg}`);
                 return;
               }
               toast.success('Booking declined and refunded');
-            } catch (e: any) {
-              toast.error(`Refund failed: ${e?.message ?? 'unknown error'}`);
+            } catch (e) {
+              toast.error(`Refund failed: ${describeError(e, 'The refund did not go through.')}`);
             }
           } else {
             updateBookingStatus(id, 'cancelled');

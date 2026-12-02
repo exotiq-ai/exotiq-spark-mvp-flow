@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Tables } from '@/integrations/supabase/types';
+import { INSPECTION_COPY, inspectionKindLabel } from '@/lib/inspectionLabels';
 
 type Vehicle = Tables<'vehicles'>;
 
@@ -207,7 +208,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
             <div>
               <h3 className="font-semibold">{selectedInspectionVehicle.name}</h3>
               <p className="text-sm text-muted-foreground">
-                {inspectionDirection === 'check_in' ? 'Check-In' : 'Check-Out'} Inspection
+                {INSPECTION_COPY[inspectionDirection].title}
               </p>
             </div>
           </div>
@@ -239,7 +240,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
         
         <Card className="p-4 bg-muted/30">
           <div className="flex items-center gap-2 mb-1">
-            <CheckCircle2 className="h-4 w-4 text-warning" />
+            <CheckCircle2 className="h-4 w-4 text-warning-text" />
             <span className="text-xs text-muted-foreground">Pending Review</span>
           </div>
           <div className="text-2xl font-bold">{inspectionStats.pendingReview}</div>
@@ -247,7 +248,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
         
         <Card className="p-4 bg-muted/30">
           <div className="flex items-center gap-2 mb-1">
-            <AlertTriangle className="h-4 w-4 text-destructive" />
+            <AlertTriangle className="h-4 w-4 text-destructive-text" />
             <span className="text-xs text-muted-foreground">Damage Items</span>
           </div>
           <div className="text-2xl font-bold">{inspectionStats.damageCount}</div>
@@ -262,49 +263,50 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
         </Card>
       </div>
 
-      {/* Quick Action Cards */}
+      {/* Quick Action Cards. Each card is one real button, both in the same style; the words say which
+          job it is. On this tab "check_in" is the inspection before the renter takes the car (saved as
+          pre_rental, available cars listed first) and "check_out" is the one on return (post_rental,
+          rented cars first), so the cards are named by the job, not by check-in / check-out. */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card 
-          className="card-premium p-6 border-success/30 hover:border-success/50 cursor-pointer transition-colors"
+        <button
+          type="button"
+          className="group card-premium p-6 text-left hover:border-primary/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           onClick={() => handleStartInspection('check_in')}
         >
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-success/10">
-              <ArrowDownToLine className="h-6 w-6 text-success" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-lg mb-1">Check-In Inspection</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Vehicle arriving - document condition before handoff
-              </p>
-              <Button className="bg-success hover:bg-success/90 text-success-foreground">
+          <span className="flex items-start gap-4">
+            <span className="p-3 rounded-xl bg-primary/10">
+              <ArrowUpFromLine className="h-6 w-6 text-primary" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-semibold text-lg mb-1">{INSPECTION_COPY.check_in.title}</span>
+              <span className="block text-sm text-muted-foreground mb-4">{INSPECTION_COPY.check_in.description}</span>
+              <span className="inline-flex items-center justify-center h-10 px-4 rounded-md border border-border bg-background text-foreground text-sm font-medium group-hover:border-primary/60">
                 <Camera className="h-4 w-4 mr-2" />
-                Start Check-In
-              </Button>
-            </div>
-          </div>
-        </Card>
+                {INSPECTION_COPY.check_in.start}
+              </span>
+            </span>
+          </span>
+        </button>
 
-        <Card 
-          className="card-premium p-6 border-primary/30 hover:border-primary/50 cursor-pointer transition-colors"
+        <button
+          type="button"
+          className="group card-premium p-6 text-left hover:border-primary/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           onClick={() => handleStartInspection('check_out')}
         >
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-primary/10">
-              <ArrowUpFromLine className="h-6 w-6 text-primary" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-lg mb-1">Check-Out Inspection</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Vehicle departing - document condition at return
-              </p>
-              <Button className="btn-premium">
+          <span className="flex items-start gap-4">
+            <span className="p-3 rounded-xl bg-primary/10">
+              <ArrowDownToLine className="h-6 w-6 text-primary" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block font-semibold text-lg mb-1">{INSPECTION_COPY.check_out.title}</span>
+              <span className="block text-sm text-muted-foreground mb-4">{INSPECTION_COPY.check_out.description}</span>
+              <span className="inline-flex items-center justify-center h-10 px-4 rounded-md border border-border bg-background text-foreground text-sm font-medium group-hover:border-primary/60">
                 <Camera className="h-4 w-4 mr-2" />
-                Start Check-Out
-              </Button>
-            </div>
-          </div>
-        </Card>
+                {INSPECTION_COPY.check_out.start}
+              </span>
+            </span>
+          </span>
+        </button>
       </div>
 
       {/* Recent Inspections */}
@@ -348,18 +350,11 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                       <span className="font-medium truncate">
                         {getVehicleDisplayName(inspection.vehicles)}
                       </span>
-                      <Badge
-                        variant="outline"
-                        className={
-                          inspection.inspection_direction === 'check_in'
-                            ? 'border-success/50 text-success'
-                            : 'border-primary/50 text-primary'
-                        }
-                      >
-                        {inspection.inspection_direction === 'check_in' ? 'Check-In' : 'Check-Out'}
+                      <Badge variant="outline" className="border-border text-foreground">
+                        {inspectionKindLabel(inspection.inspection_type)}
                       </Badge>
                       {inspection.status === 'completed' && !inspection.reviewed_at && (
-                        <Badge variant="outline" className="border-warning/50 text-warning">
+                        <Badge variant="outline" className="border-warning/50 text-warning-text">
                           Pending Review
                         </Badge>
                       )}
@@ -376,7 +371,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                         {inspection.photoCount} photos
                       </span>
                       {inspection.damageCount > 0 && (
-                        <span className="flex items-center gap-1 text-destructive">
+                        <span className="flex items-center gap-1 text-destructive-text">
                           <AlertTriangle className="h-3 w-3" />
                           {inspection.damageCount} damage
                         </span>
@@ -395,7 +390,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Select Vehicle for {inspectionDirection === 'check_in' ? 'Check-In' : 'Check-Out'}
+              Select vehicle: {INSPECTION_COPY[inspectionDirection].title.toLowerCase()}
             </DialogTitle>
           </DialogHeader>
           
@@ -434,7 +429,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                       variant="outline"
                       className={
                         vehicle.status === 'available'
-                          ? 'border-success/50 text-success'
+                          ? 'border-success/50 text-success-text'
                           : vehicle.status === 'rented'
                           ? 'border-primary/50 text-primary'
                           : 'border-muted-foreground/50 text-muted-foreground'

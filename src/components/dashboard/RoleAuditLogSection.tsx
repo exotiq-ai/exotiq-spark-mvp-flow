@@ -1,14 +1,25 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { format } from "date-fns";
-import { History, Search, UserPlus, UserMinus, Shield, ChevronRight } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { History, Search, UserPlus, UserMinus, UserCheck, Shield, Mail } from "lucide-react";
+import { describeError } from "@/lib/describeError";
+import {
+  auditActionInfo,
+  auditAffectedName,
+  auditFilterOptions,
+  auditSentence,
+  humanizeKey,
+  matchesAuditFilter,
+  type AuditIcon,
+  type AuditTone,
+} from "@/lib/teamHubLabels";
 
 interface AuditLogEntry {
   id: string;
@@ -19,40 +30,51 @@ interface AuditLogEntry {
   new_role: string | null;
   old_permissions: string[] | null;
   new_permissions: string[] | null;
-  metadata: Record<string, any> | null;
+  metadata: Record<string, unknown> | null;
   created_at: string;
   changed_by_name?: string;
-  affected_user_name?: string;
+  /** Null when neither a profile nor the entry's metadata names the person. */
+  affected_user_name: string | null;
 }
 
-const ACTION_CONFIG: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  role_change: {
-    label: "Role Changed",
-    color: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-    icon: <Shield className="h-3.5 w-3.5" />,
-  },
-  permissions_updated: {
-    label: "Permissions Updated",
-    color: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-    icon: <Shield className="h-3.5 w-3.5" />,
-  },
-  user_invited: {
-    label: "User Invited",
-    color: "bg-green-500/10 text-green-500 border-green-500/20",
-    icon: <UserPlus className="h-3.5 w-3.5" />,
-  },
-  user_deleted: {
-    label: "User Removed",
-    color: "bg-red-500/10 text-red-500 border-red-500/20",
-    icon: <UserMinus className="h-3.5 w-3.5" />,
-  },
+// State tokens, not palette literals, so the log follows the theme.
+const TONE_CLASS: Record<AuditTone, string> = {
+  info: "bg-primary/10 text-primary border-primary/20",
+  warning: "bg-warning/10 text-warning-tinted border-warning/30",
+  success: "bg-success/10 text-success border-success/20",
+  destructive: "bg-destructive/10 text-destructive border-destructive/20",
+  neutral: "bg-muted text-muted-foreground border-border",
 };
+
+const ICONS: Record<AuditIcon, React.ComponentType<{ className?: string }>> = {
+  shield: Shield,
+  "user-plus": UserPlus,
+  "user-minus": UserMinus,
+  "user-check": UserCheck,
+  mail: Mail,
+};
+
+const metaText = (metadata: Record<string, unknown> | null, key: string): string => {
+  const value = metadata?.[key];
+  return typeof value === "string" ? value : "";
+};
+
+// A role name inside a sentence. A span, because the lines it sits in are paragraphs (Badge is a div).
+const RoleChip = ({ role }: { role: string }) => (
+  <span className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-xs font-semibold">
+    {humanizeKey(role)}
+  </span>
+);
+
+const PAGE_SIZE = 25;
 
 export function RoleAuditLogSection() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [actionFilter, setActionFilter] = useState<string>("all");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const { currentTeam } = useTeam();
 
   useEffect(() => {
@@ -96,8 +118,8 @@ export function RoleAuditLogSection() {
       }
 
       const enrichedLogs: AuditLogEntry[] = (logsData || []).map(log => {
-        const metadata = (typeof log.metadata === 'object' && log.metadata !== null) 
-          ? log.metadata as Record<string, any>
+        const metadata = (typeof log.metadata === 'object' && log.metadata !== null && !Array.isArray(log.metadata))
+          ? log.metadata as Record<string, unknown>
           : {};
         
         return {
@@ -112,30 +134,41 @@ export function RoleAuditLogSection() {
           metadata,
           created_at: log.created_at,
           changed_by_name: log.changed_by ? profilesMap[log.changed_by] || "Unknown" : "System",
-          affected_user_name: log.user_id ? profilesMap[log.user_id] || 
-            (metadata.deleted_user_name || metadata.invited_email || "Unknown") : "Unknown",
+          affected_user_name: auditAffectedName({
+            profileName: log.user_id ? profilesMap[log.user_id] : undefined,
+            metadata,
+          }),
         };
       });
 
       setLogs(enrichedLogs);
+      setLoadError(null);
     } catch (error) {
       console.error("Failed to fetch audit logs:", error);
+      // Shown in place of the list: a failed load must not read as "No audit log entries found".
+      setLoadError(describeError(error));
     } finally {
       setIsLoading(false);
     }
   };
 
   const filteredLogs = logs.filter(log => {
-    const matchesSearch = 
-      log.affected_user_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.changed_by_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.metadata?.invited_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.metadata?.deleted_user_email?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesAction = actionFilter === "all" || log.action === actionFilter;
-    
-    return matchesSearch && matchesAction;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      [
+        log.affected_user_name ?? "",
+        log.changed_by_name ?? "",
+        metaText(log.metadata, "invited_email"),
+        metaText(log.metadata, "deleted_user_email"),
+        metaText(log.metadata, "email"),
+      ].some((value) => value.toLowerCase().includes(q));
+
+    return matchesSearch && matchesAuditFilter(log.action, actionFilter);
   });
+
+  const filterOptions = auditFilterOptions(logs.map((log) => log.action));
+  const shownLogs = filteredLogs.slice(0, visibleCount);
 
   const formatPermissionChange = (oldPerms: string[] | null, newPerms: string[] | null) => {
     const added = newPerms?.filter(p => !oldPerms?.includes(p)) || [];
@@ -148,8 +181,8 @@ export function RoleAuditLogSection() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <History className="h-5 w-5" />
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <History className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
             Audit Log
           </CardTitle>
         </CardHeader>
@@ -167,142 +200,142 @@ export function RoleAuditLogSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <History className="h-5 w-5" />
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <History className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
           Audit Log
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Filters */}
-        <div className="flex gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1 min-w-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <Input
-              placeholder="Search by user..."
+              aria-label="Search the audit log by person"
+              placeholder="Search by person..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setVisibleCount(PAGE_SIZE);
+              }}
               className="pl-9"
             />
           </div>
-          <Select value={actionFilter} onValueChange={setActionFilter}>
-            <SelectTrigger className="w-[180px]">
+          <Select
+            value={actionFilter}
+            onValueChange={(value) => {
+              setActionFilter(value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+          >
+            <SelectTrigger className="w-full sm:w-[200px]" aria-label="Filter by action">
               <SelectValue placeholder="All actions" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Actions</SelectItem>
-              <SelectItem value="role_change">Role Changes</SelectItem>
-              <SelectItem value="permissions_updated">Permission Updates</SelectItem>
-              <SelectItem value="user_invited">User Invitations</SelectItem>
-              <SelectItem value="user_deleted">User Removals</SelectItem>
+              <SelectItem value="all">All actions</SelectItem>
+              {filterOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
 
-        {/* Log Entries */}
-        <ScrollArea className="h-[400px]">
-          <div className="space-y-2">
-            {filteredLogs.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <History className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                <p>No audit log entries found</p>
-              </div>
-            ) : (
-              filteredLogs.map((log) => {
-                const actionConfig = ACTION_CONFIG[log.action] || {
-                  label: log.action,
-                  color: "bg-muted text-muted-foreground",
-                  icon: <Shield className="h-3.5 w-3.5" />,
-                };
-
+        {/* Log Entries: the list grows with the page (no inner scroll box) and pages by 25. */}
+        {loadError ? (
+          <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
+            <p className="text-sm">
+              Couldn't load the audit log. <span className="text-muted-foreground">{loadError}</span>
+            </p>
+            <Button variant="outline" size="sm" onClick={fetchAuditLogs}>
+              Retry
+            </Button>
+          </div>
+        ) : filteredLogs.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <History className="h-8 w-8 mx-auto mb-2 opacity-50" aria-hidden="true" />
+            <p>No audit log entries found</p>
+          </div>
+        ) : (
+          <>
+            <ul className="space-y-2">
+              {shownLogs.map((log) => {
+                const info = auditActionInfo(log.action);
+                const Icon = ICONS[info.icon];
+                const tone = TONE_CLASS[info.tone];
+                const sentence = auditSentence(log.action, log.affected_user_name);
                 const permChanges = formatPermissionChange(log.old_permissions, log.new_permissions);
+                const reason = metaText(log.metadata, "reason");
 
                 return (
-                  <div
-                    key={log.id}
-                    className="flex items-start gap-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
-                  >
+                  <li key={log.id} className="flex items-start gap-3 p-3 rounded-lg border bg-card">
                     {/* Action Icon */}
-                    <div className={`p-2 rounded-full ${actionConfig.color}`}>
-                      {actionConfig.icon}
+                    <div className={`p-2 rounded-full shrink-0 ${tone}`}>
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     </div>
 
                     {/* Content */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="outline" className={actionConfig.color}>
-                          {actionConfig.label}
+                      <div className="flex items-center gap-x-2 gap-y-1 flex-wrap">
+                        <Badge variant="outline" className={`max-w-full whitespace-normal break-words ${tone}`}>
+                          {info.label}
                         </Badge>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           {format(new Date(log.created_at), "MMM d, yyyy 'at' h:mm a")}
                         </span>
                       </div>
 
-                      <div className="mt-1">
-                        {log.action === "role_change" && (
-                          <p className="text-sm">
-                            <span className="font-medium">{log.affected_user_name}</span>'s role changed
-                            {log.old_role && log.new_role && (
-                              <>
-                                {" "}from <Badge variant="outline" className="text-xs">{log.old_role}</Badge>
-                                {" "}to <Badge variant="outline" className="text-xs">{log.new_role}</Badge>
-                              </>
-                            )}
-                          </p>
+                      <div className="mt-1 text-sm break-words">
+                        {sentence.before}
+                        <span className="font-medium">{sentence.name}</span>
+                        {sentence.after}
+                        {log.old_role && log.new_role && log.old_role !== log.new_role && (
+                          <>
+                            {" "}from <RoleChip role={log.old_role} /> to <RoleChip role={log.new_role} />
+                          </>
                         )}
-
-                        {log.action === "permissions_updated" && (
-                          <div className="text-sm">
-                            <p>
-                              <span className="font-medium">{log.affected_user_name}</span>'s permissions updated
-                            </p>
-                            {permChanges.added.length > 0 && (
-                              <p className="text-xs text-green-600 mt-1">
-                                + Added: {permChanges.added.join(", ")}
-                              </p>
-                            )}
-                            {permChanges.removed.length > 0 && (
-                              <p className="text-xs text-red-600">
-                                - Removed: {permChanges.removed.join(", ")}
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {log.action === "user_invited" && (
-                          <p className="text-sm">
-                            Invited <span className="font-medium">{log.metadata?.invited_email}</span>
-                            {log.new_role && (
-                              <> as <Badge variant="outline" className="text-xs">{log.new_role}</Badge></>
-                            )}
-                          </p>
-                        )}
-
-                        {log.action === "user_deleted" && (
-                          <div className="text-sm">
-                            <p>
-                              Removed <span className="font-medium">{log.metadata?.deleted_user_name || log.metadata?.deleted_user_email}</span>
-                            </p>
-                            {log.metadata?.reason && (
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Reason: {log.metadata.reason}
-                              </p>
-                            )}
-                          </div>
+                        {!log.old_role && log.new_role && (
+                          <>
+                            {" "}as <RoleChip role={log.new_role} />
+                          </>
                         )}
                       </div>
 
-                      <p className="text-xs text-muted-foreground mt-1">
-                        by {log.changed_by_name}
-                      </p>
-                    </div>
+                      {log.action === "permissions_updated" && permChanges.added.length > 0 && (
+                        <p className="text-xs text-success mt-1 break-words">
+                          Added: {permChanges.added.map(humanizeKey).join(", ")}
+                        </p>
+                      )}
+                      {log.action === "permissions_updated" && permChanges.removed.length > 0 && (
+                        <p className="text-xs text-destructive mt-1 break-words">
+                          Removed: {permChanges.removed.map(humanizeKey).join(", ")}
+                        </p>
+                      )}
+                      {reason && reason !== "No reason provided" && (
+                        <p className="text-xs text-muted-foreground mt-1 break-words">Reason: {reason}</p>
+                      )}
 
-                    <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                  </div>
+                      <p className="text-xs text-muted-foreground mt-1">by {log.changed_by_name}</p>
+                    </div>
+                  </li>
                 );
-              })
+              })}
+            </ul>
+            {filteredLogs.length > shownLogs.length && (
+              <div className="text-center">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-[40px] md:min-h-0"
+                  onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+                >
+                  Show {Math.min(PAGE_SIZE, filteredLogs.length - shownLogs.length)} more
+                </Button>
+              </div>
             )}
-          </div>
-        </ScrollArea>
+          </>
+        )}
       </CardContent>
     </Card>
   );

@@ -1,0 +1,118 @@
+// Margin money rules, shared by the desktop tiles (MarginOverview), the phone hero (MarginHeroOverview) and the
+// attention strip, so they cannot drift apart. Tested in src/test/councilBMargin.test.ts.
+
+// Bookings that count toward margin/P&L. Pending = still a quote → excluded.
+// Cancelled/declined → excluded. Everything else (confirmed, active, completed) counts.
+export const REVENUE_EXCLUDED_STATUSES = new Set(['pending', 'cancelled', 'declined', 'quote', 'draft']);
+export const countsForRevenue = (status: string | null | undefined) =>
+  !REVENUE_EXCLUDED_STATUSES.has(String(status ?? '').toLowerCase());
+
+type Amount = number | string | null | undefined;
+interface BookingRow { total_value?: Amount; platform_fee_amount?: Amount; status?: string | null }
+interface PaymentRow { amount?: Amount; payment_type?: string | null; payment_status?: string | null }
+interface ExpenseRow { vehicle_id?: string | null; amount?: Amount; reimbursed_amount?: Amount }
+interface PayoutRow { status?: string | null; net_to_partner?: Amount }
+
+export const sumCollected = (payments: readonly PaymentRow[]) =>
+  payments
+    .filter((p) => p.payment_type !== 'refund' && (p.payment_status === 'completed' || p.payment_status === 'paid' || p.payment_status == null))
+    .reduce((s, p) => s + Number(p.amount || 0), 0);
+
+export const sumRefunds = (payments: readonly PaymentRow[]) =>
+  payments.filter((p) => p.payment_type === 'refund').reduce((s, p) => s + Math.abs(Number(p.amount || 0)), 0);
+
+export const sumGross = (bookings: readonly BookingRow[]) =>
+  bookings.filter((b) => countsForRevenue(b.status)).reduce((s, b) => s + Number(b.total_value || 0), 0);
+
+export const sumPlatformFees = (bookings: readonly BookingRow[]) =>
+  bookings.filter((b) => countsForRevenue(b.status)).reduce((s, b) => s + Number(b.platform_fee_amount || 0), 0);
+
+export const sumVehicleExpenses = (expenses: readonly ExpenseRow[]) =>
+  expenses
+    .filter((e) => e.vehicle_id != null)
+    .reduce((s, e) => s + Number(e.amount || 0) - Number(e.reimbursed_amount || 0), 0);
+
+export const sumOverhead = (expenses: readonly ExpenseRow[]) =>
+  expenses
+    .filter((e) => e.vehicle_id == null)
+    .reduce((s, e) => s + Number(e.amount || 0) - Number(e.reimbursed_amount || 0), 0);
+
+const isPendingPayout = (p: PayoutRow) => p.status === 'pending' || p.status === 'scheduled';
+
+export const sumPendingPayouts = (payouts: readonly PayoutRow[]) =>
+  payouts.filter(isPendingPayout).reduce((s, p) => s + Number(p.net_to_partner || 0), 0);
+
+// Real partner obligations (pending + paid), excluding voided — used for net margin
+export const sumPartnerPayouts = (payouts: readonly PayoutRow[]) =>
+  payouts.filter((p) => p.status !== 'voided' && p.status !== 'cancelled').reduce((s, p) => s + Number(p.net_to_partner || 0), 0);
+
+export type MarginHealthTone = 'success' | 'neutral' | 'warning' | 'destructive';
+export interface MarginHealth {
+  label: 'Healthy' | 'Steady' | 'Tight' | 'Break-even' | 'Loss' | 'No activity';
+  tone: MarginHealthTone;
+  /** False only when the operator net is negative. Drives the arrow and the red figure. */
+  positive: boolean;
+  /** Operator net ÷ gross booked, or null when nothing was booked (a percentage of zero means nothing). */
+  marginPct: number | null;
+}
+
+/** One health rule for every margin surface: the sign of the net decides loss, never the percentage alone. */
+export function marginHealth(operatorNet: number, gross: number): MarginHealth {
+  const marginPct = gross > 0 ? (operatorNet / gross) * 100 : null;
+  if (operatorNet < 0) return { label: 'Loss', tone: 'destructive', positive: false, marginPct };
+  if (marginPct == null) return { label: 'No activity', tone: 'neutral', positive: true, marginPct };
+  if (marginPct >= 30) return { label: 'Healthy', tone: 'success', positive: true, marginPct };
+  if (marginPct >= 10) return { label: 'Steady', tone: 'neutral', positive: true, marginPct };
+  if (marginPct > 0) return { label: 'Tight', tone: 'warning', positive: true, marginPct };
+  return { label: 'Break-even', tone: 'neutral', positive: true, marginPct };
+}
+
+/** Tailwind text colour (design tokens) for a health tone. `warning-tinted` is the readable warning text colour. */
+export const MARGIN_TONE_TEXT: Record<MarginHealthTone, string> = {
+  success: 'text-success',
+  neutral: 'text-foreground',
+  warning: 'text-warning-tinted',
+  destructive: 'text-destructive',
+};
+
+export interface MarginSummaryInput {
+  bookings: readonly BookingRow[];
+  payments: readonly PaymentRow[];
+  expenses: readonly ExpenseRow[];
+  /** Partner payouts created inside the selected period. Only these count against the period's net. */
+  payouts: readonly PayoutRow[];
+  /** Every pending or scheduled payout, whatever its date. Shown as an obligation, never part of a period's net. */
+  pendingPayouts: readonly PayoutRow[];
+}
+
+export function marginSummary(input: MarginSummaryInput) {
+  const gross = sumGross(input.bookings);
+  const collected = sumCollected(input.payments);
+  const refunds = sumRefunds(input.payments);
+  const outstanding = Math.max(gross - collected - refunds, 0);
+  const fees = sumPlatformFees(input.bookings);
+  const vehicleExpenses = sumVehicleExpenses(input.expenses);
+  const periodPayouts = sumPartnerPayouts(input.payouts);
+  const pendingPayoutsAllTime = sumPendingPayouts(input.pendingPayouts);
+  const pendingPayoutCount = input.pendingPayouts.filter(isPendingPayout).length;
+  const operatorNet = gross - fees - vehicleExpenses - periodPayouts;
+  const health = marginHealth(operatorNet, gross);
+  const bookingCount = input.bookings.filter((b) => countsForRevenue(b.status)).length;
+  return {
+    gross,
+    collected,
+    refunds,
+    outstanding,
+    fees,
+    vehicleExpenses,
+    periodPayouts,
+    pendingPayoutsAllTime,
+    pendingPayoutCount,
+    operatorNet,
+    marginPct: health.marginPct,
+    health,
+    bookingCount,
+  };
+}
+
+export type MarginSummary = ReturnType<typeof marginSummary>;

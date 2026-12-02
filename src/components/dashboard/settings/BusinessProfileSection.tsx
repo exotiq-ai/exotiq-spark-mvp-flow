@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { SettingSwitchRow } from "./SettingSwitchRow";
 import {
   Select,
   SelectContent,
@@ -211,7 +211,7 @@ export const BusinessProfileSection = () => {
       {/* Business name */}
       <Card className="p-6 space-y-5">
         <div className="flex items-center gap-2">
-          <Building2 className="h-5 w-5 text-muted-foreground" />
+          <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Business name</h3>
         </div>
         <p className="text-sm text-muted-foreground -mt-2">
@@ -220,8 +220,9 @@ export const BusinessProfileSection = () => {
           you're already live on the marketplace.
         </p>
         <div className="space-y-2">
-          <Label>Business name</Label>
+          <Label htmlFor="business-name">Business name</Label>
           <Input
+            id="business-name"
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
             placeholder="Your rental company name"
@@ -234,7 +235,7 @@ export const BusinessProfileSection = () => {
 
       <Card className="p-6 space-y-5">
         <div className="flex items-center gap-2">
-          <Globe className="h-5 w-5 text-muted-foreground" />
+          <Globe className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Region & currency</h3>
         </div>
         <p className="text-sm text-muted-foreground -mt-2">
@@ -244,9 +245,9 @@ export const BusinessProfileSection = () => {
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <Label>Country</Label>
+            <Label htmlFor="business-country">Country</Label>
             <Select value={country} onValueChange={handleCountryChange}>
-              <SelectTrigger>
+              <SelectTrigger id="business-country">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -260,26 +261,36 @@ export const BusinessProfileSection = () => {
           </div>
 
           <div className="space-y-2">
-            <Label>Currency (ISO 4217)</Label>
+            <Label htmlFor="business-currency">Currency code</Label>
             <Input
+              id="business-currency"
+              aria-describedby="business-currency-hint"
               value={currency}
               onChange={(e) => setCurrency(e.target.value.toUpperCase().slice(0, 3))}
               maxLength={3}
             />
+            <p id="business-currency-hint" className="text-xs text-muted-foreground">
+              Three letters, for example USD, GBP or EUR.
+            </p>
           </div>
 
           <div className="space-y-2">
-            <Label>Locale (BCP 47)</Label>
+            <Label htmlFor="business-locale">Number and date format</Label>
             <Input
+              id="business-locale"
+              aria-describedby="business-locale-hint"
               value={locale}
               onChange={(e) => setLocale(e.target.value)}
               placeholder="en-US"
             />
+            <p id="business-locale-hint" className="text-xs text-muted-foreground">
+              A language and region code, for example en-US or en-GB. The preview shows the result.
+            </p>
           </div>
 
           <div className="space-y-2">
-            <Label>Preview</Label>
-            <div className="h-10 px-3 flex items-center rounded-md border bg-muted/30 text-sm">
+            <p className="text-sm font-medium leading-none">Preview</p>
+            <div className="h-10 px-3 flex items-center rounded-md border bg-muted/30 text-sm tabular-nums" aria-live="polite">
               {previewAmount}
             </div>
           </div>
@@ -289,7 +300,7 @@ export const BusinessProfileSection = () => {
       {/* Tax / VAT */}
       <Card className="p-6 space-y-5">
         <div className="flex items-center gap-2">
-          <Receipt className="h-5 w-5 text-muted-foreground" />
+          <Receipt className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Tax & VAT</h3>
         </div>
         <p className="text-sm text-muted-foreground -mt-2">
@@ -299,16 +310,18 @@ export const BusinessProfileSection = () => {
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <Label>Tax label</Label>
+            <Label htmlFor="business-tax-label">Tax label</Label>
             <Input
+            id="business-tax-label"
               value={taxLabel}
               onChange={(e) => setTaxLabel(e.target.value)}
               placeholder="Tax / VAT / GST"
             />
           </div>
           <div className="space-y-2">
-            <Label>Tax rate (%)</Label>
+            <Label htmlFor="business-tax-rate">Tax rate (%)</Label>
             <Input
+            id="business-tax-rate"
               type="number"
               min={0}
               max={100}
@@ -317,24 +330,21 @@ export const BusinessProfileSection = () => {
               onChange={(e) => setTaxRate(e.target.value)}
             />
           </div>
-          <div className="md:col-span-2 flex items-center justify-between rounded-md border p-3">
-            <div>
-              <div className="text-sm font-medium">
-                Rates quoted include {taxLabel.toLowerCase()}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                On — daily rate is treated as gross (UK / EU pattern). Off —
-                tax is added on top (US pattern).
-              </div>
-            </div>
-            <Switch checked={taxInclusive} onCheckedChange={setTaxInclusive} />
-          </div>
+          <SettingSwitchRow
+            id="business-tax-inclusive"
+            className="md:col-span-2 rounded-md border p-3"
+            label={<>Rates quoted include {taxLabel.toLowerCase()}</>}
+            description="On — daily rate is treated as gross (UK / EU pattern). Off — tax is added on top (US pattern)."
+            checked={taxInclusive}
+            onCheckedChange={setTaxInclusive}
+          />
           <div className="md:col-span-2 space-y-2">
-            <Label>
+            <Label htmlFor="business-tax-id">
               {countryDef.tax_id_label || "Tax registration number"}{" "}
               <span className="text-xs text-muted-foreground">(optional)</span>
             </Label>
             <Input
+              id="business-tax-id"
               value={vatNumber}
               onChange={(e) => setVatNumber(e.target.value)}
               placeholder={
@@ -352,7 +362,7 @@ export const BusinessProfileSection = () => {
       {/* Business address (used on VAT invoices) */}
       <Card className="p-6 space-y-5">
         <div className="flex items-center gap-2">
-          <Building2 className="h-5 w-5 text-muted-foreground" />
+          <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Business address</h3>
         </div>
         <p className="text-sm text-muted-foreground -mt-2">
@@ -361,29 +371,33 @@ export const BusinessProfileSection = () => {
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="md:col-span-2 space-y-2">
-            <Label>Address line 1</Label>
+            <Label htmlFor="business-address-line1">Address line 1</Label>
             <Input
+            id="business-address-line1"
               value={address.line1 || ""}
               onChange={(e) => setAddress({ ...address, line1: e.target.value })}
             />
           </div>
           <div className="md:col-span-2 space-y-2">
-            <Label>Address line 2</Label>
+            <Label htmlFor="business-address-line2">Address line 2</Label>
             <Input
+            id="business-address-line2"
               value={address.line2 || ""}
               onChange={(e) => setAddress({ ...address, line2: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <Label>City</Label>
+            <Label htmlFor="business-address-city">City</Label>
             <Input
+            id="business-address-city"
               value={address.city || ""}
               onChange={(e) => setAddress({ ...address, city: e.target.value })}
             />
           </div>
           <div className="space-y-2">
-            <Label>State / Region</Label>
+            <Label htmlFor="business-address-region">State / Region</Label>
             <Input
+            id="business-address-region"
               value={address.region || ""}
               onChange={(e) =>
                 setAddress({ ...address, region: e.target.value })
@@ -391,8 +405,9 @@ export const BusinessProfileSection = () => {
             />
           </div>
           <div className="space-y-2">
-            <Label>Postal code</Label>
+            <Label htmlFor="business-address-postal">Postal code</Label>
             <Input
+            id="business-address-postal"
               value={address.postal_code || ""}
               onChange={(e) =>
                 setAddress({ ...address, postal_code: e.target.value })
@@ -405,7 +420,7 @@ export const BusinessProfileSection = () => {
       {/* Support email — Reply-To for renter booking emails */}
       <Card className="p-6 space-y-5">
         <div className="flex items-center gap-2">
-          <Mail className="h-5 w-5 text-muted-foreground" />
+          <Mail className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Renter contact & pickup</h3>
         </div>
         <p className="text-sm text-muted-foreground -mt-2">
@@ -416,8 +431,9 @@ export const BusinessProfileSection = () => {
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <Label>Support email</Label>
+            <Label htmlFor="business-support-email">Support email</Label>
             <Input
+            id="business-support-email"
               type="email"
               value={supportEmail}
               onChange={(e) => setSupportEmail(e.target.value)}
@@ -426,8 +442,9 @@ export const BusinessProfileSection = () => {
             />
           </div>
           <div className="space-y-2">
-            <Label>Support phone</Label>
+            <Label htmlFor="business-support-phone">Support phone</Label>
             <Input
+            id="business-support-phone"
               type="tel"
               value={supportPhone}
               onChange={(e) => setSupportPhone(e.target.value)}
@@ -437,8 +454,9 @@ export const BusinessProfileSection = () => {
           </div>
         </div>
         <div className="space-y-2">
-          <Label>Default pickup address</Label>
+          <Label htmlFor="business-pickup-address">Default pickup address</Label>
           <Input
+            id="business-pickup-address"
             value={pickupAddress}
             onChange={(e) => setPickupAddress(e.target.value)}
             placeholder="123 Bayshore Blvd, Tampa, FL 33606"
@@ -452,8 +470,9 @@ export const BusinessProfileSection = () => {
 
         </div>
         <div className="space-y-2">
-          <Label>Pickup instructions</Label>
+          <Label htmlFor="business-pickup-instructions">Pickup instructions</Label>
           <Textarea
+            id="business-pickup-instructions"
             value={pickupInstructions}
             onChange={(e) => setPickupInstructions(e.target.value)}
             placeholder="Park in the visitor lot and text us on arrival. Bring your driver's licence."
@@ -481,25 +500,22 @@ export const BusinessProfileSection = () => {
       {/* Drive Exotiq marketplace listing */}
       <Card className="p-6 space-y-5">
         <div className="flex items-center gap-2">
-          <Store className="h-5 w-5 text-muted-foreground" />
+          <Store className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold">Drive Exotiq marketplace</h3>
         </div>
-        <div className="flex items-center justify-between gap-4 rounded-md border p-3">
-          <div>
-            <div className="text-sm font-medium">List my fleet on Drive Exotiq</div>
-            <div className="text-xs text-muted-foreground">
-              Your cars will appear on the Drive Exotiq marketplace alongside other
-              operators once it launches. Renters still book directly with you;
-              nothing about your storefront, pricing or payouts changes.
-            </div>
-          </div>
-          <Switch checked={marketplaceListed} onCheckedChange={setMarketplaceListed} />
-        </div>
+        <SettingSwitchRow
+          id="business-marketplace-listed"
+          className="rounded-md border p-3"
+          label="List my fleet on Drive Exotiq"
+          description="Your cars will appear on the Drive Exotiq marketplace alongside other operators once it launches. Renters still book directly with you; nothing about your storefront, pricing or payouts changes."
+          checked={marketplaceListed}
+          onCheckedChange={setMarketplaceListed}
+        />
       </Card>
 
       <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={saving} className="gap-2">
-          <Save className="h-4 w-4" />
+        <Button onClick={handleSave} disabled={saving} className="w-full gap-2 sm:w-auto">
+          <Save className="h-4 w-4" aria-hidden="true" />
           {saving ? "Saving…" : "Save business profile"}
         </Button>
       </div>

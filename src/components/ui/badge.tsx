@@ -15,6 +15,11 @@ const badgeVariants = cva(
         destructive:
           "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
         outline: "text-foreground border-border dark:text-foreground dark:border-border",
+        // Quiet state badges. `secondary` is a dark slab in this theme, so "Accepted", "Default" and
+        // "Disabled" all looked the same; these say good / needs attention / neutral.
+        success: "border-transparent bg-success/10 text-success-text",
+        warning: "border-transparent bg-warning/10 text-warning-text",
+        neutral: "border-transparent bg-muted text-muted-foreground",
       },
     },
     defaultVariants: {

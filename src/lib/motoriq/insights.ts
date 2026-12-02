@@ -6,7 +6,7 @@
 import { SEGMENT_PHRASE, evidenceOf, pctRange, pct as impactPct, type ImpactEvent, type SegmentKey } from "../eventImpact";
 import { addDays } from "./facts";
 import { niceRange } from "./format";
-import type { FleetFacts, Insight, MotorIQSnapshot, OutcomeReport, PriceRecommendation, Provenance } from "./types";
+import type { CohortPace, FleetFacts, Insight, MotorIQSnapshot, OutcomeReport, PriceRecommendation, Provenance } from "./types";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const pc = (x: number | null | undefined) => (x == null ? "n/a" : `${Math.round(x * 100)}%`);
@@ -80,28 +80,7 @@ export function buildInsights(input: {
   }
 
   // 2. PACE by group of cars ------------------------------------------------------------------------------------
-  for (const c of facts.cohorts) {
-    if (c.pace == null || c.provenance.n < 20 || c.vehicles < 3) continue;
-    const delta = c.pace - 1;
-    if (Math.abs(delta) < 0.15) continue;
-    const where = MARKET_LABEL[c.market] ?? c.market;
-    const faster = delta > 0;
-    out.push({
-      id: `pace-${c.key}`,
-      kind: "pace",
-      priority: 50 + Math.min(Math.abs(delta) * 60, 30) + Math.min(c.vehicles, 10),
-      headline: `Your ${SEG_NOUN[c.segment]} in ${where} are filling ${Math.round(Math.abs(delta) * 100)}% ${faster ? "faster" : "slower"} than usual`,
-      body: `The next 7 days are ${pc(c.forwardShare)} booked across ${plural(c.vehicles, "car")}. At this point in the week you are normally ${pc(c.historicalShare)} booked.`,
-      metrics: [
-        { label: "Booked now", value: pc(c.forwardShare) },
-        { label: "Usually by now", value: pc(c.historicalShare) },
-      ],
-      provenance: [c.provenance],
-      confidence: c.provenance.n >= 40 ? "high" : "medium",
-      actions: [{ kind: "open-pricing", label: faster ? "See rate suggestions" : "Review rates" }],
-      speakable: `Your ${SEG_NOUN[c.segment]} in ${where} are filling ${Math.round(Math.abs(delta) * 100)} percent ${faster ? "faster" : "slower"} than usual. The next seven days are ${pc(c.forwardShare)} booked, and you are normally ${pc(c.historicalShare)} booked by now.`,
-    });
-  }
+  out.push(...buildPaceInsights(facts.cohorts));
 
   // 3. EVENTS in the next 14 days (confirmed only) ----------------------------------------------------------------
   const horizonEnd = addDays(today, 13);
@@ -258,6 +237,92 @@ export function buildInsights(input: {
   }
 
   return out.sort((a, b) => b.priority - a.priority).slice(0, MAX_INSIGHTS);
+}
+
+// ---------------------------------------------------------------------------
+// Booking pace
+// ---------------------------------------------------------------------------
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Pace insights, one per group of cars (segment and market) whose next 7 days are filling clearly faster or
+ * slower than usual. A group with nothing booked says exactly that ("100% slower than usual" is an awkward way
+ * to say 0% booked), and several such groups fold into one card with a row per group instead of repeating the
+ * same card and the same button for each.
+ */
+export function buildPaceInsights(cohorts: CohortPace[]): Insight[] {
+  const out: Insight[] = [];
+  const empty: Array<{ c: CohortPace; where: string; priority: number }> = [];
+
+  for (const c of cohorts) {
+    if (c.pace == null || c.provenance.n < 20 || c.vehicles < 3) continue;
+    const delta = c.pace - 1;
+    if (Math.abs(delta) < 0.15) continue;
+    const where = MARKET_LABEL[c.market] ?? c.market;
+    const faster = delta > 0;
+    const priority = 50 + Math.min(Math.abs(delta) * 60, 30) + Math.min(c.vehicles, 10);
+
+    if (!faster && Math.round((c.forwardShare ?? 0) * 100) === 0) {
+      empty.push({ c, where, priority });
+      continue;
+    }
+
+    out.push({
+      id: `pace-${c.key}`,
+      kind: "pace",
+      priority,
+      headline: `Your ${SEG_NOUN[c.segment]} in ${where} are filling ${Math.round(Math.abs(delta) * 100)}% ${faster ? "faster" : "slower"} than usual`,
+      body: `The next 7 days are ${pc(c.forwardShare)} booked across ${plural(c.vehicles, "car")}. At this point in the week you are normally ${pc(c.historicalShare)} booked.`,
+      metrics: [
+        { label: "Booked now", value: pc(c.forwardShare) },
+        { label: "Usually by now", value: pc(c.historicalShare) },
+      ],
+      provenance: [c.provenance],
+      confidence: c.provenance.n >= 40 ? "high" : "medium",
+      actions: [{ kind: "open-pricing", label: faster ? "See rate suggestions" : "Review rates" }],
+      speakable: `Your ${SEG_NOUN[c.segment]} in ${where} are filling ${Math.round(Math.abs(delta) * 100)} percent ${faster ? "faster" : "slower"} than usual. The next seven days are ${pc(c.forwardShare)} booked, and you are normally ${pc(c.historicalShare)} booked by now.`,
+    });
+  }
+
+  if (empty.length === 1) {
+    const { c, where, priority } = empty[0];
+    out.push({
+      id: `pace-${c.key}`,
+      kind: "pace",
+      priority,
+      headline: `Nothing is booked yet for your ${SEG_NOUN[c.segment]} in ${where} in the next 7 days`,
+      body: `That is ${plural(c.vehicles, "car")}. At this point in the week you are normally ${pc(c.historicalShare)} booked.`,
+      metrics: [
+        { label: "Booked now", value: "0%" },
+        { label: "Usually by now", value: pc(c.historicalShare) },
+      ],
+      provenance: [c.provenance],
+      confidence: c.provenance.n >= 40 ? "high" : "medium",
+      actions: [{ kind: "open-pricing", label: "Review rates" }],
+      speakable: `Nothing is booked yet for your ${SEG_NOUN[c.segment]} in ${where} in the next seven days. You are normally ${pc(c.historicalShare)} booked by now.`,
+    });
+  } else if (empty.length > 1) {
+    const groups = empty.map(({ c, where }) => `${SEG_NOUN[c.segment]} in ${where}`);
+    const first = empty[0].c.provenance;
+    out.push({
+      id: "pace-nothing-booked",
+      kind: "pace",
+      priority: Math.max(...empty.map((e) => e.priority)),
+      headline: `Nothing is booked for the next 7 days in ${empty.length} groups of cars`,
+      body: `${capitalize(list(groups, 4))}. By this point in the week each of them is normally part booked.`,
+      metrics: empty.map(({ c, where }) => ({
+        label: `${capitalize(SEG_NOUN[c.segment])}, ${where}`,
+        value: `0% now, usually ${pc(c.historicalShare)}`,
+      })),
+      provenance: [{ source: first.source, n: empty.reduce((sum, e) => sum + e.c.provenance.n, 0), asOf: first.asOf }],
+      confidence: empty.every((e) => e.c.provenance.n >= 40) ? "high" : "medium",
+      actions: [{ kind: "open-pricing", label: "Review rates" }],
+      speakable: `Nothing is booked for the next seven days for your ${list(groups, 4)}. By this point in the week each of them is normally part booked.`,
+    });
+  }
+
+  return out;
 }
 
 // ---------------------------------------------------------------------------

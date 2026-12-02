@@ -104,50 +104,62 @@ export const AISettingsSection = () => {
       {/* Automation Settings */}
       <Card className="card-premium p-6">
         <div className="flex items-center space-x-3 mb-6">
-          <Zap className="w-5 h-5 text-primary" />
-          <h3 className="text-xl font-semibold">Automation & AI</h3>
+          <Zap className="w-5 h-5 text-primary" aria-hidden="true" />
+          <h2 className="text-xl font-semibold">Automation & AI</h2>
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30">
-            <div>
-              <Label className="font-medium">Auto-Confirm Bookings</Label>
-              <p className="text-sm text-muted-foreground">Automatically confirm eligible bookings</p>
+          <div className="flex items-center justify-between gap-3 p-4 rounded-lg bg-muted/30">
+            <div className="min-w-0">
+              <Label htmlFor="ai-setting-automation-autoConfirmBookings" className="font-medium">Auto-Confirm Bookings</Label>
+              <p id="ai-setting-automation-autoConfirmBookings-description" className="text-sm text-muted-foreground">Automatically confirm eligible bookings</p>
             </div>
             <Switch
+              id="ai-setting-automation-autoConfirmBookings"
+              aria-describedby="ai-setting-automation-autoConfirmBookings-description"
+              className="shrink-0"
               checked={settings.automation.autoConfirmBookings}
               onCheckedChange={() => toggleNestedSetting('automation', 'autoConfirmBookings')}
             />
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30">
-            <div>
-              <Label className="font-medium">Dynamic Pricing</Label>
-              <p className="text-sm text-muted-foreground">AI-powered automatic pricing optimization</p>
+          <div className="flex items-center justify-between gap-3 p-4 rounded-lg bg-muted/30">
+            <div className="min-w-0">
+              <Label htmlFor="ai-setting-automation-autoPricing" className="font-medium">Dynamic Pricing</Label>
+              <p id="ai-setting-automation-autoPricing-description" className="text-sm text-muted-foreground">AI-powered automatic pricing optimization</p>
             </div>
             <Switch
+              id="ai-setting-automation-autoPricing"
+              aria-describedby="ai-setting-automation-autoPricing-description"
+              className="shrink-0"
               checked={settings.automation.autoPricing}
               onCheckedChange={() => toggleNestedSetting('automation', 'autoPricing')}
             />
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30">
-            <div>
-              <Label className="font-medium">Auto Maintenance Scheduling</Label>
-              <p className="text-sm text-muted-foreground">Automatically schedule routine maintenance</p>
+          <div className="flex items-center justify-between gap-3 p-4 rounded-lg bg-muted/30">
+            <div className="min-w-0">
+              <Label htmlFor="ai-setting-automation-autoMaintenanceScheduling" className="font-medium">Auto Maintenance Scheduling</Label>
+              <p id="ai-setting-automation-autoMaintenanceScheduling-description" className="text-sm text-muted-foreground">Automatically schedule routine maintenance</p>
             </div>
             <Switch
+              id="ai-setting-automation-autoMaintenanceScheduling"
+              aria-describedby="ai-setting-automation-autoMaintenanceScheduling-description"
+              className="shrink-0"
               checked={settings.automation.autoMaintenanceScheduling}
               onCheckedChange={() => toggleNestedSetting('automation', 'autoMaintenanceScheduling')}
             />
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30">
-            <div>
-              <Label className="font-medium">FleetCopilot™ AI Assistance</Label>
-              <p className="text-sm text-muted-foreground">Enable AI-powered insights and recommendations</p>
+          <div className="flex items-center justify-between gap-3 p-4 rounded-lg bg-muted/30">
+            <div className="min-w-0">
+              <Label htmlFor="ai-setting-automation-aiAssistance" className="font-medium">FleetCopilot™ AI Assistance</Label>
+              <p id="ai-setting-automation-aiAssistance-description" className="text-sm text-muted-foreground">Enable AI-powered insights and recommendations</p>
             </div>
             <Switch
+              id="ai-setting-automation-aiAssistance"
+              aria-describedby="ai-setting-automation-aiAssistance-description"
+              className="shrink-0"
               checked={settings.automation.aiAssistance}
               onCheckedChange={() => toggleNestedSetting('automation', 'aiAssistance')}
             />
@@ -158,28 +170,34 @@ export const AISettingsSection = () => {
       {/* Rari Preferences */}
       <Card className="card-premium p-6">
         <div className="flex items-center space-x-3 mb-6">
-          <Sparkles className="w-5 h-5 text-rari-teal" />
-          <h3 className="text-xl font-semibold">Rari AI Preferences</h3>
+          <Sparkles className="w-5 h-5 text-rari-teal" aria-hidden="true" />
+          <h2 className="text-xl font-semibold">Rari AI Preferences</h2>
         </div>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30">
-            <div>
-              <Label className="font-medium">Voice Interface</Label>
-              <p className="text-sm text-muted-foreground">Enable voice commands and responses</p>
+          <div className="flex items-center justify-between gap-3 p-4 rounded-lg bg-muted/30">
+            <div className="min-w-0">
+              <Label htmlFor="ai-setting-rari-voiceEnabled" className="font-medium">Voice Interface</Label>
+              <p id="ai-setting-rari-voiceEnabled-description" className="text-sm text-muted-foreground">Enable voice commands and responses</p>
             </div>
             <Switch
+              id="ai-setting-rari-voiceEnabled"
+              aria-describedby="ai-setting-rari-voiceEnabled-description"
+              className="shrink-0"
               checked={settings.rari.voiceEnabled}
               onCheckedChange={() => toggleNestedSetting('rari', 'voiceEnabled')}
             />
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30">
-            <div>
-              <Label className="font-medium">Auto-Suggestions</Label>
-              <p className="text-sm text-muted-foreground">Show contextual suggestions based on your actions</p>
+          <div className="flex items-center justify-between gap-3 p-4 rounded-lg bg-muted/30">
+            <div className="min-w-0">
+              <Label htmlFor="ai-setting-rari-autoSuggestions" className="font-medium">Auto-Suggestions</Label>
+              <p id="ai-setting-rari-autoSuggestions-description" className="text-sm text-muted-foreground">Show contextual suggestions based on your actions</p>
             </div>
             <Switch
+              id="ai-setting-rari-autoSuggestions"
+              aria-describedby="ai-setting-rari-autoSuggestions-description"
+              className="shrink-0"
               checked={settings.rari.autoSuggestions}
               onCheckedChange={() => toggleNestedSetting('rari', 'autoSuggestions')}
             />
@@ -187,14 +205,14 @@ export const AISettingsSection = () => {
 
           <div className="p-4 rounded-lg bg-muted/30 space-y-3">
             <div className="flex items-center gap-2">
-              <Volume2 className="w-4 h-4 text-muted-foreground" />
-              <Label className="font-medium">Default Voice</Label>
+              <Volume2 className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+              <Label htmlFor="ai-setting-rari-defaultVoice" className="font-medium">Default Voice</Label>
             </div>
             <Select
               value={settings.rari.defaultVoice}
               onValueChange={(value) => updateNestedSetting('rari', 'defaultVoice', value)}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger id="ai-setting-rari-defaultVoice" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -208,14 +226,14 @@ export const AISettingsSection = () => {
 
           <div className="p-4 rounded-lg bg-muted/30 space-y-3">
             <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4 text-muted-foreground" />
-              <Label className="font-medium">Proactive Insights Frequency</Label>
+              <Bell className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+              <Label htmlFor="ai-setting-rari-proactiveInsights" className="font-medium">Proactive Insights Frequency</Label>
             </div>
             <Select
               value={settings.rari.proactiveInsights}
               onValueChange={(value) => updateNestedSetting('rari', 'proactiveInsights', value)}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger id="ai-setting-rari-proactiveInsights" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -3,38 +3,35 @@ import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatPercent } from "@/lib/marginCsv";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  useMarginData,
-  sumGross,
-  sumCollected,
-  sumRefunds,
-  sumPlatformFees,
-  sumVehicleExpenses,
-  sumPendingPayouts,
-  sumPartnerPayouts,
-} from "./useMarginData";
+import type { MarginSummaryProps } from "./MarginOverview";
 
-export function MarginHeroOverview() {
-  const { loading, bookings, payments, expenses, payouts } = useMarginData();
+export function MarginHeroOverview({ loading, summary }: MarginSummaryProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
 
-  const gross = sumGross(bookings);
-  const collected = sumCollected(payments);
-  const refunds = sumRefunds(payments);
-  const outstanding = Math.max(gross - collected - refunds, 0);
-  const fees = sumPlatformFees(bookings);
-  const vehicleExpenses = sumVehicleExpenses(expenses);
-  const pendingPayouts = sumPendingPayouts(payouts);
-  const totalPayouts = sumPartnerPayouts(payouts);
-  const operatorNet = gross - fees - vehicleExpenses - totalPayouts;
-  const marginPct = gross > 0 ? (operatorNet / gross) * 100 : 0;
-  const positive = marginPct >= 0;
+  // Same figures and the same health rule as the desktop tiles (src/lib/marginSummary.ts).
+  const {
+    gross,
+    collected,
+    refunds,
+    outstanding,
+    fees,
+    vehicleExpenses,
+    periodPayouts,
+    pendingPayoutsAllTime,
+    operatorNet,
+    marginPct,
+    bookingCount,
+    health,
+  } = summary;
+  const positive = health.positive;
 
-  const hasAnyData =
-    bookings.length > 0 || payments.length > 0 || expenses.length > 0 || payouts.length > 0;
-
-  const slides = [
+  const slides: {
+    key: string;
+    title: string;
+    primary: { label: string; value: number };
+    secondary: { label: string; value: number; isCount?: boolean }[];
+  }[] = [
     {
       key: "revenue",
       title: "Revenue",
@@ -56,10 +53,10 @@ export function MarginHeroOverview() {
     {
       key: "partners",
       title: "Partners",
-      primary: { label: "Partner Payouts", value: totalPayouts },
+      primary: { label: "Partner Payouts", value: periodPayouts },
       secondary: [
-        { label: "Pending", value: pendingPayouts },
-        { label: "Bookings", value: bookings.filter((b) => b.status !== "cancelled").length, isCount: true },
+        { label: "Pending, all periods", value: pendingPayoutsAllTime },
+        { label: "Bookings", value: bookingCount, isCount: true },
       ],
     },
   ];
@@ -83,18 +80,27 @@ export function MarginHeroOverview() {
             <span
               className={cn(
                 "inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full",
-                positive ? "bg-emerald-500/10 text-emerald-500" : "bg-destructive/10 text-destructive",
+                !positive
+                  ? "bg-destructive/10 text-destructive"
+                  : health.tone === "success"
+                    ? "bg-success/10 text-success"
+                    : "bg-muted text-muted-foreground",
               )}
             >
-              {positive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-              {formatPercent(marginPct)}
+              {!positive ? (
+                <TrendingDown className="h-3 w-3" aria-hidden="true" />
+              ) : marginPct != null ? (
+                <TrendingUp className="h-3 w-3" aria-hidden="true" />
+              ) : null}
+              {/* A loss says "Loss"; a percentage is shown only when something was booked. */}
+              {!positive || marginPct == null ? health.label : formatPercent(marginPct)}
             </span>
           </div>
-          <div className="text-3xl font-semibold tabular-nums truncate">
+          <div className={cn("text-3xl font-semibold tabular-nums break-words", !positive && "text-destructive")}>
             {loading ? "…" : formatCurrency(operatorNet)}
           </div>
           <div className="text-xs text-muted-foreground tabular-nums">
-            from {formatCurrency(gross)} gross · {bookings.filter((b) => b.status !== "cancelled").length} bookings
+            from {formatCurrency(gross)} gross · {bookingCount} {bookingCount === 1 ? "booking" : "bookings"}
           </div>
         </CardContent>
       </Card>
@@ -116,15 +122,15 @@ export function MarginHeroOverview() {
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-sm text-muted-foreground truncate">{s.primary.label}</span>
                   <span className="text-lg font-semibold tabular-nums">
-                    {formatCurrency(s.primary.value as number)}
+                    {formatCurrency(s.primary.value)}
                   </span>
                 </div>
                 <div className="pt-2 border-t border-border/50 grid grid-cols-2 gap-2">
                   {s.secondary.map((row) => (
                     <div key={row.label} className="min-w-0">
-                      <div className="text-[10px] text-muted-foreground uppercase truncate">{row.label}</div>
-                      <div className="text-sm font-medium tabular-nums truncate">
-                        {(row as any).isCount ? row.value : formatCurrency(row.value as number)}
+                      <div className="text-[11px] text-muted-foreground uppercase">{row.label}</div>
+                      <div className="text-sm font-medium tabular-nums break-words">
+                        {row.isCount ? row.value : formatCurrency(row.value)}
                       </div>
                     </div>
                   ))}
@@ -134,9 +140,10 @@ export function MarginHeroOverview() {
           ))}
         </div>
         <div className="flex justify-center gap-1.5 mt-2">
-          {slides.map((_, i) => (
+          {slides.map((sl, i) => (
             <span
-              key={i}
+              key={sl.key}
+              aria-hidden="true"
               className={cn(
                 "h-1.5 rounded-full transition-all",
                 i === active ? "w-6 bg-primary" : "w-1.5 bg-muted-foreground/30",
@@ -146,13 +153,6 @@ export function MarginHeroOverview() {
         </div>
       </div>
 
-      {!loading && !hasAnyData && (
-        <Card className="border-dashed">
-          <CardContent className="p-6 text-center text-sm text-muted-foreground">
-            No bookings, expenses, or payouts in this range.
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

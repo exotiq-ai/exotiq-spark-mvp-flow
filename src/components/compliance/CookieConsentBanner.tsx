@@ -101,12 +101,15 @@ export const CookieConsentBanner = () => {
 
   return (
     <>
+      {/* Phones: 88 px up, clear of the bottom navigation bar. From 768 px there is no bottom bar,
+          so the banner sits at the bottom edge (it used to float 88 px up at every width, across
+          the middle of the page). z-[45]: above the phone "+" button (z-40), below the bottom
+          bar and dialogs (z-50). */}
       <div
-        className="fixed inset-x-0 z-40 px-3 sm:p-4 pointer-events-none"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 88px)" }}
+        className="fixed inset-x-0 z-[45] px-3 sm:p-4 pointer-events-none bottom-[calc(env(safe-area-inset-bottom,0px)_+_88px)] md:bottom-0"
         data-testid="cookie-consent-banner"
       >
-        <div className="mx-auto max-w-3xl rounded-lg border border-border bg-background/95 backdrop-blur shadow-lg p-3 sm:p-4 pointer-events-auto md:!mb-0" style={{ marginBottom: 0 }}>
+        <div className="mx-auto max-w-3xl rounded-lg border border-border bg-background/95 backdrop-blur shadow-lg p-3 sm:p-4 pointer-events-auto">
           <div className="flex items-start gap-3">
             <Cookie className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">

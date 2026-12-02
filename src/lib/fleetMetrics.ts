@@ -101,3 +101,95 @@ export const sumCollectedOnDay = (payments: PaymentLike[], day: Date): number =>
   }
   return total;
 };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Pulse / FleetCopilot definitions (council round 1). Pulse showed "Vehicles Out
+// 0" above a list titled "Vehicles Out 3", a donut with its own "Booked" rule,
+// and an Attention tab that counted one stale booking as both a late return and
+// a pending pickup. Every one of those now reads from the helpers below.
+//
+//   • Out now      — on rent at this instant (isOnRentAt): the rental has started
+//                    and its end has not passed.
+//   • Late return  — an un-closed rental whose end HAS passed. It is not "out
+//                    now" and not a pickup; it gets its own heading and count.
+//   • Awaiting check-out — a confirmed pickup due earlier today that has not
+//                    been checked out (`active` is set at check-out).
+// A booking is in at most one of "late return" and "awaiting check-out".
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface VehicleLike {
+  id: string;
+  status?: Statusish;
+}
+
+/** Bookings on rent at `at`: the same rule as `onRentVehicleIdsAt`. */
+export const onRentBookingsAt = <T extends BookingLike>(bookings: readonly T[], at: Date): T[] =>
+  bookings.filter((b) => isOnRentAt(b, at));
+
+/**
+ * Late returns at `at`: started, not closed (`confirmed | active`), end passed.
+ * Most recently due first, so the newest problem leads the list.
+ */
+export const lateReturnsAt = <T extends BookingLike>(bookings: readonly T[], at: Date): T[] =>
+  bookings
+    .filter(
+      (b) => isOnRentStatus(b.status) && asDate(b.start_date) <= at && asDate(b.end_date) < at,
+    )
+    .sort((a, b) => asDate(b.end_date).getTime() - asDate(a.end_date).getTime());
+
+/** Confirmed pickups due earlier today that have not been checked out yet. */
+export const pickupsAwaitingCheckoutAt = <T extends BookingLike>(bookings: readonly T[], at: Date): T[] =>
+  bookings.filter((b) => {
+    const start = asDate(b.start_date);
+    return b.status === 'confirmed' && isSameDay(start, at) && start <= at && asDate(b.end_date) >= at;
+  });
+
+/** Today's pickups split into checked out (`active`) and still to go. */
+export const pickupProgressOnDay = (bookings: BookingLike[], day: Date) => {
+  const all = pickupsOnDay(bookings, day);
+  const pickedUp = all.filter((b) => b.status === 'active').length;
+  return { total: all.length, pickedUp, toGo: all.length - pickedUp };
+};
+
+/** Today's returns (still out or already completed) split into completed and still to go. */
+export const returnProgressOnDay = (bookings: readonly BookingLike[], day: Date) => {
+  const due = bookings.filter(
+    (b) => (isReturnStatus(b.status) || b.status === 'completed') && isSameDay(asDate(b.end_date), day),
+  );
+  const completed = due.filter((b) => b.status === 'completed').length;
+  return { total: due.length, completed, toGo: due.length - completed };
+};
+
+export interface FleetStatusCounts {
+  /** Operational fleet: every vehicle that is not retired. */
+  total: number;
+  /** Vehicles on rent at this instant. */
+  onRent: number;
+  /** Vehicles in maintenance and not on rent. */
+  maintenance: number;
+  /** total − onRent − maintenance. */
+  available: number;
+  /** Share of the operational fleet on rent right now, 0–100, whole number. */
+  onRentPct: number;
+}
+
+/** One fleet split for Pulse (tile, donut, list badge) and FleetCopilot Insights. Always sums to `total`. */
+export const fleetStatusCounts = (
+  vehicles: readonly VehicleLike[],
+  bookings: BookingLike[],
+  at: Date,
+): FleetStatusCounts => {
+  const operational = vehicles.filter((v) => v.status !== 'retired');
+  const operationalIds = new Set(operational.map((v) => v.id));
+  const onRentIds = new Set([...onRentVehicleIdsAt(bookings, at)].filter((id) => operationalIds.has(id)));
+  const maintenance = operational.filter((v) => v.status === 'maintenance' && !onRentIds.has(v.id)).length;
+  const total = operational.length;
+  const onRent = onRentIds.size;
+  return {
+    total,
+    onRent,
+    maintenance,
+    available: Math.max(0, total - onRent - maintenance),
+    onRentPct: total > 0 ? Math.round((onRent / total) * 100) : 0,
+  };
+};

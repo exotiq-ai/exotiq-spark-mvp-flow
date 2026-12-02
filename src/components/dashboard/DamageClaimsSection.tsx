@@ -111,7 +111,7 @@ export const DamageClaimsSection = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'open': return 'bg-warning/10 text-warning border-warning/30';
+      case 'open': return 'bg-warning/10 text-warning-tinted border-warning/30';
       case 'pending_review': return 'bg-info/10 text-info border-info/30';
       case 'resolved': return 'bg-success/10 text-success border-success/30';
       case 'rejected': return 'bg-destructive/10 text-destructive border-destructive/30';
@@ -122,7 +122,7 @@ export const DamageClaimsSection = () => {
   const getSeverityColor = (severity: string) => {
     switch (severity) {
       case 'minor': return 'bg-success/10 text-success border-success/30';
-      case 'moderate': return 'bg-warning/10 text-warning border-warning/30';
+      case 'moderate': return 'bg-warning/10 text-warning-tinted border-warning/30';
       case 'major': return 'bg-destructive/10 text-destructive border-destructive/30';
       default: return 'bg-muted/20 text-muted-foreground';
     }
@@ -195,8 +195,9 @@ export const DamageClaimsSection = () => {
 
           <div className="flex flex-col sm:flex-row gap-3 mb-6">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
+                aria-label="Search claims"
                 placeholder="Search claims..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -209,6 +210,8 @@ export const DamageClaimsSection = () => {
                   key={status}
                   variant={statusFilter === status ? "default" : "outline"}
                   size="sm"
+                  aria-pressed={statusFilter === status}
+                  className="min-h-10 md:min-h-9"
                   onClick={() => setStatusFilter(status)}
                 >
                   {status === 'all' ? 'All' : 
@@ -244,11 +247,14 @@ export const DamageClaimsSection = () => {
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <h4 
-                            className="font-semibold truncate cursor-pointer hover:text-primary transition-colors"
-                            onClick={() => handleVehicleClick(claim.vehicle_id)}
-                          >
-                            {vehicle?.name || 'Unknown Vehicle'}
+                          <h4 className="min-w-0 font-semibold">
+                            <button
+                              type="button"
+                              className="max-w-full truncate text-left hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                              onClick={() => handleVehicleClick(claim.vehicle_id)}
+                            >
+                              {vehicle?.name || 'Unknown Vehicle'}
+                            </button>
                           </h4>
                           <Badge className={getSeverityColor(claim.severity)}>
                             {claim.severity}
@@ -256,7 +262,8 @@ export const DamageClaimsSection = () => {
                         </div>
                         <p className="text-sm text-muted-foreground line-clamp-2">{claim.description}</p>
                       </div>
-                      <Badge className={`${getStatusColor(claim.claim_status || 'open')} flex-shrink-0`}>
+                      {/* self-start: in the phone column layout the badge otherwise stretches to full width. */}
+                      <Badge className={`${getStatusColor(claim.claim_status || 'open')} flex-shrink-0 self-start whitespace-nowrap`}>
                         <span className="flex items-center gap-1">
                           {getStatusIcon(claim.claim_status || 'open')}
                           {claim.claim_status === 'pending_review' ? 'Pending Review' : 
@@ -307,11 +314,13 @@ export const DamageClaimsSection = () => {
                               return next;
                             });
                           }}
-                          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                          aria-expanded={expandedThreads.has(claim.id)}
+                          className="flex min-h-10 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm md:min-h-8"
                         >
-                          <MessageSquare className="h-3.5 w-3.5" />
-                          {expandedThreads.has(claim.id) ? "Hide" : "Discuss"}
+                          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                          {expandedThreads.has(claim.id) ? "Hide discussion" : "Discuss"}
                           <ChevronDown
+                            aria-hidden="true"
                             className={`h-3 w-3 transition-transform ${expandedThreads.has(claim.id) ? "rotate-180" : ""}`}
                           />
                         </button>

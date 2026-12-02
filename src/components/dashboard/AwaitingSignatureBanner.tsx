@@ -61,11 +61,12 @@ export const AwaitingSignatureBanner = () => {
 
   return (
     <Alert className="border-primary/30 bg-primary/5">
-      <ShieldCheck className="h-4 w-4 text-primary" />
-      <AlertDescription className="flex items-center justify-between gap-3 w-full">
+      <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+      {/* Stacked under sm: beside the button the sentence was squeezed into a ~150px column. */}
+      <AlertDescription className="flex flex-col gap-3 w-full sm:flex-row sm:items-center sm:justify-between">
         <span className="text-sm">
           Exotiq sent <span className="font-medium">{first.title}</span>{" "}
-          <span className="text-muted-foreground font-mono text-[11px]">
+          <span className="text-muted-foreground font-mono text-xs">
             ({first.doc_ref})
           </span>{" "}
           for your signature
@@ -74,7 +75,7 @@ export const AwaitingSignatureBanner = () => {
           )}
           .
         </span>
-        <Button asChild size="sm">
+        <Button asChild size="sm" className="min-h-10 w-full shrink-0 sm:min-h-9 sm:w-auto">
           <Link to={`/dashboard/vault?sign=${first.id}`}>Review and Sign</Link>
         </Button>
       </AlertDescription>

@@ -72,3 +72,30 @@ export function moduleLabel(moduleId: string): string {
   const title = MODULE_TITLES[moduleId];
   return title ? title.replace(' | Exotiq.ai', '') : 'Dashboard';
 }
+
+/** Modules that are a panel over the page rather than a page of their own. */
+const PANEL_MODULES = new Set(['messages']);
+
+/** True when the module id has a page of its own under /dashboard. */
+export function isRoutedModule(moduleId: string): boolean {
+  return moduleId in MODULE_TO_SEGMENT && !PANEL_MODULES.has(moduleId);
+}
+
+export interface ModuleRouteAction {
+  /** Open the team chat panel. */
+  openChat: boolean;
+  /** Replace the address with this path, or null to stay. */
+  redirectTo: string | null;
+}
+
+/**
+ * What the shell does for the module in the address bar.
+ * - "messages" has no page: team chat is a panel, so open it and show the dashboard behind it.
+ * - An address with no page behind it (an old bookmark, a mistyped link) goes to the dashboard,
+ *   rather than drawing the dashboard under a wrong address and page name.
+ */
+export function moduleRouteAction(moduleId: string): ModuleRouteAction {
+  if (moduleId === 'messages') return { openChat: true, redirectTo: '/dashboard' };
+  if (!isRoutedModule(moduleId)) return { openChat: false, redirectTo: '/dashboard' };
+  return { openChat: false, redirectTo: null };
+}

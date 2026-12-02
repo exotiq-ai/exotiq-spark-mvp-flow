@@ -105,11 +105,11 @@ export const VehicleTasksList = ({
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate">{task.title}</p>
                 <div className="flex items-center gap-2 mt-0.5">
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 capitalize">
+                  <Badge variant="outline" className="text-xs px-1.5 py-0 capitalize">
                     {task.task_type.replace("_", " ")}
                   </Badge>
                   {task.due_at && (
-                    <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+                    <span className="text-xs text-muted-foreground flex items-center gap-0.5">
                       <Clock className="h-2.5 w-2.5" />
                       {formatDistanceToNow(new Date(task.due_at), { addSuffix: true })}
                     </span>

@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTeam } from '@/contexts/TeamContext';
+import { describeError } from '@/lib/describeError';
+import { ACTIVITY_TYPES } from '@/lib/teamHubLabels';
 
 export interface ActivityLog {
   id: string;
@@ -28,6 +30,8 @@ export const useTeamActivity = (options: UseTeamActivityOptions = {}) => {
   const { limit = 50, activityTypes } = options;
   const [activities, setActivities] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed load is reported, so the feed can say "couldn't load" instead of "nothing to show".
+  const [error, setError] = useState<string | null>(null);
   const { user } = useAuth();
   const { currentTeam } = useTeam();
 
@@ -76,8 +80,10 @@ export const useTeamActivity = (options: UseTeamActivityOptions = {}) => {
       } else {
         setActivities([]);
       }
+      setError(null);
     } catch (error) {
       console.error('Error fetching activities:', error);
+      setError(describeError(error));
     } finally {
       setLoading(false);
     }
@@ -136,25 +142,11 @@ export const useTeamActivity = (options: UseTeamActivityOptions = {}) => {
   return {
     activities,
     loading,
+    error,
     refresh: fetchActivities,
     logActivity,
   };
 };
 
-// Activity type icons and labels
-export const activityConfig: Record<string, { label: string; color: string; icon: string }> = {
-  login: { label: 'Logged in', color: 'text-success', icon: 'LogIn' },
-  logout: { label: 'Logged out', color: 'text-muted-foreground', icon: 'LogOut' },
-  booking_created: { label: 'Created booking', color: 'text-primary', icon: 'CalendarPlus' },
-  booking_updated: { label: 'Updated booking', color: 'text-warning', icon: 'Calendar' },
-  booking_cancelled: { label: 'Cancelled booking', color: 'text-destructive', icon: 'CalendarX' },
-  payment_recorded: { label: 'Recorded payment', color: 'text-success', icon: 'DollarSign' },
-  vehicle_added: { label: 'Added vehicle', color: 'text-primary', icon: 'Car' },
-  vehicle_updated: { label: 'Updated vehicle', color: 'text-warning', icon: 'Car' },
-  customer_added: { label: 'Added customer', color: 'text-primary', icon: 'UserPlus' },
-  customer_updated: { label: 'Updated customer', color: 'text-warning', icon: 'User' },
-  role_changed: { label: 'Role changed', color: 'text-accent', icon: 'Shield' },
-  settings_updated: { label: 'Updated settings', color: 'text-muted-foreground', icon: 'Settings' },
-  message_sent: { label: 'Sent message', color: 'text-primary', icon: 'MessageSquare' },
-  comment_added: { label: 'Added comment', color: 'text-primary', icon: 'MessageCircle' },
-};
+// Activity type icons and labels (the table lives in src/lib/teamHubLabels.ts, with its tests).
+export const activityConfig = ACTIVITY_TYPES;

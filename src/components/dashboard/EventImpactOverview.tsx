@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import {
   Briefcase, CalendarCheck, ChevronDown, CircleDot, CircleHelp, ExternalLink, Gauge, Info, MapPin, PartyPopper, ShieldCheck,
-  Sparkles, Star, Trophy, Users, X,
+  Star, Trophy, Users, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -169,15 +169,16 @@ const Attendance = ({ e, className }: { e: ImpactEvent; className?: string }) =>
 const SegmentMeters = ({ segments }: { segments: SegmentMap | null }) => {
   const scale = 35; // a +35% lift fills the bar (it is also the ceiling)
   return (
-    <div className="grid gap-x-6 gap-y-3 [grid-template-columns:repeat(auto-fit,minmax(118px,1fr))]">
+    <div className="grid gap-x-6 gap-y-3 [grid-template-columns:repeat(auto-fit,minmax(140px,1fr))]">
       {SEGMENT_KEYS.map((k) => {
         const p = pct(segments?.[k]);
         const style = SEGMENT_STYLE[k];
         return (
           <div key={k} className="min-w-0">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-xs text-muted-foreground">{SEGMENT_LABELS[k]}</span>
-              <span className={cn("text-lg font-semibold tabular-nums", p > 0 ? style.text : "text-muted-foreground")}>
+            {/* Wraps instead of truncating: at tablet width the label was cut to "Exot…" and the range broke in two. */}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <span className="text-xs text-muted-foreground">{SEGMENT_LABELS[k]}</span>
+              <span className={cn("whitespace-nowrap text-lg font-semibold tabular-nums", p > 0 ? style.text : "text-muted-foreground")}>
                 {p > 0 ? `+${pctRange(p)}` : "0%"}
               </span>
             </div>
@@ -257,7 +258,7 @@ const MajorCard = ({ e }: { e: ImpactEvent }) => {
             <div className={cn("text-xl font-bold leading-none tabular-nums", ev === "unconfirmed" ? "text-muted-foreground" : SEGMENT_STYLE[top.key].text)}>
               +{pctRange(top.pct)}
             </div>
-            <div className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">{SEGMENT_LABELS[top.key]}{ev === "unconfirmed" ? " if confirmed" : ""}</div>
+            <div className="mt-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">{SEGMENT_LABELS[top.key]}{ev === "unconfirmed" ? " if confirmed" : ""}</div>
           </div>
         )}
       </div>
@@ -389,9 +390,7 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
 
   return (
     <div className="rounded-xl border p-3.5">
-      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary">
-        <Sparkles className="h-3.5 w-3.5" /> Your results, last time
-      </div>
+      <h3 className="mb-2 text-sm font-medium">Your results, last time</h3>
       {body}
     </div>
   );
@@ -484,10 +483,6 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
     <div className="space-y-5">
       {/* Rate outlook */}
       <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4">
-        <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary">
-          <Sparkles className="h-3.5 w-3.5" />
-          MotorIQ read
-        </div>
         <p className="text-base font-semibold leading-snug sm:text-lg">{headline.text}</p>
         {headline.detail && <p className="mt-0.5 text-sm text-muted-foreground">{headline.detail}</p>}
         <div className="mt-4">
@@ -584,7 +579,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                     >
                       <Icon className="h-3.5 w-3.5" />
                       {g.label}
-                      <span className="rounded-full bg-muted/60 px-1.5 text-[10px] tabular-nums">{count}</span>
+                      <span className="rounded-full bg-muted/60 px-1.5 text-xs tabular-nums">{count}</span>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-[240px]"><p className="text-xs">{g.hint}</p></TooltipContent>
@@ -599,7 +594,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-sm font-medium">Day by day</span>
-          <span className="text-xs text-muted-foreground">{selectedDay ? "Showing one day" : scrollTimeline ? "Swipe, then tap a day" : "Tap a day to see what is on"}</span>
+          <span className="text-xs text-muted-foreground">{selectedDay ? "Showing one day" : scrollTimeline ? "Scroll, then pick a day" : "Pick a day to see what is on"}</span>
         </div>
         <div className={cn(scrollTimeline && "-mx-1 overflow-x-auto px-1 pb-1")}>
           <div
@@ -692,7 +687,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
 
         {notable.length > 0 && (
           <div className="rounded-xl border p-1.5">
-            <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Notable · {notable.length}</div>
+            <h3 className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">Notable · {notable.length}</h3>
             {notableShown.map((e) => <NotableRow key={e.id} e={e} />)}
             {notable.length > 6 && (
               <Button variant="ghost" size="sm" className="mt-1 h-9 w-full gap-1 text-xs" onClick={() => setShowAllNotable((v) => !v)}>

@@ -8,7 +8,9 @@ const cardVariants = cva(
   {
     variants: {
       variant: {
-        default: "shadow-sm hover:shadow-md",
+        // No hover style: a plain card is a container, not a control. Use `interactive` for a
+        // card that can be pressed.
+        default: "shadow-sm",
         interactive: "shadow-sm hover:shadow-lg hover:scale-[1.01] hover:border-primary/20 cursor-pointer active:scale-[0.99]",
         elevated: "shadow-md hover:shadow-xl hover:-translate-y-1",
         glass: "bg-background/60 backdrop-blur-xl border-border/50 shadow-sm hover:shadow-md hover:bg-background/80",

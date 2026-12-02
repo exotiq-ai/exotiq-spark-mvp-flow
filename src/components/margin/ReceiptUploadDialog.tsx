@@ -20,6 +20,7 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Upload, Sparkles, Check, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
 import { isFeatureEnabled } from "@/lib/featureFlags";
 
 type Status = "queued" | "uploading" | "parsing" | "done" | "error";
@@ -83,9 +84,9 @@ export function ReceiptUploadDialog({
       if (error) throw error;
       set({ status: "done", expenseId: data?.expense_id });
       return { ok: true };
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error("parse-expense-receipt invoke failed:", e);
-      set({ status: "error", error: e?.message || "AI could not read this file" });
+      set({ status: "error", error: describeError(e, "AI could not read this file") });
       return { ok: false };
     }
   };

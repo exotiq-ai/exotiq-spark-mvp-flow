@@ -347,8 +347,8 @@ const MessageBubble = ({
             >
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-6 w-6">
-                    <Smile className="h-3 w-3" />
+                  <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Add reaction">
+                    <Smile className="h-3 w-3" aria-hidden="true" />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-2" side="top">
@@ -357,6 +357,7 @@ const MessageBubble = ({
                       <button
                         key={emoji}
                         onClick={() => onReaction(emoji)}
+                        aria-label={`React with ${emoji}`}
                         className="text-lg hover:scale-125 transition-transform p-1"
                       >
                         {emoji}
@@ -365,13 +366,13 @@ const MessageBubble = ({
                   </div>
                 </PopoverContent>
               </Popover>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onReply}>
-                <Reply className="h-3 w-3" />
+              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onReply} aria-label="Reply">
+                <Reply className="h-3 w-3" aria-hidden="true" />
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-6 w-6">
-                    <MoreHorizontal className="h-3 w-3" />
+                  <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="More message actions">
+                    <MoreHorizontal className="h-3 w-3" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align={isOwn ? "end" : "start"} className="w-40">
@@ -770,16 +771,15 @@ export const MessageThread = ({
           <Button 
             variant={showSearch ? "secondary" : "ghost"} 
             size="icon" 
-            className="h-8 w-8"
+            className="h-10 w-10 md:h-8 md:w-8"
+            aria-label={showSearch ? "Close message search" : "Search messages"}
+            aria-pressed={showSearch}
             onClick={() => {
               setShowSearch(!showSearch);
               if (showSearch) clearSearch();
             }}
           >
-            <Search className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8">
-            <MoreHorizontal className="h-4 w-4" />
+            <Search className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -898,8 +898,8 @@ export const MessageThread = ({
                 <span className="text-muted-foreground">Replying to</span>
                 <span className="font-medium">{replyTo.sender_name}</span>
               </div>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyTo(null)}>
-                <X className="h-3 w-3" />
+              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
+                <X className="h-3 w-3" aria-hidden="true" />
               </Button>
             </div>
             <p className="text-xs text-muted-foreground truncate ml-6">{replyTo.content}</p>
@@ -921,11 +921,11 @@ export const MessageThread = ({
                 <Edit className="h-4 w-4 text-warning" />
                 <span className="text-warning font-medium">Editing message</span>
               </div>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => {
+              <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Cancel editing" onClick={() => {
                 setEditingMessage(null);
                 setNewMessage('');
               }}>
-                <X className="h-3 w-3" />
+                <X className="h-3 w-3" aria-hidden="true" />
               </Button>
             </div>
           </motion.div>
@@ -957,8 +957,9 @@ export const MessageThread = ({
                   <Button
                     variant="destructive"
                     size="icon"
-                    className="h-5 w-5 absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="h-5 w-5 absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                     onClick={() => removeAttachment(index)}
+                    aria-label={`Remove ${att.name}`}
                   >
                     <X className="h-3 w-3" />
                   </Button>
@@ -994,9 +995,10 @@ export const MessageThread = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 flex-shrink-0"
+            className="h-10 w-10 md:h-9 md:w-9 flex-shrink-0"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
+            aria-label="Attach a file"
           >
             {isUploading ? (
               <div className="h-4 w-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -1009,6 +1011,7 @@ export const MessageThread = ({
             value={newMessage}
             onChange={handleMessageChange}
             onKeyDown={handleKeyDown}
+            aria-label={editingMessage ? "Edit your message" : "Message"}
             placeholder={editingMessage ? "Edit your message..." : "Type a message... (use @ to mention)"}
             className={cn(
               "min-h-[40px] max-h-[120px] resize-none",
@@ -1018,7 +1021,8 @@ export const MessageThread = ({
           />
           <Button
             size="icon"
-            className={cn("h-9 w-9 flex-shrink-0", editingMessage && "bg-warning hover:bg-warning/90")}
+            className={cn("h-10 w-10 md:h-9 md:w-9 flex-shrink-0", editingMessage && "bg-warning hover:bg-warning/90")}
+            aria-label={editingMessage ? "Save edit" : "Send message"}
             onClick={handleSend}
             disabled={(!newMessage.trim() && attachments.length === 0) || isEditing || isDeleting}
           >
