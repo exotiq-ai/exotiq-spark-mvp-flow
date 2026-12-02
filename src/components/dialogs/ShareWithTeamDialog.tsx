@@ -55,9 +55,9 @@ export function ShareWithTeamDialog({
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
-      case 'minor': return 'bg-success/10 text-success';
-      case 'moderate': return 'bg-warning/10 text-warning';
-      case 'major': return 'bg-destructive/10 text-destructive';
+      case 'minor': return 'bg-success/10 text-success-text';
+      case 'moderate': return 'bg-warning/10 text-warning-text';
+      case 'major': return 'bg-destructive/10 text-destructive-text';
       default: return 'bg-muted/20 text-muted-foreground';
     }
   };

@@ -383,7 +383,7 @@ export const AddVehicleFromPhotoWizard = ({
                       </p>
                     </div>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Sparkles className="h-4 w-4 text-primary" />
+                      <Sparkles className="h-4 w-4 text-accent-text" />
                       <span>AI will analyze photos and pre-fill vehicle details</span>
                     </div>
                   </label>
@@ -402,7 +402,7 @@ export const AddVehicleFromPhotoWizard = ({
               >
                 <div className="relative">
                   <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center">
-                    <Sparkles className="h-10 w-10 text-primary animate-pulse" />
+                    <Sparkles className="h-10 w-10 text-accent-text animate-pulse" />
                   </div>
                 </div>
                 <div className="text-center space-y-2">
@@ -442,7 +442,7 @@ export const AddVehicleFromPhotoWizard = ({
                         className="w-full h-full object-cover"
                       />
                       {idx === 0 && setAsHero && (
-                        <Badge className="absolute top-1 left-1 text-[8px] px-1 py-0 bg-amber-500">
+                        <Badge className="absolute top-1 left-1 text-[8px] px-1 py-0 bg-primary text-primary-foreground">
                           <Star className="h-2 w-2 mr-0.5" />
                           Hero
                         </Badge>
@@ -454,7 +454,7 @@ export const AddVehicleFromPhotoWizard = ({
                 {/* AI Detection Badge */}
                 {photos.some(p => p.analysis?.suggestedVehicleMatch) && (
                   <div className="flex items-center gap-2 p-2 rounded-lg bg-primary/5 border border-primary/20">
-                    <Sparkles className="h-4 w-4 text-primary" />
+                    <Sparkles className="h-4 w-4 text-accent-text" />
                     <span className="text-sm">
                       AI detected: {make} {color && `(${color})`}
                     </span>
@@ -564,7 +564,7 @@ export const AddVehicleFromPhotoWizard = ({
                     onCheckedChange={(checked) => setSetAsHero(checked as boolean)}
                   />
                   <label htmlFor="setAsHero" className="text-sm font-medium flex items-center gap-2 cursor-pointer">
-                    <Star className="h-4 w-4 text-amber-500" />
+                    <Star className="h-4 w-4 text-primary" />
                     Set first photo as hero photo
                   </label>
                 </div>
@@ -580,7 +580,7 @@ export const AddVehicleFromPhotoWizard = ({
                 className="flex flex-col items-center justify-center h-64 gap-6"
               >
                 <div className="h-20 w-20 rounded-full bg-success/10 flex items-center justify-center">
-                  <CheckCircle2 className="h-10 w-10 text-success" />
+                  <CheckCircle2 className="h-10 w-10 text-success-text" />
                 </div>
                 <div className="text-center space-y-2">
                   <p className="text-xl font-semibold">Vehicle Added!</p>

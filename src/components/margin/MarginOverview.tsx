@@ -3,18 +3,29 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { formatCurrency, formatPercent } from "@/lib/marginCsv";
 import { TrendingUp, TrendingDown, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MARGIN_TONE_TEXT, type MarginSummary } from "@/lib/marginSummary";
+import type { MarginHealthTone, MarginSummary } from "@/lib/marginSummary";
 
 export interface MarginSummaryProps {
   loading: boolean;
-  /** Computed once by MarginPeriodSummary (src/lib/marginSummary.ts) and shared with the phone hero. */
+  /** Computed once by MarginPeriodSummary (src/lib/marginSummary.ts), so every width shows the same figures. */
   summary: MarginSummary;
 }
 
+/** Text colour for the margin figure: a state colour only when the state is the message. */
+const HEALTH_TEXT: Record<MarginHealthTone, string> = {
+  success: "text-success-text",
+  neutral: "text-foreground",
+  warning: "text-warning-text",
+  destructive: "text-destructive-text",
+};
+
+const LABEL = "text-xs font-medium text-muted-foreground";
+
 /**
- * Desktop margin hero — 3-zone rail matching Dashboard/Pulse cohesion:
- *   [ Operator Net (hero) ] [ Margin % ] [ Gross Booked ]
- * followed by a single dense secondary strip for supporting metrics.
+ * The Margin summary, one layout for every width:
+ *   [ Operator net (the answer) ] [ Margin ] [ Gross booked ]
+ * then one strip of the six figures the net is made of. On a phone the first block takes the full width,
+ * Margin and Gross booked sit two-up under it, and the strip runs two per row.
  */
 export function MarginOverview({ loading, summary }: MarginSummaryProps) {
   const {
@@ -32,7 +43,6 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
     health,
   } = summary;
   const positive = health.positive;
-  const marginHealthTone = MARGIN_TONE_TEXT[health.tone];
 
   const secondary = [
     { label: "Collected", value: formatCurrency(collected) },
@@ -51,22 +61,21 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
   return (
     <TooltipProvider delayDuration={150}>
       <div className="space-y-3">
-        {/* Hero rail */}
-        <div className="grid grid-cols-1 md:grid-cols-[1.6fr,1fr,1fr] gap-3">
-          {/* Operator Net — hero tile */}
-          <Card className="border-primary/30 bg-gradient-to-br from-primary/[0.04] to-transparent">
-            <CardContent className="p-5 space-y-2 min-w-0">
+        <div className="grid grid-cols-2 md:grid-cols-[1.6fr,1fr,1fr] gap-3">
+          {/* Operator net: the one tile with a Gulf Blue edge, because it is the answer the page exists for. */}
+          <Card variant="flat" className="col-span-2 border-primary/40 md:col-span-1">
+            <CardContent className="p-4 md:p-5 space-y-2 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-wider font-medium text-muted-foreground flex items-center gap-1">
-                  Operator Net
+                <span className={cn(LABEL, "flex items-center gap-1")}>
+                  Operator net
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
                         type="button"
                         aria-label="How Operator Net is calculated"
-                        className="text-muted-foreground/60 hover:text-foreground"
+                        className="-m-2 rounded-md p-2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <Info className="h-3 w-3" aria-hidden="true" />
+                        <Info className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" className="max-w-[260px] text-xs">
@@ -76,11 +85,11 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
                 </span>
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full",
+                    "inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full",
                     !positive
-                      ? "bg-destructive/10 text-destructive"
+                      ? "bg-destructive/10 text-destructive-text"
                       : health.tone === "success"
-                        ? "bg-success/10 text-success"
+                        ? "bg-success/10 text-success-text"
                         : "bg-muted text-muted-foreground",
                   )}
                 >
@@ -89,10 +98,11 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
                   ) : marginPct != null ? (
                     <TrendingUp className="h-3 w-3" aria-hidden="true" />
                   ) : null}
+                  {/* A loss says "Loss"; an empty period says "No activity". Never a green 0.0%. */}
                   {health.label}
                 </span>
               </div>
-              <div className={cn("text-3xl md:text-[32px] font-semibold tabular-nums leading-none break-words", !positive && "text-destructive")}>
+              <div className={cn("text-3xl md:text-[32px] font-semibold tabular-nums leading-none break-words", !positive && "text-destructive-text")}>
                 {loading ? "…" : formatCurrency(operatorNet)}
               </div>
               <div className="text-xs text-muted-foreground tabular-nums">
@@ -102,18 +112,18 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
           </Card>
 
           {/* Margin % */}
-          <Card>
-            <CardContent className="p-5 space-y-2 min-w-0">
-              <span className="text-[11px] uppercase tracking-wider font-medium text-muted-foreground flex items-center gap-1">
+          <Card variant="flat">
+            <CardContent className="p-4 md:p-5 space-y-2 min-w-0">
+              <span className={cn(LABEL, "flex items-center gap-1")}>
                 Margin
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
                       type="button"
                       aria-label="How Margin is calculated"
-                      className="text-muted-foreground/60 hover:text-foreground"
+                      className="-m-2 rounded-md p-2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Info className="h-3 w-3" aria-hidden="true" />
+                      <Info className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" className="max-w-[220px] text-xs">
@@ -121,7 +131,7 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
                   </TooltipContent>
                 </Tooltip>
               </span>
-              <div className={cn("text-3xl font-semibold tabular-nums leading-none", marginHealthTone)}>
+              <div className={cn("text-xl md:text-3xl font-semibold tabular-nums leading-none", HEALTH_TEXT[health.tone])}>
                 {loading ? "…" : marginPct == null ? "—" : formatPercent(marginPct)}
               </div>
               <div className="text-xs text-muted-foreground">
@@ -130,45 +140,40 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
             </CardContent>
           </Card>
 
-          {/* Gross Booked */}
-          <Card>
-            <CardContent className="p-5 space-y-2 min-w-0">
-              <span className="text-[11px] uppercase tracking-wider font-medium text-muted-foreground">
-                Gross Booked
-              </span>
-              <div className="text-3xl font-semibold tabular-nums leading-none break-words">
+          {/* Gross booked */}
+          <Card variant="flat">
+            <CardContent className="p-4 md:p-5 space-y-2 min-w-0">
+              <span className={LABEL}>Gross booked</span>
+              <div className="text-xl md:text-3xl font-semibold tabular-nums leading-none break-words">
                 {loading ? "…" : formatCurrency(gross)}
               </div>
-              <div className="text-xs text-muted-foreground">
+              <div className="text-xs text-muted-foreground tabular-nums">
                 {bookingCount} {bookingCount === 1 ? "booking" : "bookings"} in period
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Secondary strip — one dense row */}
-        <Card className="bg-muted/30">
-          <CardContent className="p-3">
-            {/* Six columns only from lg: at tablet width they cut the money off ("$26,072.…"). */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-3">
-              {secondary.map((s) => (
-                <div key={s.label} className="min-w-0">
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                    {s.label}
-                  </div>
-                  <div className="text-sm font-semibold tabular-nums break-words">
-                    {loading ? "…" : s.value}
-                  </div>
-                  {s.sub && (
-                    <div className="text-xs text-warning-tinted tabular-nums">
-                      {s.sub}
-                    </div>
-                  )}
-                </div>
-              ))}
+        {/* What the net is made of: one strip on hairlines. Six columns only from lg: at tablet width they
+            cut the money off ("$26,072.…"). */}
+        <dl
+          aria-label="What the net is made of"
+          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-3 border-y border-border/60 py-3"
+        >
+          {secondary.map((s) => (
+            <div key={s.label} className="min-w-0">
+              <dt className={LABEL}>{s.label}</dt>
+              <dd className="m-0 text-sm font-semibold tabular-nums break-words">
+                {loading ? "…" : s.value}
+              </dd>
+              {s.sub && (
+                <dd className="m-0 text-xs text-muted-foreground tabular-nums">
+                  {s.sub}
+                </dd>
+              )}
             </div>
-          </CardContent>
-        </Card>
+          ))}
+        </dl>
       </div>
     </TooltipProvider>
   );

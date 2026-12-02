@@ -39,7 +39,6 @@ import {
   Phone,
   Mail,
   CreditCard,
-  Car,
   MapPin,
   Clock,
   DollarSign,
@@ -121,7 +120,7 @@ const BookingPreviewCard = ({
         </div>
         <div className="flex items-center gap-2 text-xs">
           <DollarSign className="h-3 w-3 text-muted-foreground" />
-          <span className="font-semibold text-success-text">{formatCurrency(Number(booking.total_value))}</span>
+          <span className="font-semibold tabular-nums">{formatCurrency(Number(booking.total_value))}</span>
         </div>
       </div>
       <div className="flex gap-2 mt-3 pt-3 border-t">
@@ -168,19 +167,19 @@ const DayDetailContent = ({
 
     <>
       {/* Stats Bar */}
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        <div className="p-2.5 rounded-xl bg-muted/30 text-center">
-          <div className="text-lg font-bold">{selectedDayBookings.length}</div>
+      <div className="grid grid-cols-3 divide-x divide-border/60 border-b border-border/60 pb-3 mb-1">
+        <div className="pr-3">
+          <div className="text-lg font-semibold tabular-nums">{selectedDayBookings.length}</div>
           <div className="text-xs text-muted-foreground">Bookings</div>
         </div>
-        <div className="p-2.5 rounded-xl bg-success/10 text-center">
-          <div className="text-lg font-bold text-success-text">
+        <div className="px-3">
+          <div className="text-lg font-semibold tabular-nums">
             {formatCurrency(selectedDayBookings.reduce((sum, b) => sum + Number(b.total_value || 0), 0))}
           </div>
           <div className="text-xs text-muted-foreground">Revenue</div>
         </div>
-        <div className="p-2.5 rounded-xl bg-primary/10 text-center">
-          <div className="text-lg font-bold text-primary">
+        <div className="pl-3">
+          <div className="text-lg font-semibold tabular-nums">
             {new Set(selectedDayBookings.map(b => b.vehicle_id)).size}
           </div>
           <div className="text-xs text-muted-foreground">Vehicles</div>
@@ -188,7 +187,7 @@ const DayDetailContent = ({
       </div>
 
       {/* Bookings List */}
-      <div className="space-y-2.5">
+      <div className="divide-y divide-border/60">
         {selectedDayBookings.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground">
             <CalendarIcon className="w-10 h-10 mx-auto mb-3 opacity-20" />
@@ -196,25 +195,22 @@ const DayDetailContent = ({
             <p className="text-xs mt-1">Select another day or create a new booking</p>
           </div>
         ) : (
-          selectedDayBookings.map((booking, index) => {
+          selectedDayBookings.map((booking) => {
             const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
             const vehicleColor = vehicleColors[booking.vehicle_id];
             const vehicleImage = vehicle ? resolveVehicleImage(vehicle, allowStockImages) : null;
 
             return (
-              <motion.div 
+              <div
                 key={booking.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.05 + index * 0.03 }}
                 onClick={() => onBookingClick(booking.id)}
-                className="relative p-3 rounded-xl border cursor-pointer hover:shadow-md hover:border-primary/40 transition-all group overflow-hidden"
+                className="relative py-3 cursor-pointer group"
               >
                 <div className="relative">
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <div className="flex items-center gap-2">
                       {vehicleImage && (
-                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 shadow-sm">
+                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0">
                           <img src={vehicleImage} alt={vehicle?.name} className="w-full h-full object-cover" />
                         </div>
                       )}
@@ -246,8 +242,8 @@ const DayDetailContent = ({
                       <span className="truncate">{booking.pickup_location}</span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between pt-1.5 border-t border-dashed">
-                    <span className="font-bold text-success-text text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-sm tabular-nums">
                       {formatCurrency(Number(booking.total_value))}
                     </span>
                     <div className="flex gap-0.5">
@@ -270,7 +266,7 @@ const DayDetailContent = ({
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             );
           })
         )}
@@ -541,7 +537,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
           className={showDesktopPanel ? 'lg:w-[60%]' : 'w-full'}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
         >
-          <Card className="p-3 sm:p-5 border shadow-sm" role="region" aria-label="Booking calendar">
+          <Card variant="flat" className="p-3 sm:p-5" role="region" aria-label="Booking calendar">
             {/* Row 1: Nav + view toggle + actions */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-1 sm:gap-2">
@@ -640,7 +636,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 <span className="w-1.5 h-1.5 rounded-full bg-warning" />
                 Pending
                 {filterCounts.pending > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[11px] font-bold leading-none tabular-nums">{filterCounts.pending}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{filterCounts.pending}</span>
                 )}
               </button>
               <button
@@ -656,7 +652,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 <span className="w-1.5 h-1.5 rounded-full bg-success" />
                 Confirmed
                 {filterCounts.confirmed > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[11px] font-bold leading-none tabular-nums">{filterCounts.confirmed}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{filterCounts.confirmed}</span>
                 )}
               </button>
               <button
@@ -672,7 +668,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 <AlertTriangle className="h-3 w-3" />
                 Overlapping
                 {filterCounts.conflicts > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[11px] font-bold leading-none tabular-nums">{filterCounts.conflicts}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{filterCounts.conflicts}</span>
                 )}
               </button>
               <button
@@ -688,7 +684,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 <Clock className="h-3 w-3" />
                 Returns Soon
                 {filterCounts.returns > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[11px] font-bold leading-none tabular-nums">{filterCounts.returns}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{filterCounts.returns}</span>
                 )}
               </button>
               {isFilterActive && (
@@ -703,32 +699,29 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
               )}
             </div>
 
-            {/* Row 4: Month summary stats */}
-            <div className="flex flex-wrap items-center gap-2 mb-4">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted/50 text-xs">
-                <CalendarIcon className="h-3 w-3 text-muted-foreground" />
-                <span className="font-medium">{monthStats.totalBookings}</span>
-                <span className="text-muted-foreground">{monthStats.totalBookings === 1 ? 'booking' : 'bookings'}</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/10 text-xs">
-                <DollarSign className="h-3 w-3 text-success-text" />
-                <span className="font-medium text-success-text">{formatCurrency(monthStats.totalRevenue)}</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-xs">
-                <Car className="h-3 w-3 text-primary" />
-                <span className="font-medium text-primary">{monthStats.activeVehicles}</span>
-                <span className="text-muted-foreground">{monthStats.activeVehicles === 1 ? 'vehicle' : 'vehicles'}</span>
-              </div>
+            {/* Row 4: Month summary. Plain figures; only the overlap warning carries colour. */}
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 text-xs text-muted-foreground tabular-nums">
+              <span>
+                <span className="font-medium text-foreground">{monthStats.totalBookings}</span>{' '}
+                {monthStats.totalBookings === 1 ? 'booking' : 'bookings'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-foreground">{formatCurrency(monthStats.totalRevenue)}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-medium text-foreground">{monthStats.activeVehicles}</span>{' '}
+                {monthStats.activeVehicles === 1 ? 'vehicle' : 'vehicles'}
+              </span>
               {monthStats.conflictDays > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-destructive/10 text-xs">
-                  <AlertTriangle className="h-3 w-3 text-destructive-text" />
-                  <span className="font-medium text-destructive-text">{monthStats.conflictDays}</span>
-                  <span className="text-muted-foreground">
-                    {monthStats.conflictDays === 1 ? 'day with an overlap' : 'days with an overlap'}
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-destructive-text">
+                    <AlertTriangle className="h-3 w-3" aria-hidden />
+                    {monthStats.conflictDays} {monthStats.conflictDays === 1 ? 'day with an overlap' : 'days with an overlap'}
                   </span>
-                </div>
+                </>
               )}
-            </div>
+            </p>
 
             {viewMode === 'month' ? (
               <>
@@ -747,7 +740,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                   }}
                 >
                   {dayHeaders.map((day, i) => (
-                    <div key={i} className="text-center font-medium text-[11px] sm:text-xs text-muted-foreground py-1.5 sm:py-2 border-r border-b border-border/40 bg-muted/20">
+                    <div key={i} className="text-center font-medium text-xs text-muted-foreground py-1.5 sm:py-2 border-r border-b border-border/40 bg-muted/20">
                       {day}
                     </div>
                   ))}
@@ -761,9 +754,9 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     
                     const getDensityClass = () => {
                       if (bookingsCount === 0) return 'hover:bg-muted/30';
-                      if (bookingsCount >= 5) return 'bg-success/10 hover:bg-success/15';
-                      if (bookingsCount >= 3) return 'bg-warning/8 hover:bg-warning/12';
-                      return 'bg-primary/5 hover:bg-primary/8';
+                      if (bookingsCount >= 5) return 'bg-primary/15 hover:bg-primary/20';
+                      if (bookingsCount >= 3) return 'bg-primary/10 hover:bg-primary/15';
+                      return 'bg-primary/5 hover:bg-primary/10';
                     };
 
                     return (
@@ -777,29 +770,27 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                         aria-selected={isSelected}
                         className={`relative p-1 sm:p-1.5 min-h-[56px] sm:min-h-[72px] lg:min-h-[84px] border-r border-b border-border/40 cursor-pointer transition-colors
                           ${isSelected 
-                            ? 'bg-primary text-primary-foreground ring-2 ring-inset ring-primary' 
+                            ? 'bg-primary/10 ring-2 ring-inset ring-primary' 
                             : `${getDensityClass()}`}
                           ${hasConflict && !isSelected ? `bg-destructive/5 ${statusFilters.has('conflicts') ? 'ring-2 ring-inset ring-destructive/50' : ''}` : ''}
                           ${isToday && !isSelected ? 'border-b-2 border-b-primary' : ''}
                           focus:outline-none focus:ring-2 focus:ring-primary focus:ring-inset`}
                       >
                         <div className="flex items-center justify-between mb-0.5">
-                          {isToday && !isSelected ? (
-                            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary text-primary-foreground text-xs sm:text-sm font-bold">
+                          {isToday ? (
+                            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary text-primary-foreground text-xs sm:text-sm font-bold tabular-nums">
                               {format(day, 'd')}
                             </span>
                           ) : (
-                            <span className={`text-xs sm:text-sm ${isToday ? 'font-bold' : 'font-semibold'} ${isSelected ? 'text-primary-foreground' : ''}`}>
+                            <span className={`text-xs sm:text-sm font-semibold tabular-nums ${isSelected ? 'text-primary' : ''}`}>
                               {format(day, 'd')}
                             </span>
                           )}
                           {hasConflict && (
-                            <AlertTriangle aria-label="Overlapping bookings" className={`h-3 w-3 flex-shrink-0 ${isSelected ? 'text-primary-foreground' : 'text-destructive-text'}`} />
+                            <AlertTriangle aria-label="Overlapping bookings" className="h-3 w-3 flex-shrink-0 text-destructive-text" />
                           )}
                           {bookingsCount > 0 && !isMobile && (
-                            <span className={`text-[11px] font-medium px-1 rounded-full tabular-nums ${
-                              isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
-                            }`}>
+                            <span className="text-xs font-medium px-1 rounded-full tabular-nums bg-muted text-muted-foreground">
                               {bookingsCount}
                             </span>
                           )}
@@ -811,11 +802,11 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                               <div 
                                 key={b.id} 
                                 className="w-1.5 h-1.5 rounded-full" 
-                                style={{ backgroundColor: isSelected ? 'currentColor' : vehicleColors[b.vehicle_id] || '#888' }} 
+                                style={{ backgroundColor: vehicleColors[b.vehicle_id] || '#888' }} 
                               />
                             ))}
                             {bookingsCount > 3 && (
-                              <span className={`text-[11px] leading-none ${isSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+                              <span className="text-xs leading-none text-muted-foreground tabular-nums">
                                 +{bookingsCount - 3}
                               </span>
                             )}
@@ -837,17 +828,12 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                 <HoverCard key={booking.id} openDelay={300} closeDelay={100}>
                                   <HoverCardTrigger asChild>
                                     <div 
-                                      className={`text-[11px] lg:text-xs px-1 py-0.5 rounded-r truncate cursor-pointer transition-all leading-tight ${
-                                        isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : ''
-                                      }`}
-                                      style={!isSelected ? { 
-                                        backgroundColor: `${vehicleColor || '#888'}15`, 
-                                        color: vehicleColor || '#888', 
-                                        borderLeft: `3px solid ${vehicleColor || '#888'}` 
-                                      } : { borderLeft: '3px solid currentColor' }}
+                                      className="flex items-center gap-1 text-xs px-1 py-0.5 rounded bg-background/70 text-foreground cursor-pointer transition-colors hover:bg-background leading-tight"
                                       onClick={(e) => { e.stopPropagation(); handleBookingClick(booking.id); }}
                                     >
-                                      {pillText}
+                                      {/* The car's colour is a dot, not a stripe down one side of the chip. */}
+                                      <span className="h-1.5 w-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: vehicleColor || '#888' }} aria-hidden="true" />
+                                      <span className="truncate">{pillText}</span>
                                     </div>
                                   </HoverCardTrigger>
                                   <HoverCardContent side="right" align="start" className="p-4 z-50 bg-popover border border-border shadow-lg"
@@ -862,7 +848,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                               );
                             })}
                             {bookingsCount > 2 && (
-                              <div className={`text-[11px] text-center ${isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>
+                              <div className="text-xs text-center text-muted-foreground tabular-nums">
                                 +{bookingsCount - 2} more
                               </div>
                             )}
@@ -880,11 +866,11 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     <span className="text-muted-foreground">Today</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-3.5 h-3.5 rounded-lg bg-primary border border-primary" />
+                    <div className="w-3.5 h-3.5 rounded bg-primary/10 ring-2 ring-inset ring-primary" />
                     <span className="text-muted-foreground">Selected</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-3.5 h-3.5 rounded-lg border border-success/40 bg-success/20" />
+                    <div className="w-3.5 h-3.5 rounded border border-primary/30 bg-primary/15" />
                     <span className="text-muted-foreground">5+ bookings</span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -896,45 +882,42 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
             ) : (
               /* Week View — 7-day vertical list */
               <div className="space-y-3">
-                {weekDays.map((day, dayIdx) => {
+                {weekDays.map((day) => {
                   const dayBookings = getBookingsForDay(day);
                   const isToday = isSameDay(day, new Date());
                   
                   return (
-                    <div key={day.toISOString()} className={`rounded-xl border ${isToday ? 'border-primary/50 bg-primary/5' : 'border-border/40'}`}>
-                      <div className={`flex items-center justify-between px-4 py-2.5 ${isToday ? 'bg-primary/10' : 'bg-muted/20'} rounded-t-xl`}>
+                    <div key={day.toISOString()} className={`rounded-xl border overflow-hidden ${isToday ? 'border-primary/50 bg-primary/5' : 'border-border/60'}`}>
+                      <div className={`flex items-center justify-between px-4 py-2.5 ${isToday ? 'bg-primary/10' : 'bg-muted/20'}`}>
                         <div className="flex items-center gap-2">
-                          <span className={`text-sm font-bold ${isToday ? 'text-primary' : ''}`}>
+                          <span className={`text-sm font-semibold ${isToday ? 'text-primary' : ''}`}>
                             {format(day, 'EEEE')}
                           </span>
                           <span className="text-xs text-muted-foreground">{format(day, 'MMM d')}</span>
                           {isToday && <Badge variant="default" className="text-xs h-5 px-1.5">Today</Badge>}
                         </div>
-                        <div className="flex items-center gap-2 text-xs">
+                        <div className="flex items-center gap-2 text-xs tabular-nums">
                           <span className="font-medium">{dayBookings.length} booking{dayBookings.length !== 1 ? 's' : ''}</span>
                           {dayBookings.length > 0 && (
-                            <span className="text-success-text font-semibold">
+                            <span className="font-semibold tabular-nums">
                               {formatCurrency(dayBookings.reduce((sum, b) => sum + Number(b.total_value || 0), 0))}
                             </span>
                           )}
                         </div>
                       </div>
-                      <div className="p-3">
+                      <div>
                         {dayBookings.length === 0 ? (
-                          <p className="text-xs text-muted-foreground text-center py-3">No bookings</p>
+                          <p className="text-xs text-muted-foreground text-center py-4">No bookings</p>
                         ) : (
-                          <div className="space-y-2">
-                            {dayBookings.map((booking, index) => {
+                          <div className="divide-y divide-border/60">
+                            {dayBookings.map((booking) => {
                               const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
                               const vehicleColor = vehicleColors[booking.vehicle_id];
                               const vehicleImage = vehicle ? resolveVehicleImage(vehicle, allowStockImages) : null;
 
                               return (
-                                <motion.div
+                                <div
                                   key={booking.id}
-                                  initial={{ opacity: 0, y: 8 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{ delay: dayIdx * 0.02 + index * 0.03 }}
                                   onClick={() => handleBookingClick(booking.id)}
                                   role="button"
                                   tabIndex={0}
@@ -945,17 +928,12 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                       handleBookingClick(booking.id);
                                     }
                                   }}
-                                  className="relative p-3 rounded-xl border cursor-pointer hover:shadow-md hover:border-primary/40 transition-all group overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                  className="relative px-4 py-3 cursor-pointer transition-colors hover:bg-muted/40 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                                 >
-                                  {vehicleImage && (
-                                    <div className="absolute right-0 top-0 w-20 h-full opacity-[0.07] group-hover:opacity-[0.14] transition-opacity">
-                                      <img src={vehicleImage} alt="" className="w-full h-full object-cover" />
-                                    </div>
-                                  )}
                                   <div className="relative flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-2.5 min-w-0">
                                       {vehicleImage && (
-                                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 shadow-sm">
+                                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0">
                                           <img src={vehicleImage} alt={vehicle?.name} className="w-full h-full object-cover" />
                                         </div>
                                       )}
@@ -968,7 +946,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                       </div>
                                     </div>
                                     <div className="flex items-center gap-2 flex-shrink-0">
-                                      <span className="font-bold text-success-text text-sm">{formatCurrency(Number(booking.total_value))}</span>
+                                      <span className="font-semibold text-sm tabular-nums">{formatCurrency(Number(booking.total_value))}</span>
                                       <Badge variant="outline" className={`text-xs ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
                                     </div>
                                   </div>
@@ -982,7 +960,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                       <span className="truncate max-w-[150px]">{booking.pickup_location}</span>
                                     </div>
                                   </div>
-                                </motion.div>
+                                </div>
                               );
                             })}
                           </div>
@@ -1007,7 +985,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className="lg:w-[40%]"
             >
-              <Card className="p-4 sm:p-5 h-full border shadow-sm">
+              <Card variant="flat" className="p-4 sm:p-5 h-full">
                 <div className="flex items-center justify-between mb-3">
                   <div>
                     <h4 className="text-base sm:text-lg font-bold">{format(selectedDate, 'EEEE')}</h4>

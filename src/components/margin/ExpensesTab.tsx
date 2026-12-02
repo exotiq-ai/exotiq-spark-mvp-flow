@@ -57,7 +57,7 @@ export function ExpensesTab() {
     setLoading(false);
   };
 
-  useEffect(() => { refresh(); /* eslint-disable-next-line */ }, [currentTeam?.id, start, end]);
+  useEffect(() => { refresh();   }, [currentTeam?.id, start, end]);
 
   // Scroll highlighted row into view + clear param after a moment
   useEffect(() => {
@@ -81,7 +81,7 @@ export function ExpensesTab() {
       </TabsList>
 
       <TabsContent value="expenses" className="mt-3">
-        <Card>
+        <Card variant="flat">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="text-base">Expenses</CardTitle>
             <Button size="sm" onClick={() => setOpen(true)}>

@@ -57,7 +57,7 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
   };
 
   return (
-    <Card className="overflow-hidden">
+    <Card variant="flat" className="overflow-hidden">
       {/* Below lg the list sits above the map. A fixed 500px column gave the list all of the height
           and the map none, so its markers and legend piled up over the list. */}
       <div className="flex flex-col lg:flex-row lg:h-[500px]">
@@ -69,26 +69,27 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
         />
 
         {/* Map Area */}
-        <div className="flex-1 relative min-h-[320px] lg:min-h-0 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+        <div className="flex-1 relative min-h-[320px] lg:min-h-0 bg-muted">
           {/* Fake map grid overlay */}
           <div 
-            className="absolute inset-0 opacity-10"
+            className="absolute inset-0"
             style={{
+              // A drawing grid in the theme's hairline colour, not a gradient effect.
               backgroundImage: `
-                linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)
+                linear-gradient(hsl(var(--border)) 1px, transparent 1px),
+                linear-gradient(90deg, hsl(var(--border)) 1px, transparent 1px)
               `,
               backgroundSize: '40px 40px'
             }}
           />
 
           {/* Fake roads */}
-          <svg className="absolute inset-0 w-full h-full opacity-20" aria-hidden="true">
+          <svg className="absolute inset-0 w-full h-full text-background" aria-hidden="true">
             {/* Major roads */}
-            <line x1="0" y1="50%" x2="100%" y2="50%" stroke="white" strokeWidth="3" />
-            <line x1="50%" y1="0" x2="50%" y2="100%" stroke="white" strokeWidth="3" />
-            <line x1="20%" y1="0" x2="80%" y2="100%" stroke="white" strokeWidth="2" />
-            <line x1="0" y1="30%" x2="100%" y2="70%" stroke="white" strokeWidth="2" />
+            <line x1="0" y1="50%" x2="100%" y2="50%" stroke="currentColor" strokeWidth="6" />
+            <line x1="50%" y1="0" x2="50%" y2="100%" stroke="currentColor" strokeWidth="6" />
+            <line x1="20%" y1="0" x2="80%" y2="100%" stroke="currentColor" strokeWidth="4" />
+            <line x1="0" y1="30%" x2="100%" y2="70%" stroke="currentColor" strokeWidth="4" />
           </svg>
 
           {/* HQ Marker */}
@@ -96,8 +97,8 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
             className="absolute flex flex-col items-center"
             style={{ left: '50%', top: '48%', transform: 'translate(-50%, -50%)' }}
           >
-            <div className="w-4 h-4 bg-white rounded-sm border-2 border-primary shadow-lg" />
-            <span className="text-[11px] text-white/80 mt-1 font-medium">HQ</span>
+            <div className="w-4 h-4 bg-background rounded-sm border-2 border-primary" />
+            <span className="text-xs text-muted-foreground mt-1 font-medium">HQ</span>
           </div>
 
           {/* Vehicle dots */}
@@ -107,7 +108,7 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
               type="button"
               aria-label={`${vehicle.name}, ${STATUS_LABEL[vehicle.status]}${vehicle.returnTime ? `, ${vehicle.returnTime}` : ''}`}
               aria-pressed={selectedVehicle === vehicle.id}
-              className={`absolute grid h-10 w-10 place-items-center rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+              className={`absolute grid h-10 w-10 place-items-center rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selectedVehicle === vehicle.id ? 'scale-150 z-20' : 'z-10 hover:scale-125'
               }`}
               style={{ 
@@ -119,21 +120,16 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
                 selectedVehicle === vehicle.id ? null : vehicle.id
               )}
             >
-              <div className={`relative w-3 h-3 rounded-full ${getStatusColor(vehicle.status)} shadow-lg`}>
-                {/* Pulse animation for rented vehicles */}
-                {vehicle.status === 'rented' && (
-                  <div className={`absolute inset-0 rounded-full ${getStatusColor(vehicle.status)} animate-ping opacity-50`} />
-                )}
-              </div>
+              <div className={`w-3 h-3 rounded-full ring-2 ring-background ${getStatusColor(vehicle.status)}`} />
               {/* Info popup on selection */}
               {selectedVehicle === vehicle.id && (
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-0 bg-card border rounded-lg p-2 shadow-xl whitespace-nowrap z-30 text-left">
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-0 bg-card border rounded-lg p-2 shadow-md whitespace-nowrap z-30 text-left">
                   <p className="text-xs font-medium">{vehicle.name}</p>
                   {vehicle.customerName && (
                     <p className="text-xs text-muted-foreground">{vehicle.customerName}</p>
                   )}
                   {vehicle.returnTime && (
-                    <p className="text-xs text-primary">{vehicle.returnTime}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">{vehicle.returnTime}</p>
                   )}
                 </div>
               )}
@@ -141,7 +137,7 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
           ))}
 
           {/* Legend */}
-          <div className="absolute bottom-3 left-3 right-3 sm:right-auto bg-card/90 backdrop-blur rounded-lg p-2 text-xs">
+          <div className="absolute bottom-3 left-3 right-3 sm:right-auto bg-card border border-border rounded-lg p-2 text-xs tabular-nums">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <div className="flex items-center gap-1">
                 <div className="w-2 h-2 rounded-full bg-success" />
@@ -164,8 +160,8 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
 
           {/* Integration CTA Overlay */}
           <div className="absolute top-3 left-3">
-            <Badge variant="outline" className="bg-card/90 backdrop-blur border-primary/30">
-              <Radio className="h-3 w-3 mr-1.5 text-primary" aria-hidden="true" />
+            <Badge variant="outline" className="bg-card">
+              <Radio className="h-3 w-3 mr-1.5 text-muted-foreground" aria-hidden="true" />
               Sample positions, not live GPS
             </Badge>
           </div>

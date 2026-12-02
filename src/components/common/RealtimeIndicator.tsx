@@ -30,7 +30,7 @@ export const RealtimeIndicator = ({ show = false, message = "Live update receive
         >
           <Badge 
             variant="outline" 
-            className="bg-success/10 text-success border-success/30 px-4 py-2 shadow-lg animate-pulse-soft"
+            className="bg-success/10 text-success-text border-success/30 px-4 py-2 shadow-md"
           >
             <Radio className="w-3 h-3 mr-2 animate-pulse" />
             {message}

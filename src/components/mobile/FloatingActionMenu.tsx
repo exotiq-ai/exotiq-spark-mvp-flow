@@ -8,6 +8,7 @@ interface ActionItem {
   label: string;
   icon: React.ReactNode;
   onClick: () => void;
+  /** Optional classes for the icon disc. Leave it out: the default is a neutral disc. */
   color?: string;
 }
 
@@ -57,7 +58,7 @@ export const FloatingActionMenu = ({ actions, className, onMainClick }: Floating
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 bg-background/60 backdrop-blur-sm"
+              className="fixed inset-0 bg-background/80"
               onClick={() => setIsOpen(false)}
             />
           )}
@@ -69,34 +70,22 @@ export const FloatingActionMenu = ({ actions, className, onMainClick }: Floating
         <AnimatePresence>
           {isOpen && (
             <div className="absolute bottom-14 right-0 flex flex-col-reverse gap-2.5">
-              {actions.map((action, index) => (
+              {/* The actions appear together (they used to arrive one after another), on a solid
+                  surface with a neutral icon disc: the only filled blue here is the "+" itself. */}
+              {actions.map((action) => (
                 <motion.button
                   key={action.id}
-                  initial={{ opacity: 0, y: 20, scale: 0.8 }}
-                  animate={{ 
-                    opacity: 1, 
-                    y: 0, 
-                    scale: 1,
-                  }}
-                  exit={{ 
-                    opacity: 0, 
-                    y: 10, 
-                    scale: 0.8,
-                  }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 400,
-                    damping: 25,
-                    delay: index * 0.04,
-                  }}
+                  type="button"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  transition={{ duration: 0.15 }}
                   onClick={() => handleAction(action)}
-                  whileTap={{ scale: 0.95 }}
-                  whileHover={{ scale: 1.02 }}
-                  className="flex items-center gap-3 pl-3 pr-4 py-2.5 bg-card/90 backdrop-blur-lg rounded-full shadow-lg border border-border/80 hover:border-border active:bg-muted hover:shadow-xl transition-all duration-200"
+                  className="flex min-h-[44px] items-center gap-3 pl-3 pr-4 py-2 bg-card rounded-full shadow-md border border-border active:bg-muted transition-colors"
                 >
                   <div className={cn(
-                    "w-9 h-9 rounded-full flex items-center justify-center shadow-sm",
-                    action.color || "bg-primary text-primary-foreground"
+                    "w-8 h-8 rounded-full flex items-center justify-center",
+                    action.color || "bg-muted text-foreground"
                   )}>
                     {action.icon}
                   </div>
@@ -108,18 +97,17 @@ export const FloatingActionMenu = ({ actions, className, onMainClick }: Floating
         </AnimatePresence>
       )}
 
-      {/* Main button. One flat disc, 48 px: big enough to hit, small enough to cover less of the
-          row behind it. (The old inline shadow used hsla() with space-separated colour tokens,
-          which is invalid CSS, so the browser dropped it.) */}
+      {/* Main button. One flat Gulf Blue disc, 48 px: big enough to hit, small enough to cover less
+          of the row behind it. A plain neutral shadow lifts it off the list; no glow. */}
       <motion.button
         type="button"
         whileTap={{ scale: 0.9 }}
         onClick={handleMainClick}
         className={cn(
-          "w-12 h-12 rounded-full flex items-center justify-center border shadow-lg transition-colors duration-200",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "w-12 h-12 rounded-full flex items-center justify-center border shadow-md transition-colors duration-200",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           isOpen
-            ? "bg-muted text-foreground border-border"
+            ? "bg-card text-foreground border-border"
             : "bg-primary text-primary-foreground border-transparent"
         )}
         aria-label={isOpen ? "Close menu" : (onMainClick ? "New booking" : "Open quick actions")}
@@ -148,27 +136,23 @@ export const getDefaultActions = (handlers: {
     label: "New Booking",
     icon: <Calendar className="h-4 w-4" />,
     onClick: handlers.onNewBooking || (() => {}),
-    color: "bg-primary text-primary-foreground",
   },
   {
     id: "record-payment",
     label: "Record Payment",
     icon: <DollarSign className="h-4 w-4" />,
     onClick: handlers.onRecordPayment || (() => {}),
-    color: "bg-success text-success-foreground",
   },
   {
     id: "add-customer",
     label: "Add Customer",
     icon: <UserPlus className="h-4 w-4" />,
     onClick: handlers.onAddCustomer || (() => {}),
-    color: "bg-secondary text-secondary-foreground",
   },
   {
     id: "generate-report",
     label: "Generate Report",
     icon: <FileText className="h-4 w-4" />,
     onClick: handlers.onGenerateReport || (() => {}),
-    color: "bg-accent text-accent-foreground",
   },
 ];

@@ -10,9 +10,19 @@ import { TeamGroupsPanel } from "./TeamGroupsPanel";
 import { useUserRole } from "@/hooks/useUserRole";
 import { InviteUserDialog } from "@/components/dialogs/InviteUserDialog";
 
-// Labelled on every width (an icon-only row of glyphs was the phone navigation), at least 44 px tall
-// below md, and never squeezed: the row scrolls sideways instead of crushing its icons.
-const TAB_TRIGGER = "shrink-0 gap-2 min-h-[44px] md:min-h-0";
+// Labelled on every width, at least 44 px tall below md, and never squeezed: the row scrolls sideways instead
+// of crushing its labels. The bar is the module tab bar: a hairline with the active tab underlined in the one
+// accent colour (the same bar the other modules use), not a pill.
+// The hairline is an inset shadow, not a border: the list scrolls sideways, and a tab pulled 1 px over a real
+// border would be clipped by that scroll box.
+const TAB_LIST =
+  "flex h-auto w-full items-stretch justify-start gap-1 overflow-x-auto scrollbar-hide rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_0_hsl(var(--border))]";
+const TAB_TRIGGER = [
+  "relative shrink-0 gap-2 min-h-[44px] rounded-none border-b-2 border-transparent px-3 py-2",
+  "text-sm font-medium text-muted-foreground hover:text-foreground",
+  "data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:text-foreground",
+  "data-[state=active]:shadow-none",
+].join(" ");
 const TAB_ICON = "h-4 w-4 shrink-0";
 
 // Team Hub is a page of its own and the one home for the team's tools: Settings → Team links here instead of
@@ -29,8 +39,8 @@ export const TeamHub = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold">Team Hub</h1>
-          <p className="text-muted-foreground">Manage your team members, groups and activity</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Team Hub</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Manage your team members, groups and activity</p>
         </div>
         {isAdmin && (
           <Button onClick={() => setShowInviteDialog(true)} className="w-full gap-2 sm:w-auto shrink-0">
@@ -40,8 +50,8 @@ export const TeamHub = () => {
         )}
       </div>
 
-      <Tabs defaultValue="activity" className="space-y-4">
-        <TabsList className="flex h-auto w-full justify-start overflow-x-auto scrollbar-hide md:inline-flex md:w-auto md:max-w-full">
+      <Tabs defaultValue="activity" className="space-y-6">
+        <TabsList className={TAB_LIST}>
           <TabsTrigger value="activity" className={TAB_TRIGGER}>
             <Activity className={TAB_ICON} aria-hidden="true" />
             Activity
@@ -68,26 +78,26 @@ export const TeamHub = () => {
           )}
         </TabsList>
 
-        <TabsContent value="activity">
+        <TabsContent value="activity" className="mt-0">
           <TeamActivityDashboard />
         </TabsContent>
 
-        <TabsContent value="directory">
+        <TabsContent value="directory" className="mt-0">
           <TeamDirectorySection />
         </TabsContent>
 
-        <TabsContent value="groups">
+        <TabsContent value="groups" className="mt-0">
           <TeamGroupsPanel />
         </TabsContent>
 
         {isAdmin && (
-          <TabsContent value="invitations">
+          <TabsContent value="invitations" className="mt-0">
             <TeamInvitationsSection refreshKey={inviteRefreshKey} />
           </TabsContent>
         )}
 
         {isAdmin && (
-          <TabsContent value="audit">
+          <TabsContent value="audit" className="mt-0">
             <RoleAuditLogSection />
           </TabsContent>
         )}

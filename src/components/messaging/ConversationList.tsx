@@ -9,7 +9,6 @@ import { Conversation } from '@/hooks/useTeamMessaging';
 import { OnlineIndicator } from './OnlineIndicator';
 import { usePresence } from '@/hooks/usePresence';
 import { formatDistanceToNow } from 'date-fns';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
   Plus,
@@ -127,14 +126,8 @@ export const ConversationList = ({
       {/* Conversation List */}
       <ScrollArea className="flex-1">
         <div className="p-2 space-y-0.5">
-          <AnimatePresence>
             {filteredConversations.length === 0 ? (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="flex flex-col items-center justify-center py-8 text-muted-foreground"
-              >
-                <MessageCircle className="h-8 w-8 mb-2 opacity-50" />
+              <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
                 <p className="text-sm">No conversations yet</p>
                 <Button
                   variant="link"
@@ -144,7 +137,7 @@ export const ConversationList = ({
                 >
                   Start a conversation
                 </Button>
-              </motion.div>
+              </div>
             ) : (
               filteredConversations.map((conv) => {
                 const Icon = getConversationIcon(conv);
@@ -153,18 +146,15 @@ export const ConversationList = ({
                 const preview = conv.last_message ? lastMessagePreview(conv.last_message) : null;
                 
                 return (
-                  <motion.button
+                  <button
                     key={conv.id}
-                    layout
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
+                    type="button"
                     onClick={() => onSelect(conv)}
+                    aria-current={isActive ? "true" : undefined}
                     className={cn(
                       "w-full flex items-start gap-3 p-2.5 rounded-lg text-left transition-colors",
-                      isActive 
-                        ? "bg-primary/10 border border-primary/20" 
-                        : "hover:bg-muted/50"
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isActive ? "bg-primary/10" : "hover:bg-muted"
                     )}
                   >
                     {/* Avatar */}
@@ -173,8 +163,7 @@ export const ConversationList = ({
                         <AvatarImage src={getConversationAvatar(conv) || undefined} />
                         <AvatarFallback className={cn(
                           "text-xs",
-                          conv.type === 'channel' && "bg-primary/10 text-primary",
-                          conv.is_company_wide && "bg-warning/10 text-warning"
+                          conv.type === 'direct' ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"
                         )}>
                           {conv.type === 'direct' ? getAvatarInitials(conv) : <Icon className="h-4 w-4" />}
                         </AvatarFallback>
@@ -189,7 +178,7 @@ export const ConversationList = ({
                       )}
                       {unread && (
                         <div
-                          className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[11px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center tabular-nums"
+                          className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[11px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center tabular-nums"
                           aria-label={`${conv.unread_count} unread`}
                         >
                           {unreadBadgeText(conv.unread_count ?? 0)}
@@ -207,7 +196,7 @@ export const ConversationList = ({
                           {getConversationName(conv)}
                         </span>
                         {conv.last_message && (
-                          <span className="text-xs text-muted-foreground flex-shrink-0">
+                          <span className="text-xs text-muted-foreground flex-shrink-0 tabular-nums">
                             {formatDistanceToNow(new Date(conv.last_message.created_at), { addSuffix: false })}
                           </span>
                         )}
@@ -215,7 +204,7 @@ export const ConversationList = ({
                       
                       <div className="flex items-center gap-1.5 mt-0.5">
                         {conv.is_company_wide && (
-                          <Badge variant="outline" className="text-[11px] uppercase tracking-wide px-1 py-0 bg-warning/10 text-warning border-warning/30 shrink-0">
+                          <Badge variant="neutral" className="text-xs font-medium px-1.5 py-0 shrink-0">
                             Company
                           </Badge>
                         )}
@@ -235,15 +224,14 @@ export const ConversationList = ({
                             {preview.text}
                           </p>
                         ) : (
-                          <p className="text-xs text-muted-foreground italic">No messages yet</p>
+                          <p className="text-xs text-muted-foreground">No messages yet</p>
                         )}
                       </div>
                     </div>
-                  </motion.button>
+                  </button>
                 );
               })
             )}
-          </AnimatePresence>
         </div>
       </ScrollArea>
     </div>

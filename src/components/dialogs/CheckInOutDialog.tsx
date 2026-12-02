@@ -487,7 +487,7 @@ export const CheckInOutDialog = ({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 {isCheckIn ? (
-                  <CheckCircle2 className="h-5 w-5 text-success" />
+                  <CheckCircle2 className="h-5 w-5 text-success-text" />
                 ) : (
                   <Car className="h-5 w-5 text-primary" />
                 )}
@@ -638,7 +638,7 @@ export const CheckInOutDialog = ({
                   {mileageInfo.overage > 0 && (
                     <>
                       <Separator />
-                      <div className="flex justify-between gap-3 font-semibold text-warning">
+                      <div className="flex justify-between gap-3 font-semibold text-warning-text">
                         <span>
                           Overage ({mileageInfo.overage.toLocaleString()} mi × {money(mileageInfo.rate)}/mi)
                         </span>
@@ -757,7 +757,7 @@ export const CheckInOutDialog = ({
         {step === "done" && (
           <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
             <div className="p-4 rounded-full bg-success/10">
-              <Check className="h-12 w-12 text-success" />
+              <Check className="h-12 w-12 text-success-text" />
             </div>
             <h2 className="text-xl font-semibold">
               {isCheckIn ? "Check-In" : "Check-Out"} Complete!
@@ -777,7 +777,7 @@ export const CheckInOutDialog = ({
               {damageItems.length > 0 && (
                 <Badge
                   variant="outline"
-                  className="border-destructive/50 text-destructive"
+                  className="border-destructive/50 text-destructive-text"
                 >
                   <AlertCircle className="h-3 w-3 mr-1" />
                   {damageItems.length} damage items
@@ -786,20 +786,20 @@ export const CheckInOutDialog = ({
               {mileageInfo && mileageInfo.overage > 0 && (
                 <Badge
                   variant="outline"
-                  className="border-warning/50 text-warning"
+                  className="border-warning/50 text-warning-text"
                 >
                   {money(mileageInfo.charge)} overage
                 </Badge>
               )}
             </div>
             {(damageItems.length > 0 || checklist.exteriorCondition === 'poor' || checklist.interiorCondition === 'poor' || checklist.tireCondition === 'poor') && (
-              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-center space-y-2">
+              <div className="p-3 rounded-lg bg-warning/10 border border-warning/20 text-center space-y-2">
                 {damageItems.length > 0 ? (
-                  <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                  <p className="text-sm font-medium text-warning-text">
                     {damageItems.length} damage item{damageItems.length > 1 ? 's' : ''} documented — file a claim to link to this reservation
                   </p>
                 ) : (
-                  <p className="text-sm text-amber-700 dark:text-amber-400">Issues found during inspection</p>
+                  <p className="text-sm text-warning-text">Issues found during inspection</p>
                 )}
                 <div className="flex gap-2 justify-center flex-wrap">
                   <Button
@@ -825,7 +825,7 @@ export const CheckInOutDialog = ({
                         }
                       }));
                     }}
-                    className="border-amber-500/30 text-amber-700 dark:text-amber-400"
+                    className="border-warning/30 text-warning-text"
                   >
                     <Wrench className="h-4 w-4 mr-2" />
                     Create Work Order

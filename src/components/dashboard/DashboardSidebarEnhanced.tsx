@@ -114,40 +114,38 @@ const RariQuickAccess = ({
   const { count: unreadCount, urgentCount, highCount } = useRariInsightsCount();
   const totalBadge = urgentCount > 0 ? urgentCount : (highCount > 0 ? highCount : unreadCount);
   
+  // The count keeps its meaning: red for urgent, amber for high, Gulf Blue for the rest.
   const getBadgeClasses = () => {
     if (urgentCount > 0) {
-      return "bg-destructive text-destructive-foreground animate-pulse";
+      return "bg-destructive text-destructive-foreground";
     }
     if (highCount > 0) {
-      return "bg-orange-500 text-white";
+      return "bg-warning text-warning-foreground";
     }
-    return "bg-yellow-500 text-slate-900";
+    return "bg-primary text-primary-foreground";
   };
 
+  // A neutral surface with the orange sparkle (orange marks Rari / AI). No gradient, no glow.
   return (
     <div className="px-3 py-2">
-      <motion.button
+      <button
+        type="button"
         onClick={onClick}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
         data-testid="sidebar-rari-trigger"
         className={cn(
-          "w-full flex items-center rounded-xl transition-all duration-200 relative",
-          "bg-gradient-to-r from-rari-teal/20 to-success/10",
-          "border border-rari-teal/30 hover:border-rari-teal/50",
-          "hover:shadow-md hover:shadow-rari-teal/10",
+          "w-full flex items-center rounded-xl transition-colors relative",
+          "bg-card border border-border hover:bg-muted",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           collapsed ? "justify-center p-3" : "justify-start p-3 space-x-3"
         )}
         title={collapsed ? "Ask Rari AI" : undefined}
         aria-label={totalBadge > 0 ? `Ask Rari, ${totalBadge} new insights` : "Ask Rari"}
       >
-        <div className={cn(
-          "flex items-center justify-center rounded-lg",
-          "bg-gradient-to-br from-rari-teal to-success",
-          collapsed ? "w-8 h-8" : "w-9 h-9"
-        )}>
-          <Sparkles className="h-4 w-4 text-white" />
-        </div>
+        {/* Alone (collapsed) the sparkle is the whole control, so it takes the darker orange. */}
+        <Sparkles
+          className={cn("h-4 w-4 flex-shrink-0", collapsed ? "text-accent-text" : "text-accent")}
+          aria-hidden="true"
+        />
         
         {!collapsed && (
           <div className="flex-1 text-left">
@@ -166,7 +164,7 @@ const RariQuickAccess = ({
             {totalBadge > 9 ? '9+' : totalBadge}
           </span>
         )}
-      </motion.button>
+      </button>
     </div>
   );
 };
@@ -254,7 +252,7 @@ export const DashboardSidebarEnhanced = ({
   return (
     <aside 
       className={cn(
-        "hidden md:flex flex-col h-screen bg-sidebar-background border-r border-sidebar-border transition-[width] duration-300 sticky top-0",
+        "hidden md:flex flex-col h-screen bg-background border-r border-sidebar-border transition-[width] duration-300 sticky top-0",
         collapsed ? "w-[72px]" : "w-[240px]"
       )}
     >
@@ -282,8 +280,9 @@ export const DashboardSidebarEnhanced = ({
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={isExpanded}
                   className={cn(
-                    "w-full flex items-center justify-between px-3 py-2 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors",
-                    hasActiveItem ? "text-primary" : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50"
+                    "w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg transition-colors",
+                    "hover:bg-muted",
+                    hasActiveItem ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <span>{group.name}</span>
@@ -328,35 +327,25 @@ export const DashboardSidebarEnhanced = ({
                           data-tour={`nav-${item.id}`}
                           data-testid={`sidebar-nav-${item.id}`}
                           className={cn(
-                            "w-full flex items-center rounded-lg transition-all duration-200 group relative",
-                            // index.css gives every link a glow on hover in dark mode; not for nav rows.
-                            "min-h-[40px] hover:![text-shadow:none]",
+                            "w-full flex items-center rounded-lg transition-colors group relative",
+                            "min-h-[40px]",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             collapsed ? "justify-center p-2.5" : "justify-start p-2.5 pl-6 space-x-3",
+                            // The page you are on: a Gulf Blue tint with Gulf Blue words. No bar
+                            // down the side and no solid block.
                             isActive 
-                              ? "bg-primary/10 text-primary" 
-                              : "hover:bg-sidebar-accent/50 text-muted-foreground hover:text-foreground"
+                              ? "bg-primary/10 text-primary-text" 
+                              : "hover:bg-muted text-muted-foreground hover:text-foreground"
                           )}
                           title={collapsed ? item.name : undefined}
                         >
-                          {/* Active indicator */}
-                          {isActive && (
-                            <motion.div
-                              layoutId="activeIndicator"
-                              className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-full"
-                              transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                            />
-                          )}
-                          
                           <item.icon className={cn(
                             "h-4 w-4 transition-colors flex-shrink-0",
-                            isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
+                            isActive ? "text-primary-text" : "text-muted-foreground group-hover:text-foreground"
                           )} />
                           
                           {!collapsed && (
-                            <span className={cn(
-                              "text-sm font-medium",
-                              isActive && "text-primary"
-                            )}>
+                            <span className="text-sm font-medium">
                               {item.name}
                             </span>
                           )}
@@ -386,7 +375,7 @@ export const DashboardSidebarEnhanced = ({
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           className={cn(
-            "w-full flex items-center justify-center hover:bg-sidebar-accent",
+            "w-full flex items-center justify-center",
             collapsed ? "px-2" : "px-3"
           )}
         >

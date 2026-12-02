@@ -56,7 +56,7 @@ export const DateRatesSection = ({ vehicleId, quotes = [] }: Props) => {
 
   return (
     <div className="space-y-3">
-      <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Rates for specific dates</div>
+      <h3 className="text-sm font-semibold">Rates for specific dates</h3>
 
       {quotes.map((q) => {
         const { applied, stale, manual } = quoteState(mine, q);
@@ -64,10 +64,10 @@ export const DateRatesSection = ({ vehicleId, quotes = [] }: Props) => {
         return (
           <div key={`${q.from}-${q.to}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-sm font-medium"><Calendar className="h-3.5 w-3.5 text-accent" />{niceRange(q.from, q.to)}: {money(q.rate)}/day <span className="text-xs font-normal text-muted-foreground">(+{q.premiumPct}%)</span></div>
+              <div className="flex items-center gap-1.5 text-sm font-medium"><Calendar className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />{niceRange(q.from, q.to)}: {money(q.rate)}/day <span className="text-xs font-normal text-muted-foreground">(+{q.premiumPct}%)</span></div>
               <div className="truncate text-xs text-muted-foreground">{q.names.slice(0, 3).join(", ")}</div>
-              {applied && !stale && <div className="mt-0.5 flex items-center gap-1 text-xs font-medium text-success"><Check className="h-3 w-3" />Applied</div>}
-              {stale && <div className="mt-0.5 text-xs text-warning">Applied at {money(Number(applied!.daily_rate))}; the quote has moved.</div>}
+              {applied && !stale && <div className="mt-0.5 flex items-center gap-1 text-xs font-medium text-success-text"><Check className="h-3 w-3" />Applied</div>}
+              {stale && <div className="mt-0.5 text-xs text-warning-text">Applied at {money(Number(applied!.daily_rate))}; the quote has moved.</div>}
               {manual && <div className="mt-0.5 text-xs text-muted-foreground">You set {money(Number(manual.daily_rate))} by hand for these dates, which takes priority.</div>}
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -84,7 +84,7 @@ export const DateRatesSection = ({ vehicleId, quotes = [] }: Props) => {
       {others.map((o) => (
         <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 font-medium"><Tag className="h-3.5 w-3.5 text-warning" />{niceRange(o.start_date, o.end_date)}: {money(Number(o.daily_rate))}/day</div>
+            <div className="flex items-center gap-1.5 font-medium"><Tag className="h-3.5 w-3.5 text-warning-text" />{niceRange(o.start_date, o.end_date)}: {money(Number(o.daily_rate))}/day</div>
             <div className="truncate text-xs text-muted-foreground">{o.source === "manual" ? "Set by hand" : "From a MotorIQ quote"}{o.reason ? ` · ${o.reason}` : ""}</div>
           </div>
           {canEdit && <Button size="sm" variant="ghost" className="min-h-9" disabled={busy === o.id} onClick={() => run(o.id, () => revoke(o.id), "Date rate removed")}><Undo2 className="mr-1 h-3.5 w-3.5" />Revert</Button>}

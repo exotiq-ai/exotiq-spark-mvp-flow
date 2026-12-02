@@ -186,8 +186,8 @@ export function TimeInput({
                 type="button"
                 className={cn(
                   "w-full text-left px-3 py-1.5 text-sm rounded-sm transition-colors",
-                  "hover:bg-accent hover:text-accent-foreground",
-                  opt.value === value && "bg-accent text-accent-foreground font-medium"
+                  "hover:bg-muted hover:text-foreground",
+                  opt.value === value && "bg-primary/10 text-foreground font-medium"
                 )}
                 onMouseDown={(e) => {
                   e.preventDefault(); // Prevent blur before click

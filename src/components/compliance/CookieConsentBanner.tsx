@@ -109,7 +109,7 @@ export const CookieConsentBanner = () => {
         className="fixed inset-x-0 z-[45] px-3 sm:p-4 pointer-events-none bottom-[calc(env(safe-area-inset-bottom,0px)_+_88px)] md:bottom-0"
         data-testid="cookie-consent-banner"
       >
-        <div className="mx-auto max-w-3xl rounded-lg border border-border bg-background/95 backdrop-blur shadow-lg p-3 sm:p-4 pointer-events-auto">
+        <div className="mx-auto max-w-3xl rounded-lg border border-border bg-background shadow-md p-3 sm:p-4 pointer-events-auto">
           <div className="flex items-start gap-3">
             <Cookie className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">

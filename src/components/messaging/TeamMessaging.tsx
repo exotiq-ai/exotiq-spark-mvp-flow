@@ -209,12 +209,11 @@ export const TeamMessagingTrigger = ({
   onClick: () => void;
   unreadCount: number;
 }) => (
-  <motion.button
-    whileHover={{ scale: 1.05 }}
-    whileTap={{ scale: 0.95 }}
+  <button
+    type="button"
     onClick={onClick}
     aria-label={unreadCount > 0 ? `Open team chat, ${unreadCount} unread` : 'Open team chat'}
-    className="fixed bottom-24 md:bottom-4 right-4 z-40 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:shadow-xl transition-shadow"
+    className="fixed bottom-24 md:bottom-4 right-4 z-40 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
   >
     <MessageSquare className="h-6 w-6" aria-hidden="true" />
     {unreadCount > 0 && (
@@ -222,7 +221,7 @@ export const TeamMessagingTrigger = ({
         {unreadCount > 99 ? '99+' : unreadCount}
       </div>
     )}
-  </motion.button>
+  </button>
 );
 
 export default TeamMessaging;

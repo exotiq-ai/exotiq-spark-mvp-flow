@@ -49,7 +49,7 @@ export const TrashVehicleDialog = ({ vehicle, onOpenChange, onConfirm }: TrashVe
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Trash2 className="h-5 w-5 text-destructive" />
+            <Trash2 className="h-5 w-5 text-destructive-text" />
             Delete {vehicle?.name}?
           </DialogTitle>
           <DialogDescription>

@@ -15,9 +15,9 @@ const ENTITY_ICONS = {
 } as const;
 
 const ENTITY_COLORS = {
-  booking: 'bg-blue-500/10 text-blue-600 hover:bg-blue-500/20 dark:text-blue-400',
-  customer: 'bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 dark:text-purple-400',
-  vehicle: 'bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400',
+  booking: 'bg-muted text-foreground hover:bg-muted/70',
+  customer: 'bg-muted text-foreground hover:bg-muted/70',
+  vehicle: 'bg-muted text-foreground hover:bg-muted/70',
 } as const;
 
 export const RecentEntitiesPills = ({ entities, className }: RecentEntitiesPillsProps) => {
@@ -46,7 +46,7 @@ export const RecentEntitiesPills = ({ entities, className }: RecentEntitiesPills
 
   return (
     <div className={cn("flex items-center gap-2 overflow-x-auto scrollbar-hide", className)}>
-      <span className="text-[10px] text-muted-foreground uppercase tracking-wide shrink-0">
+      <span className="text-xs text-muted-foreground shrink-0">
         Recent
       </span>
       {displayEntities.map((entity) => {

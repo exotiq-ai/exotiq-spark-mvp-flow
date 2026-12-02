@@ -42,7 +42,7 @@ export const ModuleTabs = (props: ModuleTabsProps) => {
           1024 px, where the page gutter is wider, the rule lines up with the content instead of
           running 24 px past it on both sides. */}
       <div 
-        className="bg-background border-b border-border/40 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
+        className="bg-background border-b border-border -mx-4 px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
         data-tour={props['data-tour']}
       >
         <div className="flex items-center justify-between">
@@ -63,17 +63,20 @@ export const ModuleTabs = (props: ModuleTabsProps) => {
                     // Base styles - vertical on mobile, horizontal on tablet+
                     "relative flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 md:gap-2",
                     "min-w-0 min-h-[52px] sm:min-h-[44px] md:min-h-[48px] px-0.5 sm:px-2 md:px-3 py-1.5 sm:py-2 md:py-2.5",
-                    "rounded-none border-b-2 border-transparent",
+                    // -mb-px lets the 2 px underline sit on the bar's hairline instead of above it.
+                    "rounded-none border-b-2 border-transparent -mb-px",
                     "text-muted-foreground font-medium text-xs md:text-sm",
-                    "transition-all duration-200 ease-out",
+                    "transition-colors duration-200 ease-out",
                     // Hover state
-                    "hover:text-foreground hover:bg-muted/30",
-                    // Active state
-                    "data-[state=active]:text-primary",
-                    "data-[state=active]:border-primary",
-                    "data-[state=active]:bg-primary/5",
+                    "hover:text-foreground hover:bg-muted/50",
+                    // The tab you are on: words in the page's text colour over a 2 px orange
+                    // underline. This underline is the one place the module pages use orange;
+                    // no tinted block and no shadow (the shared trigger adds both by default).
+                    "data-[state=active]:text-foreground data-[state=active]:font-semibold",
+                    "data-[state=active]:border-accent",
+                    "data-[state=active]:bg-transparent data-[state=active]:shadow-none",
                     // Focus state
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0"
                   )}
                 >
                   <Icon className="w-4 h-4 flex-shrink-0" />

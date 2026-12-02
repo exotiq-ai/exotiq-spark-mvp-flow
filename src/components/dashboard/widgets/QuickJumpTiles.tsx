@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
   Calendar,
@@ -69,21 +68,18 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
 
   return (
     <section className="space-y-3" aria-label="Quick jump">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <h2 className="text-sm font-semibold tracking-normal [word-spacing:0.08em] text-foreground">
         Jump to
       </h2>
       <div className="grid grid-cols-2 gap-3">
-        {tiles.map((tile, i) => (
-          <motion.button
+        {tiles.map((tile) => (
+          <button
             key={tile.id}
             type="button"
             onClick={() => onModuleClick(tile.id)}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, delay: i * 0.04 }}
             className={cn(
               "group relative text-left rounded-xl border border-border/60 bg-card/40 p-4",
-              "transition-all hover:border-border hover:bg-card",
+              "transition-colors hover:border-border hover:bg-card",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               "min-h-[88px] flex flex-col justify-between",
             )}
@@ -100,7 +96,7 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
             </div>
             <div className="flex items-center justify-between">
               {tile.badge ? (
-                <span className="text-[11px] font-medium uppercase tracking-wider text-warning-text">
+                <span className="text-xs font-medium text-warning-text">
                   {tile.badge}
                 </span>
               ) : (
@@ -108,7 +104,7 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
               )}
               <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50 group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
             </div>
-          </motion.button>
+          </button>
         ))}
       </div>
     </section>

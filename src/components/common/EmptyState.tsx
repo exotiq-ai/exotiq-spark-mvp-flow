@@ -70,8 +70,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       ) : React.isValidElement(Icon) ? (
         <div className={cn(
           "rounded-full flex items-center justify-center mb-6",
-          "bg-gradient-to-br from-muted to-muted/50",
-          "shadow-inner",
+          "bg-muted",
           variant === 'card' ? "w-20 h-20" : "w-16 h-16"
         )}>
           {Icon}
@@ -79,8 +78,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       ) : (
         <div className={cn(
           "rounded-full flex items-center justify-center mb-6",
-          "bg-gradient-to-br from-muted to-muted/50",
-          "shadow-inner",
+          "bg-muted",
           variant === 'card' ? "w-20 h-20" : "w-16 h-16"
         )}>
           {typeof Icon === 'function' && <Icon className={cn(

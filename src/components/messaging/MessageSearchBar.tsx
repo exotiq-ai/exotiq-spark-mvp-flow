@@ -100,7 +100,7 @@ export const MessageSearchBar: React.FC<MessageSearchBarProps> = ({
                   setIsExpanded(false);
                 }}
                 className={cn(
-                  "w-full text-left px-3 py-2.5 hover:bg-accent/50 transition-colors",
+                  "w-full text-left px-3 py-2.5 hover:bg-muted transition-colors",
                   "border-b border-border/50 last:border-0"
                 )}
               >

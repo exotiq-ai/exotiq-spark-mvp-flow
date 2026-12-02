@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsBlock, SettingsRow, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTeam, Location } from "@/contexts/TeamContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { MapPin, Plus, Pencil, Star, Phone, Mail, Clock } from "lucide-react";
+import { Plus, Pencil } from "lucide-react";
 import { AddLocationDialog } from "@/components/dialogs/AddLocationDialog";
 import { EditLocationDialog } from "@/components/dialogs/EditLocationDialog";
 import { cn } from "@/lib/utils";
@@ -70,125 +70,108 @@ export const LocationsSection = () => {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader className="flex flex-col gap-4 space-y-0 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <MapPin className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-              Locations
-            </CardTitle>
-            <CardDescription className="mt-1.5">
-              Manage your business locations. Each location can have its own vehicles, staff, and bookings.
-            </CardDescription>
-          </div>
-          {isOwner && (
+      <SettingsSection
+        title="Locations"
+        description="Manage your business locations. Each location can have its own vehicles, staff, and bookings."
+        action={
+          isOwner ? (
             <Button onClick={() => setAddDialogOpen(true)} className="w-full shrink-0 sm:w-auto">
               <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
               Add Location
             </Button>
-          )}
-        </CardHeader>
-        <CardContent>
-          {locations.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <MapPin className="h-12 w-12 mx-auto mb-4 opacity-50" aria-hidden="true" />
-              <p>No locations configured yet.</p>
-              {isOwner && (
-                <Button 
-                  variant="outline" 
-                  className="mt-4"
-                  onClick={() => setAddDialogOpen(true)}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Your First Location
-                </Button>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {locations.map((location) => {
-                const addressLine = formatLocationAddress(location);
-                return (
-                <div 
-                  key={location.id} 
-                  className={cn(
-                    "flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 p-4 border rounded-lg",
-                    !location.is_active && "opacity-60 bg-muted/30"
-                  )}
-                >
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-medium">{location.name}</h4>
-                      {location.is_default && (
-                        <Badge variant="outline" className="text-xs">
-                          <Star className="h-3 w-3 mr-1" aria-hidden="true" />
-                          Default
-                        </Badge>
-                      )}
-                      {!location.is_active && (
-                        <Badge variant="outline" className="text-xs text-muted-foreground">
-                          Inactive
-                        </Badge>
-                      )}
-                    </div>
-                    
-                    {addressLine && (
-                      <p className="text-sm text-muted-foreground break-words">{addressLine}</p>
+          ) : undefined
+        }
+      >
+        {locations.length === 0 ? (
+          <SettingsBlock className="py-10 text-center">
+            <p className="text-sm text-muted-foreground">No locations configured yet.</p>
+            {isOwner && (
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => setAddDialogOpen(true)}
+              >
+                <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
+                Add Your First Location
+              </Button>
+            )}
+          </SettingsBlock>
+        ) : (
+          locations.map((location) => {
+            const addressLine = formatLocationAddress(location);
+            const contact = [
+              location.phone ? <span key="phone" className="tabular-nums">{location.phone}</span> : null,
+              location.email ? <span key="email" className="break-all">{location.email}</span> : null,
+              location.timezone ? (
+                <span key="timezone" title={location.timezone}>{formatTimeZoneLabel(location.timezone)}</span>
+              ) : null,
+            ].filter(Boolean);
+            return (
+              <SettingsRow
+                key={location.id}
+                className="sm:items-start"
+                label={
+                  <span className={cn("flex flex-wrap items-center gap-2", !location.is_active && "text-muted-foreground")}>
+                    <span>{location.name}</span>
+                    {location.is_default && (
+                      <Badge variant="neutral" className="text-xs">
+                        Default
+                      </Badge>
                     )}
-                    
-                    <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
-                      {location.phone && (
-                        <span className="flex items-center gap-1">
-                          <Phone className="h-3 w-3" aria-hidden="true" />
-                          {location.phone}
-                        </span>
+                    {!location.is_active && (
+                      <Badge variant="neutral" className="text-xs">
+                        Inactive
+                      </Badge>
+                    )}
+                  </span>
+                }
+                description={
+                  (addressLine || contact.length > 0) && (
+                    <>
+                      {addressLine && <p className="break-words">{addressLine}</p>}
+                      {contact.length > 0 && (
+                        <p className="flex flex-wrap gap-x-2 gap-y-0.5">
+                          {contact.map((part, index) => (
+                            <span key={index} className="flex items-center gap-2">
+                              {index > 0 && <span aria-hidden="true">·</span>}
+                              {part}
+                            </span>
+                          ))}
+                        </p>
                       )}
-                      {location.email && (
-                        <span className="flex items-center gap-1">
-                          <Mail className="h-3 w-3" aria-hidden="true" />
-                          <span className="truncate max-w-[180px]">{location.email}</span>
-                        </span>
-                      )}
-                      {location.timezone && (
-                        <span className="flex items-center gap-1" title={location.timezone}>
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          {formatTimeZoneLabel(location.timezone)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {isOwner && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      {!location.is_default && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleSetDefault(location.id)}
-                          disabled={settingDefault === location.id}
-                          className="h-10 md:h-8 text-xs"
-                        >
-                          {settingDefault === location.id ? 'Setting...' : 'Set Default'}
-                        </Button>
-                      )}
+                    </>
+                  )
+                }
+              >
+                {isOwner && (
+                  <>
+                    {!location.is_default && (
                       <Button
                         variant="ghost"
-                        size="icon"
-                        onClick={() => setEditingLocation(location)}
-                        className="h-10 w-10 md:h-8 md:w-8"
-                        aria-label={`Edit ${location.name}`}
+                        size="sm"
+                        onClick={() => handleSetDefault(location.id)}
+                        disabled={settingDefault === location.id}
+                        className="h-10 md:h-8 text-xs"
                       >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                        {settingDefault === location.id ? 'Setting...' : 'Set Default'}
                       </Button>
-                    </div>
-                  )}
-                </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setEditingLocation(location)}
+                      className="h-10 w-10 md:h-8 md:w-8"
+                      aria-label={`Edit ${location.name}`}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </>
+                )}
+              </SettingsRow>
+            );
+          })
+        )}
+      </SettingsSection>
 
       {/* Add Location Dialog */}
       <AddLocationDialog 

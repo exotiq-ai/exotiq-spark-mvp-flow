@@ -35,9 +35,9 @@ export function RevenueBySourceCard() {
   const total = rows.reduce((s, r) => s + r.gross, 0);
 
   return (
-    <Card>
+    <Card variant="flat">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Revenue by Source</CardTitle>
+        <CardTitle className="text-base">Revenue by source</CardTitle>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -53,7 +53,7 @@ export function RevenueBySourceCard() {
                   <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs mb-1 min-w-0">
                     <span className="truncate font-medium">{r.label}</span>
                     <span className="text-muted-foreground tabular-nums shrink-0">
-                      {formatCurrency(r.gross)} · {pct.toFixed(0)}% · {r.bookings} bk
+                      {formatCurrency(r.gross)} · {pct.toFixed(0)}% · {r.bookings} {r.bookings === 1 ? "booking" : "bookings"}
                     </span>
                   </div>
                   <div className="h-1.5 rounded-full bg-muted overflow-hidden">

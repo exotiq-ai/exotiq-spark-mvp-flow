@@ -46,6 +46,7 @@ import { BulkUploadModal } from '@/components/photos/BulkUploadModal';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SkeletonVehicleCard } from '@/components/ui/skeleton-specialized';
 import { ModuleTabs, TabsContent } from '@/components/common/ModuleTabs';
+import { MODULE_TITLE_CLASS } from '@/components/dashboard/ModuleHeader';
 import { PhotoHubTab } from '@/components/photos/PhotoHubTab';
 import { InspectionsTab } from '@/components/dashboard/InspectionsTab';
 import {
@@ -583,7 +584,7 @@ export const FleetPageEnhanced = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
+          <h1 className={cn(MODULE_TITLE_CLASS, 'flex items-center gap-2')}>
             <Car className="h-6 w-6 text-primary" />
             Fleet Management
           </h1>
@@ -624,8 +625,9 @@ export const FleetPageEnhanced = () => {
             </div>
           )}
 
-          {/* Add Vehicle + Import buttons */}
-          <Button onClick={() => setShowAddVehicle(true)}>
+          {/* Add Vehicle + Import buttons. Add Vehicle is the filled primary only on the Fleet tab;
+              the other tabs have their own primary action (New Work Order, Bulk Upload, Save). */}
+          <Button variant={activeTab === 'fleet' ? 'default' : 'outline'} onClick={() => setShowAddVehicle(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Add Vehicle
           </Button>

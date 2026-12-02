@@ -46,7 +46,7 @@ export const RariSearchDialog = ({ open, onOpenChange }: RariSearchDialogProps) 
     const parts = text.split(new RegExp(`(${query})`, 'gi'));
     return parts.map((part, idx) => 
       part.toLowerCase() === query.toLowerCase() ? (
-        <mark key={idx} className="bg-yellow-200 dark:bg-yellow-900/50 rounded px-0.5">
+        <mark key={idx} className="bg-warning/25 text-foreground rounded px-0.5">
           {part}
         </mark>
       ) : part
@@ -93,11 +93,11 @@ export const RariSearchDialog = ({ open, onOpenChange }: RariSearchDialogProps) 
               {searchResults.map((result) => (
                 <div
                   key={result.message_id}
-                  className="p-4 rounded-lg border bg-card hover:bg-accent/50 transition-colors cursor-pointer"
+                  className="p-4 rounded-lg border bg-card hover:bg-muted/60 transition-colors cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div className="flex items-center gap-2">
-                      <MessageSquare className="h-4 w-4 text-gulf-blue flex-shrink-0" />
+                      <MessageSquare className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                       <span className="text-xs text-muted-foreground">
                         {format(new Date(result.conversation_started_at), 'PPp')}
                       </span>
@@ -107,7 +107,7 @@ export const RariSearchDialog = ({ open, onOpenChange }: RariSearchDialogProps) 
                       className={`text-xs ${
                         result.role === 'user' 
                           ? 'bg-primary/10 text-primary border-primary/20' 
-                          : 'bg-gulf-blue/10 text-gulf-blue border-gulf-blue/20'
+                          : 'bg-accent/10 text-accent-text border-accent/30'
                       }`}
                     >
                       {result.role === 'user' ? 'You' : 'Rari'}

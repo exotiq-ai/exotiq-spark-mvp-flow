@@ -63,6 +63,7 @@ import { KeyboardShortcutsHelp } from "@/components/common/KeyboardShortcutsHelp
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
 import { FloatingActionMenu } from "@/components/mobile/FloatingActionMenu";
+import { PHONE_TAB_MARKER_CLASS, phoneTabClass } from "@/components/mobile/phoneTabStyle";
 import { activePhoneTab, phoneNavTabs, showPhoneFab, type PhoneTabId } from "@/lib/phoneNav";
 import { useTeamMessaging } from "@/hooks/useTeamMessaging";
 import { useTeam } from "@/contexts/TeamContext";
@@ -297,7 +298,6 @@ const DashboardInner = () => {
       label: "New Booking",
       icon: <Calendar className="h-4 w-4" />,
       onClick: startNewBooking,
-      color: "bg-primary text-primary-foreground",
       minRole: 'operator' as const,
     },
     {
@@ -305,7 +305,6 @@ const DashboardInner = () => {
       label: "View Insights",
       icon: <BarChart3 className="h-4 w-4" />,
       onClick: () => handleModuleChange("pulse"),
-      color: "bg-accent text-accent-foreground",
       minRole: 'operator' as const,
     },
   ];
@@ -477,7 +476,7 @@ const DashboardInner = () => {
       {/* View Only Badge for Viewers */}
       {isReadOnly && !roleLoading && (
         <div className="fixed top-4 right-4 z-50 md:top-20">
-          <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1.5 shadow-lg">
+          <Badge variant="outline" className="flex items-center gap-1.5 px-3 py-1.5 bg-card shadow-md">
             <Eye className="h-3.5 w-3.5" />
             View Only Mode
           </Badge>
@@ -547,7 +546,7 @@ const DashboardInner = () => {
                 )}
               </Button>
               <div className="hidden sm:flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-primary rounded-full flex items-center justify-center">
+                <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
                   <Users className="h-4 w-4 text-primary-foreground" />
                 </div>
                 <span className="text-sm font-medium">{displayName}</span>
@@ -558,7 +557,8 @@ const DashboardInner = () => {
       </nav>
 
         {/* Phone bottom bar: Home / Bookings / Fleet / More. Same names as the sidebar; a tab the
-            role cannot open is not drawn (see phoneNav.ts). FleetCopilot lives in More. */}
+            role cannot open is not drawn (see phoneNav.ts). FleetCopilot lives in More.
+            The current tab is Gulf Blue words under a small orange marker (phoneTabStyle.ts). */}
         <nav className="mobile-nav" aria-label="Primary">
           <div className={cn("grid gap-1 px-2 py-2.5", PHONE_BAR_COLUMNS[phoneTabs.length + 1] ?? "grid-cols-4")}>
             {phoneTabs.map((item) => {
@@ -574,15 +574,11 @@ const DashboardInner = () => {
                     if (navigator.vibrate) navigator.vibrate(10);
                   }}
                   whileTap={{ scale: 0.92 }}
-                  className={cn(
-                    "flex flex-col items-center justify-center py-2 px-1 rounded-2xl transition-colors min-h-[56px] min-w-[44px]",
-                    isActive 
-                      ? "bg-primary text-primary-foreground shadow-sm" 
-                      : "text-muted-foreground active:bg-muted/50"
-                  )}
+                  className={phoneTabClass(isActive)}
                   aria-current={isActive ? "page" : undefined}
                   data-testid={`phone-nav-${item.id}`}
                 >
+                  {isActive && <span className={PHONE_TAB_MARKER_CLASS} aria-hidden="true" />}
                   <Icon className="h-5 w-5 mb-0.5" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
                   <span className="text-xs font-semibold tracking-tight">{item.label}</span>
                 </motion.button>

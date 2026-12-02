@@ -11,7 +11,9 @@ import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { useFleet } from "@/contexts/FleetContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { useRevenueGrowth } from "@/hooks/useGrowthCalculation";
-import { SkeletonMetric, SkeletonTable } from "@/components/ui/skeleton-card";
+import { SkeletonTable } from "@/components/ui/skeleton-card";
+import { KpiRail } from "@/components/common/KpiRail";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { CustomerListRow } from "@/components/dashboard/CustomerListRow";
 import { 
@@ -19,8 +21,6 @@ import {
   Search, 
   Star, 
   AlertTriangle,
-  TrendingUp,
-  TrendingDown,
   Phone,
   Mail,
   Plus,
@@ -47,6 +47,8 @@ type Customer = Database['public']['Tables']['customers']['Row'];
 
 /** Customers mounted per page (cards or rows). */
 const PAGE_SIZE = 24;
+/** A pressed filter is a primary tint, not a second filled button. */
+const SELECTED_FILTER = 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary';
 
 export const CRMSection = () => {
   const { customers, bookings, vehicles, createCustomer, createBooking, loading, isAllLocations, currentLocation } = useLocationFilteredFleet();
@@ -190,111 +192,71 @@ export const CRMSection = () => {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-        </div>
-        <Card className="card-premium p-6">
+        <ModuleHeader title="Customers" />
+        <div className="h-14 bg-muted/50 rounded-lg animate-pulse" />
+        <Card variant="flat" className="p-6">
           <SkeletonTable rows={6} />
         </Card>
       </div>
     );
   }
 
+  const vipShare = Math.round((vipCustomers.length / Math.max(customers.length, 1)) * 100);
+
   return (
     <div className="space-y-6">
-      <h1 className="sr-only">Customers</h1>
-      {/* CRM Overview Stats: two columns until there is room for four beside the sidebar */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-6">
-        <Card className="card-premium p-4 md:p-6">
-          <div className="flex items-center justify-between mb-2">
-            <Users className="h-5 w-5 text-primary" />
-          </div>
-          <div className="text-xl md:text-2xl font-bold">{customers.length}</div>
-          <div className="text-xs md:text-sm text-muted-foreground">Total Customers</div>
-        </Card>
-
-        <Card className="card-premium p-4 md:p-6">
-          <div className="flex items-center justify-between mb-2">
-            <Star className="h-5 w-5 text-primary" />
-            <Badge className="bg-primary/10 text-primary">{vipCustomers.length}</Badge>
-          </div>
-          <div className="text-xl md:text-2xl font-bold">{Math.round((vipCustomers.length / Math.max(customers.length, 1)) * 100)}%</div>
-          <div className="text-xs md:text-sm text-muted-foreground">VIP Customers</div>
-        </Card>
-
-        <Card className="card-premium p-4 md:p-6">
-          <div className="flex items-center justify-between mb-2">
-            {revenueGrowth !== null && revenueGrowth >= 0 ? (
-              <TrendingUp className="h-5 w-5 text-success-text" />
-            ) : revenueGrowth !== null ? (
-              <TrendingDown className="h-5 w-5 text-destructive-text" />
-            ) : (
-              <TrendingUp className="h-5 w-5 text-muted-foreground" />
-            )}
-            {revenueGrowth !== null && (
-              <span className={`text-xs ${revenueGrowth >= 0 ? 'text-success-text' : 'text-destructive-text'}`}>
-                {revenueGrowth >= 0 ? '+' : ''}{revenueGrowth}%
-              </span>
-            )}
-          </div>
-          {/* Never cut the figure: the full amount where it fits, the short form ($9.07M) on narrow cards. */}
-          <div className="text-xl md:text-2xl font-bold tabular-nums" title={formatCurrency(totalRevenue)}>
-            <span className="sm:hidden">{formatCurrencyCompact(totalRevenue)}</span>
-            <span className="hidden sm:inline">{formatCurrency(totalRevenue)}</span>
-          </div>
-          <div className="text-xs md:text-sm text-muted-foreground">Total CLV</div>
-        </Card>
-
-        <Card className="card-premium p-4 md:p-6">
-          <div className="flex items-center justify-between mb-2">
-            <Calendar className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <div className="text-xl md:text-2xl font-bold">{avgBookings}</div>
-          <div className="text-xs md:text-sm text-muted-foreground">Avg bookings per customer</div>
-        </Card>
-      </div>
-
-      {/* Customer List */}
-      <Card className="card-premium p-4 md:p-6">
-        <div className="flex items-center justify-between mb-4 md:mb-6 flex-wrap gap-3">
-          <h2 className="text-lg md:text-xl font-semibold">Customer Database</h2>
-          <div className="flex items-center gap-2 flex-wrap">
-            <ToggleGroup
-              type="single"
-              value={viewMode}
-              onValueChange={(value) => value && setViewMode(value as 'cards' | 'list')}
-              variant="outline"
-              size="sm"
-            >
-              <ToggleGroupItem value="cards" aria-label="Cards view" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
-                <LayoutGrid className="w-4 h-4 sm:mr-1" />
-                <span className="hidden sm:inline">Cards</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="list" aria-label="List view" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
-                <List className="w-4 h-4 sm:mr-1" />
-                <span className="hidden sm:inline">List</span>
-              </ToggleGroupItem>
-            </ToggleGroup>
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={customers.length === 0} aria-label="Export customers" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
-              <Download className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Export</span>
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setShowImportCustomers(true)} data-testid="import-customers-button" aria-label="Import customers" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
-              <Upload className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Import</span>
-            </Button>
-            <Button onClick={() => setShowAddCustomer(true)} size="sm" aria-label="Add customer" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
-              <Plus className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Add Customer</span>
-            </Button>
-          </div>
+      {/* Page header: the title and the module's one primary action */}
+      <ModuleHeader title="Customers">
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={customers.length === 0} aria-label="Export customers" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
+            <Download className="w-4 h-4 sm:mr-2" />
+            <span className="hidden sm:inline">Export</span>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowImportCustomers(true)} data-testid="import-customers-button" aria-label="Import customers" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
+            <Upload className="w-4 h-4 sm:mr-2" />
+            <span className="hidden sm:inline">Import</span>
+          </Button>
+          <Button onClick={() => setShowAddCustomer(true)} size="sm" aria-label="Add customer" className="h-10 sm:h-9">
+            <Plus className="w-4 h-4 mr-2" />
+            <span className="sm:hidden">Add</span>
+            <span className="hidden sm:inline">Add Customer</span>
+          </Button>
         </div>
+      </ModuleHeader>
 
-        {/* Search and Filter */}
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
+      <KpiRail
+        label="Customer totals"
+        items={[
+          { key: "customers", label: "Customers", value: customers.length.toLocaleString() },
+          {
+            key: "vip",
+            label: "VIP customers",
+            value: `${vipShare}%`,
+            hint: `${vipCustomers.length.toLocaleString()} of ${customers.length.toLocaleString()}`,
+          },
+          {
+            key: "lifetime-value",
+            label: "Total lifetime value",
+            // Never cut the figure: the full amount where four columns have room for it (beside the
+            // sidebar that is from 1280 px), the short form ($9.07M) below that.
+            value: (
+              <span title={formatCurrency(totalRevenue)}>
+                <span className="xl:hidden">{formatCurrencyCompact(totalRevenue)}</span>
+                <span className="hidden xl:inline">{formatCurrency(totalRevenue)}</span>
+              </span>
+            ),
+            hint: revenueGrowth !== null
+              ? `${revenueGrowth >= 0 ? '+' : ''}${revenueGrowth}% vs the 30 days before`
+              : undefined,
+          },
+          { key: "avg-bookings", label: "Avg bookings per customer", value: avgBookings },
+        ]}
+      />
+
+      {/* Customer list */}
+      <div>
+        {/* Search, filters and the view switch */}
+        <div className="flex flex-col lg:flex-row gap-3 mb-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -305,37 +267,56 @@ export const CRMSection = () => {
               className="pl-10"
             />
           </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter customers">
-            <Button
-              variant={filterStatus === "all" ? "default" : "outline"}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter customers">
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={filterStatus === "all"}
+                onClick={() => setFilterStatus("all")}
+                className={`h-10 sm:h-9 tabular-nums ${filterStatus === "all" ? SELECTED_FILTER : ''}`}
+              >
+                <Filter className="hidden sm:block w-4 h-4 mr-2" />
+                All ({customers.length})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={filterStatus === "vip"}
+                onClick={() => setFilterStatus("vip")}
+                className={`h-10 sm:h-9 tabular-nums ${filterStatus === "vip" ? SELECTED_FILTER : ''}`}
+              >
+                <Star className="hidden sm:block w-4 h-4 mr-2" />
+                VIP ({vipCustomers.length})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={filterStatus === "blacklisted"}
+                onClick={() => setFilterStatus("blacklisted")}
+                className={`h-10 sm:h-9 tabular-nums ${filterStatus === "blacklisted" ? SELECTED_FILTER : ''}`}
+              >
+                <AlertTriangle className="hidden sm:block w-4 h-4 mr-2" />
+                Flagged ({flaggedCount})
+              </Button>
+            </div>
+            <ToggleGroup
+              type="single"
+              value={viewMode}
+              onValueChange={(value) => value && setViewMode(value as 'cards' | 'list')}
+              variant="outline"
               size="sm"
-              aria-pressed={filterStatus === "all"}
-              onClick={() => setFilterStatus("all")}
-              className="h-10 sm:h-9"
+              className="ml-auto"
             >
-              <Filter className="hidden sm:block w-4 h-4 mr-2" />
-              All ({customers.length})
-            </Button>
-            <Button
-              variant={filterStatus === "vip" ? "default" : "outline"}
-              size="sm"
-              aria-pressed={filterStatus === "vip"}
-              onClick={() => setFilterStatus("vip")}
-              className="h-10 sm:h-9"
-            >
-              <Star className="hidden sm:block w-4 h-4 mr-2" />
-              VIP ({vipCustomers.length})
-            </Button>
-            <Button
-              variant={filterStatus === "blacklisted" ? "default" : "outline"}
-              size="sm"
-              aria-pressed={filterStatus === "blacklisted"}
-              onClick={() => setFilterStatus("blacklisted")}
-              className="h-10 sm:h-9"
-            >
-              <AlertTriangle className="hidden sm:block w-4 h-4 mr-2" />
-              Flagged ({flaggedCount})
-            </Button>
+              <ToggleGroupItem value="cards" aria-label="Cards view" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
+                <LayoutGrid className="w-4 h-4 sm:mr-1" />
+                <span className="hidden sm:inline">Cards</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value="list" aria-label="List view" className="h-10 min-w-10 sm:h-9 sm:min-w-0">
+                <List className="w-4 h-4 sm:mr-1" />
+                <span className="hidden sm:inline">List</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
           </div>
         </div>
 
@@ -350,11 +331,11 @@ export const CRMSection = () => {
               // actions are its siblings (they used to be buttons nested inside a role="button" card).
               <div
                 key={customer.id}
-                className="group p-4 rounded-lg bg-muted/30 border border-primary/10 hover:border-primary/30 transition-colors"
+                className="p-4 rounded-xl border border-border/60 bg-card"
               >
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-lg leading-tight">
+                    <h2 className="font-semibold text-base leading-tight">
                       <button
                         type="button"
                         onClick={() => handleCustomerClick(customer.id)}
@@ -363,7 +344,7 @@ export const CRMSection = () => {
                       >
                         {customer.full_name}
                       </button>
-                    </h3>
+                    </h2>
                     <p className="text-sm text-muted-foreground break-all">{customer.email}</p>
                   </div>
                   <div className="flex items-center gap-1 flex-shrink-0">
@@ -377,11 +358,11 @@ export const CRMSection = () => {
                     <div className="font-medium tabular-nums">{customer.total_bookings || 0}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-xs">Lifetime Value</div>
+                    <div className="text-muted-foreground text-xs">Lifetime value</div>
                     <div className="font-medium tabular-nums">{formatCurrency(customer.lifetime_value || 0)}</div>
                   </div>
                   <div className="col-span-2 sm:col-span-1">
-                    <div className="text-muted-foreground text-xs">Last Booking</div>
+                    <div className="text-muted-foreground text-xs">Last booking</div>
                     <div className="font-medium text-xs">
                       {lastBooking ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true }) : 'Never'}
                     </div>
@@ -459,23 +440,25 @@ export const CRMSection = () => {
 
         {/* List View */}
         {viewMode === 'list' && (
-          <div className="space-y-2">
+          <div>
             {filteredCustomers.length > 0 && (
-              <div className="hidden md:grid grid-cols-12 gap-4 px-4 pb-2 text-xs text-muted-foreground uppercase tracking-wider">
-                <div className="col-span-4">Customer</div>
-                <div className="col-span-4">Email</div>
-                <div className="col-span-2">Lifetime Value</div>
-                <div className="col-span-2">Last Booking</div>
-              </div>
+              <Card variant="flat" className="overflow-hidden divide-y divide-border/60">
+                <div className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 text-xs font-medium text-muted-foreground">
+                  <div className="col-span-4">Customer</div>
+                  <div className="col-span-4">Email</div>
+                  <div className="col-span-2 text-right">Lifetime value</div>
+                  <div className="col-span-2">Last booking</div>
+                </div>
+                {pagedCustomers.map((customer) => (
+                  <CustomerListRow
+                    key={customer.id}
+                    customer={customer}
+                    lastBooking={lastBookingMap[customer.id]}
+                    onClick={() => handleCustomerClick(customer.id)}
+                  />
+                ))}
+              </Card>
             )}
-            {pagedCustomers.map((customer) => (
-              <CustomerListRow
-                key={customer.id}
-                customer={customer}
-                lastBooking={lastBookingMap[customer.id]}
-                onClick={() => handleCustomerClick(customer.id)}
-              />
-            ))}
 
             {filteredCustomers.length === 0 && searchQuery === "" && filterStatus === "all" && (
               <EmptyState
@@ -510,7 +493,7 @@ export const CRMSection = () => {
         )}
 
         {totalPages > 1 && (
-          <nav className="flex items-center justify-between gap-3 mt-6 pt-4 border-t border-border/50" aria-label="Customer pages">
+          <nav className="flex items-center justify-between gap-3 mt-6" aria-label="Customer pages">
             <Button
               type="button"
               variant="outline"
@@ -538,7 +521,7 @@ export const CRMSection = () => {
             </Button>
           </nav>
         )}
-      </Card>
+      </div>
 
       {/* Dialogs */}
       {selectedCustomer && (

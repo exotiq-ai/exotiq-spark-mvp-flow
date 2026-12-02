@@ -41,9 +41,9 @@ const sourceLabel = (s: string | null) => {
 };
 
 const statusTone: Record<string, string> = {
-  paid: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-  pending: "bg-amber-500/10 text-amber-600 border-amber-500/20",
-  scheduled: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+  paid: "bg-success/10 text-success-text border-success/20",
+  pending: "bg-warning/10 text-warning-text border-warning/20",
+  scheduled: "bg-primary/10 text-primary border-primary/20",
   voided: "bg-muted text-muted-foreground",
   cancelled: "bg-muted text-muted-foreground",
 };
@@ -127,12 +127,12 @@ export function VehiclePnLRowDetail({
 
   const marginTone =
     totals.operator_net < 0
-      ? "text-destructive"
+      ? "text-destructive-text"
       : totals.margin_pct < 10
-        ? "text-amber-500"
+        ? "text-warning-text"
         : totals.margin_pct < 30
           ? "text-foreground"
-          : "text-emerald-500";
+          : "text-success-text";
 
   return (
     <div className="bg-muted/30 border-t border-b border-border/60 px-4 py-4 space-y-4">
@@ -141,7 +141,7 @@ export function VehiclePnLRowDetail({
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 text-sm">
           <Stat label="Gross" value={formatCurrency(totals.gross)} />
           <Stat label="Net after fees" value={formatCurrency(totals.net)} />
-          <Stat label="Operator Net" value={formatCurrency(totals.operator_net)} tone={totals.operator_net < 0 ? "text-destructive font-semibold" : "font-semibold"} />
+          <Stat label="Operator Net" value={formatCurrency(totals.operator_net)} tone={totals.operator_net < 0 ? "text-destructive-text font-semibold" : "font-semibold"} />
           <Stat label="Margin" value={formatPercent(totals.margin_pct)} tone={cn("font-semibold", marginTone)} />
         </div>
         <div className="flex items-center gap-2">
@@ -170,7 +170,7 @@ export function VehiclePnLRowDetail({
                   <span className="font-mono text-xs">{b.booking_ref || b.id.slice(0, 8)}</span>,
                   <span className="text-xs">{fmtDate(b.start_date)}<span className="text-muted-foreground"> → </span>{fmtDate(b.end_date)}</span>,
                   <span className="truncate max-w-[140px] inline-block align-bottom">{b.customer_name || "—"}</span>,
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">{sourceLabel(b.booking_source)}</Badge>,
+                  <Badge variant="outline" className="text-xs px-1.5 py-0 h-4">{sourceLabel(b.booking_source)}</Badge>,
                   <span className="tabular-nums">{formatCurrency(Number(b.total_value || 0))}</span>,
                   <span className="tabular-nums text-muted-foreground">{Number(b.platform_fee_amount || 0) === 0 ? "—" : formatCurrency(Number(b.platform_fee_amount || 0))}</span>,
                 ],
@@ -213,7 +213,7 @@ export function VehiclePnLRowDetail({
               key: p.id,
               cells: [
                 <span className="text-xs">{fmtDate(p.paid_at || p.created_at)}</span>,
-                <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 h-4 capitalize", statusTone[p.status] || "")}>{p.status}</Badge>,
+                <Badge variant="outline" className={cn("text-xs px-1.5 py-0 h-4 capitalize", statusTone[p.status] || "")}>{p.status}</Badge>,
                 <span className="tabular-nums">{formatCurrency(Number(p.net_to_partner || 0))}</span>,
               ],
             }))}
@@ -227,7 +227,7 @@ export function VehiclePnLRowDetail({
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="flex flex-col">
-      <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span className={cn("tabular-nums", tone)}>{value}</span>
     </div>
   );
@@ -238,7 +238,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
     <div className="rounded-md border border-border/60 bg-background overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border/60">
         <span className="text-xs font-semibold">{title}</span>
-        <span className="text-[11px] text-muted-foreground tabular-nums">{count}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
       </div>
       <div className="max-h-64 overflow-auto">{children}</div>
     </div>
@@ -261,7 +261,7 @@ function MiniTable({
   return (
     <table className="w-full text-xs">
       <thead>
-        <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+        <tr className="text-xs uppercase tracking-wide text-muted-foreground">
           {headers.map((h, i) => (
             <th key={h} className={cn("px-3 py-1.5 font-medium", aligns[i] === "right" ? "text-right" : "text-left")}>
               {h}

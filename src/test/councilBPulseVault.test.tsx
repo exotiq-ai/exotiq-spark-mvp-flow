@@ -67,8 +67,8 @@ describe('Pulse → Happening Now: one answer to "how many cars are out"', () =>
     expect(screen.getByText('No vehicles on rent right now')).toBeInTheDocument();
 
     // The three late cars are listed once, under their own heading.
-    expect(screen.getAllByRole('heading', { name: 'Vehicles Out' })).toHaveLength(1);
-    expect(screen.getByRole('heading', { name: 'Late Returns' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Vehicles out' })).toHaveLength(1);
+    expect(screen.getByRole('heading', { name: 'Late returns' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Late: .* late\. View booking/ })).toHaveLength(3);
   });
 
@@ -83,10 +83,10 @@ describe('Pulse → Happening Now: one answer to "how many cars are out"', () =>
     expect(screen.getByRole('button', { name: '2 On rent. Open Bookings' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '2 Available. Open Fleet' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /View booking$/ })).toHaveLength(2);
-    expect(screen.queryByRole('heading', { name: 'Late Returns' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Late returns' })).not.toBeInTheDocument();
     // Tiles are plain text unless they lead somewhere; the ones that do are real buttons.
-    expect(screen.getByRole('button', { name: /^Pickups Today/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Vehicles Out/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Pickups today/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Vehicles out/ })).not.toBeInTheDocument();
   });
 });
 

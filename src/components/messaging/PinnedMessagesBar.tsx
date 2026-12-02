@@ -37,11 +37,11 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
   const latestPinned = pinnedMessages[0];
 
   return (
-    <div className="border-b border-border bg-accent/20">
+    <div className="border-b border-border bg-muted/40">
       {/* Collapsed View - Single Pinned Message */}
       <div
         className={cn(
-          "flex items-center gap-3 px-4 py-2 cursor-pointer hover:bg-accent/30 transition-colors",
+          "flex items-center gap-3 px-4 py-2 cursor-pointer hover:bg-muted transition-colors",
           isExpanded && "border-b border-border/50"
         )}
         onClick={() => pinnedMessages.length > 1 && setIsExpanded(!isExpanded)}
@@ -93,7 +93,7 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+            className="h-6 w-6 text-muted-foreground hover:text-destructive-text"
             onClick={(e) => {
               e.stopPropagation();
               onUnpin(latestPinned.message_id);
@@ -118,7 +118,7 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
               {pinnedMessages.slice(1).map((pinned) => (
                 <div
                   key={pinned.id}
-                  className="flex items-center gap-3 px-4 py-2 hover:bg-accent/30 transition-colors border-b border-border/30 last:border-0"
+                  className="flex items-center gap-3 px-4 py-2 hover:bg-muted transition-colors border-b border-border/30 last:border-0"
                 >
                   <div className="w-4" /> {/* Spacer to align with pin icon */}
                   
@@ -141,7 +141,7 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 text-muted-foreground hover:text-destructive shrink-0"
+                    className="h-6 w-6 text-muted-foreground hover:text-destructive-text shrink-0"
                     onClick={() => onUnpin(pinned.message_id)}
                     aria-label="Unpin message"
                   >

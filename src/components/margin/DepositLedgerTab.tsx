@@ -44,7 +44,7 @@ export function DepositLedgerTab() {
   }, [currentTeam?.id, start, end]);
 
   return (
-    <Card>
+    <Card variant="flat">
       <CardHeader>
         <CardTitle className="text-base">Deposit Ledger</CardTitle>
         <p className="text-xs text-muted-foreground">Deposits are held funds — never counted as revenue. Returns to the customer do not affect margin. Withholdings flow to the operator only.</p>

@@ -24,7 +24,7 @@ export const TouchTooltip = ({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.9, y: -5 }}
         transition={{ duration: 0.15, ease: "easeOut" }}
-        className="bg-card border border-border rounded-xl p-3 shadow-xl backdrop-blur-sm"
+        className="bg-card border border-border rounded-xl p-3 shadow-md"
         style={{
           minWidth: '120px',
           maxWidth: '200px',

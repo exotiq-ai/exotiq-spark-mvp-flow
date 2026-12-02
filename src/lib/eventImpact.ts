@@ -19,7 +19,7 @@ export const SEGMENT_LABELS: Record<SegmentKey, string> = {
 export const SEGMENT_STYLE: Record<SegmentKey, { bar: string; text: string; soft: string }> = {
   exotic: { bar: 'bg-performance-orange', text: 'text-performance-orange', soft: 'bg-performance-orange/10' },
   sports: { bar: 'bg-gulf-blue', text: 'text-gulf-blue', soft: 'bg-gulf-blue/10' },
-  luxury: { bar: 'bg-accent', text: 'text-accent', soft: 'bg-accent/10' },
+  luxury: { bar: 'bg-accent', text: 'text-accent-text', soft: 'bg-accent/10' },
   suv: { bar: 'bg-success', text: 'text-success', soft: 'bg-success/10' },
 };
 

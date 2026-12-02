@@ -11,7 +11,7 @@ import {
 } from '@/hooks/useMarketplaceReadiness';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { SettingsBlock, SettingsSection, SettingsSurface } from './SettingsSection';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -22,16 +22,13 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import {
-  Store,
   CheckCircle2,
-  XCircle,
+  Circle,
   AlertCircle,
   Loader2,
   ChevronRight,
   ExternalLink,
   Copy,
-  Car,
-  ArrowRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { renterStorefrontUrl, renterStorefrontDisplayUrl } from '@/lib/renterApp';
@@ -58,6 +55,26 @@ const CTA_LABELS: Record<string, string> = {
   owner_email_set: 'Update account',
   terms_accepted: 'Review legal terms',
   has_ready_vehicle: 'Open Fleet',
+};
+
+const ROW = 'px-4 sm:px-5';
+
+// A filter that is on: the primary tint, never a second filled button beside "Request marketplace review".
+const FILTER_ON = 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary';
+
+/** Done is a green tick; not done yet is an empty ring, not a red cross: it is a to-do, not an error. */
+const CheckMark = ({ ok, size = 'md', doneLabel = 'Done', todoLabel = 'Not done' }: {
+  ok: boolean;
+  size?: 'sm' | 'md';
+  doneLabel?: string;
+  todoLabel?: string;
+}) => {
+  const box = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4';
+  return ok ? (
+    <CheckCircle2 className={cn(box, 'shrink-0 text-success')} aria-label={doneLabel} />
+  ) : (
+    <Circle className={cn(box, 'shrink-0 text-muted-foreground/60')} aria-label={todoLabel} />
+  );
 };
 
 export const MarketplaceSection = () => {
@@ -104,11 +121,11 @@ export const MarketplaceSection = () => {
 
   if (!isOwnerOrAdmin) {
     return (
-      <Card className="p-6">
+      <SettingsSurface className="p-5">
         <div className="text-sm text-muted-foreground">
           Only team owners or admins can view marketplace settings.
         </div>
-      </Card>
+      </SettingsSurface>
     );
   }
 
@@ -122,9 +139,9 @@ export const MarketplaceSection = () => {
 
   if (error || !data) {
     return (
-      <Card className="p-6 border-destructive/50">
+      <SettingsSurface className="border-destructive/40 p-5">
         <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-2 text-sm text-destructive">
+          <div className="flex items-start gap-2 text-sm text-destructive-text">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
             <span>Couldn't load marketplace readiness. {describeError(error, '')}</span>
           </div>
@@ -132,7 +149,7 @@ export const MarketplaceSection = () => {
             Retry
           </Button>
         </div>
-      </Card>
+      </SettingsSurface>
     );
   }
 
@@ -152,222 +169,210 @@ export const MarketplaceSection = () => {
   const activeVehicleFilter = notReadyVehicles.length === 0 ? 'all' : vehicleFilter ?? 'not_ready';
   const shownVehicles = activeVehicleFilter === 'not_ready' ? notReadyVehicles : vehicles;
 
+  const storefront = feeRow?.slug && isLive ? feeRow.slug : null;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Status header */}
-      <Card className="p-6">
-        <div className="flex items-start gap-4">
-          <div className="p-3 rounded-xl bg-primary/10 shrink-0">
-            <Store className="h-6 w-6 text-primary" aria-hidden="true" />
-          </div>
-          <div className="flex-1 min-w-0 space-y-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-lg font-semibold">Public marketplace</h2>
-              {isLive ? (
-                <Badge className="bg-success/10 text-success border-success/30 hover:bg-success/10">Live</Badge>
-              ) : isRequested ? (
-                <Badge variant="outline">Review pending</Badge>
-              ) : isRejected ? (
-                <Badge variant="destructive">Rejected</Badge>
-              ) : (
-                <Badge variant="outline">Not visible</Badge>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {isLive
-                ? 'Your team is visible on the public marketplace and can receive online bookings.'
-                : isRequested
-                ? 'Your team is under review. You will be notified once approved.'
-                : isRejected
-                ? `Your request was rejected: ${feeRow?.marketplace_rejection_reason || 'No reason provided'}. Address the feedback and request again.`
-                : 'Complete the go-live checklist to request review and appear on the public marketplace.'}
-            </p>
-            {feeRow?.slug && isLive && (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => window.open(renterStorefrontUrl(feeRow.slug), '_blank')}
-                >
-                  <ExternalLink className="h-4 w-4 mr-2" aria-hidden="true" />
-                  Open public storefront
-                </Button>
-                <code className="text-xs text-muted-foreground select-all break-all">
-                  {renterStorefrontDisplayUrl(feeRow.slug)}
-                </code>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(renterStorefrontUrl(feeRow.slug));
-                      toast({ title: 'Storefront link copied' });
-                    } catch {
-                      toast({ title: 'Could not copy the link', variant: 'destructive' });
-                    }
-                  }}
-                >
-                  <Copy className="h-4 w-4 mr-2" aria-hidden="true" />
-                  Copy link
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      </Card>
+      <SettingsSection
+        title="Public marketplace"
+        description={
+          isLive
+            ? 'Your team is visible on the public marketplace and can receive online bookings.'
+            : isRequested
+            ? 'Your team is under review. You will be notified once approved.'
+            : isRejected
+            ? `Your request was rejected: ${feeRow?.marketplace_rejection_reason || 'No reason provided'}. Address the feedback and request again.`
+            : 'Complete the go-live checklist to request review and appear on the public marketplace.'
+        }
+        action={
+          isLive ? (
+            <Badge variant="success">Live</Badge>
+          ) : isRequested ? (
+            <Badge variant="neutral">Review pending</Badge>
+          ) : isRejected ? (
+            <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive-text">Rejected</Badge>
+          ) : (
+            <Badge variant="neutral">Not visible</Badge>
+          )
+        }
+      >
+        {storefront ? (
+          <SettingsBlock className="flex flex-wrap items-center gap-2 py-4">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.open(renterStorefrontUrl(storefront), '_blank')}
+            >
+              <ExternalLink className="h-4 w-4 mr-2" aria-hidden="true" />
+              Open public storefront
+            </Button>
+            <code className="text-xs text-muted-foreground select-all break-all">
+              {renterStorefrontDisplayUrl(storefront)}
+            </code>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(renterStorefrontUrl(storefront));
+                  toast({ title: 'Storefront link copied' });
+                } catch {
+                  toast({ title: 'Could not copy the link', variant: 'destructive' });
+                }
+              }}
+            >
+              <Copy className="h-4 w-4 mr-2" aria-hidden="true" />
+              Copy link
+            </Button>
+          </SettingsBlock>
+        ) : null}
+      </SettingsSection>
 
       {/* Go-live checklist */}
-      <Card className="p-6 space-y-5">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-base font-semibold">Go-live checklist</h3>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-sm text-muted-foreground tabular-nums">{passing}/{entries.length} complete</span>
-              {checklistDone && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-10 md:h-7 px-2 text-xs"
-                  aria-expanded={showFinishedChecklist}
-                  aria-controls="marketplace-go-live-checklist"
-                  onClick={() => setShowFinishedChecklist((open) => !open)}
-                >
-                  {showFinishedChecklist ? 'Hide' : 'Show'}
-                </Button>
-              )}
-            </div>
-          </div>
-          <Progress value={progress} className="h-2" aria-label="Go-live checklist progress" />
+      <SettingsSection
+        title="Go-live checklist"
+        action={
+          <>
+            <span className="text-sm text-muted-foreground tabular-nums">{passing}/{entries.length} complete</span>
+            {checklistDone && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-10 md:h-7 px-2 text-xs"
+                aria-expanded={showFinishedChecklist}
+                aria-controls="marketplace-go-live-checklist"
+                onClick={() => setShowFinishedChecklist((open) => !open)}
+              >
+                {showFinishedChecklist ? 'Hide' : 'Show'}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className={cn(ROW, 'py-3')}>
+          <Progress value={progress} className="h-1.5 bg-muted" aria-label="Go-live checklist progress" />
         </div>
 
         {checklistOpen && (
-        <div id="marketplace-go-live-checklist" className="grid gap-2">
-          {entries.map(([key, ok]) => {
-            const ctaPath = CTA_PATHS[key];
-            return (
-              <div
-                key={key}
-                className={cn(
-                  'flex items-start gap-3 p-3 rounded-lg border',
-                  ok ? 'bg-muted/30 border-border' : 'bg-background border-border'
-                )}
-              >
-                {ok ? (
-                  <CheckCircle2 className="h-5 w-5 text-success mt-0.5 flex-shrink-0" aria-label="Done" />
-                ) : (
-                  <XCircle className="h-5 w-5 text-destructive mt-0.5 flex-shrink-0" aria-label="Not done" />
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                    <span className="text-sm font-medium text-foreground">{CHECK_LABELS[key] ?? key}</span>
-                    {!ok && ctaPath && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-10 md:h-7 px-2 text-xs w-fit"
-                        onClick={() => handleNavigate(ctaPath)}
-                      >
-                        {CTA_LABELS[key] ?? 'Fix'}
-                        <ChevronRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
-                      </Button>
+          <div id="marketplace-go-live-checklist" className="divide-y divide-border">
+            {entries.map(([key, ok]) => {
+              const ctaPath = CTA_PATHS[key];
+              return (
+                <div key={key} className={cn(ROW, 'flex items-start gap-3 py-3')}>
+                  <span className="mt-0.5">
+                    <CheckMark ok={!!ok} />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <span className={cn('text-sm font-medium', ok ? 'text-muted-foreground' : 'text-foreground')}>
+                        {CHECK_LABELS[key] ?? key}
+                      </span>
+                      {!ok && ctaPath && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-10 md:h-7 px-2 text-xs w-fit"
+                          onClick={() => handleNavigate(ctaPath)}
+                        >
+                          {CTA_LABELS[key] ?? 'Fix'}
+                          <ChevronRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
+                        </Button>
+                      )}
+                    </div>
+                    {!ok && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {key === 'stripe_charges_enabled' && 'Card payments must be enabled before renters can check out.'}
+                        {key === 'stripe_payouts_enabled' && 'Payouts must be enabled so rental revenue can reach your bank account.'}
+                        {key === 'logo_set' && 'Your logo appears on the marketplace listing and receipts.'}
+                        {key === 'business_name_set' && 'Your business name is shown to renters on the public storefront.'}
+                        {key === 'business_address_set' && 'A business address is required for tax invoices and receipts.'}
+                        {key === 'owner_email_set' && 'The owner email is used for critical account notifications.'}
+                        {key === 'terms_accepted' && 'You must accept the operator terms before going live.'}
+                        {key === 'not_demo' && 'Demo accounts cannot appear on the marketplace.'}
+                        {key === 'has_ready_vehicle' && 'At least one vehicle must have a hero photo, rate, location, and status set.'}
+                      </p>
                     )}
                   </div>
-                  {!ok && (
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {key === 'stripe_charges_enabled' && 'Card payments must be enabled before renters can check out.'}
-                      {key === 'stripe_payouts_enabled' && 'Payouts must be enabled so rental revenue can reach your bank account.'}
-                      {key === 'logo_set' && 'Your logo appears on the marketplace listing and receipts.'}
-                      {key === 'business_name_set' && 'Your business name is shown to renters on the public storefront.'}
-                      {key === 'business_address_set' && 'A business address is required for tax invoices and receipts.'}
-                      {key === 'owner_email_set' && 'The owner email is used for critical account notifications.'}
-                      {key === 'terms_accepted' && 'You must accept the operator terms before going live.'}
-                      {key === 'not_demo' && 'Demo accounts cannot appear on the marketplace.'}
-                      {key === 'has_ready_vehicle' && 'At least one vehicle must have a hero photo, rate, location, and status set.'}
-                    </p>
-                  )}
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
         )}
 
-        {/* Platform fee card */}
-        <div className="p-4 rounded-lg border border-border bg-muted/30 space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {feeConfirmed ? (
-                <CheckCircle2 className="h-4 w-4 text-success" aria-label="Done" />
-              ) : (
-                <XCircle className="h-4 w-4 text-destructive" aria-label="Not done" />
-              )}
+        {/* Platform fee: one more line of the checklist */}
+        <div className={cn(ROW, 'flex items-start gap-3 py-3')}>
+          <span className="mt-0.5">
+            <CheckMark ok={feeConfirmed} />
+          </span>
+          <div className="flex-1 min-w-0 space-y-1">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">Platform fee acknowledged</span>
+              {feeRow?.platform_fee_percent != null && (
+                <span className="text-sm font-medium tabular-nums">{Number(feeRow.platform_fee_percent).toFixed(2)}%</span>
+              )}
             </div>
-            {feeRow?.platform_fee_percent != null && (
-              <Badge variant="outline" className="text-xs">{Number(feeRow.platform_fee_percent).toFixed(2)}%</Badge>
+            <p className="text-xs text-muted-foreground">
+              Exotiq charges a platform fee on the rental subtotal for marketplace bookings. This is set by your account representative.
+            </p>
+            {!feeConfirmed && (
+              <p className="text-xs text-warning-text">
+                Your platform fee has not been confirmed yet. Submit a review request once the rest of the checklist is complete.
+              </p>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            Exotiq charges a platform fee on the rental subtotal for marketplace bookings. This is set by your account representative.
-          </p>
-          {!feeConfirmed && (
-            <p className="text-xs text-destructive/80">
-              Your platform fee has not been confirmed yet. Submit a review request once the rest of the checklist is complete.
-            </p>
-          )}
         </div>
 
-        {/* Request review CTA */}
+        {/* Request review */}
         {!isLive && (
-          <div className="pt-2">
+          <SettingsBlock className="py-4">
             <Button
               onClick={handleRequestReview}
               disabled={requesting || isRequested}
               className="w-full sm:w-auto"
             >
-              {requesting ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
-              ) : (
-                <ArrowRight className="h-4 w-4 mr-2" aria-hidden="true" />
-              )}
+              {requesting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : null}
               {isRequested ? 'Review requested' : isRejected ? 'Request review again' : 'Request marketplace review'}
             </Button>
             {isRequested && (
-              <p className="text-xs text-muted-foreground mt-2">
+              <p className="text-xs text-muted-foreground mt-2 tabular-nums">
                 Requested {feeRow?.marketplace_requested_at ? new Date(feeRow.marketplace_requested_at).toLocaleString() : 'recently'}
               </p>
             )}
-          </div>
+          </SettingsBlock>
         )}
-      </Card>
+      </SettingsSection>
 
       {/* Vehicle readiness */}
-      <Card className="p-6 space-y-4">
-        <CardHeader className="p-0">
-          <div className="flex items-center gap-2">
-            <Car className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-            <CardTitle className="text-base">Vehicle readiness</CardTitle>
-          </div>
-          <CardDescription className="p-0">
+      <SettingsSection
+        title="Vehicle readiness"
+        description={
+          <span className="tabular-nums">
             {data.ready_vehicle_count} of {vehicles.length} vehicles are ready to publish.
-          </CardDescription>
-        </CardHeader>
-
+          </span>
+        }
+      >
         {vehicles.length > 0 && notReadyVehicles.length > 0 && (
-          <div role="group" aria-label="Vehicles to show" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Vehicles to show" className={cn(ROW, 'flex flex-wrap gap-2 py-3')}>
             <Button
-              variant={activeVehicleFilter === 'not_ready' ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
-              className="min-h-[40px] md:min-h-0 tabular-nums"
+              className={cn(
+                'min-h-[40px] md:min-h-0 tabular-nums',
+                activeVehicleFilter === 'not_ready' ? FILTER_ON : 'text-muted-foreground',
+              )}
               aria-pressed={activeVehicleFilter === 'not_ready'}
               onClick={() => setVehicleFilter('not_ready')}
             >
               Not ready ({notReadyVehicles.length})
             </Button>
             <Button
-              variant={activeVehicleFilter === 'all' ? 'default' : 'outline'}
+              variant="outline"
               size="sm"
-              className="min-h-[40px] md:min-h-0 tabular-nums"
+              className={cn(
+                'min-h-[40px] md:min-h-0 tabular-nums',
+                activeVehicleFilter === 'all' ? FILTER_ON : 'text-muted-foreground',
+              )}
               aria-pressed={activeVehicleFilter === 'all'}
               onClick={() => setVehicleFilter('all')}
             >
@@ -380,19 +385,15 @@ export const MarketplaceSection = () => {
           {shownVehicles.map((vehicle) => {
             const listingLabel = vehicleListingLabel(vehicle);
             return (
-            <AccordionItem key={vehicle.id} value={vehicle.id} className="border-b last:border-b-0">
+            <AccordionItem key={vehicle.id} value={vehicle.id} className={cn(ROW, 'border-b border-border last:border-b-0')}>
               <AccordionTrigger className="text-sm hover:no-underline py-3 min-h-[44px]">
                 <div className="flex items-center gap-2 text-left min-w-0 flex-wrap">
-                  {vehicle.ready ? (
-                    <CheckCircle2 className="h-4 w-4 text-success flex-shrink-0" aria-label="Ready" />
-                  ) : (
-                    <XCircle className="h-4 w-4 text-destructive flex-shrink-0" aria-label="Not ready" />
-                  )}
-                  <span className={cn('font-medium', vehicle.ready ? 'text-foreground' : 'text-muted-foreground')}>
+                  <CheckMark ok={vehicle.ready} doneLabel="Ready" todoLabel="Not ready" />
+                  <span className="font-medium text-foreground">
                     {vehicle.label}
                   </span>
                   {listingLabel && (
-                    <Badge variant="outline" className="text-xs h-5 font-medium">{listingLabel}</Badge>
+                    <Badge variant={vehicle.ready ? 'success' : 'warning'} className="text-xs h-5 font-medium">{listingLabel}</Badge>
                   )}
                 </div>
               </AccordionTrigger>
@@ -401,12 +402,8 @@ export const MarketplaceSection = () => {
                   {vehicle.checks &&
                     Object.entries(vehicle.checks).map(([checkKey, ok]) => (
                       <div key={checkKey} className="flex items-center gap-2 text-xs">
-                        {ok ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" aria-label="Done" />
-                        ) : (
-                          <XCircle className="h-3.5 w-3.5 text-destructive shrink-0" aria-label="Not done" />
-                        )}
-                        <span className={ok ? 'text-foreground' : 'text-muted-foreground'}>
+                        <CheckMark ok={!!ok} size="sm" />
+                        <span className={ok ? 'text-muted-foreground' : 'text-foreground'}>
                           {VEHICLE_CHECK_LABELS[checkKey] ?? checkKey}
                         </span>
                       </div>
@@ -414,15 +411,11 @@ export const MarketplaceSection = () => {
                   {vehicle.suggestions &&
                     Object.entries(vehicle.suggestions).map(([sKey, ok]) => (
                       <div key={sKey} className="flex items-center gap-2 text-xs">
-                        {ok ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" aria-label="Done" />
-                        ) : (
-                          <AlertCircle className="h-3.5 w-3.5 text-warning shrink-0" aria-label="Suggested" />
-                        )}
+                        <CheckMark ok={!!ok} size="sm" todoLabel="Suggested" />
                         <span className="text-muted-foreground">
                           {VEHICLE_SUGGESTION_LABELS[sKey] ?? sKey}
                         </span>
-                        <Badge variant="outline" className="text-xs h-5 px-1.5 font-medium">Recommended</Badge>
+                        <Badge variant="neutral" className="text-xs h-5 px-1.5 font-medium">Recommended</Badge>
                       </div>
                     ))}
                   {vehicle.checks && vehicle.checks.hero_photo_set === false && (
@@ -446,10 +439,10 @@ export const MarketplaceSection = () => {
             );
           })}
           {vehicles.length === 0 && (
-            <div className="text-sm text-muted-foreground py-4">No vehicles found. Add vehicles in Fleet to publish them.</div>
+            <div className={cn(ROW, 'text-sm text-muted-foreground py-4')}>No vehicles found. Add vehicles in Fleet to publish them.</div>
           )}
         </Accordion>
-      </Card>
+      </SettingsSection>
     </div>
   );
 };

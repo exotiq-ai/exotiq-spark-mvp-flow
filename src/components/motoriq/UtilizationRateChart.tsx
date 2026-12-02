@@ -19,11 +19,13 @@ interface Point {
   zone: "strong" | "headroom" | "priced-out" | "low";
 }
 
+// Chart tokens: Gulf Blue for the cars doing well, grey for the slow ones, and the one orange highlight for the
+// group worth a look first (busy and cheap: room to raise). Only "priced out" is a problem state, so only it is red.
 const ZONES: Record<Point["zone"], { label: string; color: string; hint: string }> = {
-  strong: { label: "Booked more, priced higher", color: "hsl(var(--success))", hint: "Doing well at a premium." },
-  headroom: { label: "Booked more, priced lower", color: "hsl(var(--warning))", hint: "Busier than its peers at a lower price: may have room to raise." },
+  strong: { label: "Booked more, priced higher", color: "hsl(var(--chart-1))", hint: "Doing well at a premium." },
+  headroom: { label: "Booked more, priced lower", color: "hsl(var(--chart-4))", hint: "Busier than its peers at a lower price: may have room to raise." },
   "priced-out": { label: "Booked less, priced higher", color: "hsl(var(--destructive))", hint: "Priced above its peers and booked less: price may be the barrier." },
-  low: { label: "Booked less, priced lower", color: "hsl(var(--muted-foreground))", hint: "Slow even at a lower price: look at availability, photos or location, not price." },
+  low: { label: "Booked less, priced lower", color: "hsl(var(--chart-3))", hint: "Slow even at a lower price: look at availability, photos or location, not price." },
 };
 
 const median = (a: number[]) => {
@@ -75,12 +77,12 @@ export const UtilizationRateChart = ({ vehicles, onSelect }: Props) => {
 
   return (
     <div>
-      <div role="img" aria-label="Each car's share of days booked against its listed rate compared with similar cars">
+      <div role="img" className="tabular-nums" aria-label="Each car's share of days booked against its listed rate compared with similar cars">
         <ResponsiveContainer width="100%" height={isMobile ? 190 : 220}>
           <ScatterChart margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-            <XAxis type="number" dataKey="util" unit="%" domain={[0, 100]} name="Booked, last 30 days" stroke="hsl(var(--muted-foreground))" tick={{ fontSize: 11 }} />
-            <YAxis type="number" dataKey="rateVsPeers" unit="%" name="Rate vs peers" stroke="hsl(var(--muted-foreground))" tick={{ fontSize: 11 }} width={44} />
+            <XAxis type="number" dataKey="util" unit="%" domain={[0, 100]} name="Booked, last 30 days" stroke="hsl(var(--muted-foreground))" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+            <YAxis type="number" dataKey="rateVsPeers" unit="%" name="Rate vs peers" stroke="hsl(var(--muted-foreground))" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} width={48} />
             <ZAxis range={isMobile ? [50, 110] : [60, 140]} />
             <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" />
             <Tooltip
@@ -88,7 +90,7 @@ export const UtilizationRateChart = ({ vehicles, onSelect }: Props) => {
                 const p: Point | undefined = active ? payload?.[0]?.payload : undefined;
                 if (!p) return null;
                 return (
-                  <div className="max-w-[240px] rounded-lg border bg-card p-3 text-xs shadow-lg">
+                  <div className="max-w-[240px] rounded-lg border bg-card p-3 text-xs tabular-nums shadow-md">
                     <div className="mb-1 text-sm font-semibold">{p.name}</div>
                     <div>Booked {p.util}% of the last 30 days</div>
                     <div>Listed rate ${p.rate.toLocaleString("en-US")} ({p.rateVsPeers >= 0 ? "+" : ""}{p.rateVsPeers}% vs {p.peers} similar cars)</div>
@@ -106,8 +108,8 @@ export const UtilizationRateChart = ({ vehicles, onSelect }: Props) => {
       <ul className="mt-2 grid gap-x-4 gap-y-1 text-xs [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
         {(Object.keys(ZONES) as Point["zone"][]).map((z) => (
           <li key={z} className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ZONES[z].color }} />
-            <span className="text-muted-foreground"><span className="font-medium text-foreground">{counts[z]}</span> {ZONES[z].label.toLowerCase()}</span>
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ZONES[z].color }} aria-hidden="true" />
+            <span className="text-muted-foreground"><span className="font-medium tabular-nums text-foreground">{counts[z]}</span> {ZONES[z].label.toLowerCase()}</span>
           </li>
         ))}
       </ul>

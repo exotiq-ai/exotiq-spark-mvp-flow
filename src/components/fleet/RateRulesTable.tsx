@@ -237,7 +237,7 @@ export const RateRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: stri
                   {[v.year, v.make, v.model].filter(Boolean).join(" ")}
                   {v.license_plate ? ` · ${v.license_plate}` : ""}
                 </p>
-                {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+                {error && <p className="text-xs text-destructive-text mt-1">{error}</p>}
               </div>
               {FIELDS.map((f) => (
                 <label key={f.key} className="space-y-1 lg:space-y-0">

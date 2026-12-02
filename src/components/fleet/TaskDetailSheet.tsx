@@ -15,14 +15,14 @@ import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow, isPast } from 'date-fns';
 
 const TASK_TYPE_META: Record<TaskType, { icon: any; label: string; color: string }> = {
-  wash: { icon: Droplets, label: 'Wash', color: 'text-blue-500' },
-  fuel: { icon: Fuel, label: 'Fuel', color: 'text-orange-500' },
-  inspection: { icon: ClipboardCheck, label: 'Inspection', color: 'text-amber-500' },
-  maintenance: { icon: Wrench, label: 'Maintenance', color: 'text-slate-500' },
-  check_in: { icon: LogIn, label: 'Check In', color: 'text-rose-500' },
-  check_out: { icon: LogOut, label: 'Check Out', color: 'text-purple-500' },
-  detail: { icon: Sparkles, label: 'Detail', color: 'text-cyan-500' },
-  repair: { icon: Wrench, label: 'Repair', color: 'text-red-500' },
+  wash: { icon: Droplets, label: 'Wash', color: 'text-muted-foreground' },
+  fuel: { icon: Fuel, label: 'Fuel', color: 'text-muted-foreground' },
+  inspection: { icon: ClipboardCheck, label: 'Inspection', color: 'text-muted-foreground' },
+  maintenance: { icon: Wrench, label: 'Maintenance', color: 'text-muted-foreground' },
+  check_in: { icon: LogIn, label: 'Check In', color: 'text-muted-foreground' },
+  check_out: { icon: LogOut, label: 'Check Out', color: 'text-muted-foreground' },
+  detail: { icon: Sparkles, label: 'Detail', color: 'text-muted-foreground' },
+  repair: { icon: Wrench, label: 'Repair', color: 'text-muted-foreground' },
   other: { icon: AlertCircle, label: 'Other', color: 'text-muted-foreground' },
 };
 
@@ -35,8 +35,8 @@ const PRIORITY_META: Record<TaskPriority, { label: string; variant: 'default' | 
 const STATUS_META: Record<TaskStatus, { label: string; color: string }> = {
   pending: { label: 'Pending', color: 'bg-muted text-muted-foreground' },
   in_progress: { label: 'In Progress', color: 'bg-primary/10 text-primary' },
-  completed: { label: 'Completed', color: 'bg-success/10 text-success' },
-  cancelled: { label: 'Cancelled', color: 'bg-destructive/10 text-destructive' },
+  completed: { label: 'Completed', color: 'bg-success/10 text-success-text' },
+  cancelled: { label: 'Cancelled', color: 'bg-destructive/10 text-destructive-text' },
 };
 
 interface TaskDetailSheetProps {
@@ -106,9 +106,9 @@ export const TaskDetailSheet = ({
               'flex items-center gap-3 p-3 rounded-lg border',
               isOverdue ? 'bg-destructive/5 border-destructive/20' : 'bg-muted/30'
             )}>
-              <Clock className={cn('h-5 w-5', isOverdue ? 'text-destructive' : 'text-muted-foreground')} />
+              <Clock className={cn('h-5 w-5', isOverdue ? 'text-destructive-text' : 'text-muted-foreground')} />
               <div>
-                <p className={cn('text-sm font-medium', isOverdue && 'text-destructive')}>
+                <p className={cn('text-sm font-medium', isOverdue && 'text-destructive-text')}>
                   {isOverdue ? 'Overdue' : 'Due'} {formatDistanceToNow(new Date(task.due_at), { addSuffix: true })}
                 </p>
                 <p className="text-xs text-muted-foreground">

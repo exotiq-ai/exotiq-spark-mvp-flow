@@ -548,10 +548,10 @@ export const EnhancedBookingDialog = ({
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "confirmed": return "bg-success/10 text-success border-success/30";
-      case "pending": return "bg-warning/10 text-warning border-warning/30";
+      case "confirmed": return "bg-success/10 text-success-text border-success/30";
+      case "pending": return "bg-warning/10 text-warning-text border-warning/30";
       case "completed": return "bg-primary/10 text-primary border-primary/30";
-      case "cancelled": return "bg-destructive/10 text-destructive border-destructive/30";
+      case "cancelled": return "bg-destructive/10 text-destructive-text border-destructive/30";
       default: return "bg-muted/10 text-muted-foreground";
     }
   };
@@ -740,7 +740,7 @@ export const EnhancedBookingDialog = ({
                       variant="outline" 
                       size="sm" 
                       onClick={() => setShowLinkCustomer(true)}
-                      className="border-warning text-warning hover:bg-warning/10"
+                      className="border-warning text-warning-text hover:bg-warning/10"
                     >
                       <AlertTriangle className="h-3 w-3 mr-1" />
                       Link Customer
@@ -753,7 +753,7 @@ export const EnhancedBookingDialog = ({
                       variant="outline" 
                       size="sm" 
                       onClick={() => setShowLinkVehicle(true)}
-                      className="border-warning text-warning hover:bg-warning/10"
+                      className="border-warning text-warning-text hover:bg-warning/10"
                     >
                       <AlertTriangle className="h-3 w-3 mr-1" />
                       Link Vehicle
@@ -792,7 +792,7 @@ export const EnhancedBookingDialog = ({
                   {/* Validation Errors */}
                   {validationErrors.length > 0 && (
                     <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                      <div className="flex items-center gap-2 text-destructive text-sm font-medium mb-1">
+                      <div className="flex items-center gap-2 text-destructive-text text-sm font-medium mb-1">
                         <AlertTriangle className="h-4 w-4" />
                         Please fix the following:
                       </div>
@@ -927,7 +927,7 @@ export const EnhancedBookingDialog = ({
                       <span className="font-medium text-foreground">{fmt(currentPricing.rentalSubtotal)}</span>
                     </div>
                     {currentPricing.discountAmount > 0 && (
-                      <div className="flex items-center justify-between text-success">
+                      <div className="flex items-center justify-between text-success-text">
                         <span>Discount {booking.discount_reason && `(${booking.discount_reason})`}</span>
                         <span>-{fmt(currentPricing.discountAmount)}</span>
                       </div>
@@ -965,7 +965,7 @@ export const EnhancedBookingDialog = ({
                     {priceDifference !== 0 && (
                       <div className={cn(
                         "text-xs text-right",
-                        priceDifference > 0 ? "text-success" : "text-warning"
+                        priceDifference > 0 ? "text-success-text" : "text-warning-text"
                       )}>
                         {priceDifference > 0 ? "+" : ""}{fmt(priceDifference)} from original
                       </div>
@@ -1173,11 +1173,11 @@ export const EnhancedBookingDialog = ({
                           </div>
                           <div className="p-3 bg-success/10 rounded-lg text-center">
                             <div className="text-sm text-muted-foreground">Paid</div>
-                            <div className="text-lg font-bold text-success">{fmt(totalPaid)}</div>
+                            <div className="text-lg font-bold text-success-text">{fmt(totalPaid)}</div>
                           </div>
                           <div className={`p-3 rounded-lg text-center ${balanceDue > 0 ? "bg-warning/10" : "bg-success/10"}`}>
                             <div className="text-sm text-muted-foreground">Balance</div>
-                            <div className={`text-lg font-bold ${balanceDue > 0 ? "text-warning" : "text-success"}`}>
+                            <div className={`text-lg font-bold ${balanceDue > 0 ? "text-warning-text" : "text-success-text"}`}>
                               {fmt(balanceDue)}
                             </div>
                           </div>
@@ -1214,7 +1214,7 @@ export const EnhancedBookingDialog = ({
                                   >
                                     View
                                   </Button>
-                                  <Badge variant="outline" className="bg-success/10 text-success text-xs">
+                                  <Badge variant="outline" className="bg-success/10 text-success-text text-xs">
                                     Signed
                                   </Badge>
                                 </div>
@@ -1224,7 +1224,7 @@ export const EnhancedBookingDialog = ({
                         ) : (
                           <p className="text-sm text-muted-foreground">No signed documents for this booking.</p>
                         )}
-                        <Button className="bg-teal-600 hover:bg-teal-700 text-white" onClick={handleSignDocument} disabled={preparingDocument}>
+                        <Button onClick={handleSignDocument} disabled={preparingDocument}>
                           {preparingDocument ? (
                             <>
                               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -1259,11 +1259,11 @@ export const EnhancedBookingDialog = ({
                         </div>
                         <div className="p-3 bg-success/10 rounded-lg text-center">
                           <div className="text-sm text-muted-foreground">Paid</div>
-                          <div className="text-lg font-bold text-success">{fmt(totalPaid)}</div>
+                          <div className="text-lg font-bold text-success-text">{fmt(totalPaid)}</div>
                         </div>
                         <div className={`p-3 rounded-lg text-center ${balanceDue > 0 ? "bg-warning/10" : "bg-success/10"}`}>
                           <div className="text-sm text-muted-foreground">Balance</div>
-                          <div className={`text-lg font-bold ${balanceDue > 0 ? "text-warning" : "text-success"}`}>
+                          <div className={`text-lg font-bold ${balanceDue > 0 ? "text-warning-text" : "text-success-text"}`}>
                             {fmt(balanceDue)}
                           </div>
                         </div>
@@ -1292,7 +1292,7 @@ export const EnhancedBookingDialog = ({
                               </div>
                               <div className="text-right">
                                 <div className="font-semibold">{fmt(Number(payment.amount))}</div>
-                                <Badge variant="outline" className={`text-xs ${payment.payment_status === "completed" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>
+                                <Badge variant="outline" className={`text-xs ${payment.payment_status === "completed" ? "bg-success/10 text-success-text" : "bg-warning/10 text-warning-text"}`}>
                                   {payment.payment_status}
                                 </Badge>
                               </div>
@@ -1336,7 +1336,7 @@ export const EnhancedBookingDialog = ({
                             <div className="flex items-center gap-2 mb-1">
                               <div className="font-medium text-lg">{booking.customer_name}</div>
                               {customer?.customer_status === "vip" && (
-                                <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/30">
+                                <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30">
                                   <Star className="h-3 w-3 mr-1" />VIP
                                 </Badge>
                               )}
@@ -1358,7 +1358,7 @@ export const EnhancedBookingDialog = ({
 
                             {/* Verification Status */}
                             <div className="flex flex-wrap gap-2 mb-3 items-center">
-                              <Badge variant="outline" className={customer?.identity_status === "verified" ? "bg-success/10 text-success border-success/30" : "bg-muted"}>
+                              <Badge variant="outline" className={customer?.identity_status === "verified" ? "bg-success/10 text-success-text border-success/30" : "bg-muted"}>
                                 <Shield className="h-3 w-3 mr-1" />
                                 {customer?.identity_status === "verified" ? "ID Verified" : "ID Not verified"}
                               </Badge>
@@ -1517,7 +1517,7 @@ export const EnhancedBookingDialog = ({
                       <Button
                         variant="outline"
                         onClick={() => setShowCancelConfirm(true)}
-                        className="flex-1 text-destructive border-destructive/30 hover:bg-destructive/10"
+                        className="flex-1 text-destructive-text border-destructive/30 hover:bg-destructive/10"
                       >
                         <XCircle className="h-4 w-4 mr-2" />Cancel Booking
                       </Button>
@@ -1563,7 +1563,7 @@ export const EnhancedBookingDialog = ({
                     variant="outline"
                     onClick={() => setShowCancelConfirm(true)}
                     disabled={approving}
-                    className="flex-1 text-destructive border-destructive/30 hover:bg-destructive/10"
+                    className="flex-1 text-destructive-text border-destructive/30 hover:bg-destructive/10"
                   >
                     <XCircle className="h-4 w-4 mr-2" />Decline
                   </Button>

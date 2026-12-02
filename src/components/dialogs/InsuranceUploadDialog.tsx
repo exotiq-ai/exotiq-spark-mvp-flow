@@ -159,7 +159,7 @@ export const InsuranceUploadDialog = ({
           {/* File Upload Area */}
           <div
             className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-              file ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20" : "border-muted-foreground/25 hover:border-primary/50"
+              file ? "border-success bg-success/10" : "border-muted-foreground/25 hover:border-primary/50"
             }`}
             onClick={() => fileInputRef.current?.click()}
           >
@@ -189,7 +189,7 @@ export const InsuranceUploadDialog = ({
               </div>
             ) : file ? (
               <div className="flex items-center justify-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                <CheckCircle2 className="h-5 w-5 text-success-text" />
                 <span className="font-medium">{file.name}</span>
               </div>
             ) : (

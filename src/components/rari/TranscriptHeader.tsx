@@ -50,19 +50,16 @@ export const TranscriptHeader = ({
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b gap-3 sm:gap-0">
       <div className="flex-1 min-w-0">
         <h3 className="font-semibold flex items-center gap-2 text-sm md:text-base">
-          <MessageSquare className="h-3.5 w-3.5 md:h-4 md:w-4 text-gulf-blue flex-shrink-0" />
-          <span className="truncate">Conversation Transcript</span>
+          <MessageSquare className="h-3.5 w-3.5 md:h-4 md:w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+          <span className="truncate">Conversation transcript</span>
         </h3>
-        <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1 flex-wrap">
+        <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1 flex-wrap tabular-nums">
           <span>{messageCount} message{messageCount !== 1 ? 's' : ''}</span>
           {duration && <span className="hidden sm:inline">• {duration}</span>}
           {isConnected && (
             <span className="inline-flex items-center gap-1 ml-1 sm:ml-0">
-              <span className="flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-2 w-2 rounded-full bg-success opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
-              </span>
-              <span className="text-success font-medium">Live</span>
+              <span className="inline-flex h-2 w-2 rounded-full bg-success" aria-hidden="true" />
+              <span className="text-success-text font-medium">Live</span>
             </span>
           )}
         </p>

@@ -45,10 +45,10 @@ import type { OpsStatus } from "@/hooks/useVehicleOpsStatus";
 
 // Ops status config
 const OPS_STATUS_OPTIONS: { value: OpsStatus; label: string; color: string }[] = [
-  { value: "clean_ready", label: "Clean & Ready", color: "bg-success/15 text-success border-success/20" },
-  { value: "needs_wash", label: "Needs Wash", color: "bg-warning/15 text-warning border-warning/20" },
-  { value: "needs_fuel", label: "Needs Fuel", color: "bg-accent/15 text-accent border-accent/20" },
-  { value: "pending_inspection", label: "Pending Inspection", color: "bg-destructive/15 text-destructive border-destructive/20" },
+  { value: "clean_ready", label: "Clean & Ready", color: "bg-success/15 text-success-text border-success/20" },
+  { value: "needs_wash", label: "Needs Wash", color: "bg-warning/15 text-warning-text border-warning/20" },
+  { value: "needs_fuel", label: "Needs Fuel", color: "bg-warning/15 text-warning-text border-warning/20" },
+  { value: "pending_inspection", label: "Pending Inspection", color: "bg-destructive/15 text-destructive-text border-destructive/20" },
   { value: "renter_has", label: "With Renter", color: "bg-primary/15 text-primary border-primary/20" },
   { value: "check_in_required", label: "Check-In Required", color: "bg-muted text-muted-foreground border-border" },
 ];
@@ -62,21 +62,21 @@ function RentalBlock({
   onClick,
 }: {
   label: string;
-  tone: 'primary' | 'accent' | 'destructive';
+  tone: 'primary' | 'neutral' | 'destructive';
   customerName?: string;
   detail: string;
   onClick?: () => void;
 }) {
   const toneClasses = {
     primary: 'bg-primary/5 border-primary/15 text-primary',
-    accent: 'bg-accent/5 border-accent/15 text-accent',
-    destructive: 'bg-destructive/5 border-destructive/20 text-destructive',
+    neutral: 'bg-muted/50 border-border text-foreground',
+    destructive: 'bg-destructive/5 border-destructive/20 text-destructive-text',
   }[tone];
 
   const content = (
     <>
       <div className="flex items-center gap-2 mb-1.5">
-        <Calendar className={cn('h-4 w-4', tone === 'primary' ? 'text-primary' : tone === 'accent' ? 'text-accent' : 'text-destructive')} />
+        <Calendar className={cn('h-4 w-4', tone === 'primary' ? 'text-primary' : tone === 'neutral' ? 'text-muted-foreground' : 'text-destructive-text')} />
         <span className="text-sm font-medium text-foreground">{label}</span>
         {onClick && <ArrowRight className="h-3.5 w-3.5 ml-auto text-muted-foreground" />}
       </div>
@@ -112,16 +112,16 @@ const MeasuredPerformance = ({ vehicleId }: { vehicleId: string }) => {
   const pct = f.trailing30.share == null ? null : Math.round(f.trailing30.share * 100);
   return (
     <div className="grid grid-cols-2 gap-3">
-      <div className="p-3 rounded-lg bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/15">
+      <div className="p-3 rounded-lg bg-primary/5 border border-primary/15">
         <div className="flex items-center gap-1.5 mb-1">
           <TrendingUp className="h-3.5 w-3.5 text-primary" />
           <span className="text-xs text-muted-foreground">Utilization (30 days)</span>
         </div>
         <div className="text-2xl font-bold">{pct == null ? "Not enough data" : `${pct}%`}</div>
       </div>
-      <div className="p-3 rounded-lg bg-gradient-to-br from-success/5 to-success/10 border border-success/15">
+      <div className="p-3 rounded-lg bg-success/5 border border-success/15">
         <div className="flex items-center gap-1.5 mb-1">
-          <DollarSign className="h-3.5 w-3.5 text-success" />
+          <DollarSign className="h-3.5 w-3.5 text-success-text" />
           <span className="text-xs text-muted-foreground">Booked (30 days)</span>
         </div>
         <div className="text-2xl font-bold">{f.earnedLast30 == null ? "No booked days" : formatCurrency(f.earnedLast30)}</div>
@@ -458,7 +458,7 @@ export function VehicleImageDialog({
                     <Separator />
                     <RentalBlock
                       label="Upcoming Rental"
-                      tone="accent"
+                      tone="neutral"
                       customerName={nextBooking.customer_name}
                       detail={`Starts ${formatDistanceToNow(new Date(nextBooking.start_date), { addSuffix: true })} · ${formatDate(nextBooking.start_date)} — ${formatDate(nextBooking.end_date)}`}
                       onClick={onOpenBooking && nextBooking.id ? () => onOpenBooking(nextBooking.id) : undefined}
@@ -492,7 +492,7 @@ export function VehicleImageDialog({
                         >
                           <AlertTriangle className={cn(
                             "h-4 w-4 flex-shrink-0",
-                            alert.severity === 'high' ? "text-destructive" : "text-warning"
+                            alert.severity === 'high' ? "text-destructive-text" : "text-warning-text"
                           )} />
                           <span className="text-sm">{alert.description}</span>
                         </div>
@@ -548,7 +548,7 @@ export function VehicleImageDialog({
 
                   {/* Link to MotorIQ for advanced pricing */}
                   <div className="mt-4 p-3 rounded-lg bg-muted/30 border flex items-center gap-3">
-                    <Sparkles className="h-4 w-4 text-primary flex-shrink-0" />
+                    <Sparkles className="h-4 w-4 text-accent-text flex-shrink-0" />
                     <div className="flex-1">
                       <p className="text-xs font-medium">Need date-specific pricing?</p>
                       <p className="text-[10px] text-muted-foreground">Use MotorIQ for demand-based pricing calendars</p>

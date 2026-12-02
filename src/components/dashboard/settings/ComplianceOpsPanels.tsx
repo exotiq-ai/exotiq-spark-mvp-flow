@@ -8,11 +8,11 @@
 // admin/owner role.
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsBlock, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Loader2, Trash2, FileDown, FileSearch } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTeam } from "@/contexts/TeamContext";
@@ -103,53 +103,44 @@ export const RetentionSweepsPanel = () => {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <Trash2 className="h-4 w-4 text-primary" />
-          Retention sweeps
-        </CardTitle>
-        <CardDescription>
-          Daily sweep reports what would be deleted under each retention rule.
-          Switch a rule to enforce only after reviewing its dry-run.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SettingsSection
+      title="Retention sweeps"
+      description="Daily sweep reports what would be deleted under each retention rule. Switch a rule to enforce only after reviewing its dry-run."
+    >
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             Loading…
-          </div>
+          </SettingsBlock>
         ) : (
           <>
-            <div className="space-y-2">
               {policies.length === 0 && (
-                <p className="text-sm text-muted-foreground">
+                <SettingsBlock className="py-4 text-sm text-muted-foreground">
                   No retention rules configured yet.
-                </p>
+                </SettingsBlock>
               )}
               {policies.map((p) => {
                 const latest = sweeps.find((s) => s.entity_type === p.entity_type);
                 return (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between gap-3 rounded-md border border-border/60 p-3"
+                    className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="font-medium text-sm">{p.entity_type}</p>
-                        <Badge variant="outline" className="text-xs">
+                        <Badge variant="neutral" className="text-xs tabular-nums">
                           {p.retention_days}d
                         </Badge>
                         <Badge
-                          variant={p.enabled ? "default" : "secondary"}
+                          variant={p.enabled ? "success" : "neutral"}
                           className="text-xs"
                         >
                           {p.enabled ? "enforcing" : "dry-run"}
                         </Badge>
                       </div>
                       {latest && (
-                        <p className="text-xs text-muted-foreground mt-1">
+                        <p className="text-xs text-muted-foreground mt-1 tabular-nums">
                           Last sweep {new Date(latest.ran_at).toLocaleString()}:{" "}
                           {latest.would_delete_count} rows past window
                           {latest.deleted_count > 0
@@ -168,11 +159,9 @@ export const RetentionSweepsPanel = () => {
                   </div>
                 );
               })}
-            </div>
           </>
         )}
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 };
 
@@ -214,45 +203,37 @@ export const DsrRequestsPanel = () => {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <FileDown className="h-4 w-4 text-primary" />
-          Data subject requests
-        </CardTitle>
-        <CardDescription>
-          Generate a machine-readable export of everything held about a
-          renter or operator user. Link is signed for 7 days.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <SettingsSection
+      title="Data subject requests"
+      description="Generate a machine-readable export of everything held about a renter or operator user. Link is signed for 7 days."
+    >
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             Loading…
-          </div>
+          </SettingsBlock>
         ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No requests yet.</p>
+          <SettingsBlock className="py-4 text-sm text-muted-foreground">No requests yet.</SettingsBlock>
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((r) => (
-              <li key={r.id} className="py-3 flex items-center justify-between gap-3">
+              <li key={r.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium break-all">
                       {r.subject_email ?? r.subject_user_id ?? r.subject_customer_id ?? "—"}
                     </p>
-                    <Badge variant="outline" className="text-xs">
+                    <Badge variant="neutral" className="text-xs">
                       {r.request_type}
                     </Badge>
                     <Badge
-                      variant={r.status === "fulfilled" ? "default" : "secondary"}
+                      variant={r.status === "fulfilled" ? "success" : "neutral"}
                       className="text-xs"
                     >
                       {r.status}
                     </Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-xs text-muted-foreground mt-1 tabular-nums">
                     Opened {new Date(r.created_at).toLocaleString()}
                     {r.fulfilled_at
                       ? ` · fulfilled ${new Date(r.fulfilled_at).toLocaleString()}`
@@ -286,8 +267,7 @@ export const DsrRequestsPanel = () => {
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 };
 
@@ -313,29 +293,22 @@ export const AccessLogPanel = () => {
   }, [currentTeam?.id]);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <FileSearch className="h-4 w-4 text-primary" />
-          Access log
-        </CardTitle>
-        <CardDescription>
-          Last 90 days of personal-data reads and changes by your team.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <SettingsSection
+      title="Access log"
+      description="Last 90 days of personal-data reads and changes by your team."
+    >
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             Loading…
-          </div>
+          </SettingsBlock>
         ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No entries yet.</p>
+          <SettingsBlock className="py-4 text-sm text-muted-foreground">No entries yet.</SettingsBlock>
         ) : (
-          <ul className="space-y-1 max-h-96 overflow-y-auto text-xs font-mono">
+          <ul className="max-h-96 divide-y divide-border overflow-y-auto text-xs">
             {rows.map((r) => (
-              <li key={r.id} className="flex items-center gap-2 py-1 border-b border-border/40">
-                <span className="text-muted-foreground shrink-0 w-36">
+              <li key={r.id} className="flex items-center gap-2 px-4 py-2 sm:px-5">
+                <span className="text-muted-foreground shrink-0 w-36 tabular-nums">
                   {new Date(r.created_at).toLocaleString()}
                 </span>
                 <span className="shrink-0 w-12 uppercase text-xs text-muted-foreground">
@@ -347,7 +320,6 @@ export const AccessLogPanel = () => {
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 };

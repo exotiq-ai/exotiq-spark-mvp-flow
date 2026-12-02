@@ -418,7 +418,7 @@ export const DashboardOnboarding = () => {
             {/* Icon with glow */}
             <div className="relative mb-4">
               <div className="absolute inset-0 w-14 h-14 bg-primary/30 blur-xl rounded-full" />
-              <div className="relative flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-accent">
+              <div className="relative flex items-center justify-center w-14 h-14 rounded-2xl bg-primary">
                 <Icon className="h-7 w-7 text-white" />
               </div>
             </div>
@@ -522,7 +522,7 @@ export const DashboardOnboarding = () => {
               >
                 {/* Icon */}
                 <div className="flex items-center gap-4 mb-4">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent">
+                  <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary">
                     <Icon className="h-6 w-6 text-white" />
                   </div>
                   <div className="flex-1">

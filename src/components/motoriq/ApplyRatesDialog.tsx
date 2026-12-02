@@ -81,7 +81,7 @@ export const ApplyRatesDialog = ({ open, onOpenChange, recommendations, onApply 
                           <span className="font-medium">{r.name}</span>
                           <span className="tabular-nums text-sm">
                             {money(r.currentRate)} <span className="text-muted-foreground">to</span> <strong>{money(r.recommendedRate)}</strong>{" "}
-                            <span className={r.action === "raise" ? "text-success" : "text-warning"}>({r.changePct > 0 ? "+" : ""}{Math.round(r.changePct * 100)}%)</span>
+                            <span className="text-muted-foreground">({r.changePct > 0 ? "+" : ""}{Math.round(r.changePct * 100)}%)</span>
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">

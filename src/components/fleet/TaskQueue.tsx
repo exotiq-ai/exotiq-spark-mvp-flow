@@ -35,21 +35,21 @@ interface TaskQueueProps {
 }
 
 const TASK_TYPE_CONFIG: Record<TaskType, { icon: React.ComponentType<{ className?: string }>; color: string }> = {
-  wash: { icon: Droplets, color: 'text-blue-500' },
-  fuel: { icon: Fuel, color: 'text-orange-500' },
-  inspection: { icon: ClipboardCheck, color: 'text-amber-500' },
-  maintenance: { icon: Wrench, color: 'text-slate-500' },
-  check_in: { icon: LogIn, color: 'text-rose-500' },
-  check_out: { icon: LogOut, color: 'text-purple-500' },
-  detail: { icon: Sparkles, color: 'text-cyan-500' },
-  repair: { icon: Wrench, color: 'text-red-500' },
+  wash: { icon: Droplets, color: 'text-muted-foreground' },
+  fuel: { icon: Fuel, color: 'text-muted-foreground' },
+  inspection: { icon: ClipboardCheck, color: 'text-muted-foreground' },
+  maintenance: { icon: Wrench, color: 'text-muted-foreground' },
+  check_in: { icon: LogIn, color: 'text-muted-foreground' },
+  check_out: { icon: LogOut, color: 'text-muted-foreground' },
+  detail: { icon: Sparkles, color: 'text-muted-foreground' },
+  repair: { icon: Wrench, color: 'text-muted-foreground' },
   other: { icon: AlertCircle, color: 'text-muted-foreground' },
 };
 
 const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string; bg: string }> = {
   low: { label: 'Low', color: 'text-muted-foreground', bg: 'bg-muted' },
   normal: { label: 'Normal', color: 'text-foreground', bg: 'bg-secondary' },
-  urgent: { label: 'Urgent', color: 'text-destructive', bg: 'bg-destructive/10' },
+  urgent: { label: 'Urgent', color: 'text-destructive-text', bg: 'bg-destructive/10' },
 };
 
 export const TaskQueue = ({
@@ -67,7 +67,7 @@ export const TaskQueue = ({
     return (
       <Card className="p-6 text-center">
         <div className="flex flex-col items-center gap-2 text-muted-foreground">
-          <CheckCircle2 className="h-8 w-8 text-success" />
+          <CheckCircle2 className="h-8 w-8 text-success-text" />
           <p className="text-sm">{emptyMessage}</p>
         </div>
       </Card>
@@ -92,14 +92,13 @@ export const TaskQueue = ({
       <motion.div
         key={task.id}
         layout
-        initial={{ opacity: 0, x: -10 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: 10 }}
+        initial={false}
+        exit={{ opacity: 0 }}
       >
         <Card 
           className={cn(
-            'p-3 cursor-pointer transition-all hover:shadow-md hover:border-primary/20',
-            task.priority === 'urgent' && 'border-l-4 border-l-destructive',
+            'p-3 cursor-pointer transition-colors shadow-none hover:bg-muted/40',
+            task.priority === 'urgent' && 'border-destructive/50 bg-destructive/5',
             compact && 'p-2'
           )}
           onClick={() => onViewTask(task)}

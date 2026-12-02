@@ -101,10 +101,9 @@ export function phoneMoreGroups(show: { margin: boolean; teamHub: boolean; super
 
 /**
  * Pages where the floating "+" is not drawn. Fleet's header has its own "Add Vehicle" on every
- * view; Settings has nothing to add. Bookings keeps the "+": its "New Booking" button is only on
- * the Overview tab, so on Calendar and Payments the "+" is the one way to start a booking.
+ * view and Bookings' header has "New Booking" above all three tabs; Settings has nothing to add.
  */
-const NO_FAB = new Set(['fleet', 'settings']);
+const NO_FAB = new Set(['book', 'fleet', 'settings']);
 
 export function showPhoneFab(moduleId: string): boolean {
   return !NO_FAB.has(moduleId);

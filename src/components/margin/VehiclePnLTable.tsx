@@ -30,10 +30,10 @@ const zeroOr = (value: number, formatted: string) =>
 
 const marginTone = (pct: number, hasCosts: boolean) => {
   if (!hasCosts) return "text-muted-foreground/60";
-  if (pct < 0) return "text-destructive";
-  if (pct < 10) return "text-amber-500";
+  if (pct < 0) return "text-destructive-text";
+  if (pct < 10) return "text-warning-text";
   if (pct < 30) return "text-foreground";
-  return "text-emerald-500";
+  return "text-success-text";
 };
 
 export function VehiclePnLTable() {
@@ -147,7 +147,7 @@ export function VehiclePnLTable() {
   const fmt = formatCurrencyCompact;
 
   return (
-    <Card>
+    <Card variant="flat">
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-base">Per-Vehicle P&L</CardTitle>
@@ -162,9 +162,9 @@ export function VehiclePnLTable() {
       <CardContent className="p-0">
         <div className="max-h-[560px] overflow-auto">
           <Table>
-            <TableHeader className="sticky top-0 bg-background/95 backdrop-blur z-20 shadow-[0_1px_0_0_hsl(var(--border))] group/thead">
+            <TableHeader className="sticky top-0 bg-card z-20 shadow-[0_1px_0_0_hsl(var(--border))] group/thead">
               <TableRow>
-                <SortHead k="vehicle_name" align="left" className="sticky left-0 bg-background/95 backdrop-blur z-30 min-w-[200px]">Vehicle</SortHead>
+                <SortHead k="vehicle_name" align="left" className="sticky left-0 bg-card z-30 min-w-[200px]">Vehicle</SortHead>
                 <SortHead k="bookings">Bk</SortHead>
                 <SortHead k="gross">Gross</SortHead>
                 <SortHead k="fees">Fees</SortHead>
@@ -204,7 +204,7 @@ export function VehiclePnLTable() {
                         <TableCell className="text-right tabular-nums px-2" title={formatCurrency(r.net)}>{fmt(r.net)}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground px-2" title={formatCurrency(r.expenses)}>{zeroOr(r.expenses, fmt(r.expenses))}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground px-2" title={formatCurrency(r.payouts)}>{zeroOr(r.payouts, fmt(r.payouts))}</TableCell>
-                        <TableCell className={cn("text-right tabular-nums font-semibold border-l border-border/60 px-2", r.operator_net < 0 && "text-destructive")} title={formatCurrency(r.operator_net)}>{fmt(r.operator_net)}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums font-semibold border-l border-border/60 px-2", r.operator_net < 0 && "text-destructive-text")} title={formatCurrency(r.operator_net)}>{fmt(r.operator_net)}</TableCell>
                         <TableCell className={cn("text-right tabular-nums font-medium px-2", marginTone(r.margin_pct, hasCosts))}>{formatPercent(r.margin_pct)}</TableCell>
                       </TableRow>
                       {isOpen && (
@@ -227,16 +227,16 @@ export function VehiclePnLTable() {
               )}
             </TableBody>
             {rows.length > 0 && (
-              <tfoot className="sticky bottom-0 bg-muted/70 backdrop-blur z-20 border-t">
+              <tfoot className="sticky bottom-0 bg-muted z-20 border-t">
                 <tr className="text-sm">
-                  <td className="p-2 font-semibold sticky left-0 bg-muted/90 z-10 whitespace-nowrap">Total ({rows.length})</td>
+                  <td className="p-2 font-semibold sticky left-0 bg-muted z-10 whitespace-nowrap">Total ({rows.length})</td>
                   <td className="p-2 text-right tabular-nums font-medium">{totals.bookings}</td>
                   <td className="p-2 text-right tabular-nums font-medium" title={formatCurrency(totals.gross)}>{fmt(totals.gross)}</td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground" title={formatCurrency(totals.fees)}>{zeroOr(totals.fees, fmt(totals.fees))}</td>
                   <td className="p-2 text-right tabular-nums font-medium" title={formatCurrency(totals.net)}>{fmt(totals.net)}</td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground" title={formatCurrency(totals.expenses)}>{zeroOr(totals.expenses, fmt(totals.expenses))}</td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground" title={formatCurrency(totals.payouts)}>{zeroOr(totals.payouts, fmt(totals.payouts))}</td>
-                  <td className={cn("p-2 text-right tabular-nums font-bold border-l border-border/60", totals.operator_net < 0 && "text-destructive")} title={formatCurrency(totals.operator_net)}>{fmt(totals.operator_net)}</td>
+                  <td className={cn("p-2 text-right tabular-nums font-bold border-l border-border/60", totals.operator_net < 0 && "text-destructive-text")} title={formatCurrency(totals.operator_net)}>{fmt(totals.operator_net)}</td>
                   <td className={cn("p-2 text-right tabular-nums font-semibold", marginTone(totalMarginPct, totalHasCosts))}>{formatPercent(totalMarginPct)}</td>
                 </tr>
               </tfoot>

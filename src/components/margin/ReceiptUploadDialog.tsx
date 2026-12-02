@@ -164,8 +164,8 @@ export function ReceiptUploadDialog({
                       {it.status === "queued" && <span className="text-muted-foreground">Queued</span>}
                       {it.status === "uploading" && <Loader2 className="h-3 w-3 animate-spin" />}
                       {it.status === "parsing" && <span className="text-primary flex items-center gap-1"><Sparkles className="h-3 w-3" /> Parsing</span>}
-                      {it.status === "done" && <Check className="h-3 w-3 text-success" />}
-                      {it.status === "error" && <span className="text-destructive flex items-center gap-1"><X className="h-3 w-3" /> {it.error}</span>}
+                      {it.status === "done" && <Check className="h-3 w-3 text-success-text" />}
+                      {it.status === "error" && <span className="text-destructive-text flex items-center gap-1"><X className="h-3 w-3" /> {it.error}</span>}
                     </span>
                   </div>
                 ))}

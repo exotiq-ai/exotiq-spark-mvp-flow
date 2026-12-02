@@ -15,13 +15,13 @@ export const AIThinking = ({
   
   if (variant === "gradient") {
     return (
-      <div className={cn("flex items-center gap-3 p-4 rounded-lg bg-gradient-to-r from-rari-teal/10 via-accent/10 to-rari-teal/10 bg-[length:200%_100%] animate-gradient-flow", className)}>
-        <Sparkles className="w-5 h-5 text-rari-teal animate-pulse-soft" />
+      <div className={cn("flex items-center gap-3 p-4 rounded-lg bg-muted", className)}>
+        <Sparkles className="w-5 h-5 text-accent-text" aria-hidden="true" />
         <span className="text-sm font-medium text-foreground">{text}</span>
         <div className="flex gap-1 ml-auto">
-          <span className="w-2 h-2 bg-gulf-blue rounded-full animate-wave" />
-          <span className="w-2 h-2 bg-gulf-blue rounded-full animate-wave" style={{ animationDelay: '0.2s' }} />
-          <span className="w-2 h-2 bg-gulf-blue rounded-full animate-wave" style={{ animationDelay: '0.4s' }} />
+          <span className="w-2 h-2 bg-muted-foreground/60 rounded-full animate-wave" />
+          <span className="w-2 h-2 bg-muted-foreground/60 rounded-full animate-wave" style={{ animationDelay: '0.2s' }} />
+          <span className="w-2 h-2 bg-muted-foreground/60 rounded-full animate-wave" style={{ animationDelay: '0.4s' }} />
         </div>
       </div>
     );
@@ -32,9 +32,9 @@ export const AIThinking = ({
       <div className={cn("flex items-center gap-2", className)}>
         <span className="text-sm text-muted-foreground">{text}</span>
         <div className="flex gap-1">
-          <span className="w-1.5 h-1.5 bg-gulf-blue rounded-full animate-wave" />
-          <span className="w-1.5 h-1.5 bg-gulf-blue rounded-full animate-wave" style={{ animationDelay: '0.2s' }} />
-          <span className="w-1.5 h-1.5 bg-gulf-blue rounded-full animate-wave" style={{ animationDelay: '0.4s' }} />
+          <span className="w-1.5 h-1.5 bg-muted-foreground/60 rounded-full animate-wave" />
+          <span className="w-1.5 h-1.5 bg-muted-foreground/60 rounded-full animate-wave" style={{ animationDelay: '0.2s' }} />
+          <span className="w-1.5 h-1.5 bg-muted-foreground/60 rounded-full animate-wave" style={{ animationDelay: '0.4s' }} />
         </div>
       </div>
     );
@@ -47,7 +47,7 @@ export const AIThinking = ({
           {[...Array(5)].map((_, i) => (
             <span 
               key={i}
-              className="w-1 bg-gulf-blue rounded-full animate-wave"
+              className="w-1 bg-muted-foreground/60 rounded-full animate-wave"
               style={{ 
                 animationDelay: `${i * 0.1}s`,
                 height: '50%'
@@ -63,7 +63,7 @@ export const AIThinking = ({
   // minimal variant
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <Loader2 className="w-4 h-4 text-gulf-blue animate-spin" />
+      <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" aria-hidden="true" />
       <span className="text-sm text-muted-foreground">{text}</span>
     </div>
   );

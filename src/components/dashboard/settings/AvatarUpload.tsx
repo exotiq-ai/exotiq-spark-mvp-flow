@@ -193,7 +193,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
               size="sm"
               onClick={handleRemoveAvatar}
               disabled={isUploading}
-              className="gap-1 text-destructive hover:text-destructive min-h-[40px] md:min-h-0"
+              className="gap-1 text-destructive-text hover:text-destructive-text min-h-[40px] md:min-h-0"
               aria-label="Remove photo"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -244,7 +244,6 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
             <Button
               onClick={handleUpload}
               disabled={isUploading}
-              className="btn-premium"
             >
               {isUploading ? (
                 <>

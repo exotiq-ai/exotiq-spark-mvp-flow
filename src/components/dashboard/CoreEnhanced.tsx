@@ -4,10 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TabsContent } from "@/components/ui/tabs";
 import { ModuleTabs } from "@/components/common/ModuleTabs";
+import { KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { SkeletonCard, SkeletonLineChart } from "@/components/ui/skeleton-card";
-import { SkeletonAIInsight, SkeletonStatsRow } from "@/components/ui/skeleton-specialized";
+import { SkeletonAIInsight } from "@/components/ui/skeleton-specialized";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { 
@@ -15,13 +17,10 @@ import {
   Zap, 
   AlertTriangle, 
   MessageSquare,
-  Car,
-  CircleCheck,
   RefreshCw,
   CheckCircle,
   Sparkles,
-  Bell,
-  Activity
+  Bell
 } from "lucide-react";
 import { AddVehicleDialog } from "@/components/dialogs/AddVehicleDialog";
 import { NewBookingDialog } from "@/components/dialogs/NewBookingDialog";
@@ -117,48 +116,38 @@ export const CoreEnhanced = () => {
   const fleet = fleetStatusCounts(vehicles, bookings, new Date());
   const unreadInsights = insights.filter(i => !i.is_read).length;
 
-  const performanceMetrics = [
+  // Three fleet figures. Unread insights are not a fourth: the page header already says how many.
+  const fleetFigures: KpiRailItem[] = [
     {
-      label: "Fleet Size",
-      value: fleet.total.toString(),
-      subtitle: fleet.total === 0 ? "No vehicles yet" : `${fleet.maintenance} in maintenance`,
-      icon: Activity
+      key: "fleet-size",
+      label: "Fleet size",
+      value: fleet.total,
+      hint: fleet.total === 0 ? "No vehicles yet" : `${fleet.maintenance} in maintenance`,
     },
+    { key: "available", label: "Available now", value: fleet.available, hint: "Not on rent, not in maintenance" },
     {
-      label: "Available now",
-      value: fleet.available.toString(),
-      subtitle: "Not on rent, not in maintenance",
-      icon: CircleCheck
-    },
-    {
+      key: "on-rent",
       label: "On rent now",
-      value: fleet.onRent.toString(),
-      subtitle: fleet.total > 0 ? `${fleet.onRentPct}% of the fleet right now` : "No vehicles yet",
-      icon: Car
+      value: fleet.onRent,
+      hint: fleet.total > 0 ? `${fleet.onRentPct}% of the fleet right now` : "No vehicles yet",
     },
-    {
-      label: "AI Insights",
-      value: unreadInsights.toString(),
-      subtitle: "Unread insights",
-      icon: Sparkles
-    }
   ];
 
   const getAlertIcon = (type: string) => {
     switch (type) {
-      case 'warning': return <AlertTriangle className="w-4 h-4 shrink-0 text-warning" aria-hidden="true" />;
-      case 'error': return <AlertTriangle className="w-4 h-4 shrink-0 text-destructive" aria-hidden="true" />;
-      case 'success': return <CheckCircle className="w-4 h-4 shrink-0 text-success" aria-hidden="true" />;
-      default: return <MessageSquare className="w-4 h-4 shrink-0 text-primary" aria-hidden="true" />;
+      case 'warning': return <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0 text-warning-text" aria-hidden="true" />;
+      case 'error': return <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0 text-destructive-text" aria-hidden="true" />;
+      case 'success': return <CheckCircle className="mt-0.5 w-4 h-4 shrink-0 text-success-text" aria-hidden="true" />;
+      default: return <MessageSquare className="mt-0.5 w-4 h-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
     }
   };
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'high': return 'bg-destructive/10 text-destructive border-destructive/20';
-      case 'medium': return 'bg-warning/10 text-warning-tinted border-warning/20';
-      case 'low': return 'bg-success/10 text-success border-success/20';
-      default: return 'bg-muted/10 text-muted-foreground border-muted/20';
+      case 'high': return 'bg-destructive/10 text-destructive-text border-destructive/20';
+      case 'medium': return 'bg-warning/10 text-warning-text border-warning/20';
+      // A low priority is not a success: neutral.
+      default: return 'bg-muted text-muted-foreground border-border';
     }
   };
 
@@ -170,17 +159,8 @@ export const CoreEnhanced = () => {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <Card className="p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div className="space-y-2">
-              <div className="h-8 w-48 bg-muted rounded animate-pulse" />
-              <div className="h-4 w-32 bg-muted/60 rounded animate-pulse" />
-            </div>
-            <div className="h-8 w-20 bg-primary/20 rounded-full animate-pulse" />
-          </div>
-          <SkeletonStatsRow count={3} />
-        </Card>
+      <div className="space-y-4 sm:space-y-6" aria-busy="true">
+        <ModuleHeader title="FleetCopilot™" />
         <div className="h-12 bg-muted/50 rounded-lg animate-pulse" />
         <SkeletonAIInsight />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -193,18 +173,17 @@ export const CoreEnhanced = () => {
 
   return (
     <>
-      <div className="space-y-4 sm:space-y-6">
+      <div className="space-y-4">
       {/* Page header: the module name, plus the one figure that changes (unread insights).
           The constant "Active" and pulsing "Live" chips said nothing and were removed. */}
-      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h1 className="text-xl sm:text-2xl font-bold">FleetCopilot™</h1>
+      <ModuleHeader title="FleetCopilot™">
         {unreadInsights > 0 && (
           <p className="text-sm text-muted-foreground">
             <span className="font-semibold text-foreground tabular-nums">{unreadInsights}</span>{" "}
             unread {unreadInsights === 1 ? "insight" : "insights"}
           </p>
         )}
-      </header>
+      </ModuleHeader>
 
       {/* Tabs */}
       <ModuleTabs
@@ -218,51 +197,30 @@ export const CoreEnhanced = () => {
         defaultValue="rari"
       >
         <TabsContent value="rari">
-          <Card className="card-premium p-0 overflow-hidden">
-            <RariVoiceInterface />
-          </Card>
+          {/* No wrapping card: the voice panel and the transcript are each a surface already. */}
+          <RariVoiceInterface />
         </TabsContent>
 
         <TabsContent value="insights" className="space-y-6">
-          {/* Fleet numbers, two per row on a phone */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {performanceMetrics.map((metric) => {
-              const Icon = metric.icon;
-              return (
-                <Card key={metric.label} className="card-premium p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="text-2xl font-bold tabular-nums">{metric.value}</div>
-                    <Icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-                  </div>
-                  <div className="text-sm font-medium mb-1">{metric.label}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {metric.subtitle}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+          {/* Fleet numbers: the same split Pulse shows, as one rail */}
+          <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border/60 pb-4" />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Real AI Insights from rari_insights */}
-            <Card className="card-premium p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold">AI Insights</h2>
-                {insights.length > 0 && (
-                  <Badge className="bg-primary/10 text-primary border-primary/20">
-                    <Zap className="w-3 h-3 mr-1" aria-hidden="true" />
-                    {unreadInsights} unread
-                  </Badge>
-                )}
-              </div>
-              
-              <div className="space-y-4">
+            {/* Insights from rari_insights: one surface, one flat row per insight */}
+            <Card variant="flat" className="overflow-hidden">
+              <h2 className="flex items-center gap-2 px-4 pt-4 text-lg font-semibold sm:px-6 sm:pt-5">
+                {/* The one orange mark: these are written by Rari. */}
+                <Sparkles className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                AI insights
+              </h2>
+
+              <div className="mt-3">
                 {insightsLoading ? (
-                  <SkeletonAIInsight />
+                  <div className="px-4 pb-4 sm:px-6"><SkeletonAIInsight /></div>
                 ) : insightsError ? (
                   <LoadError title="Insights could not be loaded" message={insightsError} onRetry={fetchData} />
                 ) : insights.length === 0 ? (
-                  <div className="py-8 text-center text-muted-foreground">
+                  <div className="py-8 px-4 text-center text-muted-foreground">
                     <Sparkles className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
                     <p className="font-medium">No AI insights yet</p>
                     <p className="text-xs mt-1">
@@ -272,84 +230,91 @@ export const CoreEnhanced = () => {
                     </p>
                   </div>
                 ) : (
-                  insights.slice(0, 5).map((insight) => (
-                    <div key={insight.id} className="p-4 rounded-lg bg-muted/30 border border-primary/20">
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
+                  <ul className="divide-y divide-border/60 border-t border-border/60">
+                    {insights.slice(0, 5).map((insight) => (
+                      <li key={insight.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-6">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
                             <h3 className="font-semibold text-sm">{insight.title}</h3>
                             <AskRariQuickAction
                               variant="icon"
                               prompt={`Explain this AI insight in detail: ${insight.title}. ${insight.description}. What should I do?`}
                             />
                           </div>
-                          <p className="text-xs text-muted-foreground mb-2">{insight.description}</p>
-                          <div className="flex items-center space-x-4 text-xs">
-                            {insight.metadata?.impact && (
-                              <span className="font-medium text-success">{String(insight.metadata.impact)}</span>
-                            )}
-                            {insight.metadata?.confidence && (
-                              <span className="text-muted-foreground">
-                                Confidence: {String(insight.metadata.confidence)}%
-                              </span>
-                            )}
-                          </div>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{insight.description}</p>
+                          {(insight.metadata?.impact || insight.metadata?.confidence) && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
+                              {insight.metadata?.impact && (
+                                <span className="font-medium text-foreground">{String(insight.metadata.impact)}</span>
+                              )}
+                              {insight.metadata?.confidence && (
+                                <span className="text-muted-foreground">
+                                  Confidence: {String(insight.metadata.confidence)}%
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        <Badge className={getPriorityColor(insight.priority)}>
-                          {insight.priority}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))
+                        {/* Only a raised priority earns a pill, as in System alerts. */}
+                        {(insight.priority === 'high' || insight.priority === 'medium') && (
+                          <Badge className={getPriorityColor(insight.priority)}>
+                            {insight.priority}
+                          </Badge>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </div>
             </Card>
 
-            {/* Real System Alerts from notifications */}
-            <Card className="card-premium p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-semibold">System Alerts</h2>
+            {/* System alerts from notifications */}
+            <Card variant="flat" className="overflow-hidden">
+              <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
+                <h2 className="text-lg font-semibold">System alerts</h2>
                 {notifications.length > 0 && (
-                  <Badge variant="outline" className="text-xs">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {notifications.filter(n => !n.read).length} unread
-                  </Badge>
+                  </span>
                 )}
               </div>
-              
-              <div className="space-y-4">
+
+              <div className="mt-3">
                 {insightsLoading ? (
-                  <SkeletonAIInsight />
+                  <div className="px-4 pb-4 sm:px-6"><SkeletonAIInsight /></div>
                 ) : alertsError ? (
                   <LoadError title="Alerts could not be loaded" message={alertsError} onRetry={fetchData} />
                 ) : notifications.length === 0 ? (
-                  <div className="py-8 text-center text-muted-foreground">
+                  <div className="py-8 px-4 text-center text-muted-foreground">
                     <Bell className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
                     <p className="font-medium">No alerts</p>
                     <p className="text-xs mt-1">System alerts will appear here</p>
                   </div>
                 ) : (
-                  notifications.slice(0, 6).map((notification) => {
-                    const priority = getNotificationPriority(notification.type);
-                    return (
-                      <div key={notification.id} className="flex items-start space-x-3 p-3 rounded-lg bg-muted/30">
-                        {getAlertIcon(notification.type)}
-                        <div className="flex-1">
-                          <div className="text-sm font-medium">{notification.message || notification.title}</div>
-                          <div className="flex items-center justify-between mt-1">
-                            <div className="text-xs text-muted-foreground">
-                              {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
+                  <ul className="divide-y divide-border/60 border-t border-border/60">
+                    {notifications.slice(0, 6).map((notification) => {
+                      const priority = getNotificationPriority(notification.type);
+                      return (
+                        <li key={notification.id} className="flex items-start gap-3 px-4 py-3 sm:px-6">
+                          {getAlertIcon(notification.type)}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium">{notification.message || notification.title}</div>
+                            <div className="flex items-center justify-between mt-1">
+                              <div className="text-xs text-muted-foreground">
+                                {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
+                              </div>
+                              {/* Only a raised priority earns a pill: a column of identical "low" pills carried no information. */}
+                              {priority !== 'low' && (
+                                <Badge className={getPriorityColor(priority)}>
+                                  {priority}
+                                </Badge>
+                              )}
                             </div>
-                            {/* Only a raised priority earns a pill: a column of identical "low" pills carried no information. */}
-                            {priority !== 'low' && (
-                              <Badge className={getPriorityColor(priority)}>
-                                {priority}
-                              </Badge>
-                            )}
                           </div>
-                        </div>
-                      </div>
-                    );
-                  })
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
               </div>
             </Card>
@@ -403,8 +368,8 @@ export const CoreEnhanced = () => {
 };
 
 const LoadError = ({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) => (
-  <div role="alert" className="py-8 text-center">
-    <AlertTriangle className="w-10 h-10 mx-auto mb-3 text-destructive opacity-70" aria-hidden="true" />
+  <div role="alert" className="py-8 px-4 text-center">
+    <AlertTriangle className="w-10 h-10 mx-auto mb-3 text-destructive-text opacity-70" aria-hidden="true" />
     <p className="font-medium">{title}</p>
     <p className="text-xs text-muted-foreground mt-1">{message}</p>
     <Button variant="outline" size="sm" className="mt-3 min-h-10" onClick={onRetry}>

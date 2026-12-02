@@ -3,12 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { DriverPerformanceTrend } from "@/components/charts/DriverPerformanceTrend";
 import { useTeam } from "@/contexts/TeamContext";
 import { isDemoTeam } from "@/lib/pulseTabs";
-import { 
-  User,
-  Gauge,
-  Plug,
-  Info
-} from "lucide-react";
+import { Plug, Info } from "lucide-react";
 
 // Demo data for showcase purposes
 const drivers = [
@@ -68,10 +63,11 @@ const drivers = [
   }
 ];
 
+// A score is coloured only when it is the message: below 80 is a warning, below 60 is a problem.
 const getScoreColor = (score: number) => {
-  if (score >= 80) return { text: 'text-success', bg: 'bg-success', border: 'border-success/20', gradient: 'from-success/10 to-success/5' };
-  if (score >= 60) return { text: 'text-warning', bg: 'bg-warning', border: 'border-warning/20', gradient: 'from-warning/10 to-warning/5' };
-  return { text: 'text-destructive', bg: 'bg-destructive', border: 'border-destructive/20', gradient: 'from-destructive/10 to-destructive/5' };
+  if (score >= 80) return { text: 'text-foreground', bg: 'bg-primary' };
+  if (score >= 60) return { text: 'text-warning-text', bg: 'bg-warning' };
+  return { text: 'text-destructive-text', bg: 'bg-destructive' };
 };
 
 export const TelematicsTab = () => {
@@ -84,17 +80,12 @@ export const TelematicsTab = () => {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-primary/10">
-            <Gauge className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            <h3 className="font-semibold">Driver Performance</h3>
-            <p className="text-sm text-muted-foreground">Sample telematics data</p>
-          </div>
+        <div>
+          <h2 className="text-lg font-semibold">Driver performance</h2>
+          <p className="text-sm text-muted-foreground">Sample telematics data</p>
         </div>
         <Badge variant="outline" className="text-xs text-muted-foreground border-muted-foreground/30">
-          <Plug className="w-3 h-3 mr-1" />
+          <Plug className="w-3 h-3 mr-1" aria-hidden="true" />
           Demo Data
         </Badge>
       </div>
@@ -105,21 +96,17 @@ export const TelematicsTab = () => {
           const colors = getScoreColor(driver.score);
           
           return (
-            <Card 
+            <Card
               key={driver.id}
-              className={`p-4 bg-gradient-to-br ${colors.gradient} border ${colors.border}`}
+              variant="flat"
+              className="p-4"
             >
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <div className={`p-1.5 ${colors.bg}/20 rounded-lg`}>
-                    <User className={`h-4 w-4 ${colors.text}`} />
-                  </div>
-                  <div>
-                    <h4 className="font-medium text-sm">{driver.name}</h4>
-                    <p className="text-xs text-muted-foreground">{driver.vehicle}</p>
-                  </div>
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <div className="min-w-0">
+                  <h3 className="font-medium text-sm truncate">{driver.name}</h3>
+                  <p className="text-xs text-muted-foreground truncate">{driver.vehicle}</p>
                 </div>
-                <div className={`text-xl font-bold ${colors.text}`}>
+                <div className={`text-xl font-semibold tabular-nums ${colors.text}`}>
                   {driver.score}%
                 </div>
               </div>
@@ -127,7 +114,7 @@ export const TelematicsTab = () => {
               {/* Progress bar */}
               <div className="h-1.5 bg-muted rounded-full overflow-hidden mb-2">
                 <div 
-                  className={`h-full ${colors.bg} transition-all`} 
+                  className={`h-full ${colors.bg}`} 
                   style={{ width: `${driver.score}%` }}
                 />
               </div>
@@ -138,7 +125,7 @@ export const TelematicsTab = () => {
                   Driving: <span className="font-medium text-foreground">{driver.smoothDriving}</span>
                 </span>
                 <span className="text-muted-foreground">
-                  Safety: <span className="font-medium text-foreground">{driver.safety}/100</span>
+                  Safety: <span className="font-medium text-foreground tabular-nums">{driver.safety}/100</span>
                 </span>
               </div>
               
@@ -155,7 +142,7 @@ export const TelematicsTab = () => {
       </div>
 
       {/* CTA */}
-      <Card className="p-4 bg-muted/30">
+      <Card variant="flat" className="p-4 bg-muted/30">
         <p className="flex items-start justify-center gap-2 text-sm text-muted-foreground">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>This is demo data. Connect your telematics provider for live tracking and driver behavior monitoring.</span>

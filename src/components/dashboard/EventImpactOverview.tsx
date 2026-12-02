@@ -14,7 +14,6 @@ import {
   EVIDENCE_LABELS,
   SEGMENT_KEYS,
   SEGMENT_LABELS,
-  SEGMENT_STYLE,
   buildHeadline,
   compactNumber,
   datesCheckNote,
@@ -86,9 +85,20 @@ const EVIDENCE_ICON: Record<Evidence, typeof ShieldCheck> = {
 };
 const EVIDENCE_TONE: Record<Evidence, string> = {
   curated: "text-primary",
-  verified: "text-success",
+  verified: "text-success-text",
   listed: "text-muted-foreground",
-  unconfirmed: "text-warning",
+  unconfirmed: "text-warning-text",
+};
+
+/**
+ * One look for every car class. Each meter and pill is labelled with its class, so a hue per class added
+ * nothing (and two of the four had become the same orange): the bar is Gulf Blue, the figure is plain text.
+ */
+const SEGMENT_STYLE: Record<SegmentKey, { bar: string; text: string; soft: string }> = {
+  exotic: { bar: "bg-primary", text: "text-foreground", soft: "bg-primary/10" },
+  sports: { bar: "bg-primary", text: "text-foreground", soft: "bg-primary/10" },
+  luxury: { bar: "bg-primary", text: "text-foreground", soft: "bg-primary/10" },
+  suv: { bar: "bg-primary", text: "text-foreground", soft: "bg-primary/10" },
 };
 
 /** Effect of one event on a class: what pricing uses, or the potential for unconfirmed events. */
@@ -116,7 +126,7 @@ const EvidenceBadge = ({ evidence, compact = false, note }: { evidence: Evidence
         <TooltipTrigger asChild>
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
               evidence === "verified" && "border-success/30 bg-success/10",
               evidence === "curated" && "border-primary/30 bg-primary/10",
               evidence === "listed" && "bg-muted/40",
@@ -205,7 +215,7 @@ const SegmentPills = ({ e }: { e: ImpactEvent }) => {
           <span
             key={k}
             className={cn(
-              "rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums",
+              "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
               unconfirmed ? "border border-dashed bg-transparent text-muted-foreground" : isTop ? cn(SEGMENT_STYLE[k].soft, SEGMENT_STYLE[k].text) : "bg-muted/40 text-muted-foreground",
             )}
           >
@@ -225,7 +235,7 @@ const SourceLink = ({ e }: { e: ImpactEvent }) => {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-8 items-center gap-0.5 px-1 text-[11px] text-muted-foreground hover:text-foreground"
+      className="inline-flex min-h-8 items-center gap-0.5 px-1 text-xs text-muted-foreground hover:text-foreground"
       aria-label={`Source page for ${e.name}`}
     >
       source <ExternalLink className="h-3 w-3" />
@@ -237,7 +247,7 @@ const MajorCard = ({ e }: { e: ImpactEvent }) => {
   const top = strongest(e);
   const ev = evidenceOf(e);
   return (
-    <div className={cn("rounded-xl border p-3.5", ev === "unconfirmed" ? "border-dashed bg-muted/10" : "bg-gradient-to-br from-primary/5 via-transparent to-transparent")}>
+    <div className={cn("rounded-xl border p-3.5", ev === "unconfirmed" ? "border-dashed" : "bg-card")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="break-words font-semibold leading-tight">{e.name}</div>
@@ -258,7 +268,7 @@ const MajorCard = ({ e }: { e: ImpactEvent }) => {
             <div className={cn("text-xl font-bold leading-none tabular-nums", ev === "unconfirmed" ? "text-muted-foreground" : SEGMENT_STYLE[top.key].text)}>
               +{pctRange(top.pct)}
             </div>
-            <div className="mt-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">{SEGMENT_LABELS[top.key]}{ev === "unconfirmed" ? " if confirmed" : ""}</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">{SEGMENT_LABELS[top.key]}{ev === "unconfirmed" ? " if confirmed" : ""}</div>
           </div>
         )}
       </div>
@@ -315,9 +325,9 @@ const NotableRow = ({ e }: { e: ImpactEvent }) => {
 // ---------------------------------------------------------------------------
 
 const VERDICT_LABEL: Record<LiftResult["verdict"], { text: string; cls: string }> = {
-  "clear-lift": { text: "Clear lift", cls: "bg-success/15 text-success" },
-  "no-clear-lift": { text: "No clear lift", cls: "bg-muted/50 text-muted-foreground" },
-  lower: { text: "Lower than usual", cls: "bg-destructive/10 text-destructive" },
+  "clear-lift": { text: "Clear lift", cls: "bg-success/15 text-success-text" },
+  "no-clear-lift": { text: "No clear lift", cls: "bg-muted text-muted-foreground" },
+  lower: { text: "Lower than usual", cls: "bg-destructive/10 text-destructive-text" },
   "not-enough-data": { text: "Not enough bookings yet", cls: "border border-dashed text-muted-foreground" },
 };
 
@@ -345,8 +355,8 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
     body = <p className="text-sm text-muted-foreground">No past events with enough cars in a class to measure yet (needs 3 or more cars of a type).</p>;
   } else {
     body = (
-      <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">
+      <div className="divide-y divide-border/60">
+        <p className="pb-2 text-xs text-muted-foreground">
           {measurable.length > 0
             ? `${measurable.length} of ${history.results.length} past event results have enough bookings to read.`
             : "No past event has enough bookings yet to read a result. Small fleets give wide ranges, so we say so."}
@@ -354,13 +364,13 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
         {shown.map((r) => {
           const v = VERDICT_LABEL[r.verdict];
           return (
-            <div key={`${r.event}-${r.start}-${r.segment}`} className="rounded-lg border p-3">
+            <div key={`${r.event}-${r.start}-${r.segment}`} className="py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-sm font-medium leading-tight">{r.event} <span className="font-normal text-muted-foreground">· last held {fmtRange({ date: r.start, endDate: r.end })}</span></div>
                   <div className="text-xs text-muted-foreground">{SEGMENT_LABELS[r.segment]} · {r.vehicles} cars · {r.bookingsInWindow} bookings around it</div>
                 </div>
-                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", v.cls)}>{v.text}</span>
+                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", v.cls)}>{v.text}</span>
               </div>
               {r.verdict !== "not-enough-data" && (
                 <div className="mt-2 grid gap-x-4 gap-y-1 text-xs [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
@@ -389,7 +399,7 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
   }
 
   return (
-    <div className="rounded-xl border p-3.5">
+    <div className="rounded-xl border bg-card p-3.5">
       <h3 className="mb-2 text-sm font-medium">Your results, last time</h3>
       {body}
     </div>
@@ -482,7 +492,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
   return (
     <div className="space-y-5">
       {/* Rate outlook */}
-      <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4">
+      <div className="rounded-xl border bg-card p-4">
         <p className="text-base font-semibold leading-snug sm:text-lg">{headline.text}</p>
         {headline.detail && <p className="mt-0.5 text-sm text-muted-foreground">{headline.detail}</p>}
         <div className="mt-4">
@@ -490,7 +500,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" className="mt-2 inline-flex min-h-8 items-center gap-1 text-left text-[11px] text-muted-foreground hover:text-foreground">
+                <button type="button" className="mt-2 inline-flex min-h-8 items-center gap-1 text-left text-xs text-muted-foreground hover:text-foreground">
                   <Info className="h-3 w-3 shrink-0" /> Modeled ranges: event size, who attends, how long, how well confirmed
                 </button>
               </TooltipTrigger>
@@ -500,10 +510,10 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
             </Tooltip>
           </TooltipProvider>
         </div>
-        <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2 border-t border-primary/10 pt-3">
+        <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2 border-t border-border/60 pt-3">
           <div>
-            <div className="flex items-center gap-1.5 text-3xl font-bold leading-none tabular-nums">
-              <Users className="h-6 w-6 text-primary" />
+            <div className="flex items-center gap-1.5 text-2xl font-semibold leading-none tabular-nums sm:text-[1.75rem]">
+              <Users className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
               {compactNumber(totalAttendance)}
             </div>
             <div className="mt-1 text-xs text-muted-foreground">expected attendees across {events.length} events</div>
@@ -573,8 +583,8 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                       onClick={() => toggleGroup(g.id)}
                       aria-pressed={on}
                       className={cn(
-                        "inline-flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
-                        on ? "border-primary bg-primary/15 text-foreground" : "bg-background/40 text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                        "inline-flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                        on ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                       )}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -622,7 +632,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                         aria-label={`${fmtDay(d.date)}: ${d.events.length} events`}
                         className={cn(
                           "group flex min-h-[88px] flex-col items-center gap-1 rounded-md px-0.5 pb-1.5 pt-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
-                          selected ? "bg-primary/10" : "hover:bg-muted/30",
+                          selected ? "bg-primary/10" : "hover:bg-muted/60",
                         )}
                       >
                         <div className="flex h-14 w-full items-end justify-center">
@@ -632,10 +642,10 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                             <div className={cn("w-full max-w-[22px] rounded-full", unpriced ? "h-1.5 bg-muted-foreground/40" : "h-0.5 bg-muted/60")} />
                           )}
                         </div>
-                        <span className={cn("text-[11px] leading-none tabular-nums", d.date === today ? "font-semibold text-primary" : weekend ? "text-foreground/80" : "text-muted-foreground")}>
+                        <span className={cn("text-xs leading-none tabular-nums", d.date === today ? "font-semibold text-primary" : weekend ? "text-foreground/80" : "text-muted-foreground")}>
                           {format(date, "d")}
                         </span>
-                        <span className="text-[10px] leading-none text-muted-foreground">{format(date, "EEEEE")}</span>
+                        <span className="text-xs leading-none text-muted-foreground">{format(date, "EEEEE")}</span>
                       </button>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-xs">
@@ -656,7 +666,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                         </p>
                       )}
                       {d.people > 0 && <p className="mt-1 text-xs">About {compactNumber(d.people)} people at events (estimate)</p>}
-                      <p className="mt-1 text-[11px] text-muted-foreground">Typical weekday demand {d.demand}%</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Typical weekday demand {d.demand}%</p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -725,17 +735,17 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       <div className="flex flex-wrap gap-x-6 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
         <span>
           Revenue vs last year{" "}
-          <strong className={cn("tabular-nums", facts.yoyChange !== null && facts.yoyChange >= 0 ? "text-success" : "text-foreground")}>
+          <strong className={cn("tabular-nums", facts.yoyChange !== null && facts.yoyChange < 0 ? "text-destructive-text" : "text-foreground")}>
             {facts.yoyChange !== null ? signed(facts.yoyChange) : "--"}
           </strong>
         </span>
         <span>
           vs last month{" "}
-          <strong className={cn("tabular-nums", facts.momChange !== null && facts.momChange >= 0 ? "text-success" : "text-foreground")}>
+          <strong className={cn("tabular-nums", facts.momChange !== null && facts.momChange < 0 ? "text-destructive-text" : "text-foreground")}>
             {facts.momChange !== null ? signed(facts.momChange) : "--"}
           </strong>
         </span>
-        <span>Average booking <strong className="text-foreground">{facts.avgBookingDuration}</strong></span>
+        <span>Average booking <strong className="tabular-nums text-foreground">{facts.avgBookingDuration}</strong></span>
       </div>
     </div>
   );

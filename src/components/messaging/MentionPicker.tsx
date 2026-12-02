@@ -33,13 +33,13 @@ export const MentionPicker = ({ items, activeIndex, onPick }: MentionPickerProps
               onClick={() => onPick(item)}
               className={cn(
                 "w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors",
-                index === activeIndex ? "bg-accent" : "hover:bg-muted",
+                index === activeIndex ? "bg-muted" : "hover:bg-muted/60",
               )}
             >
               {item.kind === "user" ? (
                 <Avatar className="h-6 w-6">
                   <AvatarImage src={item.avatar_url || undefined} />
-                  <AvatarFallback className="text-[10px]">
+                  <AvatarFallback className="text-[11px]">
                     {item.label.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                   </AvatarFallback>
                 </Avatar>
@@ -47,11 +47,8 @@ export const MentionPicker = ({ items, activeIndex, onPick }: MentionPickerProps
                 <div
                   className={cn(
                     "h-6 w-6 rounded-full flex items-center justify-center flex-shrink-0",
-                    item.kind === "all"
-                      ? "bg-destructive/15 text-destructive"
-                      : item.kind === "role"
-                        ? "bg-warning/15 text-warning"
-                        : "bg-primary/15 text-primary",
+                    // A mention kind is a label, not a state: one tint for all of them.
+                    "bg-primary/10 text-primary",
                   )}
                 >
                   {Icon && <Icon className="h-3 w-3" />}

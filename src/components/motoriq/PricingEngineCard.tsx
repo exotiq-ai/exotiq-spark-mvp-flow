@@ -84,7 +84,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4" aria-label="Rates for the next 7 days">
+      <section className="rounded-xl border bg-card p-4" aria-label="Rates for the next 7 days">
         <p className="text-base font-semibold leading-snug sm:text-lg">{snapshot.summary}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Every suggestion below shows what it rests on. Base-rate changes come from how fast the week is filling compared with your usual pace; event premiums are quotes for specific dates. Apply one and it prices only those dates; your base rate never changes.
@@ -107,7 +107,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
             type="button"
             aria-pressed={filter === id}
             onClick={() => { setPickedFilter(id); setShowAll(false); }}
-            className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors", filter === id ? "border-primary bg-primary/15" : "text-muted-foreground hover:bg-muted/40")}
+            className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors", filter === id ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted/60")}
           >
             {label}
             <span className="rounded-full bg-muted/60 px-1.5 text-xs tabular-nums">{counts[id]}</span>
@@ -118,7 +118,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
       {matching.length === 0 ? (
         <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing in this view.</div>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="divide-y divide-border/60 rounded-xl border bg-card">
           {shown.map(({ r, v }) => (
             <Row
               key={r.vehicleId} r={r} v={v} money={money} canApply={canApply}
@@ -150,7 +150,7 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
   const shownIds = new Set(r.eventRates.map((e) => quoteState(overrides, e).applied?.id).filter(Boolean));
   const others = overrides.filter((o) => !shownIds.has(o.id));
   return (
-    <li className="rounded-xl border bg-card p-3.5">
+    <li className="p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <div className="truncate font-medium">{r.name}</div>
@@ -160,8 +160,8 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
         </div>
         <div className="text-right">
           {change ? (
-            <div className={cn("flex items-center justify-end gap-1 text-base font-semibold tabular-nums", r.action === "raise" ? "text-success" : "text-warning-tinted")}>
-              {r.action === "raise" ? <TrendingUp className="h-4 w-4" aria-hidden="true" /> : <TrendingDown className="h-4 w-4" aria-hidden="true" />}
+            <div className="flex items-center justify-end gap-1 text-base font-semibold tabular-nums text-foreground">
+              {r.action === "raise" ? <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <TrendingDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
               {money(r.currentRate)} to {money(r.recommendedRate)} <span className="text-xs font-normal">({r.changePct > 0 ? "+" : ""}{Math.round(r.changePct * 100)}%)</span>
             </div>
           ) : (
@@ -177,12 +177,12 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
             const { applied, manual, stale } = quoteState(overrides, e);
             const key = `${r.vehicleId}|${e.from}`;
             return (
-              <li key={`${e.from}-${e.to}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-accent/10 px-3 py-2 text-sm">
+              <li key={`${e.from}-${e.to}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
                 <span className="min-w-0">
-                  <Calendar className="mr-1.5 inline h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                  <Calendar className="mr-1.5 inline h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                   <strong>{niceRange(e.from, e.to)}</strong>: quote {money(e.rate)} <span className="text-xs text-muted-foreground">(+{e.premiumPct}% · {e.names.slice(0, 2).join(", ")})</span>
-                  {applied && !stale && <span className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-success"><Check className="h-3 w-3" />Applied</span>}
-                  {stale && <span className="ml-2 text-xs text-warning-tinted">Applied at {money(Number(applied!.daily_rate))}; the quote has moved</span>}
+                  {applied && !stale && <span className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-success-text"><Check className="h-3 w-3" aria-hidden="true" />Applied</span>}
+                  {stale && <span className="ml-2 text-xs text-warning-text">Applied at {money(Number(applied!.daily_rate))}; the quote has moved</span>}
                   {manual && <span className="ml-2 text-xs text-muted-foreground">You set {money(Number(manual.daily_rate))} by hand for these dates, which takes priority.</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
@@ -198,9 +198,9 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
             );
           })}
           {others.map((o) => (
-            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
               <span className="min-w-0">
-                <Tag className="mr-1.5 inline h-3.5 w-3.5 text-warning" aria-hidden="true" />
+                <Tag className="mr-1.5 inline h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                 <strong>{niceRange(o.start_date, o.end_date)}</strong>: {money(Number(o.daily_rate))}/day <span className="text-xs text-muted-foreground">({o.source === "manual" ? "set by hand" : "MotorIQ quote"}{o.reason ? ` · ${o.reason}` : ""})</span>
               </span>
               {canApply && <Button size="sm" variant="ghost" className="h-10 px-2 text-xs sm:h-8" disabled={busy === o.id} onClick={() => onRevert(o.id)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>}
@@ -225,7 +225,7 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
       </details>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        {change && canApply && <Button size="sm" className="min-h-10 sm:min-h-9" onClick={onApply}>Apply {money(r.recommendedRate)}</Button>}
+        {change && canApply && <Button size="sm" variant="outline" className="min-h-10 border-primary/50 sm:min-h-9" onClick={onApply}>Apply {money(r.recommendedRate)}</Button>}
         <Button size="sm" variant="outline" className="min-h-10 sm:min-h-9" onClick={onEdit}><Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Edit rate</Button>
       </div>
     </li>

@@ -22,7 +22,7 @@ export const RadialProgress = ({
   label,
   showPercentage = true,
   animated = true,
-  glowOnComplete = true
+  glowOnComplete = false
 }: RadialProgressProps) => {
   const [animatedValue, setAnimatedValue] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -71,7 +71,7 @@ export const RadialProgress = ({
         {/* Gradient definition */}
         <defs>
           <linearGradient id={`gradient-${label}`} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={color} stopOpacity="0.8" />
+            <stop offset="0%" stopColor={color} stopOpacity="1" />
             <stop offset="100%" stopColor={color} stopOpacity="1" />
           </linearGradient>
           {glowOnComplete && isComplete && (

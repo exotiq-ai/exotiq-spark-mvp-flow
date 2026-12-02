@@ -1,10 +1,8 @@
 import { useState, useEffect } from "react";
-import { Card } from "@/components/ui/card";
+import { SettingsSection } from "@/components/dashboard/settings/SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
-  Mail, 
-  Clock, 
   RefreshCw,
   Trash2,
   Loader2
@@ -16,6 +14,8 @@ import { describeError } from "@/lib/describeError";
 import { describeFunctionError } from "@/lib/functionError";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceToNow } from "date-fns";
+
+const ROW = "px-4 sm:px-5";
 
 interface PendingInvitation {
   id: string;
@@ -130,108 +130,96 @@ export const TeamInvitationsSection = ({ refreshKey = 0 }: TeamInvitationsSectio
 
   if (loading) {
     return (
-      <Card className="p-6">
-        <div className="space-y-4">
-          <Skeleton className="h-8 w-48" />
-          {[1, 2].map(i => (
-            <div key={i} className="flex items-center justify-between py-4 border-b">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-3 w-32" />
-              </div>
-              <Skeleton className="h-8 w-20" />
+      <SettingsSection title="Pending invitations">
+        {[1, 2].map(i => (
+          <div key={i} className={`${ROW} flex items-center justify-between py-4`}>
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-32" />
             </div>
-          ))}
-        </div>
-      </Card>
+            <Skeleton className="h-8 w-20" />
+          </div>
+        ))}
+      </SettingsSection>
     );
   }
 
   return (
-    <>
-      <Card className="p-6">
-        <div className="space-y-4">
-          <div>
-            <h3 className="text-lg font-semibold">Pending Invitations</h3>
-            {!loadError && (
-              <p className="text-sm text-muted-foreground">
-                {invitations.length} pending invitation{invitations.length !== 1 ? "s" : ""}
-              </p>
-            )}
-          </div>
+    <SettingsSection
+      title="Pending invitations"
+      description={
+        loadError ? undefined : (
+          <span className="tabular-nums">
+            {invitations.length} pending invitation{invitations.length !== 1 ? "s" : ""}
+          </span>
+        )
+      }
+    >
+      {loadError ? (
+        <div role="alert" className={`${ROW} py-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+          <p className="text-sm">
+            Couldn't load invitations. <span className="text-muted-foreground">{loadError}</span>
+          </p>
+          <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchInvitations}>
+            Retry
+          </Button>
+        </div>
+      ) : invitations.length === 0 ? (
+        <div className={`${ROW} py-10 text-center`}>
+          <p className="text-sm font-medium text-foreground">No pending invitations</p>
+          <p className="mt-1 text-sm text-muted-foreground">Use Invite Member above to add someone to the team.</p>
+        </div>
+      ) : (
+        invitations.map((invitation) => {
+          const expired = isExpired(invitation.expires_at);
 
-          <div className="divide-y">
-            {loadError ? (
-              <div role="alert" className="py-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm">
-                  Couldn't load invitations. <span className="text-muted-foreground">{loadError}</span>
+          return (
+            <div key={invitation.id} className={`${ROW} flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between`}>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium break-all">{invitation.email}</span>
+                  <Badge variant="neutral" className="capitalize">{invitation.role}</Badge>
+                  {expired && (
+                    <Badge variant="warning">Expired</Badge>
+                  )}
+                </div>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  Sent {formatDistanceToNow(new Date(invitation.created_at), { addSuffix: true })}
                 </p>
-                <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchInvitations}>
-                  Retry
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-[40px] md:min-h-0"
+                  onClick={() => handleResend(invitation)}
+                  disabled={actionLoading === invitation.id}
+                >
+                  {actionLoading === invitation.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-label="Working" />
+                  ) : (
+                    <>
+                      <RefreshCw className="w-4 h-4 mr-1" aria-hidden="true" />
+                      Resend
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleCancel(invitation)}
+                  disabled={actionLoading === invitation.id}
+                  className="text-destructive-text hover:text-destructive-text min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0"
+                  aria-label={`Cancel invitation to ${invitation.email}`}
+                >
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </Button>
               </div>
-            ) : invitations.length === 0 ? (
-              <div className="py-8 text-center text-muted-foreground">
-                <Mail className="w-12 h-12 mx-auto mb-4 opacity-50" aria-hidden="true" />
-                <p>No pending invitations</p>
-                <p className="text-sm">Use Invite Member above to add someone to the team.</p>
-              </div>
-            ) : (
-              invitations.map((invitation) => {
-                const expired = isExpired(invitation.expires_at);
-                
-                return (
-                  <div key={invitation.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Mail className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
-                        <span className="font-medium break-all">{invitation.email}</span>
-                        <Badge variant="outline" className="capitalize">{invitation.role}</Badge>
-                        {expired && (
-                          <Badge variant="destructive">Expired</Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Clock className="w-3 h-3" aria-hidden="true" />
-                        Sent {formatDistanceToNow(new Date(invitation.created_at), { addSuffix: true })}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="min-h-[40px] md:min-h-0"
-                        onClick={() => handleResend(invitation)}
-                        disabled={actionLoading === invitation.id}
-                      >
-                        {actionLoading === invitation.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" aria-label="Working" />
-                        ) : (
-                          <>
-                            <RefreshCw className="w-4 h-4 mr-1" aria-hidden="true" />
-                            Resend
-                          </>
-                        )}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleCancel(invitation)}
-                        disabled={actionLoading === invitation.id}
-                        className="text-destructive hover:text-destructive min-h-[40px] min-w-[40px] md:min-h-0 md:min-w-0"
-                        aria-label={`Cancel invitation to ${invitation.email}`}
-                      >
-                        <Trash2 className="w-4 h-4" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </Card>
-    </>
+            </div>
+          );
+        })
+      )}
+    </SettingsSection>
   );
 };

@@ -84,7 +84,7 @@ export const FleetListingBanner = ({ onPublished }: FleetListingBannerProps) => 
                 {published} of {total} {total === 1 ? 'car' : 'cars'} on your booking site
               </p>
               {published === 0 && (
-                <Badge variant="outline" className="border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <Badge variant="outline" className="border-warning/50 bg-warning/10 text-warning-text">
                   Nothing visible to renters
                 </Badge>
               )}

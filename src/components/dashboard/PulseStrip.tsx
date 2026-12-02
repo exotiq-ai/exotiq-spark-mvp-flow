@@ -190,13 +190,13 @@ const Tile = ({
     onClick={onClick}
     className={cn(
       "group text-left rounded-xl border border-border/60 bg-card/40 p-4 sm:p-5",
-      "transition-all hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+      "transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       "min-h-[120px] flex flex-col",
       className,
     )}
   >
     <div className="flex items-baseline justify-between gap-2 mb-3">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+      <span className="text-sm font-semibold text-foreground">
         {label}
       </span>
       <span className="text-xs text-muted-foreground truncate">{sub}</span>

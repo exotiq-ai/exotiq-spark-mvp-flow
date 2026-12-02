@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { featureFlags } from "@/lib/featureFlags";
 import { activePhoneTab, phoneMoreGroups, phoneNavTabs } from "@/lib/phoneNav";
 import { MobileLocationSelector } from "./MobileLocationSelector";
+import { PHONE_TAB_MARKER_CLASS, phoneTabClass } from "./phoneTabStyle";
 
 /** The icon and the one-line description for each page More can list (names come from phoneNav.ts). */
 const ITEM_DETAILS: Record<string, { description: string; icon: LucideIcon }> = {
@@ -106,16 +107,13 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <motion.button
+          type="button"
           whileTap={{ scale: 0.92 }}
-          className={cn(
-            "flex flex-col items-center justify-center py-2 px-1 rounded-2xl transition-colors min-h-[56px]",
-            isActive
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground active:bg-muted/50"
-          )}
+          className={phoneTabClass(isActive)}
           aria-label="More options"
           aria-current={isActive ? "true" : undefined}
         >
+          {isActive && <span className={PHONE_TAB_MARKER_CLASS} aria-hidden="true" />}
           <MoreHorizontal className="h-5 w-5 mb-0.5" strokeWidth={isActive ? 2.5 : 2} />
           <span className="text-xs font-semibold tracking-tight">More</span>
         </motion.button>
@@ -147,52 +145,53 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
             <span className="truncate">Search vehicles, customers, bookings</span>
           </button>
 
-          {/* Primary navigation, grouped the same way as the desktop sidebar */}
+          {/* Primary navigation, grouped the same way as the desktop sidebar. Each group is one
+              surface of plain rows with hairlines between them (they used to be separate boxes,
+              each with a boxed icon). The page you are on is a Gulf Blue tint, as in the sidebar. */}
           <nav aria-label="More pages" className="space-y-5 mb-5">
             {menuGroups.map((group) => (
-              <div key={group.id} className="space-y-2">
-                <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div key={group.id} className="space-y-1.5">
+                <p className="px-1 text-xs font-medium text-muted-foreground">
                   {group.label}
                 </p>
+                <div className="overflow-hidden rounded-xl border border-border divide-y divide-border">
                 {group.items.map((item) => {
                   const details = ITEM_DETAILS[item.id];
                   if (!details) return null;
                   const Icon = details.icon;
+                  const isCurrent = activeModule === item.id;
                   return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleItemClick(item.id)}
-                    aria-current={activeModule === item.id ? "page" : undefined}
+                    aria-current={isCurrent ? "page" : undefined}
                     className={cn(
-                      "w-full flex items-center justify-between p-3.5 rounded-2xl transition-colors",
-                      activeModule === item.id
-                        ? "bg-primary/10 border border-primary/20"
-                        : "bg-muted/40 active:bg-muted"
+                      "w-full min-h-[56px] flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors",
+                      isCurrent ? "bg-primary/10" : "bg-card active:bg-muted"
                     )}
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className={cn(
-                        "w-11 h-11 rounded-xl flex items-center justify-center shrink-0",
-                        activeModule === item.id ? "bg-primary text-primary-foreground" : "bg-background shadow-sm"
-                      )}>
-                        <Icon className="h-5 w-5" />
-                      </div>
+                      <Icon
+                        className={cn("h-5 w-5 shrink-0", isCurrent ? "text-primary-text" : "text-muted-foreground")}
+                        aria-hidden="true"
+                      />
                       <div className="text-left min-w-0">
-                        <p className={cn("font-medium text-sm truncate", activeModule === item.id && "text-primary")}>{item.label}</p>
+                        <p className={cn("font-medium text-sm truncate", isCurrent && "text-primary-text")}>{item.label}</p>
                         <p className="text-xs text-muted-foreground truncate">{details.description}</p>
                       </div>
                     </div>
-                    <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
                   </button>
                   );
                 })}
+                </div>
               </div>
             ))}
           </nav>
 
           {/* Divider */}
-          <div className="h-px bg-border/60 my-3" />
+          <div className="h-px bg-border my-3" />
 
           {/* Secondary items. Both used to point at pages that do not exist (/dashboard/help,
               /dashboard/profile) and landed on the dashboard. */}

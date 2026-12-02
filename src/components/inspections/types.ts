@@ -206,7 +206,7 @@ export const VEHICLE_LOCATION_LABELS: Record<VehicleLocation, string> = {
 
 // Severity labels and colors
 export const SEVERITY_CONFIG: Record<DamageSeverity, { label: string; color: string }> = {
-  minor: { label: 'Minor', color: 'bg-yellow-500' },
-  moderate: { label: 'Moderate', color: 'bg-orange-500' },
-  major: { label: 'Major', color: 'bg-red-500' },
+  minor: { label: 'Minor', color: 'bg-muted-foreground text-background hover:bg-muted-foreground/90' },
+  moderate: { label: 'Moderate', color: 'bg-warning text-warning-foreground hover:bg-warning/90' },
+  major: { label: 'Major', color: 'bg-destructive text-destructive-foreground hover:bg-destructive/90' },
 };

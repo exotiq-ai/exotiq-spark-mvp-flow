@@ -165,7 +165,7 @@ function MultiSelectMenu({
         <Button variant="outline" size="sm" className={vertical ? "h-10 font-normal" : "h-9 font-normal"}>
           {label}
           {selected.length > 0 && (
-            <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-[10px]">{selected.length}</Badge>
+            <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">{selected.length}</Badge>
           )}
         </Button>
       </DropdownMenuTrigger>

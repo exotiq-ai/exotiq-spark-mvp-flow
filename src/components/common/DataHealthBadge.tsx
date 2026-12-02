@@ -31,8 +31,8 @@ function getHealthInfo(hasCustomer: boolean, hasVehicle: boolean): HealthInfo {
     return {
       status: 'complete',
       icon: CheckCircle2,
-      color: 'text-green-500',
-      bgColor: 'bg-green-500/10',
+      color: 'text-success-text',
+      bgColor: 'bg-success/10',
       message: 'All data linked'
     };
   }
@@ -42,8 +42,8 @@ function getHealthInfo(hasCustomer: boolean, hasVehicle: boolean): HealthInfo {
     return {
       status: 'partial',
       icon: AlertCircle,
-      color: 'text-yellow-500',
-      bgColor: 'bg-yellow-500/10',
+      color: 'text-warning-text',
+      bgColor: 'bg-warning/10',
       message: `Missing ${missing} link`
     };
   }
@@ -51,7 +51,7 @@ function getHealthInfo(hasCustomer: boolean, hasVehicle: boolean): HealthInfo {
   return {
     status: 'incomplete',
     icon: XCircle,
-    color: 'text-destructive',
+    color: 'text-destructive-text',
     bgColor: 'bg-destructive/10',
     message: 'Missing customer and vehicle links'
   };

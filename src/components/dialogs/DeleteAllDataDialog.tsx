@@ -257,7 +257,7 @@ export const DeleteAllDataDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-destructive">
+          <DialogTitle className="flex items-center gap-2 text-destructive-text">
             <AlertTriangle className="w-5 h-5" />
             Delete All Data
           </DialogTitle>
@@ -304,7 +304,7 @@ export const DeleteAllDataDialog = ({
             >
               {/* What will be deleted */}
               <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20">
-                <h4 className="font-semibold text-destructive mb-3">
+                <h4 className="font-semibold text-destructive-text mb-3">
                   The following will be permanently deleted:
                 </h4>
                 <ul className="space-y-2 text-sm">
@@ -502,7 +502,7 @@ export const DeleteAllDataDialog = ({
               {/* Type to confirm */}
               <div className="space-y-3">
                 <Label className="text-sm font-medium">
-                  Type <span className="font-mono font-bold text-destructive">{CONFIRMATION_PHRASE}</span> to confirm:
+                  Type <span className="font-mono font-bold text-destructive-text">{CONFIRMATION_PHRASE}</span> to confirm:
                 </Label>
                 <Input
                   value={confirmationInput}
@@ -516,7 +516,7 @@ export const DeleteAllDataDialog = ({
                 />
                 {confirmationInput.length > 0 &&
                   confirmationInput !== CONFIRMATION_PHRASE && (
-                    <p className="text-xs text-destructive">
+                    <p className="text-xs text-destructive-text">
                       Phrase must match exactly (case-sensitive)
                     </p>
                   )}

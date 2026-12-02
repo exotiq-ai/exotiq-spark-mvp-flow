@@ -22,6 +22,7 @@ import { DocumentPreviewDialog } from "@/components/common/DocumentPreviewDialog
 import { SkeletonCard, SkeletonMetric } from "@/components/ui/skeleton-card";
 import { EmptyState } from "@/components/common/EmptyState";
 import { AwaitingSignatureBanner } from "@/components/dashboard/AwaitingSignatureBanner";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { TenantDocumentSigner } from "@/components/signing/TenantDocumentSigner";
 import { 
   FileText, 
@@ -29,7 +30,6 @@ import {
   Upload,
   Eye,
   Download,
-  Calendar,
   CreditCard,
   UserCheck,
   ChevronDown,
@@ -115,7 +115,7 @@ export const VaultEnhanced = () => {
     const vehicleName = vehicle ? `${vehicle.year || ''} ${vehicle.make || ''} ${vehicle.model || ''}`.trim() : null;
 
     return {
-      title: `${doc.type || 'Document'} Expiring Soon`,
+      title: `${doc.type || 'Document'} expiring soon`,
       document: doc.name,
       vehicle: vehicleName,
       daysLeft,
@@ -175,7 +175,8 @@ export const VaultEnhanced = () => {
 
   if (loading) {
     return (
-      <div className="space-y-4 sm:space-y-6">
+      <div className="space-y-4 sm:space-y-6" aria-busy="true">
+        <ModuleHeader title="Vault" />
         <div className="h-12 bg-muted/50 rounded-lg animate-pulse" />
         <SkeletonCard />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
@@ -212,8 +213,9 @@ export const VaultEnhanced = () => {
         />
       )}
 
-      {/* The page heading for screen readers and the heading outline; the tab bar is the visible title. */}
-      <h1 className="sr-only">Vault</h1>
+      <div className="space-y-4">
+      {/* One visible page title, the same in every module. */}
+      <ModuleHeader title="Vault" />
 
       <ModuleTabs
         tabs={[
@@ -234,22 +236,20 @@ export const VaultEnhanced = () => {
       {/* Compact Urgent Alert */}
       {urgentAlert && !alertDismissed && (
         <Collapsible open={alertExpanded} onOpenChange={setAlertExpanded}>
-          <Card className="border-warning/40 bg-warning/5 overflow-hidden">
+          <Card variant="flat" className="border-warning/40 bg-warning/5 overflow-hidden">
             <div className="flex items-center justify-between gap-1 pr-2">
               <CollapsibleTrigger asChild>
                 <button
                   type="button"
-                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 p-3 text-left hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 p-3 text-left hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <div className="p-1.5 bg-warning/20 rounded-lg flex-shrink-0">
-                    <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
-                  </div>
+                  <AlertTriangle className="h-4 w-4 flex-shrink-0 text-warning-text" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-sm truncate">{urgentAlert.title}</span>
-                      <Badge variant="destructive" className="text-xs px-1.5 py-0 whitespace-nowrap">
+                      <span className={`text-xs font-semibold tabular-nums whitespace-nowrap ${urgentAlert.priority === "high" ? "text-destructive-text" : "text-warning-text"}`}>
                         {urgentAlert.daysLeft}d left
-                      </Badge>
+                      </span>
                     </div>
                     <p className="text-xs text-muted-foreground truncate">{urgentAlert.document}</p>
                   </div>
@@ -279,6 +279,7 @@ export const VaultEnhanced = () => {
                 )}
                 <Button
                   size="sm"
+                  variant="outline"
                   className="min-h-10 text-xs sm:min-h-8"
                   onClick={() => setShowUploadDialog(true)}
                 >
@@ -296,21 +297,18 @@ export const VaultEnhanced = () => {
         <ComplianceStackedBar onUpload={() => setShowUploadDialog(true)} />
       </div>
 
-      {/* Documents List */}
-      <Card className="card-premium p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-4 sm:mb-6 gap-2">
-          <h2 className="text-lg sm:text-xl font-semibold">Documents</h2>
-          <Button 
-            className="btn-premium hover-scale min-h-10 text-xs sm:text-sm px-3 sm:px-4"
-            onClick={() => setShowUploadDialog(true)}
-          >
-            <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 sm:mr-2" aria-hidden="true" />
+      {/* Documents: one surface, one flat row per document */}
+      <Card variant="flat" className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+          <h2 className="text-lg font-semibold">Documents</h2>
+          <Button className="min-h-10" onClick={() => setShowUploadDialog(true)}>
+            <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
             Upload
           </Button>
         </div>
 
         {/* Search */}
-        <div className="relative mb-4">
+        <div className="relative mx-4 my-4 sm:mx-6">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <Input
             aria-label="Search documents"
@@ -320,9 +318,9 @@ export const VaultEnhanced = () => {
             className="pl-10"
           />
         </div>
-        
-        <div className="space-y-3 sm:space-y-4">
-          {filteredDocuments.length === 0 ? (
+
+        {filteredDocuments.length === 0 ? (
+          <div className="px-4 pb-4 sm:px-6 sm:pb-6">
             <EmptyState
               icon={<FileText className="h-12 w-12 sm:h-16 sm:w-16" aria-hidden="true" />}
               title={searchQuery ? "No documents match your search" : "No documents yet"}
@@ -332,75 +330,68 @@ export const VaultEnhanced = () => {
                 onClick: () => setShowUploadDialog(true)
               } : undefined}
             />
-          ) : (
-            filteredDocuments.map((doc) => (
-            <div key={doc.id} className="p-3 sm:p-4 rounded-lg sm:rounded-xl bg-muted/30 border border-primary/10">
-              <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
-                <div className="flex items-start gap-2 sm:gap-3 min-w-0 flex-1">
-                  <div className="p-1.5 sm:p-2 bg-primary/10 rounded-lg flex-shrink-0">
-                    <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-primary" aria-hidden="true" />
-                  </div>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border/60 border-t border-border/60">
+            {filteredDocuments.map((row) => {
+              // Signing fields are on the row but not yet in the generated document type.
+              const doc = row as typeof row & {
+                signed_at?: string | null;
+                signed_by_name?: string | null;
+                doc_ref?: string | null;
+                is_default?: boolean | null;
+              };
+              const signedAt = doc.signed_at;
+              return (
+                <li key={doc.id} className="flex items-center gap-3 px-4 py-3 sm:px-6">
+                  <FileText className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-sm sm:text-base truncate">{doc.name}</h3>
-                      {(doc as any).is_default && (
+                      <h3 className="truncate text-sm font-medium">{doc.name}</h3>
+                      {doc.is_default && (
                         <Badge variant="secondary" className="text-xs px-1.5 py-0 flex-shrink-0">Default</Badge>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {(doc as any).doc_ref && <span className="font-mono">{(doc as any).doc_ref} • </span>}
-                      {doc.type?.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())} • {formatDate(doc.created_at)}
-                      {(doc as any).signed_by_name && ` • Signed by ${(doc as any).signed_by_name}`}
+                      {doc.doc_ref && <span className="font-mono">{doc.doc_ref} · </span>}
+                      {doc.type?.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())} · {formatDate(doc.created_at)}
+                      {doc.signed_by_name && ` · Signed by ${doc.signed_by_name}`}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                      {signedAt ? `Signed ${formatDate(signedAt)}` : `Expires ${formatDate(doc.expires_at)}`}
                     </p>
                   </div>
-                </div>
-                <Badge className={`text-xs flex-shrink-0 whitespace-nowrap ${
-                  (doc as any).signed_at ? 'bg-primary/10 text-primary' :
-                  doc.status === 'active' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning-tinted'
-                }`}>
-                  {(doc as any).signed_at ? 'Signed' : doc.status}
-                </Badge>
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div className="flex items-center text-xs text-muted-foreground">
-                  {(doc as any).signed_at ? (
-                    <>
-                      <Calendar className="w-3 h-3 mr-1" aria-hidden="true" />
-                      Signed: {formatDate((doc as any).signed_at)}
-                    </>
-                  ) : (
-                    <>
-                      <Calendar className="w-3 h-3 mr-1" aria-hidden="true" />
-                      Expires: {formatDate(doc.expires_at)}
-                    </>
-                  )}
-                </div>
-                <div className="flex">
-                  <Button 
-                    size="sm" 
-                    variant="ghost"
-                    className="h-10 w-10 sm:h-8 sm:w-8 p-0"
-                    aria-label={`View ${doc.name || "document"}`}
-                    onClick={() => handleView(doc)}
-                  >
-                    <Eye className="w-4 h-4" aria-hidden="true" />
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    variant="ghost"
-                    className="h-10 w-10 sm:h-8 sm:w-8 p-0"
-                    aria-label={`Download ${doc.name || "document"}`}
-                    onClick={() => handleDownload(doc)}
-                  >
-                    <Download className="w-4 h-4" aria-hidden="true" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ))
-          )}
-        </div>
+                  <Badge className={`text-xs flex-shrink-0 whitespace-nowrap ${
+                    signedAt ? 'bg-primary/10 text-primary' :
+                    doc.status === 'active' ? 'bg-success/10 text-success-text' : 'bg-warning/10 text-warning-text'
+                  }`}>
+                    {signedAt ? 'Signed' : doc.status}
+                  </Badge>
+                  <div className="flex shrink-0">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-10 w-10 sm:h-8 sm:w-8 p-0"
+                      aria-label={`View ${doc.name || "document"}`}
+                      onClick={() => handleView(doc)}
+                    >
+                      <Eye className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-10 w-10 sm:h-8 sm:w-8 p-0"
+                      aria-label={`Download ${doc.name || "document"}`}
+                      onClick={() => handleDownload(doc)}
+                    >
+                      <Download className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Card>
         </TabsContent>
 
@@ -416,6 +407,7 @@ export const VaultEnhanced = () => {
           <DamageClaimsSection />
         </TabsContent>
       </ModuleTabs>
+      </div>
     </>
   );
 };

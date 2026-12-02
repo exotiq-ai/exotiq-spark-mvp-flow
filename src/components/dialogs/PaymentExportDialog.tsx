@@ -227,7 +227,7 @@ export const PaymentExportDialog = ({
               <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <RadioGroupItem value="csv" id="csv" />
                 <Label htmlFor="csv" className="flex items-center gap-2 cursor-pointer flex-1">
-                  <FileSpreadsheet className="h-5 w-5 text-emerald-500" />
+                  <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="font-medium">CSV Spreadsheet</p>
                     <p className="text-sm text-muted-foreground">Excel, Google Sheets compatible</p>
@@ -238,7 +238,7 @@ export const PaymentExportDialog = ({
               <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <RadioGroupItem value="quickbooks" id="quickbooks" />
                 <Label htmlFor="quickbooks" className="flex items-center gap-2 cursor-pointer flex-1">
-                  <FileSpreadsheet className="h-5 w-5 text-blue-500" />
+                  <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="font-medium">QuickBooks (IIF)</p>
                     <p className="text-sm text-muted-foreground">Import directly to QuickBooks</p>
@@ -249,7 +249,7 @@ export const PaymentExportDialog = ({
               <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <RadioGroupItem value="pdf" id="pdf" />
                 <Label htmlFor="pdf" className="flex items-center gap-2 cursor-pointer flex-1">
-                  <FileText className="h-5 w-5 text-red-500" />
+                  <FileText className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="font-medium">PDF Report</p>
                     <p className="text-sm text-muted-foreground">Printable payment report</p>

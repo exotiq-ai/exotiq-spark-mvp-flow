@@ -182,7 +182,7 @@ export const WeeklyDigestCard = ({
           className="w-full min-h-[44px] flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-xs hover:bg-muted/30 transition-colors group"
         >
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0 text-left text-muted-foreground">
-            <span className="uppercase tracking-[0.14em] text-[11px] font-medium text-foreground/70 whitespace-nowrap">
+            <span className="font-medium text-foreground whitespace-nowrap">
               {digestWeekLabel(digest.week_start, summary.coverage?.week_end)}
             </span>
             <span className="tabular-nums text-foreground font-medium whitespace-nowrap">
@@ -324,7 +324,7 @@ export const WeeklyDigestCard = ({
           <button
             type="button"
             onClick={() => setShowFullDigest(true)}
-            className="inline-flex items-center gap-1 min-h-[40px] -my-1 text-xs font-medium text-primary hover:underline underline-offset-4 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center gap-1 min-h-[40px] -my-1 text-xs font-medium text-primary-text hover:underline underline-offset-4 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Open full digest
             <ChevronRight className="h-3.5 w-3.5" />
@@ -359,7 +359,7 @@ const KpiCell = ({
   compact?: boolean;
 }) => (
   <div className="px-0 sm:px-4 first:sm:pl-0 last:sm:pr-0 min-w-0">
-    <div className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground font-medium">
+    <div className="text-xs font-medium text-muted-foreground">
       {label}
     </div>
     <div
@@ -458,7 +458,7 @@ const FullDigestDialog = ({
 
             {/* Outlook */}
             <div>
-              <h4 className="text-[11px] uppercase tracking-[0.16em] text-muted-foreground font-medium mb-2">
+              <h4 className="text-sm font-semibold text-foreground mb-2">
                 Next week
               </h4>
               {summary.nextWeekOutlook.events.length > 0 ? (

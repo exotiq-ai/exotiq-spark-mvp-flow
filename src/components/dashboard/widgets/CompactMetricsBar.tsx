@@ -1,5 +1,4 @@
 import { Calendar, Car, BarChart3 } from "lucide-react";
-import { motion } from "framer-motion";
 import { cn, formatCurrency } from "@/lib/utils";
 
 interface CompactMetricsBarProps {
@@ -21,43 +20,41 @@ export const CompactMetricsBar = ({
       label: "Active",
       value: activeBookings,
       icon: Calendar,
-      color: "text-primary",
-      borderColor: "hover:border-primary/50",
-      bgColor: "hover:bg-primary/5",
+      color: "text-muted-foreground",
+      borderColor: "hover:border-foreground/25",
+      bgColor: "hover:bg-muted",
     },
     {
       id: "pulse",
       label: "Utilization",
       value: `${utilization}%`,
       icon: Car,
-      color: "text-success",
-      borderColor: "hover:border-success/50",
-      bgColor: "hover:bg-success/5",
+      color: "text-muted-foreground",
+      borderColor: "hover:border-foreground/25",
+      bgColor: "hover:bg-muted",
     },
     {
       id: "motoriq",
       label: "Avg Rate",
       value: formatCurrency(averageRate),
       icon: BarChart3,
-      color: "text-warning",
-      borderColor: "hover:border-warning/50",
-      bgColor: "hover:bg-warning/5",
+      color: "text-muted-foreground",
+      borderColor: "hover:border-foreground/25",
+      bgColor: "hover:bg-muted",
     },
   ];
 
   return (
     <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto pb-1 scrollbar-hide">
-      {metrics.map((metric, index) => (
-        <motion.button
+      {metrics.map((metric) => (
+        <button
           key={metric.id}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: index * 0.1 }}
+          type="button"
           onClick={() => onNavigate(metric.id)}
           className={cn(
             "flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5",
             "rounded-full border border-border bg-card",
-            "transition-all duration-200",
+            "transition-colors duration-200",
             "flex-shrink-0 touch-target",
             metric.borderColor,
             metric.bgColor
@@ -71,7 +68,7 @@ export const CompactMetricsBar = ({
           <span className="text-xs sm:text-sm text-muted-foreground hidden sm:inline">
             {metric.label}
           </span>
-        </motion.button>
+        </button>
       ))}
     </div>
   );

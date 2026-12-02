@@ -1,23 +1,12 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Card } from "@/components/ui/card";
+import { SettingsActions, SettingsBlock, SettingsRow, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AvatarUpload } from "./AvatarUpload";
-import { 
-  User, 
-  Building, 
-  Save,
-  Lock,
-  LogOut,
-  RotateCcw,
-  Building2,
-  Sparkles,
-  Timer
-} from "lucide-react";
+import { Save, LogOut } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
@@ -237,15 +226,10 @@ export const MyAccountSection = () => {
     : 'U';
 
   return (
-    <div className="space-y-6">
-      {/* Profile Card */}
-      <Card className="card-premium p-6">
-        <div className="flex items-center space-x-3 mb-6">
-          <User className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Profile Information</h3>
-        </div>
-
-        <div className="flex flex-col md:flex-row gap-8">
+    <div className="space-y-8">
+      {/* Profile */}
+      <SettingsSection title="Profile information">
+        <SettingsBlock className="flex flex-col md:flex-row gap-8">
           {/* Avatar Section */}
           <div className="flex flex-col items-center space-y-4 md:self-start">
             <AvatarUpload
@@ -287,9 +271,9 @@ export const MyAccountSection = () => {
                 </div>
                 <p id="account-handle-hint" aria-live="polite" className={cn(
                   "text-xs",
-                  handleError ? "text-destructive" :
-                    handleAvailable === true ? "text-success" :
-                    handleAvailable === false ? "text-destructive" :
+                  handleError ? "text-destructive-text" :
+                    handleAvailable === true ? "text-success-text" :
+                    handleAvailable === false ? "text-destructive-text" :
                     "text-muted-foreground"
                 )}>
                   {handleError
@@ -346,32 +330,26 @@ export const MyAccountSection = () => {
               </div>
             </div>
 
-            <div className="flex justify-end">
-              <Button onClick={handleSaveProfile} disabled={isLoading} className="btn-premium w-full sm:w-auto">
+            <SettingsActions>
+              <Button onClick={handleSaveProfile} disabled={isLoading} className="w-full sm:w-auto">
                 <Save className="w-4 h-4 mr-2" aria-hidden="true" />
                 Save Changes
               </Button>
-            </div>
+            </SettingsActions>
           </div>
-        </div>
-      </Card>
+        </SettingsBlock>
+      </SettingsSection>
 
       {/* Company Branding */}
-      <Card className="card-premium p-6">
-        <div className="flex items-center space-x-3 mb-6">
-          <Building className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Company Branding</h3>
-        </div>
-        <CompanyLogoUpload />
-      </Card>
+      <SettingsSection title="Company branding">
+        <SettingsBlock>
+          <CompanyLogoUpload />
+        </SettingsBlock>
+      </SettingsSection>
 
-      {/* Password Section */}
-      <Card className="card-premium p-6">
-        <div className="flex items-center space-x-3 mb-6">
-          <Lock className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Change Password</h3>
-        </div>
-
+      {/* Password */}
+      <SettingsSection title="Change password">
+        <SettingsBlock className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-2">
             <Label htmlFor="account-current-password">Current Password</Label>
@@ -410,31 +388,27 @@ export const MyAccountSection = () => {
           </div>
         </div>
 
-        <div className="flex justify-end mt-4">
-          <Button 
-            onClick={handlePasswordChange} 
+        <SettingsActions>
+          <Button
+            onClick={handlePasswordChange}
             disabled={isLoading || !passwordData.newPassword}
             variant="outline"
           >
-            <Lock className="w-4 h-4 mr-2" aria-hidden="true" />
             Update Password
           </Button>
-        </div>
-      </Card>
+        </SettingsActions>
+        </SettingsBlock>
+      </SettingsSection>
 
-      {/* Session timeout: read per signed-in person (useSessionHealth), so it is set here, not for the team. */}
-      <Card className="card-premium p-6">
-        <div className="flex items-center space-x-3 mb-6">
-          <Timer className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Session timeout</h3>
-        </div>
-
-        <div className="space-y-2">
-          {/* The card title is the visible name; the label gives the control the same name for a screen reader. */}
-          <Label htmlFor="account-session-timeout" className="sr-only">Session timeout</Label>
-          <p id="account-session-timeout-hint" className="text-sm text-muted-foreground">
-            Signs you out after this long without activity. Applies to your own sign-in, not to the rest of your team.
-          </p>
+      {/* Session timeout is read per signed-in person (useSessionHealth), so it is set here, not for the team.
+          Signing out sits with it: both are about this sign-in. */}
+      <SettingsSection title="This sign-in">
+        <SettingsRow
+          label="Session timeout"
+          htmlFor="account-session-timeout"
+          descriptionId="account-session-timeout-hint"
+          description="Signs you out after this long without activity. Applies to your own sign-in, not to the rest of your team."
+        >
           <Select
             value={String(sessionMinutes)}
             onValueChange={handleSessionTimeoutChange}
@@ -455,84 +429,56 @@ export const MyAccountSection = () => {
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </Card>
+        </SettingsRow>
 
-      {/* Setup & Tour Section */}
-      <Card className="card-premium p-6">
-        <div className="flex items-center space-x-3 mb-6">
-          <Sparkles className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Setup & Tour</h3>
-        </div>
-
-        <div className="space-y-4">
-          {/* Edit Company Setup */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h4 className="font-medium">Company Setup</h4>
-              <p className="text-sm text-muted-foreground">
-                Update business info, locations, and fleet details
-              </p>
-            </div>
-            <Button 
-              variant="outline" 
-              onClick={() => navigate('/onboarding?edit=true')}
-            >
-              <Building2 className="w-4 h-4 mr-2" aria-hidden="true" />
-              Edit Setup
-            </Button>
-          </div>
-
-          <Separator />
-
-          {/* Restart Tour */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h4 className="font-medium">Dashboard Tour</h4>
-              <p className="text-sm text-muted-foreground">
-                Take a 2-minute tour of all key features
-              </p>
-            </div>
-            <Button 
-              variant="outline" 
-              onClick={async () => {
-                // Reset tour_completed in database
-                if (user?.id) {
-                  await supabase
-                    .from('profiles')
-                    .update({ tour_completed: false })
-                    .eq('id', user.id);
-                }
-                toast({
-                  title: "Tour Restarting",
-                  description: "Starting the demo tour now...",
-                });
-                navigate('/dashboard');
-                setTimeout(() => window.dispatchEvent(new Event('start-demo-tour')), 500);
-              }}
-            >
-              <RotateCcw className="w-4 h-4 mr-2" aria-hidden="true" />
-              Restart Tour
-            </Button>
-          </div>
-        </div>
-      </Card>
-
-      {/* Sign Out */}
-      <Card className="card-premium p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <h3 className="font-semibold">Sign Out</h3>
-            <p className="text-sm text-muted-foreground">
-              Sign out of your account on this device
-            </p>
-          </div>
-          <Button variant="destructive" onClick={handleSignOut}>
+        <SettingsRow label="Sign Out" description="Sign out of your account on this device">
+          <Button
+            variant="outline"
+            className="w-full text-destructive-text hover:text-destructive-text sm:w-auto"
+            onClick={handleSignOut}
+          >
             <LogOut className="w-4 h-4 mr-2" aria-hidden="true" />
             Sign Out
           </Button>
-        </div>
-      </Card>
+        </SettingsRow>
+      </SettingsSection>
+
+      {/* Setup & tour */}
+      <SettingsSection title="Setup & tour">
+        <SettingsRow label="Company Setup" description="Update business info, locations, and fleet details">
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={() => navigate('/onboarding?edit=true')}
+          >
+            Edit Setup
+          </Button>
+        </SettingsRow>
+
+        <SettingsRow label="Dashboard Tour" description="Take a 2-minute tour of all key features">
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={async () => {
+              // Reset tour_completed in database
+              if (user?.id) {
+                await supabase
+                  .from('profiles')
+                  .update({ tour_completed: false })
+                  .eq('id', user.id);
+              }
+              toast({
+                title: "Tour Restarting",
+                description: "Starting the demo tour now...",
+              });
+              navigate('/dashboard');
+              setTimeout(() => window.dispatchEvent(new Event('start-demo-tour')), 500);
+            }}
+          >
+            Restart Tour
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
     </div>
   );
 };

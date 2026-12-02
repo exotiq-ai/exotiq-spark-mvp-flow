@@ -37,7 +37,7 @@ const ENTITY_CONFIG: Record<ImportEntityType, {
   vehicles: { icon: Car, label: 'Vehicles', module: 'fleet', color: 'text-primary' },
   customers: { icon: Users, label: 'Customers', module: 'crm', color: 'text-primary' },
   bookings: { icon: Calendar, label: 'Bookings', module: 'book', color: 'text-primary' },
-  locations: { icon: MapPin, label: 'Locations', module: 'settings', color: 'text-accent' }
+  locations: { icon: MapPin, label: 'Locations', module: 'settings', color: 'text-primary' }
 };
 
 function generateReportText(
@@ -149,33 +149,33 @@ export function ImportSummary({ entityType, stats, onClose, onViewData, fileName
       {/* Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Card className="p-4 text-center">
-          <div className="text-3xl font-bold text-primary">{stats.imported}</div>
+          <div className="text-3xl font-semibold tabular-nums text-foreground">{stats.imported}</div>
           <div className="text-sm text-muted-foreground">Imported</div>
         </Card>
         
         <Card className="p-4 text-center">
-          <div className="text-3xl font-bold text-muted-foreground">{stats.skipped}</div>
+          <div className="text-3xl font-semibold tabular-nums text-muted-foreground">{stats.skipped}</div>
           <div className="text-sm text-muted-foreground">Skipped</div>
         </Card>
         
         <Card className="p-4 text-center">
-          <div className="text-3xl font-bold text-destructive">{stats.failed}</div>
+          <div className={`text-3xl font-semibold tabular-nums ${stats.failed > 0 ? "text-destructive-text" : "text-foreground"}`}>{stats.failed}</div>
           <div className="text-sm text-muted-foreground">Failed</div>
         </Card>
         
         <Card className="p-4 text-center">
-          <div className="text-3xl font-bold">{successRate}%</div>
+          <div className="text-3xl font-semibold tabular-nums">{successRate}%</div>
           <div className="text-sm text-muted-foreground">Success Rate</div>
         </Card>
       </div>
 
       {/* Needs Attention Alert */}
       {stats.needsAttention > 0 && (
-        <Card className="p-4 border-accent/30 bg-accent/5">
+        <Card className="p-4 border-warning/40 shadow-none">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-accent mt-0.5 shrink-0" />
+            <AlertTriangle className="w-5 h-5 text-warning-text mt-0.5 shrink-0" aria-hidden="true" />
             <div className="flex-1">
-              <h4 className="font-medium text-accent-foreground">
+              <h4 className="font-medium text-foreground">
                 {stats.needsAttention} {stats.needsAttention === 1 ? 'record needs' : 'records need'} attention
               </h4>
               <p className="text-sm text-muted-foreground mt-1">
@@ -249,10 +249,10 @@ export function ImportSummary({ entityType, stats, onClose, onViewData, fileName
               onClick={() => onViewData('book?filter=incomplete')}
             >
               <span className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-accent" />
+                <AlertTriangle className="w-4 h-4 text-warning-text" aria-hidden="true" />
                 Review Incomplete Bookings
               </span>
-              <Badge variant="outline" className="text-accent border-accent/30">
+              <Badge variant="warning" className="tabular-nums">
                 {stats.needsAttention}
               </Badge>
             </Button>

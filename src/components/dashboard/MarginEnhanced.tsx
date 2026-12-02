@@ -15,6 +15,7 @@ import { PartnersTab } from "@/components/margin/PartnersTab";
 import { DepositLedgerTab } from "@/components/margin/DepositLedgerTab";
 import { ReviewTab } from "@/components/margin/ReviewTab";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { useSearchParams } from "react-router-dom";
 
 type MarginTab = "vehicles" | "expenses" | "review" | "partners" | "payouts" | "deposits";
@@ -42,13 +43,19 @@ export default function MarginEnhanced() {
   }, [tab]);
 
   if (loading) {
-    return <div className="py-6 animate-pulse text-muted-foreground">Loading Margin…</div>;
+    return (
+      <div className="space-y-4" aria-busy="true">
+        <ModuleHeader title="Margin" />
+        <p className="text-sm text-muted-foreground">Loading Margin…</p>
+      </div>
+    );
   }
 
   if (!isManagerOrHigher) {
     return (
-      <div>
-        <Card>
+      <div className="space-y-4">
+        <ModuleHeader title="Margin" />
+        <Card variant="flat">
           <CardContent className="py-12 text-center space-y-3">
             <Lock className="h-8 w-8 mx-auto text-muted-foreground" aria-hidden="true" />
             <h2 className="text-lg font-semibold">Manager access required</h2>
@@ -80,20 +87,22 @@ export default function MarginEnhanced() {
 
   return (
     <MarginFiltersProvider>
-      {/* No padding of its own: the dashboard shell already insets every module the same way. */}
-      <div className="space-y-4 md:space-y-6 max-w-[1400px] mx-auto">
-        <header className="space-y-1">
-          <h1 className="text-xl md:text-2xl font-semibold tracking-tight">Margin</h1>
-          <p className="text-xs md:text-sm text-muted-foreground hidden md:block">
-            Where the money went this period — filter by date, location, vehicle, or source.
-          </p>
-        </header>
+      {/* No padding, width cap or centring of its own: the dashboard shell insets every module the same way, so
+          the title starts at the same place here as in Pulse, MotorIQ, FleetCopilot and Vault. */}
+      <div className="space-y-4 md:space-y-6">
+        {/* The same header as every module; the period filter sits beside the title where there is room. */}
+        <ModuleHeader
+          title="Margin"
+          description="Where the money went this period. Filter by date, location, vehicle or source."
+        >
+          {!isMobile && <MarginFilterBar />}
+        </ModuleHeader>
 
-        {isMobile ? <MarginMobileFilterSheet /> : <MarginFilterBar />}
+        {isMobile && <MarginMobileFilterSheet />}
 
         <MarginActionStrip onNavigate={goToTab} />
 
-        <MarginPeriodSummary isMobile={isMobile} />
+        <MarginPeriodSummary />
 
         <Tabs id="margin-tabs" value={tab} onValueChange={(v) => setTab(v as MarginTab)} className="w-full">
           {/* The wrapper scrolls, not the list: a w-max list never overflows itself, so on a phone the
@@ -102,14 +111,15 @@ export default function MarginEnhanced() {
           <div
             ref={tabScrollerRef}
             data-testid="margin-tabs-scroller"
-            className="max-w-full overflow-x-auto overscroll-x-contain [scrollbar-width:thin]"
+            className="max-w-full overflow-x-auto overscroll-x-contain border-b border-border [scrollbar-width:thin]"
           >
-            <TabsList className="inline-flex h-auto w-max gap-1 p-1">
+            {/* Underline tabs, like the tab bar of every other module: the active one carries the orange line. */}
+            <TabsList className="inline-flex h-auto w-max gap-0 rounded-none bg-transparent p-0">
               {tabs.map((t) => (
                 <TabsTrigger
                   key={t.value}
                   value={t.value}
-                  className="shrink-0 min-h-10 px-3 md:min-h-0"
+                  className="shrink-0 min-h-11 rounded-none border-b-2 border-transparent px-3 text-muted-foreground hover:text-foreground data-[state=active]:border-accent data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-none"
                 >
                   {t.label}
                 </TabsTrigger>

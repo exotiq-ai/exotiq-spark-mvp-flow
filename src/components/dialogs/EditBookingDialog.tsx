@@ -204,7 +204,7 @@ export const EditBookingDialog = ({
                 <span className="font-medium">{money(pricing.rentalSubtotal)}</span>
               </div>
               {pricing.discountAmount > 0 && (
-                <div className="flex items-center justify-between text-success">
+                <div className="flex items-center justify-between text-success-text">
                   <span>Discount {booking.discount_reason && `(${booking.discount_reason})`}</span>
                   <span>-{money(pricing.discountAmount)}</span>
                 </div>
@@ -230,7 +230,7 @@ export const EditBookingDialog = ({
                 <span>{money(pricing.grandTotal)}</span>
               </div>
               {totalDiff !== 0 && (
-                <div className={`text-xs text-right ${totalDiff > 0 ? "text-success" : "text-warning"}`}>
+                <div className={`text-xs text-right ${totalDiff > 0 ? "text-success-text" : "text-warning-text"}`}>
                   {totalDiff > 0 ? "+" : ""}{money(totalDiff)} from original
                 </div>
               )}
@@ -244,7 +244,7 @@ export const EditBookingDialog = ({
                 <p className="text-xs text-muted-foreground">{money(teamGasFee)} standard fee</p>
               </div>
               <div className="flex items-center gap-2">
-                {gasFeeWaived && <span className="text-xs text-warning">Waived</span>}
+                {gasFeeWaived && <span className="text-xs text-warning-text">Waived</span>}
                 <Switch checked={!gasFeeWaived} onCheckedChange={(checked) => setGasFeeWaived(!checked)} />
               </div>
             </div>

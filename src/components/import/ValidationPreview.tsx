@@ -223,7 +223,7 @@ export function ValidationPreview({
               <CheckCircle2 className="h-5 w-5 text-success" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-success">{summary.validRows}</p>
+              <p className="text-2xl font-semibold tabular-nums text-success-text">{summary.validRows}</p>
               <p className="text-sm text-muted-foreground">Ready to Import</p>
             </div>
           </div>
@@ -235,7 +235,7 @@ export function ValidationPreview({
               <XCircle className="h-5 w-5 text-destructive" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-destructive">{summary.invalidRows}</p>
+              <p className="text-2xl font-semibold tabular-nums text-destructive-text">{summary.invalidRows}</p>
               <p className="text-sm text-muted-foreground">With Errors</p>
             </div>
           </div>
@@ -284,7 +284,7 @@ export function ValidationPreview({
                     {visibleFields.map(field => (
                       <TableHead key={field.name}>
                         {field.label}
-                        {field.required && <span className="text-destructive">*</span>}
+                        {field.required && <span className="text-destructive-text">*</span>}
                       </TableHead>
                     ))}
                   </TableRow>
@@ -343,7 +343,7 @@ export function ValidationPreview({
                       <div key={invalidRow.row} className="p-4 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="text-destructive border-destructive">
+                            <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive-text">
                               Row {invalidRow.row}
                             </Badge>
                             <span className="text-sm text-muted-foreground">
@@ -429,8 +429,8 @@ export function ValidationPreview({
 
       {/* Warning for skipped rows */}
       {summary.invalidRows > 0 && (
-        <div className="flex items-start gap-3 p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-          <AlertTriangle className="h-5 w-5 text-yellow-500 mt-0.5" />
+        <div className="flex items-start gap-3 p-4 rounded-lg bg-warning/10 border border-warning/20">
+          <AlertTriangle className="h-5 w-5 text-warning-text mt-0.5" />
           <div className="space-y-1">
             <p className="font-medium text-sm">Some rows will be skipped</p>
             <p className="text-sm text-muted-foreground">

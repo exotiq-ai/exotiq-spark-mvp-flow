@@ -100,13 +100,10 @@ describe('phoneMoreGroups (what the More sheet lists)', () => {
 });
 
 describe('showPhoneFab (where the floating "+" is drawn)', () => {
-  it('is hidden on Fleet, whose header has "Add Vehicle", and on Settings', () => {
-    expect(showPhoneFab('fleet')).toBe(false);
+  it('is hidden where the page header has its own primary action on every tab, and on Settings', () => {
+    expect(showPhoneFab('book')).toBe(false); // "New Booking" sits above all three Bookings tabs
+    expect(showPhoneFab('fleet')).toBe(false); // "Add Vehicle"
     expect(showPhoneFab('settings')).toBe(false);
-  });
-
-  it('stays on Bookings, where "New Booking" is only on the Overview tab', () => {
-    expect(showPhoneFab('book')).toBe(true);
   });
 
   it('stays on the other pages', () => {

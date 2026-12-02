@@ -60,7 +60,7 @@ export const AwaitingSignatureBanner = () => {
   const more = docs.length - 1;
 
   return (
-    <Alert className="border-primary/30 bg-primary/5">
+    <Alert className="border-primary/30 bg-primary/5 shadow-none">
       <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
       {/* Stacked under sm: beside the button the sentence was squeezed into a ~150px column. */}
       <AlertDescription className="flex flex-col gap-3 w-full sm:flex-row sm:items-center sm:justify-between">
@@ -76,7 +76,7 @@ export const AwaitingSignatureBanner = () => {
           .
         </span>
         <Button asChild size="sm" className="min-h-10 w-full shrink-0 sm:min-h-9 sm:w-auto">
-          <Link to={`/dashboard/vault?sign=${first.id}`}>Review and Sign</Link>
+          <Link to={`/dashboard/vault?sign=${first.id}`}>Review and sign</Link>
         </Button>
       </AlertDescription>
     </Alert>

@@ -9,7 +9,7 @@ export const HappeningNow = () => {
   return (
     <div className="space-y-4">
       {/* Today's Snapshot - Compact metrics row */}
-      <div data-tour="fleet-snapshot">
+      <div data-tour="fleet-snapshot" className="border-b border-border/60 pb-4">
         <TodaySnapshot />
       </div>
 
@@ -18,8 +18,8 @@ export const HappeningNow = () => {
         {/* Fleet Status */}
         <CollapsibleSection
           id="fleet-status"
-          title="Fleet Status"
-          icon={<PieChart className="h-4 w-4 text-primary" aria-hidden="true" />}
+          title="Fleet status"
+          icon={<PieChart className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
         >
           <FleetStatusDonut />
         </CollapsibleSection>

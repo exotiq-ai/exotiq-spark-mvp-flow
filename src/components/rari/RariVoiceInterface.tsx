@@ -431,13 +431,9 @@ IMPORTANT CONTEXT FOR THIS SESSION:
                 <p className="text-sm text-muted-foreground">Try asking:</p>
                 <div className="flex flex-col gap-2">
                   {samplePrompts.map((prompt, index) => (
-                    <Badge 
-                      key={index}
-                      variant="outline" 
-                      className="cursor-default text-xs py-1.5 px-3 bg-muted/30"
-                    >
+                    <p key={index} className="text-sm text-foreground">
                       "{prompt}"
-                    </Badge>
+                    </p>
                   ))}
                 </div>
               </div>
@@ -485,13 +481,13 @@ IMPORTANT CONTEXT FOR THIS SESSION:
                 <AIThinking variant="gradient" text="Connecting..." />
               </div>
             ) : (
-              <Button 
+              <Button
                 size="lg"
-                className="w-full bg-rari-blue hover:bg-rari-blue-dark text-slate-800 group"
+                className="w-full"
                 onClick={handleStartConversation}
               >
-                <Mic className="w-5 h-5 mr-2 group-hover:animate-pulse-soft" />
-                Start Conversation
+                <Mic className="w-5 h-5 mr-2" aria-hidden="true" />
+                Start conversation
               </Button>
             )
           ) : (
@@ -501,8 +497,8 @@ IMPORTANT CONTEXT FOR THIS SESSION:
               className="w-full"
               onClick={handleEndConversation}
             >
-              <PhoneOff className="w-5 h-5 mr-2" />
-              End Conversation
+              <PhoneOff className="w-5 h-5 mr-2" aria-hidden="true" />
+              End conversation
             </Button>
           )}
         </div>
@@ -514,7 +510,7 @@ IMPORTANT CONTEXT FOR THIS SESSION:
   return (
     <div className="flex flex-col lg:flex-row gap-4 h-full">
       {/* Left: Voice Interface - Compact on mobile, side-by-side on desktop */}
-      <Card className="p-4 md:p-6 glass-card lg:w-96 flex-shrink-0">
+      <Card variant="flat" className="p-4 md:p-6 lg:w-96 flex-shrink-0">
         <div className="text-center space-y-3 md:space-y-4">
         
         {/* Animated Waveform */}
@@ -528,16 +524,17 @@ IMPORTANT CONTEXT FOR THIS SESSION:
         
         {/* Connection Status Icon */}
         <div className="flex items-center justify-center">
+          {/* Orange is Rari's colour: the mark warms up when Rari is on the line. No glow. */}
           <div className={cn(
-            "p-4 rounded-full transition-all duration-300",
-            isSpeaking 
-              ? 'bg-gulf-blue/30 shadow-[0_0_30px_rgba(37,150,190,0.4)]' 
-              : isConnected 
-                ? 'bg-gulf-blue/20 shadow-[0_0_20px_rgba(37,150,190,0.2)]' 
+            "p-4 rounded-full transition-colors duration-300",
+            isSpeaking
+              ? 'bg-accent/25'
+              : isConnected
+                ? 'bg-accent/15'
                 : 'bg-muted'
           )}>
             {isConnected ? (
-              <Phone className={cn("w-8 h-8 text-gulf-blue transition-all", isSpeaking && 'animate-pulse-soft')} />
+              <Phone className="w-8 h-8 text-accent-text" aria-hidden="true" />
             ) : (
               <Mic className="w-8 h-8 text-muted-foreground" aria-hidden="true" />
             )}
@@ -545,7 +542,7 @@ IMPORTANT CONTEXT FOR THIS SESSION:
         </div>
         
         <div>
-          <h3 className="font-semibold mb-2">Rari AI Assistant</h3>
+          <h2 className="font-semibold mb-2">Rari, your AI assistant</h2>
           
           {/* AI Thinking State */}
           {isConnected && isSpeaking ? (
@@ -560,10 +557,10 @@ IMPORTANT CONTEXT FOR THIS SESSION:
           
           <Badge className={
             isConnected 
-              ? "bg-success/10 text-success border-success/20" 
+              ? "bg-success/10 text-success-text border-success/20"
               : "bg-muted text-muted-foreground"
           }>
-            {isConnected ? 'Connected' : 'Ready to Connect'}
+            {isConnected ? 'Connected' : 'Ready to connect'}
           </Badge>
         </div>
         
@@ -589,28 +586,30 @@ IMPORTANT CONTEXT FOR THIS SESSION:
             {status === 'connecting' ? (
               <AIThinking variant="gradient" text="Connecting to Rari..." />
             ) : (
-              <Button 
-                className="w-full group hover:scale-105 active:scale-95 transition-all duration-300" 
+              <Button
+                size="lg"
+                className="w-full"
                 onClick={handleStartConversation}
               >
-                <Mic className="w-4 h-4 mr-2 group-hover:animate-pulse-soft" />
-                Start Conversation
+                <Mic className="w-4 h-4 mr-2" aria-hidden="true" />
+                Start conversation
               </Button>
             )}
           </>
         ) : (
-          <Button 
-            className="w-full hover:scale-105 active:scale-95 transition-all duration-300" 
+          <Button
+            size="lg"
+            className="w-full"
             variant="destructive"
             onClick={handleEndConversation}
           >
-            <PhoneOff className="w-4 h-4 mr-2" />
-            End Conversation
+            <PhoneOff className="w-4 h-4 mr-2" aria-hidden="true" />
+            End conversation
           </Button>
         )}
         
         {conversationId && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground tabular-nums">
             Session: {conversationId.slice(0, 8)}...
           </p>
         )}

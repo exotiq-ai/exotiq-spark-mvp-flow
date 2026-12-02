@@ -124,9 +124,9 @@ describe('Margin summary tiles', () => {
     const { container } = render(<MarginHeroOverview loading={false} summary={loss} />);
     expect(screen.getByText('Loss')).toBeInTheDocument();
     expect(screen.queryByText('0.0%')).not.toBeInTheDocument();
-    expect(container.querySelector('.text-destructive.tabular-nums')?.textContent).toContain('120');
+    expect(container.querySelector('.text-destructive-text.tabular-nums')?.textContent).toContain('120');
     // The all-time pending payouts are shown, labelled, and are not part of the net.
-    expect(screen.getByText('Pending, all periods')).toBeInTheDocument();
+    expect(screen.getByText(/pending, all periods/)).toBeInTheDocument();
     expect(container.textContent).not.toContain('26,192');
   });
 

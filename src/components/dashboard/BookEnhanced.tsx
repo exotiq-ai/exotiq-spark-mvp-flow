@@ -25,12 +25,13 @@ import { VehicleImageDialog } from "@/components/dialogs/VehicleImageDialog";
 import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { LocationBadge } from "@/components/common/LocationBadge";
 import { DataHealthBadge } from "@/components/common/DataHealthBadge";
-import { SkeletonCard, SkeletonMetric } from "@/components/ui/skeleton-card";
+import { SkeletonCard } from "@/components/ui/skeleton-card";
+import { KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { EmptyState, NoBookingsState } from "@/components/common/EmptyState";
 import { VehicleThumbnail } from "@/components/common/VehicleThumbnail";
 import { UpcomingBookingsCard } from "@/components/dashboard/UpcomingBookingsCard";
 import { PreviousBookingsCard } from "@/components/dashboard/PreviousBookingsCard";
-import { motion, AnimatePresence } from "framer-motion";
 import { useMoney } from "@/hooks/useMoney";
 import { isPaidOrCaptured } from "@/lib/bookingPaymentState";
 import { bookingsForToday, countActiveRentals } from "@/lib/todaysBookings";
@@ -40,9 +41,7 @@ import { describeError } from "@/lib/describeError";
 import { 
   Calendar as CalendarIcon, 
   Clock, 
-  MapPin, 
   Car,
-  DollarSign,
   Plus,
   Receipt,
   AlertCircle,
@@ -80,7 +79,7 @@ const PendingApprovalsBar = ({
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <Card className="overflow-hidden border-warning/40">
+      <Card variant="flat" className="overflow-hidden border-warning/40">
         <CollapsibleTrigger asChild>
           <button
             type="button"
@@ -88,26 +87,21 @@ const PendingApprovalsBar = ({
           >
             <span className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-warning-text" />
-              <span className="text-sm font-semibold">Pending Approval</span>
-              <Badge className="bg-warning/20 text-warning-text border-warning/30 text-xs">{pendingBookings.length}</Badge>
+              <span className="text-sm font-semibold">Pending approval</span>
+              <Badge className="bg-warning/20 text-warning-text border-warning/30 text-xs tabular-nums">{pendingBookings.length}</Badge>
             </span>
             {isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="px-4 pb-3 space-y-2">
-            <AnimatePresence mode="popLayout">
+          <div className="px-4 pb-3">
+            <ul className="divide-y divide-border/60 border-t border-border/60">
               {pendingBookings.slice(0, 5).map((booking) => {
                 const awaitingId = booking.status === 'pending_documents';
                 return (
-                <motion.div
+                <li
                   key={booking.id}
-                  layout
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 100, height: 0 }}
-                  transition={{ type: "spring", damping: 20, stiffness: 300 }}
-                  className="flex items-center justify-between p-3 bg-muted/30 rounded-lg"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3"
                 >
                   <div className="min-w-0 flex-1">
                     {booking.customer_id ? (
@@ -124,11 +118,13 @@ const PendingApprovalsBar = ({
                       {awaitingId && <span className="ml-2 text-warning-text">· Awaiting renter ID</span>}
                     </p>
                   </div>
-                  <div className="flex gap-2 flex-shrink-0 ml-3">
+                  <div className="flex gap-2 flex-shrink-0">
                     <Button size="sm" variant="ghost" onClick={() => onView(booking)}>View</Button>
                     <Button size="sm" variant="outline" onClick={() => onDecline(booking.id)}>Decline</Button>
                     <Button
                       size="sm"
+                      variant="outline"
+                      className="border-primary/40 text-primary hover:bg-primary/10 hover:text-primary"
                       onClick={() => onApprove(booking.id)}
                       disabled={awaitingId}
                       title={awaitingId ? "Renter must complete ID verification before you can approve" : undefined}
@@ -136,9 +132,9 @@ const PendingApprovalsBar = ({
                       Approve
                     </Button>
                   </div>
-                </motion.div>
+                </li>
               );})}
-            </AnimatePresence>
+            </ul>
             {pendingBookings.length > 5 && (
               <p className="text-xs text-muted-foreground text-center pt-1">
                 +{pendingBookings.length - 5} more pending
@@ -347,17 +343,31 @@ export const BookEnhanced = () => {
   if (loading) {
     return (
       <div className="space-y-4 sm:space-y-6">
+        <ModuleHeader title="Bookings" />
         <div className="h-12 bg-muted/50 rounded-lg animate-pulse" />
+        <div className="h-14 bg-muted/50 rounded-lg animate-pulse" />
         <SkeletonCard />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-        </div>
       </div>
     );
   }
+
+  // The summary rail: three figures, the third being the next pickup (it opens that booking).
+  const overviewKpis: KpiRailItem[] = [
+    { key: "active-rentals", label: "Active rentals", value: todayStats.activeRentals },
+    { key: "today-bookings", label: "Today's bookings", value: todayStats.todayBookingCount },
+    nextBooking
+      ? {
+          key: "next-pickup",
+          label: "Next pickup",
+          value: new Date(nextBooking.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          hint: [formatTime(nextBooking.start_date), getVehicleDisplay(nextBooking), nextBooking.customer_name]
+            .filter(Boolean)
+            .join(' · '),
+          onClick: () => { setSelectedBooking(nextBooking); setShowBookingDetails(true); },
+          actionLabel: `Open the next pickup: ${getVehicleDisplay(nextBooking)} for ${nextBooking.customer_name}`,
+        }
+      : { key: "next-pickup", label: "Next pickup", value: "—", hint: "No upcoming pickups" },
+  ];
 
   return (
     <>
@@ -420,7 +430,44 @@ export const BookEnhanced = () => {
         }}
       />
 
-      <h1 className="sr-only">Bookings</h1>
+      {/* One page header above the tabs: the title and the module's single primary action,
+          the same on Overview, Calendar and Payments. */}
+      <ModuleHeader title="Bookings" className="mb-3 sm:mb-4">
+        <div className="flex items-stretch">
+          <Button
+            onClick={() => setShowNewBooking(true)}
+            size="default"
+            className="text-xs sm:text-sm rounded-r-none"
+            data-testid="new-booking-button"
+          >
+            <Plus className="h-5 w-5 mr-2" />
+            New Booking
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="default"
+                aria-label="More booking actions"
+                className="rounded-l-none border-l border-primary-foreground/20 px-2"
+                data-testid="booking-actions-menu"
+              >
+                <ChevronDown className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="z-[60] w-56 bg-popover">
+              <DropdownMenuItem onClick={() => setShowLogPastBooking(true)} data-testid="log-past-booking-action">
+                <History className="h-4 w-4 mr-2" />
+                Log past booking
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setShowImportBookings(true)} data-testid="import-bookings-action">
+                <Upload className="h-4 w-4 mr-2" />
+                Import bookings
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </ModuleHeader>
+
       <ModuleTabs
         tabs={[
           // Full words on phones too: "Home" clashed with the bottom-bar Home, and three fit at 360 px.
@@ -434,44 +481,6 @@ export const BookEnhanced = () => {
         data-tour="book-tabs"
       >
         <TabsContent value="overview" className="space-y-4 sm:space-y-6">
-        {/* Page-level header with prominent New Booking button */}
-        <div className="flex items-center justify-between">
-          <h2 className="font-brand text-lg font-semibold text-foreground">Booking Overview</h2>
-          <div className="flex items-stretch">
-            <Button
-              onClick={() => setShowNewBooking(true)}
-              size="default"
-              className="shadow-md text-xs sm:text-sm rounded-r-none"
-              data-testid="new-booking-button"
-            >
-              <Plus className="h-5 w-5 mr-2" />
-              New Booking
-            </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  size="default"
-                  aria-label="More booking actions"
-                  className="shadow-md rounded-l-none border-l border-primary-foreground/20 px-2"
-                  data-testid="booking-actions-menu"
-                >
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="z-[60] w-56 bg-popover">
-                <DropdownMenuItem onClick={() => setShowLogPastBooking(true)} data-testid="log-past-booking-action">
-                  <History className="h-4 w-4 mr-2" />
-                  Log past booking
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setShowImportBookings(true)} data-testid="import-bookings-action">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Import bookings
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-
         {/* Pending Approvals — compact collapsible bar, hidden when 0 */}
         {pendingBookings.length > 0 && (
           <PendingApprovalsBar
@@ -485,94 +494,39 @@ export const BookEnhanced = () => {
           />
         )}
 
-        {/* Compact metrics + Next Pickup grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          <Card className="p-4">
-            <div className="flex items-center gap-2 mb-1">
-              <Car className="h-4 w-4 text-primary" />
-              <span className="text-xs text-muted-foreground">Active Rentals</span>
-            </div>
-            <div className="text-2xl font-bold">{todayStats.activeRentals}</div>
-          </Card>
+        <KpiRail label="Bookings today" items={overviewKpis} />
 
-          <Card className="p-4">
-            <div className="flex items-center gap-2 mb-1">
-              <CalendarIcon className="h-4 w-4 text-primary" />
-              <span className="text-xs text-muted-foreground">Today's Bookings</span>
-            </div>
-            <div className="text-2xl font-bold">{todayStats.todayBookingCount}</div>
-          </Card>
-
-          <Card className="p-4 col-span-2 lg:col-span-1 border-primary/20">
-            <div className="flex items-center gap-2 mb-2">
-              <Clock className="h-4 w-4 text-primary" />
-              <span className="text-xs text-muted-foreground">Next Pickup</span>
-            </div>
-            {nextBooking ? (
-              <div className="space-y-1">
-                <button
-                  type="button"
-                  className="block max-w-full text-left font-semibold text-sm truncate hover:text-primary transition-colors"
-                  onClick={() => nextBooking.vehicle_id && handleVehicleClick(nextBooking.vehicle_id, nextBooking.end_date)}
-                >
-                  {getVehicleDisplay(nextBooking)}
-                </button>
-                <button
-                  type="button"
-                  className="block max-w-full text-left text-xs text-muted-foreground truncate hover:text-primary transition-colors"
-                  onClick={() => { setSelectedBooking(nextBooking); setShowBookingDetails(true); }}
-                >
-                  {nextBooking.customer_name}
-                </button>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {formatTime(nextBooking.start_date)}
-                  </span>
-                  <span className="flex items-center gap-1 truncate">
-                    <MapPin className="h-3 w-3 flex-shrink-0" />
-                    {nextBooking.pickup_location}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No upcoming pickups</p>
-            )}
-          </Card>
-        </div>
-
-        {/* Today's Schedule */}
-        <Card className="card-module p-4 sm:p-6">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2">
-              <h3 className="text-base sm:text-lg font-semibold flex items-center">
-                <CalendarIcon className="h-4 w-4 sm:h-5 sm:w-5 mr-2 text-primary flex-shrink-0" />
-                Today's Schedule
-              </h3>
+        {/* Today's schedule: flat rows with hairlines in one surface */}
+        <Card variant="flat" className="p-4 sm:p-6">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <div className="flex items-center gap-1">
+              <h2 className="text-base sm:text-lg font-semibold">Today's schedule</h2>
+              {/* The one Rari entry point on this screen. */}
               <AskRariQuickAction
                 variant="icon"
+                className="h-10 w-10 sm:h-8 sm:w-8"
                 prompt="Help me optimize today's booking schedule. Show me any conflicts, suggest better time slots, or identify opportunities for additional bookings."
               />
             </div>
             {allTodayBookings.length > todayBookings.length && (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 Showing {todayBookings.length} of {allTodayBookings.length}
               </span>
             )}
           </div>
 
-          <div className="space-y-3">
-            {todayBookings.length === 0 ? (
-              <EmptyState
-                icon={<CalendarIcon className="h-16 w-16" />}
-                title="No bookings today"
-                description="No pickups today and no cars out on rental right now."
-              />
-            ) : (
-              todayBookings.map((booking) => (
-              <div
+          {todayBookings.length === 0 ? (
+            <EmptyState
+              icon={<CalendarIcon className="h-16 w-16" />}
+              title="No bookings today"
+              description="No pickups today and no cars out on rental right now."
+            />
+          ) : (
+            <ul className="divide-y divide-border/60">
+              {todayBookings.map((booking) => (
+              <li
                 key={booking.id}
-                className="p-3 sm:p-4 rounded-xl bg-muted/30 hover:bg-muted/50 active:bg-muted/70 active:scale-[0.99] transition-all flex items-start gap-3 sm:gap-4"
+                className="py-3 first:pt-1 last:pb-0 flex items-start gap-3 sm:gap-4"
               >
                 <VehicleThumbnail
                   vehicleName={getVehicleDisplay(booking)}
@@ -597,9 +551,6 @@ export const BookEnhanced = () => {
                     <Badge variant="outline" className={`sm:hidden flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>
                       {getBookingStatusLabel(booking.status)}
                     </Badge>
-                    <AskRariQuickAction variant="icon" className="hidden sm:inline-flex"
-                      prompt={`Tell me about this booking: ${getVehicleDisplay(booking)} for ${booking.customer_name}. Start: ${formatDate(booking.start_date)}, Status: ${booking.status}, Value: ${money(booking.total_value)}`}
-                    />
                   </div>
                   <button
                     type="button"
@@ -608,7 +559,7 @@ export const BookEnhanced = () => {
                     onClick={() => { setSelectedBooking(booking); setShowBookingDetails(true); }}
                   >{booking.customer_name}</button>
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 sm:hidden">
-                    <span>{formatDate(booking.start_date)}, {formatTime(booking.start_date)}</span>
+                    <span className="tabular-nums">{formatDate(booking.start_date)}, {formatTime(booking.start_date)}</span>
                     <span>·</span>
                     <LocationBadge locationId={booking.pickup_location_id} showIcon={false} size="sm" />
                   </div>
@@ -616,20 +567,19 @@ export const BookEnhanced = () => {
                     <LocationBadge locationId={booking.pickup_location_id} showIcon={false} />
                   </div>
                 </div>
-                <div className="hidden sm:flex flex-col items-end text-sm gap-0.5">
+                <div className="hidden sm:flex flex-col items-end text-sm gap-0.5 tabular-nums">
                   <div className="flex items-center gap-1.5 text-muted-foreground">
                     <Clock className="h-3 w-3" /><span>{formatTime(booking.start_date)}</span>
                   </div>
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    <DollarSign className="h-3 w-3 text-muted-foreground" /><span>{money(booking.total_value)}</span>
-                  </div>
+                  <div className="font-semibold">{money(booking.total_value)}</div>
                 </div>
                 <Badge variant="outline" className={`hidden sm:flex flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>
                   {getBookingStatusLabel(booking.status)}
                 </Badge>
-              </div>
-            )))}
-          </div>
+              </li>
+              ))}
+            </ul>
+          )}
         </Card>
 
         {/* Upcoming Bookings - Next 15 Days */}

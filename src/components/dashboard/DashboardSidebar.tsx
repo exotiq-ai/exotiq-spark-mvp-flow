@@ -63,7 +63,7 @@ const UserProfileSection = ({ collapsed }: { collapsed: boolean }) => {
               {loading ? (
                 <span className="text-xs text-muted-foreground">Loading...</span>
               ) : (
-                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                <Badge variant="neutral" className="text-xs px-1.5 py-0">
                   {roleLabel}
                 </Badge>
               )}
@@ -84,20 +84,18 @@ const NavButton = ({ module, isActive, collapsed, onModuleChange }: {
     onClick={() => onModuleChange(module.id)}
     data-tour={`nav-${module.id}`}
     className={cn(
-      "w-full flex items-center rounded-lg transition-all duration-200 group relative",
+      "w-full flex items-center rounded-lg transition-colors group relative",
       "min-h-[44px]",
       collapsed ? "justify-center p-3" : "justify-start p-3 space-x-3",
       isActive 
-        ? "bg-sidebar-accent border-l-4 border-primary" 
-        : "hover:bg-sidebar-accent/50 border-l-4 border-transparent hover:border-border"
+        ? "bg-primary/10 text-primary-text" 
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
     )}
     title={collapsed ? module.name : undefined}
   >
-    <div className={cn("p-2 rounded-lg transition-all", isActive && "bg-primary/10")}>
-      <module.icon className={cn("h-5 w-5 transition-colors", isActive ? "text-primary" : module.color)} />
-    </div>
+    <module.icon className="h-5 w-5 flex-shrink-0" />
     {!collapsed && (
-      <span className={cn("flex-1 text-left font-medium text-sm", isActive && "text-primary")}>
+      <span className="flex-1 text-left font-medium text-sm">
         {module.name}
       </span>
     )}
@@ -122,7 +120,7 @@ export const DashboardSidebar = ({ activeModule, onModuleChange }: DashboardSide
   return (
     <aside 
       className={cn(
-        "hidden md:flex flex-col h-screen bg-sidebar-background border-r border-sidebar-border transition-all duration-300 sticky top-0",
+        "hidden md:flex flex-col h-screen bg-background border-r border-sidebar-border transition-[width] duration-300 sticky top-0",
         collapsed ? "w-[72px]" : "w-[240px]"
       )}
     >
@@ -141,7 +139,7 @@ export const DashboardSidebar = ({ activeModule, onModuleChange }: DashboardSide
       <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
         {/* Intelligence Group */}
         {!collapsed && (
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground px-3 pt-2 pb-1">
+          <p className="text-xs font-medium text-muted-foreground px-3 pt-2 pb-1">
             Intelligence
           </p>
         )}
@@ -155,7 +153,7 @@ export const DashboardSidebar = ({ activeModule, onModuleChange }: DashboardSide
 
         {/* Operations Group */}
         {!collapsed && (
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground px-3 pt-4 pb-1">
+          <p className="text-xs font-medium text-muted-foreground px-3 pt-4 pb-1">
             Operations
           </p>
         )}
@@ -178,7 +176,7 @@ export const DashboardSidebar = ({ activeModule, onModuleChange }: DashboardSide
           size="sm"
           onClick={() => setCollapsed(!collapsed)}
           className={cn(
-            "w-full flex items-center justify-center hover:bg-sidebar-accent",
+            "w-full flex items-center justify-center",
             collapsed ? "px-2" : "px-3"
           )}
         >

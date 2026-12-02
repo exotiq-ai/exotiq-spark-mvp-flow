@@ -64,7 +64,7 @@ const TASK_TYPES: { value: TaskType; label: string; icon: React.ComponentType<{ 
 const PRIORITIES: { value: TaskPriority; label: string; color: string }[] = [
   { value: 'low', label: 'Low', color: 'text-muted-foreground' },
   { value: 'normal', label: 'Normal', color: 'text-foreground' },
-  { value: 'urgent', label: 'Urgent', color: 'text-destructive' },
+  { value: 'urgent', label: 'Urgent', color: 'text-destructive-text' },
 ];
 
 export const CreateVehicleTaskDialog = ({

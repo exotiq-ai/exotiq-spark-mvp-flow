@@ -5,15 +5,7 @@ import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { fleetStatusCounts, lateReturnsAt, onRentBookingsAt } from "@/lib/fleetMetrics";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
-import {
-  Car,
-  Clock,
-  User,
-  AlertTriangle,
-  CheckCircle2,
-  Timer,
-  ChevronRight
-} from "lucide-react";
+import { Car, AlertTriangle, ChevronRight } from "lucide-react";
 import { differenceInMinutes, differenceInHours, differenceInDays } from "date-fns";
 
 interface RentalWithCountdown {
@@ -89,49 +81,42 @@ export const VehiclesOutNow = () => {
     };
   };
 
+  // The time left is coloured only when it is the message: late (red) or due back within two hours (amber).
   const getStatusStyles = (status: RentalWithCountdown['status']) => {
     switch (status) {
       case 'overdue':
-        return { text: 'text-destructive', bg: 'bg-destructive/10', icon: AlertTriangle, label: 'Late' };
+        return { text: 'text-destructive-text font-semibold', label: 'Late' };
       case 'returning-soon':
-        return { text: 'text-warning-tinted', bg: 'bg-warning/10', icon: Timer, label: 'Returning soon' };
+        return { text: 'text-warning-text font-semibold', label: 'Returning soon' };
       default:
-        return { text: 'text-success', bg: 'bg-success/10', icon: CheckCircle2, label: 'On time' };
+        return { text: 'text-foreground', label: 'On time' };
     }
   };
 
+  // Flat rows on hairlines inside the one section surface: car, renter, time left.
   const renderCards = (rows: RentalWithCountdown[]) => (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+    <ul className="divide-y divide-border/60 border-t border-border/60">
       {rows.map((rental) => {
         const styles = getStatusStyles(rental.status);
-        const StatusIcon = styles.icon;
         return (
-          <button
-            key={rental.id}
-            type="button"
-            onClick={() => navigate(moduleIdToPath("book", { bookingId: rental.bookingId }))}
-            aria-label={`${rental.vehicleName}, ${rental.customerName}, ${styles.label}: ${rental.timeRemaining}. View booking`}
-            className={`min-w-0 p-3 rounded-lg text-left ${styles.bg} transition-colors group border border-transparent hover:border-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-medium truncate flex-1">{rental.vehicleName}</span>
-              <div className="flex items-center gap-0.5 flex-shrink-0 ml-1">
-                <StatusIcon className={`h-3 w-3 ${styles.text}`} aria-hidden="true" />
-                <ChevronRight className="h-3 w-3 text-muted-foreground/50 opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
-              </div>
-            </div>
-            <div className="flex items-center text-xs text-muted-foreground mb-1">
-              <User className="h-3 w-3 mr-1 flex-shrink-0" aria-hidden="true" />
-              <span className="truncate">{rental.customerName}</span>
-            </div>
-            <div className={`flex items-center text-xs font-semibold ${styles.text}`}>
-              <Clock className="h-3 w-3 mr-1" aria-hidden="true" />
-              {rental.timeRemaining}
-            </div>
-          </button>
+          <li key={rental.id}>
+            <button
+              type="button"
+              onClick={() => navigate(moduleIdToPath("book", { bookingId: rental.bookingId }))}
+              aria-label={`${rental.vehicleName}, ${rental.customerName}, ${styles.label}: ${rental.timeRemaining}. View booking`}
+              className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{rental.vehicleName}</span>
+                <span className="block truncate text-xs text-muted-foreground">{rental.customerName}</span>
+              </span>
+              <span className={`shrink-0 text-sm tabular-nums ${styles.text}`}>{rental.timeRemaining}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 
   const moreButton = (hidden: number, label: string) =>
@@ -150,8 +135,8 @@ export const VehiclesOutNow = () => {
     <>
       <CollapsibleSection
         id="vehicles-out"
-        title="Vehicles Out"
-        icon={<Car className="h-4 w-4 text-primary" aria-hidden="true" />}
+        title="Vehicles out"
+        icon={<Car className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
         badge={outCount}
       >
         {outBookings.length === 0 ? (
@@ -172,8 +157,8 @@ export const VehiclesOutNow = () => {
       {lateBookings.length > 0 && (
         <CollapsibleSection
           id="late-returns"
-          title="Late Returns"
-          icon={<AlertTriangle className="h-4 w-4 text-destructive" aria-hidden="true" />}
+          title="Late returns"
+          icon={<AlertTriangle className="h-4 w-4 text-destructive-text" aria-hidden="true" />}
           badge={lateBookings.length}
           badgeVariant="destructive"
         >

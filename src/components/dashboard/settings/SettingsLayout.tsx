@@ -1,14 +1,11 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useBreakpoint } from "@/hooks/use-mobile";
 import { useUserRole } from "@/hooks/useUserRole";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import {
-  Settings,
   User,
   Users,
   MapPin,
@@ -23,6 +20,7 @@ import {
 } from "lucide-react";
 
 // Settings sections
+import { SettingsRow, SettingsSection } from "./SettingsSection";
 import { MyAccountSection } from "./MyAccountSection";
 import { LocationsSection } from "./LocationsSection";
 import { NotificationSettingsSection } from "./NotificationSettingsSection";
@@ -58,18 +56,13 @@ const allSettingsTabs: SettingsTab[] = [
 // Settings → Team. The team's tools have one home, Team Hub; this section points there instead of drawing a
 // second copy of the whole hub inside Settings. `?tab=team` still lands here.
 const TeamSection = () => (
-  <Card className="p-6 space-y-4">
-    <div className="flex items-center gap-2">
-      <Users className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-      <h2 className="text-lg font-semibold">Team</h2>
-    </div>
-    <p className="text-sm text-muted-foreground">
-      Members, invitations, groups and the audit log live in Team Hub.
-    </p>
-    <Button asChild className="w-full sm:w-auto">
-      <Link to={moduleIdToPath("team-hub")}>Open Team Hub</Link>
-    </Button>
-  </Card>
+  <SettingsSection title="Team">
+    <SettingsRow label="Members, invitations, groups and the audit log live in Team Hub.">
+      <Button asChild className="w-full sm:w-auto">
+        <Link to={moduleIdToPath("team-hub")}>Open Team Hub</Link>
+      </Button>
+    </SettingsRow>
+  </SettingsSection>
 );
 
 interface SettingsNavProps {
@@ -78,7 +71,7 @@ interface SettingsNavProps {
   tabs: SettingsTab[];
   activeTab: string;
   onSelect: (tabId: string) => void;
-  /** Roomier pills on tablet. */
+  /** Roomier tabs on tablet. */
   roomy?: boolean;
 }
 
@@ -128,10 +121,12 @@ const SettingsNav = ({ variant, tabs, activeTab, onSelect, roomy = false }: Sett
               onClick={() => onSelect(tab.id)}
               aria-current={isActive ? "page" : undefined}
               className={cn(
-                "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors",
+                "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                // You-are-here is a tint, not a solid block: eleven items, one quiet marker.
                 isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "hover:bg-muted/50 text-muted-foreground hover:text-foreground",
+                  ? "bg-primary/10 text-primary"
+                  : "hover:bg-muted text-muted-foreground hover:text-foreground",
               )}
             >
               <tab.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -143,15 +138,13 @@ const SettingsNav = ({ variant, tabs, activeTab, onSelect, roomy = false }: Sett
     );
   }
 
+  // The strip is the module tab bar: a hairline, with the active section underlined in the one accent colour.
   return (
     <div className="relative">
       <div ref={scrollContainerRef} onScroll={handleScroll} className="overflow-x-auto scrollbar-hide">
         <nav
           aria-label="Settings sections"
-          className={cn(
-            "flex items-center gap-1 bg-muted/40 rounded-xl border border-border/50 min-w-max",
-            roomy ? "p-1.5" : "p-1",
-          )}
+          className="flex min-w-max items-stretch gap-1 border-b border-border"
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -163,35 +156,29 @@ const SettingsNav = ({ variant, tabs, activeTab, onSelect, roomy = false }: Sett
                 onClick={() => onSelect(tab.id)}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex min-h-[44px] items-center gap-2 rounded-lg text-sm font-medium",
-                  "whitespace-nowrap transition-colors duration-200",
+                  "relative -mb-px flex min-h-[44px] items-center gap-2 border-b-2 text-sm font-medium",
+                  "whitespace-nowrap transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   roomy ? "px-4" : "px-3",
-                  isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  isActive
+                    ? "border-accent text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 <tab.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{tab.label}</span>
-
-                {/* Animated pill indicator */}
-                {isActive && (
-                  <motion.div
-                    layoutId="settings-tab-indicator"
-                    className="absolute inset-0 bg-background rounded-lg shadow-sm border border-border/50 -z-10"
-                    transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                  />
-                )}
               </button>
             );
           })}
         </nav>
       </div>
 
-      {/* Scroll fade indicators */}
+      {/* Scroll fades: they say "more this way", so they stay. */}
       {showLeftFade && (
-        <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-background to-transparent pointer-events-none rounded-l-xl" />
+        <div className="absolute left-0 top-0 bottom-px w-8 bg-gradient-to-r from-background to-transparent pointer-events-none" />
       )}
       {showRightFade && (
-        <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none rounded-r-xl" />
+        <div className="absolute right-0 top-0 bottom-px w-8 bg-gradient-to-l from-background to-transparent pointer-events-none" />
       )}
     </div>
   );
@@ -265,10 +252,7 @@ export const SettingsLayout = () => {
   if (isMobile || isTablet) {
     return (
       <div className={isMobile ? "space-y-4" : "space-y-6"}>
-        <div className="flex items-center gap-2">
-          <Settings className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-          <h1 className="text-xl font-semibold">Settings</h1>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
 
         <SettingsNav
           variant="strip"
@@ -287,19 +271,16 @@ export const SettingsLayout = () => {
 
   // Desktop Layout: Sidebar + Content
   return (
-    <div className="flex gap-6">
+    <div className="flex gap-8">
       {/* Sidebar Navigation */}
-      <Card className="w-64 h-fit sticky top-4 p-4 shrink-0">
-        <div className="flex items-center gap-2 mb-6 pb-4 border-b">
-          <Settings className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-          <h1 className="font-semibold">Settings</h1>
-        </div>
+      <div className="w-56 h-fit sticky top-4 shrink-0">
+        <h1 className="mb-4 px-3 text-2xl font-semibold tracking-tight">Settings</h1>
 
         <SettingsNav variant="sidebar" tabs={settingsTabs} activeTab={activeTab} onSelect={setActiveTab} />
-      </Card>
+      </div>
 
-      {/* Main Content */}
-      <div className="flex-1 min-w-0">
+      {/* Main Content: a readable measure, so a row's control is never a screen away from its label */}
+      <div className="flex-1 min-w-0 max-w-4xl">
         {renderContent()}
       </div>
     </div>

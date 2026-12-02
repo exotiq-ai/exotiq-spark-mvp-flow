@@ -75,8 +75,8 @@ export const NextFourHours = () => {
   return (
     <CollapsibleSection
       id="next-4-hours"
-      title="Next 4 Hours"
-      icon={<Clock className="h-4 w-4 text-primary" aria-hidden="true" />}
+      title="Next 4 hours"
+      icon={<Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
       badge={events.length}
     >
       {events.length === 0 ? (
@@ -84,29 +84,30 @@ export const NextFourHours = () => {
           <p className="text-sm text-muted-foreground">No scheduled events</p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div>
+          {/* Plain rows on hairlines. Pickup or return is the arrow and the word; neither is a state, so no tint. */}
+          <ul className="divide-y divide-border/60 border-t border-border/60">
           {events.slice(0, 4).map((event) => {
             const isPickup = event.type === 'pickup';
             const Icon = isPickup ? ArrowUpRight : ArrowDownLeft;
-            const color = isPickup ? 'text-success' : 'text-warning-tinted';
-            const bgColor = isPickup ? 'bg-success/10' : 'bg-warning/10';
             
             return (
-              <div
+              <li
                 key={event.id}
-                className={`flex items-center justify-between rounded-lg ${bgColor}`}
+                className="flex items-center justify-between gap-1"
               >
                 <button
                   type="button"
                   onClick={() => handleEventClick(event.bookingId)}
                   aria-label={`${isPickup ? 'Pickup' : 'Return'} at ${format(event.time, 'h:mm a')}: ${event.vehicleName}, ${event.customerName}. View booking`}
-                  className="flex min-h-10 items-center gap-2 flex-1 min-w-0 p-2 rounded-lg text-left hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 items-center gap-2 flex-1 min-w-0 py-2 pr-2 rounded-md text-left hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Icon className={`h-4 w-4 ${color} flex-shrink-0`} aria-hidden="true" />
-                  <span className="text-sm font-medium">{format(event.time, 'h:mm a')}</span>
+                  <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+                  <span className="w-[4.5rem] shrink-0 text-sm font-medium tabular-nums">{format(event.time, 'h:mm a')}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{isPickup ? 'Pickup' : 'Return'}</span>
                   <span className="text-sm truncate">{event.vehicleName}</span>
                   <span className="text-xs text-muted-foreground truncate hidden sm:inline">
-                    • {event.customerName}
+                    · {event.customerName}
                   </span>
                 </button>
                 {event.phone && (
@@ -116,9 +117,10 @@ export const NextFourHours = () => {
                     </a>
                   </Button>
                 )}
-              </div>
+              </li>
             );
           })}
+          </ul>
           
           {events.length > 4 && (
             <Button 

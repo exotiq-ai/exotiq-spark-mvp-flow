@@ -52,7 +52,7 @@ export const ProgressiveDisclosure = ({
           <div className="flex items-center gap-3">
             <h3 className="font-dfaalt font-semibold text-lg text-foreground">{title}</h3>
             {badge && (
-              <span className="px-2 py-0.5 text-xs font-semibold bg-gulf-blue/10 text-gulf-blue rounded-full">
+              <span className="px-2 py-0.5 text-xs font-semibold bg-primary/10 text-primary-text rounded-full">
                 {badge}
               </span>
             )}

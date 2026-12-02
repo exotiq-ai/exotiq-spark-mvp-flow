@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
-import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 import { Button } from "@/components/ui/button";
 import { SettingSwitchRow } from "./SettingSwitchRow";
+import { SettingsBlock, SettingsSection, SettingsSurface } from "./SettingsSection";
 import {
   Select,
   SelectContent,
@@ -23,7 +23,7 @@ import {
 } from "@/lib/countryDefaults";
 import { formatMoney } from "@/lib/format";
 import { Link } from "react-router-dom";
-import { Globe, Building2, Receipt, Save, Mail, Store } from "lucide-react";
+import { Save } from "lucide-react";
 import { describeError } from '@/lib/describeError';
 
 interface BusinessAddress {
@@ -200,28 +200,22 @@ export const BusinessProfileSection = () => {
 
   if (!canEdit) {
     return (
-      <Card className="p-6">
+      <SettingsSurface className="p-5">
         <div className="text-sm text-muted-foreground">
           Only team owners or admins can change business profile settings.
         </div>
-      </Card>
+      </SettingsSurface>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Business name */}
-      <Card className="p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Business name</h3>
-        </div>
-        <p className="text-sm text-muted-foreground -mt-2">
-          Shown to customers on receipts, invoices, and your public marketplace
-          listing. Changing this updates your storefront URL as well, unless
-          you're already live on the marketplace.
-        </p>
-        <div className="space-y-2">
+      <SettingsSection
+        title="Business name"
+        description="Shown to customers on receipts, invoices, and your public marketplace listing. Changing this updates your storefront URL as well, unless you're already live on the marketplace."
+      >
+        <SettingsBlock className="space-y-2">
           <Label htmlFor="business-name">Business name</Label>
           <Input
             id="business-name"
@@ -230,22 +224,15 @@ export const BusinessProfileSection = () => {
             placeholder="Your rental company name"
             maxLength={120}
           />
-        </div>
-      </Card>
+        </SettingsBlock>
+      </SettingsSection>
 
       {/* Region & currency */}
-
-      <Card className="p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <Globe className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Region & currency</h3>
-        </div>
-        <p className="text-sm text-muted-foreground -mt-2">
-          Selecting a country pre-fills currency, number formatting, and tax
-          defaults. Each value remains individually editable.
-        </p>
-
-        <div className="grid gap-4 md:grid-cols-2">
+      <SettingsSection
+        title="Region & currency"
+        description="Selecting a country pre-fills currency, number formatting, and tax defaults. Each value remains individually editable."
+      >
+        <SettingsBlock className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="business-country">Country</Label>
             <Select value={country} onValueChange={handleCountryChange}>
@@ -292,25 +279,19 @@ export const BusinessProfileSection = () => {
 
           <div className="space-y-2">
             <p className="text-sm font-medium leading-none">Preview</p>
-            <div className="h-10 px-3 flex items-center rounded-md border bg-muted/30 text-sm tabular-nums" aria-live="polite">
+            <div className="h-10 flex items-center text-sm font-medium tabular-nums" aria-live="polite">
               {previewAmount}
             </div>
           </div>
-        </div>
-      </Card>
+        </SettingsBlock>
+      </SettingsSection>
 
       {/* Tax / VAT */}
-      <Card className="p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <Receipt className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Tax & VAT</h3>
-        </div>
-        <p className="text-sm text-muted-foreground -mt-2">
-          Applied to booking totals. Set the rate to 0 to disable tax lines on
-          bookings and receipts.
-        </p>
-
-        <div className="grid gap-4 md:grid-cols-2">
+      <SettingsSection
+        title="Tax & VAT"
+        description="Applied to booking totals. Set the rate to 0 to disable tax lines on bookings and receipts."
+      >
+        <SettingsBlock className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="business-tax-label">Tax label</Label>
             <Input
@@ -332,15 +313,16 @@ export const BusinessProfileSection = () => {
               onChange={(e) => setTaxRate(e.target.value)}
             />
           </div>
-          <SettingSwitchRow
-            id="business-tax-inclusive"
-            className="md:col-span-2 rounded-md border p-3"
-            label={<>Rates quoted include {taxLabel.toLowerCase()}</>}
-            description="On — daily rate is treated as gross (UK / EU pattern). Off — tax is added on top (US pattern)."
-            checked={taxInclusive}
-            onCheckedChange={setTaxInclusive}
-          />
-          <div className="md:col-span-2 space-y-2">
+        </SettingsBlock>
+        <SettingSwitchRow
+          id="business-tax-inclusive"
+          label={<>Rates quoted include {taxLabel.toLowerCase()}</>}
+          description="On — daily rate is treated as gross (UK / EU pattern). Off — tax is added on top (US pattern)."
+          checked={taxInclusive}
+          onCheckedChange={setTaxInclusive}
+        />
+        <SettingsBlock>
+          <div className="space-y-2">
             <Label htmlFor="business-tax-id">
               {countryDef.tax_id_label || "Tax registration number"}{" "}
               <span className="text-xs text-muted-foreground">(optional)</span>
@@ -358,20 +340,12 @@ export const BusinessProfileSection = () => {
               }
             />
           </div>
-        </div>
-      </Card>
+        </SettingsBlock>
+      </SettingsSection>
 
       {/* Business address (used on VAT invoices) */}
-      <Card className="p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Business address</h3>
-        </div>
-        <p className="text-sm text-muted-foreground -mt-2">
-          Printed on tax invoices and receipts.
-        </p>
-
-        <div className="grid gap-4 md:grid-cols-2">
+      <SettingsSection title="Business address" description="Printed on tax invoices and receipts.">
+        <SettingsBlock className="grid gap-4 md:grid-cols-2">
           <div className="md:col-span-2 space-y-2">
             <Label htmlFor="business-address-line1">Address line 1</Label>
             <Input
@@ -416,21 +390,22 @@ export const BusinessProfileSection = () => {
               }
             />
           </div>
-        </div>
-      </Card>
+        </SettingsBlock>
+      </SettingsSection>
 
       {/* Support email — Reply-To for renter booking emails */}
-      <Card className="p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <Mail className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Renter contact & pickup</h3>
-        </div>
-        <p className="text-sm text-muted-foreground -mt-2">
-          Shown to renters on booking confirmations and receipts. Leave the
-          support email blank to use exotiq support. Booking emails are always
-          sent from <span className="font-mono">bookings@exotiq.rent</span>;
-          only the reply address changes.
-        </p>
+      <SettingsSection
+        title="Renter contact & pickup"
+        description={
+          <>
+            Shown to renters on booking confirmations and receipts. Leave the
+            support email blank to use exotiq support. Booking emails are always
+            sent from <span className="font-mono">bookings@exotiq.rent</span>;
+            only the reply address changes.
+          </>
+        }
+      >
+        <SettingsBlock className="space-y-5">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="business-support-email">Support email</Label>
@@ -486,34 +461,30 @@ export const BusinessProfileSection = () => {
             confirmation.
           </p>
         </div>
-      </Card>
+        </SettingsBlock>
+      </SettingsSection>
 
-      {/* Default pickup deposit — same stored value as Team → Settings */}
-      <Card className="p-6 border-dashed">
-        <p className="font-medium">Default deposit has moved</p>
-        <p className="text-sm text-muted-foreground mt-1">
-          Set the team default deposit and each car's deposit in{" "}
-          <Link to="/dashboard/fleet?tab=pricing" className="text-primary underline underline-offset-2">Fleet → Pricing</Link>.
-        </p>
-      </Card>
-
-
+      {/* The default deposit lives in Fleet → Pricing: a pointer, not a section of its own */}
+      <SettingsSection
+        title="Default deposit has moved"
+        description={
+          <>
+            Set the team default deposit and each car's deposit in{" "}
+            <Link to="/dashboard/fleet?tab=pricing" className="text-primary underline underline-offset-2">Fleet → Pricing</Link>.
+          </>
+        }
+      />
 
       {/* Drive Exotiq marketplace listing */}
-      <Card className="p-6 space-y-5">
-        <div className="flex items-center gap-2">
-          <Store className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-          <h3 className="text-lg font-semibold">Drive Exotiq marketplace</h3>
-        </div>
+      <SettingsSection title="Drive Exotiq marketplace">
         <SettingSwitchRow
           id="business-marketplace-listed"
-          className="rounded-md border p-3"
           label="List my fleet on Drive Exotiq"
           description="Your cars will appear on the Drive Exotiq marketplace alongside other operators once it launches. Renters still book directly with you; nothing about your storefront, pricing or payouts changes."
           checked={marketplaceListed}
           onCheckedChange={setMarketplaceListed}
         />
-      </Card>
+      </SettingsSection>
 
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={saving} className="w-full gap-2 sm:w-auto">

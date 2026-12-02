@@ -35,14 +35,14 @@ export function EntityTypeSelector({
     
     if (confidence >= 80) {
       return (
-        <Badge variant="default" className="bg-green-500/10 text-green-500 border-green-500/20">
+        <Badge variant="success">
           <CheckCircle2 className="h-3 w-3 mr-1" />
           High Match ({confidence}%)
         </Badge>
       );
     } else if (confidence >= 50) {
       return (
-        <Badge variant="default" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">
+        <Badge variant="warning">
           <AlertTriangle className="h-3 w-3 mr-1" />
           Possible Match ({confidence}%)
         </Badge>

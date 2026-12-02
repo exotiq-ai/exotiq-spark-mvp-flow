@@ -220,19 +220,19 @@ export const NewConversationDialog = ({
                     return (
                       <Badge
                         key={memberId}
-                        variant="secondary"
-                        className="flex items-center gap-1 pl-1 pr-2"
+                        variant="neutral"
+                        className="flex items-center gap-1 pl-1 pr-2 text-foreground"
                       >
                         <Avatar className="h-5 w-5">
                           <AvatarImage src={member.avatar_url || undefined} />
-                          <AvatarFallback className="text-[10px]">
+                          <AvatarFallback className="text-[11px]">
                             {getMemberInitials(member.name)}
                           </AvatarFallback>
                         </Avatar>
                         <span className="text-xs">{member.name}</span>
                         <button
                           onClick={() => toggleMember(memberId)}
-                          className="ml-1 hover:text-destructive"
+                          className="ml-1 hover:text-destructive-text"
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -298,7 +298,7 @@ export const NewConversationDialog = ({
               />
             </div>
 
-            <div className="flex items-center space-x-2 p-3 bg-warning/10 border border-warning/30 rounded-lg">
+            <div className="flex items-center space-x-2 p-3 border border-border rounded-lg">
               <Checkbox
                 id="companyWide"
                 checked={isCompanyWide}
@@ -306,7 +306,7 @@ export const NewConversationDialog = ({
               />
               <div className="flex-1">
                 <Label htmlFor="companyWide" className="flex items-center gap-2 cursor-pointer">
-                  <Megaphone className="h-4 w-4 text-warning" />
+                  <Megaphone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   Company-wide channel
                 </Label>
                 <p className="text-xs text-muted-foreground">

@@ -94,7 +94,7 @@ export function DeactivateUserDialog({ open, onOpenChange, user, onSuccess }: De
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[450px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-warning">
+          <DialogTitle className="flex items-center gap-2 text-warning-text">
             <UserMinus className="h-5 w-5" />
             Deactivate User
           </DialogTitle>

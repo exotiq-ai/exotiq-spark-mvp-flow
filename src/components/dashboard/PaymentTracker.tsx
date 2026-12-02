@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
-import { useGrowthCalculation } from "@/hooks/useGrowthCalculation";
+import { KpiRail } from "@/components/common/KpiRail";
 import { VehicleImageDialog } from "@/components/dialogs/VehicleImageDialog";
 import { 
   DollarSign, 
@@ -24,7 +24,7 @@ import { RecordPaymentDialog } from "@/components/dialogs/RecordPaymentDialog";
 import { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatCurrencyCompact } from "@/lib/utils";
 import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
 import { getPaymentDueStatus, isPaymentOverdue, sortOutstandingPayments } from "@/lib/paymentDueStatus";
@@ -51,6 +51,8 @@ type Booking = Database['public']['Tables']['bookings']['Row'];
 /** Outstanding rows shown at first, and added by each "Show more". */
 const PAGE_SIZE = 25;
 type DueFilter = 'all' | 'overdue' | 'not_due';
+/** A pressed filter is a primary tint, not a second filled button. */
+const SELECTED_FILTER = 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary';
 
 interface PaymentTrackerProps {
   /** Booking to scroll to + highlight when arriving from a booking card. */
@@ -230,10 +232,15 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
   const totalPending = pendingPayments.reduce((sum, b) => sum + b.amountDue, 0);
   const totalOverdue = overduePayments.reduce((sum, b) => sum + b.amountDue, 0);
   
-  const completedPaymentsWithDates = payments
-    .filter(p => p.payment_status === 'completed')
-    .map(p => ({ created_at: p.created_at, amount: Number(p.amount) }));
-  const paymentGrowth = useGrowthCalculation(completedPaymentsWithDates);
+  const bookingCount = (n: number) => `${n} ${n === 1 ? 'booking' : 'bookings'}`;
+  // A summary figure is never cut: the full amount on phones (two columns) and on desktop, the
+  // short form ($2.31M) on tablets, where three columns share the space beside the sidebar.
+  const summaryMoney = (amount: number) => (
+    <span title={formatCurrency(amount)}>
+      <span className="sm:hidden lg:inline">{formatCurrency(amount)}</span>
+      <span className="hidden sm:inline lg:hidden">{formatCurrencyCompact(amount)}</span>
+    </span>
+  );
 
   const handleRecordPayment = (booking: Booking) => {
     setSelectedBooking(booking);
@@ -290,7 +297,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
   const getPaymentStatusBadge = (booking: typeof bookingsWithPaymentStatus[0]) => {
     switch (getPaymentDueStatus(booking, now)) {
       case 'hold_active':
-        return <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/30"><Shield className="w-3 h-3 mr-1" />Hold Active</Badge>;
+        return <Badge className="bg-primary/10 text-primary border-primary/30"><Shield className="w-3 h-3 mr-1" />Hold Active</Badge>;
       case 'paid':
         return <Badge className="bg-success/10 text-success-text border-success/30"><CheckCircle className="w-3 h-3 mr-1" />Paid</Badge>;
       case 'overdue':
@@ -298,7 +305,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
       case 'deposit_paid':
         return <Badge className="bg-warning/10 text-warning-text border-warning/30"><Clock className="w-3 h-3 mr-1" />Deposit Paid</Badge>;
       default:
-        return <Badge className="bg-muted/10 text-muted-foreground border-muted/30"><Clock className="w-3 h-3 mr-1" />Not yet due</Badge>;
+        return <Badge className="bg-muted text-muted-foreground border-border"><Clock className="w-3 h-3 mr-1" />Not yet due</Badge>;
     }
   };
 
@@ -412,69 +419,37 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
       </Dialog>
 
       <div className="space-y-6">
-        {/* Payment Summary: one compact row per figure on phones, three cards from md up */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-6">
-          <Card className="card-premium p-3 md:p-6 flex items-center justify-between gap-3 md:block">
-            <div className="flex items-center gap-2 md:mb-2 min-w-0">
-              <DollarSign className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-              <div className="md:hidden min-w-0">
-                <div className="text-sm font-medium">Outstanding</div>
-                <div className="text-xs text-muted-foreground">
-                  {pendingPayments.length} {pendingPayments.length === 1 ? 'booking' : 'bookings'}
-                </div>
-              </div>
-            </div>
-            <div className="text-lg md:text-2xl font-bold tabular-nums">{formatCurrency(totalPending)}</div>
-            <div className="hidden md:block text-sm text-muted-foreground">Outstanding</div>
-            <div className="hidden md:block text-xs text-muted-foreground mt-1">
-              {pendingPayments.length} {pendingPayments.length === 1 ? 'booking' : 'bookings'}
-              {notDueCount > 0 && overduePayments.length > 0 ? ` · ${notDueCount} not yet due` : ''}
-            </div>
-          </Card>
+        {/* Summary: what is owed, how much of it is late, and how much is not late yet. */}
+        <KpiRail
+          label="Payment totals"
+          items={[
+            {
+              key: "outstanding",
+              label: "Outstanding",
+              value: summaryMoney(totalPending),
+              hint: bookingCount(pendingPayments.length),
+            },
+            {
+              key: "overdue",
+              label: "Overdue",
+              value: summaryMoney(totalOverdue),
+              hint: bookingCount(overduePayments.length),
+              tone: overduePayments.length > 0 ? "danger" : "default",
+            },
+            {
+              key: "not-due",
+              label: "Not yet due",
+              value: summaryMoney(Math.max(0, totalPending - totalOverdue)),
+              hint: bookingCount(notDueCount),
+            },
+          ]}
+        />
 
-          <Card className="card-premium p-3 md:p-6 flex items-center justify-between gap-3 md:block">
-            <div className="flex items-center gap-2 md:mb-2 min-w-0">
-              <AlertCircle className={`h-5 w-5 flex-shrink-0 ${overduePayments.length > 0 ? 'text-destructive-text' : 'text-muted-foreground'}`} />
-              <div className="md:hidden min-w-0">
-                <div className="text-sm font-medium">Overdue</div>
-                <div className="text-xs text-muted-foreground">
-                  {overduePayments.length} {overduePayments.length === 1 ? 'booking' : 'bookings'}
-                </div>
-              </div>
-            </div>
-            <div className={`text-lg md:text-2xl font-bold tabular-nums ${overduePayments.length > 0 ? 'text-destructive-text' : ''}`}>
-              {formatCurrency(totalOverdue)}
-            </div>
-            <div className="hidden md:block text-sm text-muted-foreground">Overdue</div>
-            <div className="hidden md:block text-xs text-muted-foreground mt-1">
-              {overduePayments.length} {overduePayments.length === 1 ? 'booking' : 'bookings'}
-            </div>
-          </Card>
-
-          <Card className="card-premium p-3 md:p-6 flex items-center justify-between gap-3 md:block">
-            <div className="flex items-center gap-2 md:mb-2 md:justify-between min-w-0">
-              <CheckCircle className="h-5 w-5 text-primary flex-shrink-0" />
-              <div className="md:hidden text-sm font-medium">Paid in full</div>
-              {paymentGrowth !== null && (
-                <span
-                  className={`hidden md:inline text-xs ${paymentGrowth >= 0 ? 'text-success-text' : 'text-destructive-text'}`}
-                  title="Payments received, last 30 days against the 30 days before"
-                >
-                  {paymentGrowth >= 0 ? '+' : ''}{paymentGrowth}%
-                </span>
-              )}
-            </div>
-            <div className="text-lg md:text-2xl font-bold tabular-nums">
-              {bookingsWithPaymentStatus.filter(b => b.balancePaid).length}
-            </div>
-            <div className="hidden md:block text-sm text-muted-foreground">Bookings paid in full</div>
-          </Card>
-        </div>
-
-        {/* Payment List */}
-        <Card className="card-premium p-4 sm:p-6">
+        {/* Payment list: one surface, flat rows separated by hairlines */}
+        <Card variant="flat" className="overflow-hidden">
+          <div className="p-4 sm:p-6 sm:pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-            <h2 className="text-xl font-semibold">
+            <h2 className="text-lg font-semibold">
               Outstanding payments
               <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">{pendingPayments.length}</span>
             </h2>
@@ -487,7 +462,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
             />
           </div>
 
-          <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filter by due status">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by due status">
             {([
               { key: 'all', label: 'All', count: pendingPayments.length },
               { key: 'overdue', label: 'Overdue', count: overduePayments.length },
@@ -497,18 +472,19 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                 key={f.key}
                 type="button"
                 size="sm"
-                variant={dueFilter === f.key ? 'default' : 'outline'}
+                variant="outline"
                 aria-pressed={dueFilter === f.key}
                 onClick={() => { setDueFilter(f.key); setVisibleCount(PAGE_SIZE); }}
-                className="h-10 sm:h-9"
+                className={`h-10 sm:h-9 tabular-nums ${dueFilter === f.key ? SELECTED_FILTER : ''}`}
               >
                 {f.label} ({f.count})
               </Button>
             ))}
           </div>
+          </div>
 
           {visiblePendingPayments.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
+            <div className="text-center py-12 px-4 border-t border-border/60 text-muted-foreground">
               <CheckCircle className={`w-12 h-12 mx-auto mb-3 opacity-50 ${pendingPayments.length === 0 ? 'text-success-text' : ''}`} />
               <p>
                 {pendingPayments.length === 0
@@ -521,15 +497,15 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div>
               {visiblePendingPayments.map((booking) => (
                 <div
                   key={booking.id}
                   ref={(el) => { rowRefs.current[booking.id] = el; }}
-                  className={`p-4 rounded-lg border transition-colors ${
+                  className={`px-4 sm:px-6 py-4 border-t border-border/60 transition-colors ${
                     highlightedBookingId === booking.id
-                      ? "border-primary ring-2 ring-primary/40 bg-primary/5"
-                      : "border-primary/10 hover:border-primary/30"
+                      ? "ring-2 ring-inset ring-primary/40 bg-primary/5"
+                      : ""
                   }`}
                 >
                   <div className="flex items-start justify-between mb-3 gap-3">
@@ -558,29 +534,29 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                   </div>
 
 
-                  <div className="grid grid-cols-2 gap-4 mb-3 text-sm">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 mb-3 text-sm">
                     <div>
-                      <div className="text-muted-foreground">Total Amount</div>
+                      <div className="text-xs text-muted-foreground">Total amount</div>
                       <div className="font-medium tabular-nums">{formatCurrency(booking.totalDue)}</div>
                     </div>
                     <div>
-                      <div className="text-muted-foreground">Paid</div>
+                      <div className="text-xs text-muted-foreground">Paid</div>
                       {/* Green only when money has actually come in; $0 paid is not good news. */}
                       <div className={`font-medium tabular-nums ${booking.totalPaid > 0 ? 'text-success-text' : 'text-muted-foreground'}`}>{formatCurrency(booking.totalPaid)}</div>
                     </div>
                     <div>
-                      <div className="text-muted-foreground">Balance Due</div>
+                      <div className="text-xs text-muted-foreground">Balance due</div>
                       <div className={`font-medium tabular-nums ${isPaymentOverdue(booking, now) ? 'text-destructive-text' : ''}`}>
                         {formatCurrency(booking.amountDue)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {booking.isMarketplace && booking.payment_due_at && booking.status === 'pending_payment'
-                          ? 'Payment Due By'
-                          : 'Pickup Date'}
+                          ? 'Payment due by'
+                          : 'Pickup date'}
                       </div>
-                      <div className="font-medium">
+                      <div className="font-medium tabular-nums">
                         {booking.isMarketplace && booking.payment_due_at && booking.status === 'pending_payment'
                           ? new Date(booking.payment_due_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
                           : new Date(booking.start_date).toLocaleDateString()}
@@ -590,18 +566,16 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
 
                   {/* Hold info */}
                   {booking.activeHold && (
-                    <div className="p-3 mb-3 rounded-lg bg-blue-500/5 border border-blue-500/20 text-sm">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Shield className="w-4 h-4 text-blue-600" />
-                        <span className="font-medium text-blue-600">Authorization Hold Active</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
+                    <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                      <Shield className="w-4 h-4 text-primary flex-shrink-0" aria-hidden />
+                      <span className="font-medium text-primary">Authorization hold active</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
                         {formatCurrency(Number(booking.activeHold.amount))} held on customer's card
                         {booking.activeHold.hold_expires_at && (
-                          <> • Expires {new Date(booking.activeHold.hold_expires_at).toLocaleDateString()}</>
+                          <> · Expires {new Date(booking.activeHold.hold_expires_at).toLocaleDateString()}</>
                         )}
-                      </p>
-                    </div>
+                      </span>
+                    </p>
                   )}
 
                   {/* Same order on every row: "View booking" on the left, the row's own action on the right. */}
@@ -621,6 +595,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                       <>
                         <Button
                           size="sm"
+                          variant="outline"
                           onClick={() => {
                             setCaptureAmount(Number(booking.activeHold!.amount));
                             setCaptureDialog({
@@ -689,6 +664,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                     {!booking.isMarketplace && !booking.activeHold && booking.depositPaid && !booking.balancePaid && (
                       <Button
                         size="sm"
+                        variant="outline"
                         onClick={() => handleRecordPayment(booking)}
                         className="flex-1 sm:flex-none h-10 sm:h-9"
                       >
@@ -741,7 +717,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
 
               ))}
               {remainingCount > 0 && (
-                <div className="flex flex-col items-center gap-1 pt-2">
+                <div className="flex flex-col items-center gap-1 px-4 py-4 border-t border-border/60">
                   <Button
                     type="button"
                     variant="outline"
@@ -750,7 +726,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                   >
                     Show {Math.min(PAGE_SIZE, remainingCount)} more
                   </Button>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground tabular-nums">
                     Showing {visiblePendingPayments.length} of {matchingPendingPayments.length}
                   </p>
                 </div>

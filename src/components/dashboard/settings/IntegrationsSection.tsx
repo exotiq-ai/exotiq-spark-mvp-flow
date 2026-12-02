@@ -1,17 +1,10 @@
 import { useState, useEffect } from "react";
-import { Card } from "@/components/ui/card";
+import { SettingsRow, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
-  Plug, 
-  Check, 
-  AlertCircle,
   ExternalLink,
   RefreshCw,
-  Calendar,
-  FileText,
-  Sparkles,
-  ShieldCheck,
   Loader2
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -200,143 +193,103 @@ export const IntegrationsSection = () => {
     }
   };
 
+  // One list: each integration is a row (name, state, what it does), with its action at the right.
   return (
-    <div className="space-y-6">
-      {/* Overview */}
-      <Card className="card-premium p-6">
-        <div className="flex items-center space-x-3 mb-4">
-          <Plug className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-          <h2 className="text-lg font-semibold">Integrations</h2>
-        </div>
-        <p className="text-muted-foreground">
-          Connect other services to Exotiq. Each connection belongs to your team only.
-        </p>
-      </Card>
-
-      {/* Google Calendar — Real Integration */}
-      <Card className="card-premium p-6">
-        <h3 className="text-lg font-semibold mb-4">Calendar & Scheduling</h3>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-lg bg-muted/30">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 rounded-lg bg-background border shrink-0">
-              <Calendar className="w-5 h-5 text-primary" aria-hidden="true" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="font-medium">Google Calendar</h4>
-                {gcalIntegration ? (
-                  <Badge className="bg-success/10 text-success border-success/30 hover:bg-success/10">
-                    <Check className="w-3 h-3 mr-1" aria-hidden="true" />
-                    Connected
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" className="text-muted-foreground">Not Connected</Badge>
-                )}
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {gcalIntegration
-                  ? `Syncing to "${gcalIntegration.config.calendar_name}" (${gcalIntegration.config.connected_email})`
-                  : "One-way sync: bookings auto-push to a dedicated Google Calendar"}
-              </p>
-              {gcalIntegration?.last_used_at && (
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Last sync: {new Date(gcalIntegration.last_used_at).toLocaleString()}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 sm:ml-auto">
-            {loading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" aria-label="Loading" />
-            ) : gcalIntegration ? (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSyncNow}
-                  disabled={isSyncing}
-                  className="h-10 w-10 md:h-8 md:w-8 p-0"
-                  title="Sync unsynced bookings"
-                  aria-label="Sync unsynced bookings to Google Calendar"
-                >
-                  <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} aria-hidden="true" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDisconnect}
-                  disabled={isDisconnecting}
-                  className="h-10 md:h-8"
-                >
-                  {isDisconnecting ? <Loader2 className="w-4 h-4 animate-spin mr-1" aria-hidden="true" /> : null}
-                  Disconnect
-                </Button>
-              </>
+    <SettingsSection
+      title="Integrations"
+      description="Connect other services to Exotiq. Each connection belongs to your team only."
+    >
+      {/* Google Calendar: the one integration that is connected and disconnected here */}
+      <SettingsRow
+        label={
+          <span className="flex flex-wrap items-center gap-2">
+            <span>Google Calendar</span>
+            {gcalIntegration ? (
+              <Badge variant="success">Connected</Badge>
             ) : (
-              <Button
-                size="sm"
-                onClick={handleConnect}
-                disabled={isConnecting}
-                className="btn-premium h-10 md:h-8"
-              >
-                {isConnecting ? (
-                  <Loader2 className="w-4 h-4 animate-spin mr-2" aria-hidden="true" />
-                ) : (
-                  <ExternalLink className="w-4 h-4 mr-2" aria-hidden="true" />
-                )}
-                Connect
-              </Button>
+              <Badge variant="neutral">Not Connected</Badge>
             )}
-          </div>
-        </div>
-      </Card>
-
-      {/* AI Services — Active */}
-      <Card className="card-premium p-6">
-        <h3 className="text-lg font-semibold mb-4">AI & Intelligence</h3>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-lg bg-muted/30">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-background border shrink-0">
-              <Sparkles className="w-5 h-5 text-primary" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="font-medium">AI Services</h4>
-                <Badge className="bg-success/10 text-success border-success/30 hover:bg-success/10">
-                  <Check className="w-3 h-3 mr-1" aria-hidden="true" />
-                  Active
-                </Badge>
-              </div>
-              <p className="text-sm text-muted-foreground">Powered by Lovable AI for intelligent features</p>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {/* Vault eSign — Built-in */}
-      <Card className="card-premium p-6">
-        <h3 className="text-lg font-semibold mb-4">Documents & Signatures</h3>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-lg bg-muted/30">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-background border shrink-0">
-              <ShieldCheck className="w-5 h-5 text-primary" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h4 className="font-medium">Vault eSign</h4>
-                <Badge className="bg-success/10 text-success border-success/30 hover:bg-success/10">
-                  <Check className="w-3 h-3 mr-1" aria-hidden="true" />
-                  Active
-                </Badge>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Legally binding digital signatures, built in. ESIGN & UETA compliant — captures signature, timestamp, IP address, and a full audit trail on every rental agreement, then delivers the signed PDF to your customer automatically.
+          </span>
+        }
+        description={
+          <>
+            <p>
+              {gcalIntegration
+                ? `Syncing to "${gcalIntegration.config.calendar_name}" (${gcalIntegration.config.connected_email})`
+                : "One-way sync: bookings auto-push to a dedicated Google Calendar"}
+            </p>
+            {gcalIntegration?.last_used_at && (
+              <p className="mt-0.5 text-xs tabular-nums">
+                Last sync: {new Date(gcalIntegration.last_used_at).toLocaleString()}
               </p>
-            </div>
-          </div>
-        </div>
-      </Card>
-    </div>
+            )}
+          </>
+        }
+      >
+        {loading ? (
+          <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" aria-label="Loading" />
+        ) : gcalIntegration ? (
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSyncNow}
+              disabled={isSyncing}
+              className="h-10 w-10 md:h-8 md:w-8 p-0"
+              title="Sync unsynced bookings"
+              aria-label="Sync unsynced bookings to Google Calendar"
+            >
+              <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} aria-hidden="true" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDisconnect}
+              disabled={isDisconnecting}
+              className="h-10 md:h-8"
+            >
+              {isDisconnecting ? <Loader2 className="w-4 h-4 animate-spin mr-1" aria-hidden="true" /> : null}
+              Disconnect
+            </Button>
+          </>
+        ) : (
+          <Button
+            size="sm"
+            onClick={handleConnect}
+            disabled={isConnecting}
+            className="h-10 md:h-8"
+          >
+            {isConnecting ? (
+              <Loader2 className="w-4 h-4 animate-spin mr-2" aria-hidden="true" />
+            ) : (
+              <ExternalLink className="w-4 h-4 mr-2" aria-hidden="true" />
+            )}
+            Connect
+          </Button>
+        )}
+      </SettingsRow>
+
+      {/* AI services: always on */}
+      <SettingsRow
+        label={
+          <span className="flex flex-wrap items-center gap-2">
+            <span>AI Services</span>
+            <Badge variant="success">Active</Badge>
+          </span>
+        }
+        description="Powered by Lovable AI for intelligent features"
+      />
+
+      {/* Vault eSign: built in */}
+      <SettingsRow
+        label={
+          <span className="flex flex-wrap items-center gap-2">
+            <span>Vault eSign</span>
+            <Badge variant="success">Active</Badge>
+          </span>
+        }
+        description="Legally binding digital signatures, built in. ESIGN & UETA compliant — captures signature, timestamp, IP address, and a full audit trail on every rental agreement, then delivers the signed PDF to your customer automatically."
+      />
+    </SettingsSection>
   );
 };

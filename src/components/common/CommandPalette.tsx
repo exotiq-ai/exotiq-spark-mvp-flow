@@ -63,7 +63,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
       id: 'motoriq',
       title: 'MotorIQ - Dynamic Pricing',
       description: 'AI-powered pricing optimization',
-      icon: <TrendingUp className="h-4 w-4 text-gulf-blue" />,
+      icon: <TrendingUp className="h-4 w-4" />,
       keywords: ['motoriq', 'pricing', 'dynamic', 'optimization', 'ai', 'revenue', 'predict'],
       onSelect: () => {
         trackItemUsage('motoriq');
@@ -77,7 +77,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
       id: 'pulse',
       title: 'Pulse - Analytics',
       description: 'Fleet performance analytics',
-      icon: <BarChart3 className="h-4 w-4 text-performance-orange" />,
+      icon: <BarChart3 className="h-4 w-4" />,
       keywords: ['pulse', 'analytics', 'performance', 'metrics', 'reports'],
       onSelect: () => {
         trackItemUsage('pulse');
@@ -91,7 +91,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
       id: 'book',
       title: 'Book - Reservations',
       description: 'Manage bookings and calendar',
-      icon: <Calendar className="h-4 w-4 text-accent" />,
+      icon: <Calendar className="h-4 w-4" />,
       keywords: ['book', 'bookings', 'reservations', 'calendar', 'schedule'],
       onSelect: () => {
         trackItemUsage('book');
@@ -213,7 +213,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
       id: 'export-fleet',
       title: 'Export Fleet Data',
       description: 'Download CSV of all vehicles',
-      icon: <Download className="h-4 w-4 text-success" />,
+      icon: <Download className="h-4 w-4" />,
       keywords: ['export', 'download', 'csv', 'fleet', 'vehicles', 'data'],
       onSelect: async () => {
         trackItemUsage('export-fleet');
@@ -238,7 +238,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
       id: 'export-bookings',
       title: 'Export Bookings',
       description: 'Download booking history',
-      icon: <Download className="h-4 w-4 text-primary" />,
+      icon: <Download className="h-4 w-4" />,
       keywords: ['export', 'download', 'bookings', 'reservations', 'history'],
       onSelect: async () => {
         trackItemUsage('export-bookings');
@@ -386,7 +386,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
               {/* Recent Items - Only show when no search */}
               {!search.trim() && recentItemsList.length > 0 && (
                 <div>
-                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                  <div className="px-2 py-1 text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                     <History className="h-3 w-3" />
                     Recent
                   </div>
@@ -407,7 +407,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
               {/* Quick Actions */}
               {groupedItems.actions.length > 0 && (
                 <div>
-                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                  <div className="px-2 py-1 text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                     <Zap className="h-3 w-3" />
                     Quick Actions
                   </div>
@@ -427,7 +427,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps) => {
               {/* Navigation */}
               {groupedItems.navigation.length > 0 && (
                 <div>
-                  <div className="px-2 py-1 text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                  <div className="px-2 py-1 text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                     <Sparkles className="h-3 w-3" />
                     Navigation
                   </div>
@@ -485,14 +485,14 @@ const CommandPaletteItem = ({
     <button
       onClick={onClick}
       className={cn(
-        "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all",
-        "hover:bg-accent/50 active:scale-[0.98]",
-        selected && "bg-accent/80 text-accent-foreground"
+        "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors",
+        "hover:bg-muted",
+        selected && "bg-muted text-foreground"
       )}
     >
       <div className={cn(
-        "flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center relative",
-        selected ? "bg-background/50" : "bg-muted"
+        "flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center relative text-muted-foreground",
+        selected ? "bg-background" : "bg-muted"
       )}>
         {item.icon}
         {isRecent && (

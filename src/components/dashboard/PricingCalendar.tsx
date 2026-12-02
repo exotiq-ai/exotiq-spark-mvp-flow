@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { Card } from "@/components/ui/card";
+import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,12 +15,9 @@ import {
   ChevronLeft, 
   ChevronRight, 
   Calendar as CalendarIcon, 
-  DollarSign,
-  Car,
   Wrench,
   AlertTriangle,
   X,
-  Sparkles,
   Music,
   Trophy,
   Building2,
@@ -27,7 +25,6 @@ import {
   Theater,
   Star,
   Users,
-  Flame,
   Eye,
   Tag,
 } from "lucide-react";
@@ -88,20 +85,21 @@ interface EventData {
   venue?: string;
 }
 
-// Category styling config
-const CATEGORY_CONFIG: Record<string, { icon: typeof Music; color: string; stripe: string }> = {
-  concerts: { icon: Music, color: 'text-pink-500', stripe: 'from-pink-500/30 to-pink-500/5' },
-  sports: { icon: Trophy, color: 'text-orange-500', stripe: 'from-orange-500/30 to-orange-500/5' },
-  conferences: { icon: Building2, color: 'text-blue-500', stripe: 'from-blue-500/30 to-blue-500/5' },
-  festivals: { icon: Tent, color: 'text-purple-500', stripe: 'from-purple-500/30 to-purple-500/5' },
-  'performing-arts': { icon: Theater, color: 'text-indigo-500', stripe: 'from-indigo-500/30 to-indigo-500/5' },
-  expos: { icon: Star, color: 'text-amber-500', stripe: 'from-amber-500/30 to-amber-500/5' },
-  community: { icon: Users, color: 'text-green-500', stripe: 'from-green-500/30 to-green-500/5' },
+// The icon names the category. Every event is drawn with the same one orange marker (the calendar's single
+// highlight), so a category has no colour of its own.
+const CATEGORY_CONFIG: Record<string, { icon: typeof Music }> = {
+  concerts: { icon: Music },
+  sports: { icon: Trophy },
+  conferences: { icon: Building2 },
+  festivals: { icon: Tent },
+  'performing-arts': { icon: Theater },
+  expos: { icon: Star },
+  community: { icon: Users },
 };
 
 const getCategoryConfig = (category: string) => {
   const key = category.toLowerCase().replace(' ', '-');
-  return CATEGORY_CONFIG[key] || { icon: CalendarIcon, color: 'text-muted-foreground', stripe: 'from-muted/30 to-muted/5' };
+  return CATEGORY_CONFIG[key] || { icon: CalendarIcon };
 };
 
 export const PricingCalendar = () => {
@@ -315,9 +313,10 @@ export const PricingCalendar = () => {
   const getRevenueColor = (revenue: number) => {
     if (revenue === 0) return '';
     const intensity = Math.min(revenue / maxRevenue, 1);
-    if (intensity > 0.7) return 'bg-success/30 text-success-foreground';
-    if (intensity > 0.4) return 'bg-success/20';
-    return 'bg-success/10';
+    // Gulf Blue tints, the same scale the occupancy view uses: money earned is a quantity, not a state.
+    if (intensity > 0.7) return 'bg-primary/25';
+    if (intensity > 0.4) return 'bg-primary/15';
+    return 'bg-primary/8';
   };
 
   const selectedDayData = selectedDate 
@@ -336,15 +335,15 @@ export const PricingCalendar = () => {
       "grid gap-4 transition-all duration-300",
       selectedDate ? "lg:grid-cols-[1fr,400px]" : "grid-cols-1"
     )}>
-      <Card className="card-premium p-4 sm:p-6">
+      <Card variant="flat" className="p-4 sm:p-6">
         {/* Confirmed events this month */}
         {monthHighlights.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-4" aria-label="Events this month">
             {monthHighlights.map((e) => (
-              <div key={e.id} className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-warning/20 to-warning/5 border border-warning/30" title={EVIDENCE_LABELS[evidenceOf(e as unknown as ImpactEvent)]}>
-                <Flame className="h-3.5 w-3.5 text-warning" />
+              <div key={e.id} className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted" title={EVIDENCE_LABELS[evidenceOf(e as unknown as ImpactEvent)]}>
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
                 <span className="text-xs font-medium">{e.name}</span>
-                {e.attendance > 0 && <Badge className="bg-warning/20 text-warning text-[10px] px-1.5 py-0">{e.attendance >= 1000 ? `${Math.round(e.attendance / 1000)}K` : e.attendance}</Badge>}
+                {e.attendance > 0 && <Badge variant="outline" className="bg-background text-muted-foreground text-xs tabular-nums px-1.5 py-0">{e.attendance >= 1000 ? `${Math.round(e.attendance / 1000)}K` : e.attendance}</Badge>}
               </div>
             ))}
           </div>
@@ -358,17 +357,14 @@ export const PricingCalendar = () => {
             <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <h3 className="text-lg sm:text-xl font-semibold whitespace-nowrap" aria-live="polite">
+            <h2 className="text-lg font-semibold whitespace-nowrap tabular-nums" aria-live="polite">
               {format(currentMonth, 'MMMM yyyy')}
-            </h3>
+            </h2>
             <Button variant="ghost" size="icon" aria-label="Next month" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
             {eventsLoading && (
-              <Badge variant="outline" className="text-xs animate-pulse">
-                <Sparkles className="h-3 w-3 mr-1" />
-                Loading events...
-              </Badge>
+              <span className="text-xs text-muted-foreground" role="status">Loading events…</span>
             )}
           </div>
           
@@ -388,10 +384,10 @@ export const PricingCalendar = () => {
             
             <Select value={vehicleFilter} onValueChange={setVehicleFilter}>
               <SelectTrigger className="min-w-0 flex-1 sm:w-[180px] sm:flex-none" aria-label="Show the calendar for">
-                <SelectValue placeholder="All Vehicles" />
+                <SelectValue placeholder="All vehicles" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Vehicles</SelectItem>
+                <SelectItem value="all">All vehicles</SelectItem>
                 {vehicles.map(vehicle => (
                   <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.name}</SelectItem>
                 ))}
@@ -401,27 +397,33 @@ export const PricingCalendar = () => {
         </div>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center gap-3 sm:gap-4 mb-4 text-xs sm:text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 mb-4 text-xs text-muted-foreground">
+          {!showOccupancy && (
+            <div className="flex items-center gap-1.5">
+              <div className="w-4 h-4 rounded bg-primary/25" aria-hidden="true" />
+              <span>Revenue (darker is more)</span>
+            </div>
+          )}
           <div className="flex items-center gap-1.5">
-            <div className="w-4 h-4 rounded bg-success/30" />
-            <span>Revenue</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Wrench className="h-3.5 w-3.5 text-info" />
+            <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Maintenance</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <AlertTriangle className="h-3.5 w-3.5 text-warning" />
+            <AlertTriangle className="h-3.5 w-3.5 text-warning-text" aria-hidden="true" />
             <span>Damage</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-accent" />
+            <div className="h-1 w-4 rounded-full bg-accent" aria-hidden="true" />
             <span>Events</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Tag className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>Special rate</span>
           </div>
           {showOccupancy && (
             <>
               <div className="h-3 w-px bg-border" />
-              <div className="flex items-center gap-1.5"><div className="w-4 h-4 rounded bg-primary/35" /><span>80%+ of cars booked</span></div>
+              <div className="flex items-center gap-1.5 tabular-nums"><div className="w-4 h-4 rounded bg-primary/35" /><span>80%+ of cars booked</span></div>
               <div className="flex items-center gap-1.5"><div className="w-4 h-4 rounded bg-primary/25" /><span>60-80%</span></div>
               <div className="flex items-center gap-1.5"><div className="w-4 h-4 rounded bg-primary/15" /><span>40-60%</span></div>
               <div className="flex items-center gap-1.5"><div className="w-4 h-4 rounded bg-primary/8" /><span>under 40%</span></div>
@@ -432,7 +434,7 @@ export const PricingCalendar = () => {
         {/* Calendar Grid */}
         <div className="grid grid-cols-7 gap-1 sm:gap-2">
           {weekDays.map(day => (
-            <div key={day} className="text-center text-xs sm:text-sm font-medium text-muted-foreground py-2">
+            <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
               {day}
             </div>
           ))}
@@ -445,8 +447,6 @@ export const PricingCalendar = () => {
             const dayEvents = eventsByDate.get(dateKey) || [];
             const isSelected = selectedDate && isSameDay(day, selectedDate);
             const hasEvents = dayEvents.length > 0;
-            const topEvent = dayEvents[0];
-            const topCat = topEvent ? getCategoryConfig(topEvent.category) : null;
             
             return (
               <TooltipProvider key={dateKey}>
@@ -455,19 +455,19 @@ export const PricingCalendar = () => {
                     <button
                       onClick={() => setSelectedDate(isSelected ? null : day)}
                       className={cn(
-                        "aspect-square p-1 sm:p-2 rounded-lg border transition-all relative overflow-hidden",
+                        "aspect-square p-1 sm:p-2 rounded-lg border transition-colors relative overflow-hidden",
                         "flex flex-col items-center justify-start gap-0.5",
-                        "hover:border-primary/40 hover:shadow-sm",
+                        "hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         showOccupancy
                           ? getOccupancyColor(dateKey)
                           : getRevenueColor(dayData?.revenue || 0),
                         isToday(day) && "ring-2 ring-primary ring-offset-1",
-                        isSelected && "border-primary border-2 shadow-md",
+                        isSelected && "border-primary border-2",
                         !isSameMonth(day, currentMonth) && "opacity-50"
                       )}
                     >
                       <span className={cn(
-                        "text-xs sm:text-sm font-medium relative z-10",
+                        "text-xs sm:text-sm font-medium tabular-nums relative z-10",
                         isToday(day) && "text-primary font-bold"
                       )}>
                         {format(day, 'd')}
@@ -475,11 +475,13 @@ export const PricingCalendar = () => {
                       
                       {showOccupancy ? (
                         occupancyByDay.total > 0 && occupancyOf(dateKey) > 0 && (
-                          <span className="text-[10px] sm:text-xs font-semibold relative z-10">{Math.round(occupancyOf(dateKey) * 100)}%</span>
+                          <span className="text-xs font-semibold tabular-nums relative z-10">{Math.round(occupancyOf(dateKey) * 100)}%</span>
                         )
                       ) : (
                         dayData && dayData.revenue > 0 && (
-                          <span className="text-[10px] sm:text-xs font-semibold text-success relative z-10">
+                          // From 640 px only: a phone cell is too narrow for an amount at a readable size, so
+                          // there the tint carries it and the day's panel gives the figure.
+                          <span className="hidden sm:inline text-xs font-semibold tabular-nums relative z-10">
                             {money(dayData.revenue)}
                           </span>
                         )
@@ -487,8 +489,8 @@ export const PricingCalendar = () => {
                       
                       <div className="flex items-center gap-0.5 mt-auto relative z-10">
                         {dayData && dayData.bookingCount > 0 && (
-                          <span className="text-[10px] text-muted-foreground flex items-center">
-                            <CalendarIcon className="h-2.5 w-2.5 mr-0.5" />
+                          <span className="text-xs tabular-nums text-muted-foreground flex items-center">
+                            <CalendarIcon className="h-3 w-3 mr-0.5" aria-hidden="true" />
                             {dayData.bookingCount}
                           </span>
                         )}
@@ -496,28 +498,26 @@ export const PricingCalendar = () => {
 
                       <div className="flex items-center gap-1 relative z-10">
                         {dayData && dayData.maintenanceCount > 0 && (
-                          <Wrench className="h-3 w-3 text-info" />
+                          <Wrench className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
                         )}
                         {dayData && dayData.damageCount > 0 && (
-                          <AlertTriangle className="h-3 w-3 text-warning" />
+                          <AlertTriangle className="h-3 w-3 text-warning-text" aria-hidden="true" />
                         )}
                       </div>
 
                       {(dateRatesByDay.get(dateKey)?.length ?? 0) > 0 && (
-                        <span className="absolute left-0.5 top-0.5 z-10 text-warning" aria-label="Special rate on this day" title="Special rate on this day">
-                          <Tag className="h-3 w-3" />
+                        <span className="absolute left-0.5 top-0.5 z-10 text-primary" role="img" aria-label="Special rate on this day" title="Special rate on this day">
+                          <Tag className="h-3 w-3" aria-hidden="true" />
                         </span>
                       )}
 
                       {/* Event overlay stripe */}
                       {hasEvents && (
                         <>
-                          <div className={cn(
-                            "absolute bottom-0 left-0 right-0 h-1.5 bg-gradient-to-r",
-                            topCat?.stripe || 'from-accent/30 to-accent/5'
-                          )} />
+                          {/* The calendar's one orange mark: a day with an event. */}
+                          <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent" />
                           <div className="absolute top-0.5 right-0.5 z-10">
-                            <Badge className="text-[11px] px-1 py-0 bg-accent/80 text-white leading-tight" aria-label={`${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}`}>
+                            <Badge className="text-xs tabular-nums px-1 py-0 bg-accent text-accent-foreground hover:bg-accent leading-tight" aria-label={`${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}`}>
                               {dayEvents.length}
                             </Badge>
                           </div>
@@ -533,13 +533,13 @@ export const PricingCalendar = () => {
                           const Icon = cat.icon;
                           return (
                             <div key={e.id} className="flex items-center gap-1.5 text-xs">
-                              <Icon className={cn("h-3 w-3", cat.color)} />
+                              <Icon className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
                               <span className="truncate">{e.name}</span>
                             </div>
                           );
                         })}
                         {dayEvents.length > 3 && (
-                          <span className="text-[10px] text-muted-foreground">+{dayEvents.length - 3} more</span>
+                          <span className="text-xs text-muted-foreground">+{dayEvents.length - 3} more</span>
                         )}
                       </div>
                     </TooltipContent>
@@ -553,54 +553,39 @@ export const PricingCalendar = () => {
 
       {/* Side Panel */}
       {selectedDate && selectedDayData && (
-        <Card className="card-premium p-4 sm:p-6 h-fit lg:sticky lg:top-4">
+        <Card variant="flat" className="p-4 sm:p-6 h-fit lg:sticky lg:top-4">
           <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5 text-primary" />
-              <h3 className="text-lg font-semibold">
-                {format(selectedDate, 'MMMM d, yyyy')}
-              </h3>
-            </div>
-            <Button variant="ghost" size="icon" onClick={() => setSelectedDate(null)}>
-              <X className="h-4 w-4" />
+            <h2 className="text-lg font-semibold tabular-nums">
+              {format(selectedDate, 'MMMM d, yyyy')}
+            </h2>
+            <Button variant="ghost" size="icon" aria-label="Close day details" onClick={() => setSelectedDate(null)}>
+              <X className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
 
-          {/* Day Stats */}
-          <div className="grid grid-cols-2 gap-3 mb-4">
-            <div className="p-3 rounded-lg bg-success/10 border border-success/20">
-              <div className="flex items-center gap-2 mb-1">
-                <DollarSign className="h-4 w-4 text-success" />
-                <span className="text-xs text-muted-foreground">Revenue</span>
-              </div>
-              <p className="text-xl font-bold text-success">
-                {money(selectedDayData.revenue)}
-              </p>
-            </div>
-            <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
-              <div className="flex items-center gap-2 mb-1">
-                <Car className="h-4 w-4 text-primary" />
-                <span className="text-xs text-muted-foreground">Bookings</span>
-              </div>
-              <p className="text-xl font-bold text-primary">
-                {selectedDayData.bookingCount}
-              </p>
-            </div>
-          </div>
+          {/* The day's two figures */}
+          <KpiRail
+            label="This day"
+            className="mb-4 border-b border-border/60 pb-4"
+            items={[
+              { key: "day-revenue", label: "Revenue", value: money(selectedDayData.revenue) },
+              { key: "day-bookings", label: "Bookings", value: selectedDayData.bookingCount },
+            ]}
+          />
 
           <ScrollArea className="h-[400px] pr-4">
             {/* Date-specific rates */}
             {(dateRatesByDay.get(format(selectedDate, 'yyyy-MM-dd'))?.length ?? 0) > 0 && (
               <div className="mb-6">
-                <h4 className="text-sm font-semibold flex items-center gap-2 mb-3">
-                  <Tag className="h-4 w-4 text-warning" />
+                <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
+                  <Tag className="h-4 w-4 text-primary" aria-hidden="true" />
                   Special rates ({dateRatesByDay.get(format(selectedDate, 'yyyy-MM-dd'))!.length})
-                </h4>
-                <div className="space-y-2">
+                </h3>
+                <div className="divide-y divide-border/60 border-t border-border/60">
                   {dateRatesByDay.get(format(selectedDate, 'yyyy-MM-dd'))!.map((o) => {
                     const car = vehicles.find((v) => v.id === o.vehicle_id);
                     return (
-                      <div key={o.id} className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm">
+                      <div key={o.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                         <div className="min-w-0">
                           <p className="truncate font-medium">{car?.name || [car?.make, car?.model].filter(Boolean).join(' ') || 'Vehicle'}</p>
                           <p className="truncate text-xs text-muted-foreground">
@@ -618,30 +603,28 @@ export const PricingCalendar = () => {
             {/* Events Section */}
             {selectedDayEvents.length > 0 && (
               <div className="mb-6">
-                <h4 className="text-sm font-semibold flex items-center gap-2 mb-3">
-                  <Sparkles className="h-4 w-4 text-accent" />
+                <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
+                  <span className="h-1 w-4 rounded-full bg-accent" aria-hidden="true" />
                   Events ({selectedDayEvents.length})
-                </h4>
-                <div className="space-y-2">
+                </h3>
+                <div className="divide-y divide-border/60 border-t border-border/60">
                   {selectedDayEvents.map(event => {
                     const cat = getCategoryConfig(event.category);
                     const Icon = cat.icon;
                     return (
-                      <div key={event.id} className="p-3 rounded-lg bg-accent/5 border border-accent/20">
+                      <div key={event.id} className="py-3">
                         <div className="flex items-center gap-3">
-                          <div className={cn("p-2 rounded-lg bg-accent/10")}>
-                            <Icon className={cn("h-4 w-4", cat.color)} />
-                          </div>
+                          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-sm truncate">{event.name}</p>
                             <p className="text-xs text-muted-foreground capitalize">{event.category}</p>
                           </div>
                           <div className="text-right flex-shrink-0">
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-xs font-normal">
                               {EVIDENCE_LABELS[evidenceOf(event as unknown as ImpactEvent)]}
                             </Badge>
                             {event.attendance > 0 && (
-                              <p className="text-[10px] text-muted-foreground mt-1">
+                              <p className="text-xs text-muted-foreground tabular-nums mt-1">
                                 {event.attendance >= 1000 
                                   ? `${(event.attendance / 1000).toFixed(0)}K` 
                                   : event.attendance} attendees
@@ -650,7 +633,7 @@ export const PricingCalendar = () => {
                           </div>
                         </div>
                         {event.description && (
-                          <p className="text-xs text-muted-foreground mt-2 pl-11">{event.description}</p>
+                          <p className="text-xs text-muted-foreground mt-2 pl-7">{event.description}</p>
                         )}
                       </div>
                     );
@@ -661,23 +644,23 @@ export const PricingCalendar = () => {
 
             {/* Bookings */}
             <div className="mb-6">
-              <h4 className="text-sm font-semibold flex items-center gap-2 mb-3">
-                <CalendarIcon className="h-4 w-4 text-primary" />
+              <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
+                <CalendarIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 Bookings ({selectedDayData.bookingCount})
-              </h4>
+              </h3>
               {selectedDayData.bookings.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No bookings on this date</p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-border/60 border-t border-border/60">
                   {selectedDayData.bookings.map(booking => (
-                    <div key={booking.id} className="p-3 rounded-lg bg-muted/30 border border-primary/10">
+                    <div key={booking.id} className="py-3">
                       <div className="flex items-center gap-3">
                         <VehicleThumbnail vehicleName={booking.vehicleName} size="icon" />
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-sm truncate">{booking.vehicleName}</p>
                           <p className="text-xs text-muted-foreground truncate">{booking.customerName}</p>
                         </div>
-                        <Badge variant="outline" className="text-xs">{money(booking.dailyRate)}/day</Badge>
+                        <span className="shrink-0 text-sm font-semibold tabular-nums">{money(booking.dailyRate)}/day</span>
                       </div>
                     </div>
                   ))}
@@ -687,16 +670,16 @@ export const PricingCalendar = () => {
 
             {/* Maintenance */}
             <div className="mb-6">
-              <h4 className="text-sm font-semibold flex items-center gap-2 mb-3">
-                <Wrench className="h-4 w-4 text-info" />
+              <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
+                <Wrench className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 Maintenance ({selectedDayData.maintenanceCount})
-              </h4>
+              </h3>
               {selectedDayData.maintenance.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No maintenance scheduled</p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-border/60 border-t border-border/60">
                   {selectedDayData.maintenance.map(maint => (
-                    <div key={maint.id} className="p-3 rounded-lg bg-info/10 border border-info/20">
+                    <div key={maint.id} className="py-3">
                       <div className="flex items-center gap-3">
                         <VehicleThumbnail vehicleName={maint.vehicleName} size="icon" />
                         <div className="flex-1 min-w-0">
@@ -712,16 +695,16 @@ export const PricingCalendar = () => {
 
             {/* Damage Claims */}
             <div>
-              <h4 className="text-sm font-semibold flex items-center gap-2 mb-3">
-                <AlertTriangle className="h-4 w-4 text-warning" />
-                Damage Claims ({selectedDayData.damageCount})
-              </h4>
+              <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
+                <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden="true" />
+                Damage claims ({selectedDayData.damageCount})
+              </h3>
               {selectedDayData.damages.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No damage claims on this date</p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-border/60 border-t border-border/60">
                   {selectedDayData.damages.map(damage => (
-                    <div key={damage.id} className="p-3 rounded-lg bg-warning/10 border border-warning/20">
+                    <div key={damage.id} className="py-3">
                       <div className="flex items-center gap-3">
                         <VehicleThumbnail vehicleName={damage.vehicleName} size="icon" />
                         <div className="flex-1 min-w-0">
@@ -730,9 +713,9 @@ export const PricingCalendar = () => {
                         </div>
                         <Badge className={cn(
                           "text-xs capitalize",
-                          damage.severity === 'minor' && "bg-success/10 text-success",
-                          damage.severity === 'moderate' && "bg-warning/10 text-warning",
-                          damage.severity === 'major' && "bg-destructive/10 text-destructive"
+                          damage.severity === 'minor' && "bg-muted text-muted-foreground",
+                          damage.severity === 'moderate' && "bg-warning/10 text-warning-text",
+                          damage.severity === 'major' && "bg-destructive/10 text-destructive-text"
                         )}>
                           {damage.severity}
                         </Badge>

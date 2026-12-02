@@ -185,7 +185,7 @@ export const UserManagementSection = () => {
       case "manager":
         return "bg-primary/10 text-primary border-primary/20";
       case "operator":
-        return "bg-accent/10 text-accent border-accent/20";
+        return "bg-accent/10 text-accent-text border-accent/20";
       default:
         return "bg-muted/10 text-muted-foreground border-muted/20";
     }

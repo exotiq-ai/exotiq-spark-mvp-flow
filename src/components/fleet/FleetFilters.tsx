@@ -315,7 +315,7 @@ export const FleetFilters = ({
             onOpenAutoFocus={(e) => e.preventDefault()}
           >
             {/* Sticky Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b bg-background/95 backdrop-blur sticky top-0">
+            <div className="flex items-center justify-between px-4 py-3 border-b bg-background sticky top-0">
               <div className="flex items-center gap-2">
                 <h4 className="font-semibold text-foreground text-sm">Filters</h4>
                 {activeFilterCount > 0 && (
@@ -601,7 +601,7 @@ export const FleetFilters = ({
             </div>
 
             {/* Sticky footer */}
-            <div className="flex items-center justify-between gap-2 px-4 py-3 border-t bg-background/95 backdrop-blur">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-t bg-background">
               <p className="text-xs text-muted-foreground">
                 {filteredCount} of {vehicleCount} vehicles
               </p>

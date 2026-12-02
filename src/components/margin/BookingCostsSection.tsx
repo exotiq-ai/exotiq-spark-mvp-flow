@@ -69,7 +69,7 @@ export function BookingCostsSection({ bookingId }: { bookingId: string }) {
                   <div className="font-medium text-sm capitalize flex items-center gap-2">
                     {r.expense_type.replace("_", " ")}
                     {r.status === "pending_review" && (
-                      <Badge variant="secondary" className="text-[10px]">Pending</Badge>
+                      <Badge variant="secondary" className="text-xs">Pending</Badge>
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground truncate">
@@ -79,7 +79,7 @@ export function BookingCostsSection({ bookingId }: { bookingId: string }) {
                 </div>
                 <div className="text-right shrink-0">
                   <div className="font-semibold">{formatCurrency(r.amount)}</div>
-                  <div className="text-[10px] text-muted-foreground uppercase">{r.source_module}</div>
+                  <div className="text-xs text-muted-foreground capitalize">{r.source_module}</div>
                 </div>
               </div>
             ))}

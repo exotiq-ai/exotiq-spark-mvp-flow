@@ -148,7 +148,7 @@ function Tile({ label, value, amber, muted }: { label: string; value: string; am
   return (
     <div className="rounded-lg border p-3">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={`text-lg font-semibold ${amber ? "text-amber-700 dark:text-amber-400" : muted ? "text-muted-foreground" : ""}`}>{value}</div>
+      <div className={`text-lg font-semibold tabular-nums ${amber ? "text-warning-text" : muted ? "text-muted-foreground" : ""}`}>{value}</div>
     </div>
   );
 }

@@ -184,11 +184,11 @@ export const CustomerProfileDialog = ({
   const renderIdentityBadge = (status: string | null | undefined) => {
     const s = (status ?? "none") as string;
     const map: Record<string, { label: string; className: string }> = {
-      verified: { label: "Verified", className: "bg-success/10 text-success border-success/30" },
+      verified: { label: "Verified", className: "bg-success/10 text-success-text border-success/30" },
       processing: { label: "Processing", className: "bg-primary/10 text-primary border-primary/30" },
       created: { label: "Link sent", className: "bg-primary/10 text-primary border-primary/30" },
-      requires_input: { label: "Retry needed", className: "bg-warning/10 text-warning border-warning/30" },
-      manual_review: { label: "Manual review", className: "bg-destructive/10 text-destructive border-destructive/30" },
+      requires_input: { label: "Retry needed", className: "bg-warning/10 text-warning-text border-warning/30" },
+      manual_review: { label: "Manual review", className: "bg-destructive/10 text-destructive-text border-destructive/30" },
       canceled: { label: "Canceled", className: "bg-muted text-muted-foreground border-border" },
       redacted: { label: "Redacted", className: "bg-muted text-muted-foreground border-border" },
       none: { label: "Not verified", className: "bg-muted text-muted-foreground border-border" },
@@ -203,9 +203,9 @@ export const CustomerProfileDialog = ({
       case 'vip':
         return <Badge className="bg-primary/10 text-primary border-primary/30"><Star className="w-3 h-3 mr-1" />VIP Customer</Badge>;
       case 'blacklisted':
-        return <Badge className="bg-destructive/10 text-destructive border-destructive/30"><AlertTriangle className="w-3 h-3 mr-1" />Blacklisted</Badge>;
+        return <Badge className="bg-destructive/10 text-destructive-text border-destructive/30"><AlertTriangle className="w-3 h-3 mr-1" />Blacklisted</Badge>;
       default:
-        return <Badge className="bg-success/10 text-success border-success/30">Active</Badge>;
+        return <Badge className="bg-success/10 text-success-text border-success/30">Active</Badge>;
     }
   };
 
@@ -249,13 +249,13 @@ export const CustomerProfileDialog = ({
                 <div className="text-2xl font-bold">{customer.total_bookings || 0}</div>
                 <div className="text-xs text-muted-foreground">Total Bookings</div>
               </div>
-              <div className="p-4 rounded-lg bg-success/5 border border-success/20 text-center">
-                <DollarSign className="w-5 h-5 text-success mx-auto mb-2" />
+              <div className="p-4 rounded-lg bg-muted/40 border border-border text-center">
+                <DollarSign className="w-5 h-5 text-muted-foreground mx-auto mb-2" />
                 <div className="text-2xl font-bold">{money(customer.lifetime_value || 0)}</div>
                 <div className="text-xs text-muted-foreground">Lifetime Value</div>
               </div>
-              <div className="p-4 rounded-lg bg-accent/5 border border-accent/20 text-center">
-                <TrendingUp className="w-5 h-5 text-accent mx-auto mb-2" />
+              <div className="p-4 rounded-lg bg-muted/40 border border-border text-center">
+                <TrendingUp className="w-5 h-5 text-muted-foreground mx-auto mb-2" />
                 <div className="text-2xl font-bold">{money(totalRevenue > 0 ? totalRevenue / Math.max(completedBookings.length, 1) : 0)}</div>
                 <div className="text-xs text-muted-foreground">Avg Booking Value</div>
               </div>
@@ -402,7 +402,7 @@ export const CustomerProfileDialog = ({
                 {customer.customer_status === 'vip' ? 'Remove VIP Status' : 'Make VIP'}
               </Button>
               {customer.customer_status !== 'blacklisted' && (
-                <Button variant="outline" onClick={handleBlacklist} className="flex-1 text-destructive hover:text-destructive">
+                <Button variant="outline" onClick={handleBlacklist} className="flex-1 text-destructive-text hover:text-destructive-text">
                   <AlertTriangle className="w-4 h-4 mr-2" />
                   Blacklist
                 </Button>
@@ -412,7 +412,7 @@ export const CustomerProfileDialog = ({
             {/* Delete Customer */}
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" className="w-full text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30">
+                <Button variant="outline" className="w-full text-destructive-text hover:text-destructive-text hover:bg-destructive/10 border-destructive/30">
                   <Trash2 className="w-4 h-4 mr-2" />
                   Delete Customer
                 </Button>
@@ -487,9 +487,9 @@ export const CustomerProfileDialog = ({
                   
                   const getPaymentBadge = () => {
                     switch (booking.payment_status) {
-                      case 'paid': return <Badge className="bg-success/10 text-success border-success/30">Paid</Badge>;
-                      case 'partial': return <Badge className="bg-warning/10 text-warning border-warning/30">Partial</Badge>;
-                      default: return <Badge className="bg-destructive/10 text-destructive border-destructive/30">Unpaid</Badge>;
+                      case 'paid': return <Badge className="bg-success/10 text-success-text border-success/30">Paid</Badge>;
+                      case 'partial': return <Badge className="bg-warning/10 text-warning-text border-warning/30">Partial</Badge>;
+                      default: return <Badge className="bg-destructive/10 text-destructive-text border-destructive/30">Unpaid</Badge>;
                     }
                   };
 
@@ -506,10 +506,10 @@ export const CustomerProfileDialog = ({
                           <span className="font-semibold text-sm">{booking.vehicle_name || 'No Vehicle Assigned'}</span>
                         </div>
                         <Badge className={
-                          booking.status === 'completed' ? 'bg-success/10 text-success' :
+                          booking.status === 'completed' ? 'bg-success/10 text-success-text' :
                           booking.status === 'confirmed' ? 'bg-primary/10 text-primary' :
-                          booking.status === 'cancelled' ? 'bg-destructive/10 text-destructive' :
-                          'bg-warning/10 text-warning'
+                          booking.status === 'cancelled' ? 'bg-destructive/10 text-destructive-text' :
+                          'bg-warning/10 text-warning-text'
                         }>
                           {booking.status}
                         </Badge>

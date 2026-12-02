@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RariVoiceInterface } from "@/components/rari/RariVoiceInterface";
-import { MessageSquare, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface AskRariQuickActionProps {
@@ -35,14 +35,14 @@ export const AskRariQuickAction = ({
           aria-label={label}
           title={label}
         >
-          <Sparkles className="h-4 w-4 text-primary" aria-hidden />
+          <Sparkles className="h-4 w-4 text-accent-text" aria-hidden />
         </Button>
 
         <Dialog open={showRari} onOpenChange={setShowRari}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" />
+                <Sparkles className="h-5 w-5 text-accent" aria-hidden />
                 Rari FleetCopilot™
               </DialogTitle>
             </DialogHeader>
@@ -63,11 +63,12 @@ export const AskRariQuickAction = ({
           onClick={() => setShowRari(true)}
           className={cn(
             "inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium",
-            "bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer",
+            // Neutral chip, orange sparkle: orange marks Rari, the words stay the text colour.
+            "bg-muted text-foreground hover:bg-foreground/10 transition-colors cursor-pointer",
             className
           )}
         >
-          <Sparkles className="h-3 w-3" />
+          <Sparkles className="h-3 w-3 text-accent-text" aria-hidden />
           {label}
         </button>
 
@@ -75,7 +76,7 @@ export const AskRariQuickAction = ({
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" />
+                <Sparkles className="h-5 w-5 text-accent" aria-hidden />
                 Rari FleetCopilot™
               </DialogTitle>
             </DialogHeader>
@@ -97,7 +98,7 @@ export const AskRariQuickAction = ({
         onClick={() => setShowRari(true)}
         className={cn("gap-2", className)}
       >
-        <MessageSquare className="h-4 w-4" />
+        <Sparkles className="h-4 w-4 text-accent" aria-hidden />
         {label}
       </Button>
 
@@ -105,7 +106,7 @@ export const AskRariQuickAction = ({
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
+              <Sparkles className="h-5 w-5 text-accent" aria-hidden />
               Rari FleetCopilot™
             </DialogTitle>
           </DialogHeader>

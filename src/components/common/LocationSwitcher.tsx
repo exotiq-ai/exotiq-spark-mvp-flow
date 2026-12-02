@@ -109,7 +109,7 @@ export const LocationSwitcher = ({ onAddLocation }: LocationSwitcherProps) => {
         {isOwner && onAddLocation && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onAddLocation} className="text-primary">
+            <DropdownMenuItem onClick={onAddLocation} className="text-primary-text focus:text-primary-text">
               <Plus className="h-4 w-4 mr-2" />
               Add Location
             </DropdownMenuItem>

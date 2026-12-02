@@ -90,7 +90,9 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
   };
 
   const activeData = viewMode === 'booked' ? revenueData : collectedData;
-  const chartColor = viewMode === 'booked' ? 'hsl(var(--success))' : 'hsl(var(--primary))';
+  // One series, so it is the first chart colour (Gulf Blue) in either view. Green is a status
+  // colour; "booked" used to be drawn in it although nothing about it is a state.
+  const chartColor = 'hsl(var(--chart-1))';
   const chartLabel = viewMode === 'booked' ? 'Booked Revenue' : 'Collected Revenue';
 
   const totalRevenue = activeData.reduce((sum, d) => sum + d.revenue, 0);
@@ -218,7 +220,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
         transition={{ duration: 0.5, ease: "easeOut" }}
       >
         <Card
-          className="p-6 border-2 border-border shadow-sm overflow-hidden"
+          className="p-6 border border-border overflow-hidden"
           role="region"
           aria-label={`Revenue trend chart for ${range}`}
         >
@@ -255,7 +257,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
                     key={r.key}
                     onClick={() => setRange(r.key)}
                     className={`px-2 py-1 text-xs rounded-sm transition-colors ${
-                      range === r.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                      range === r.key ? 'bg-primary/10 text-primary-text font-medium' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {r.label}
@@ -327,7 +329,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
             <div className="p-2 sm:p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
               <p className="text-xs text-muted-foreground mb-1">Range Total ({range})</p>
               <motion.p
-                className="text-lg sm:text-2xl font-bold text-primary"
+                className="text-lg sm:text-2xl font-bold text-foreground tabular-nums"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.5 }}
@@ -338,7 +340,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
             <div className="p-2 sm:p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
               <p className="text-xs text-muted-foreground mb-1">Avg/Day</p>
               <motion.p
-                className="text-lg sm:text-2xl font-bold"
+                className="text-lg sm:text-2xl font-bold tabular-nums"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.6 }}

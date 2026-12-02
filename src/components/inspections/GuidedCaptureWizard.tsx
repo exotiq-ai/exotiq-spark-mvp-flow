@@ -147,9 +147,9 @@ export const GuidedCaptureWizard = ({
                 index === currentPhotoIndex 
                   ? 'bg-white scale-125' 
                   : photo.url 
-                    ? 'bg-green-500' 
+                    ? 'bg-success' 
                     : photo.skipped 
-                      ? 'bg-yellow-500' 
+                      ? 'bg-warning' 
                       : 'bg-white/30'
               )}
             />
@@ -189,7 +189,7 @@ export const GuidedCaptureWizard = ({
             <Plus className="h-4 w-4 mr-2" />
             Add Damage
             {damageItems.length > 0 && (
-              <Badge variant="secondary" className="ml-2 bg-red-500 text-white">
+              <Badge variant="secondary" className="ml-2 bg-destructive text-destructive-foreground">
                 {damageItems.length}
               </Badge>
             )}
@@ -211,7 +211,7 @@ export const GuidedCaptureWizard = ({
           <div className="p-4 bg-black/90 border-t border-white/10">
             <Button
               onClick={() => setViewMode('review')}
-              className="w-full bg-green-600 hover:bg-green-700"
+              className="w-full bg-success text-success-foreground hover:bg-success/90"
             >
               <Check className="h-4 w-4 mr-2" />
               Review Photos ({completedCount}/{photos.length})
@@ -261,9 +261,9 @@ export const GuidedCaptureWizard = ({
               className={cn(
                 'aspect-square rounded-lg overflow-hidden relative border-2',
                 photo.url 
-                  ? 'border-green-500' 
+                  ? 'border-success' 
                   : photo.skipped 
-                    ? 'border-yellow-500 border-dashed' 
+                    ? 'border-warning border-dashed' 
                     : 'border-dashed border-muted-foreground/30'
               )}
             >
@@ -284,12 +284,12 @@ export const GuidedCaptureWizard = ({
               
               {photo.required && !photo.url && !photo.skipped && (
                 <div className="absolute top-1 right-1">
-                  <AlertCircle className="h-4 w-4 text-red-500" />
+                  <AlertCircle className="h-4 w-4 text-destructive-text" />
                 </div>
               )}
               
               {photo.url && (
-                <div className="absolute top-1 right-1 bg-green-500 rounded-full p-0.5">
+                <div className="absolute top-1 right-1 bg-success rounded-full p-0.5">
                   <Check className="h-3 w-3 text-white" />
                 </div>
               )}
@@ -301,7 +301,7 @@ export const GuidedCaptureWizard = ({
         {damageItems.length > 0 && (
           <div className="mb-6">
             <h3 className="font-medium mb-3 flex items-center">
-              <AlertCircle className="h-4 w-4 mr-2 text-red-500" />
+              <AlertCircle className="h-4 w-4 mr-2 text-destructive-text" />
               Damage Items ({damageItems.length})
             </h3>
             <div className="grid grid-cols-2 gap-2">
@@ -322,7 +322,7 @@ export const GuidedCaptureWizard = ({
                   </div>
                   <button
                     onClick={() => onDamageRemove(damage.id)}
-                    className="absolute top-1 right-1 bg-red-500 rounded-full p-1"
+                    className="absolute top-1 right-1 bg-destructive rounded-full p-1"
                   >
                     <X className="h-3 w-3 text-white" />
                   </button>

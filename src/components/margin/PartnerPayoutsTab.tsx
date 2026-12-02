@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -46,9 +47,9 @@ interface Payout {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  pending: "bg-warning/10 text-warning-tinted border-warning/20",
+  pending: "bg-warning/10 text-warning-text border-warning/20",
   scheduled: "bg-primary/10 text-primary border-primary/20",
-  paid: "bg-success/10 text-success border-success/20",
+  paid: "bg-success/10 text-success-text border-success/20",
   voided: "bg-muted text-muted-foreground",
 };
 
@@ -282,23 +283,25 @@ export function PartnerPayoutsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <Card><CardContent className="p-4">
-          <div className="text-xs text-muted-foreground">Pending Obligations <span className="opacity-60">· all-time</span></div>
-          <div className="text-xl font-semibold text-amber-700 dark:text-amber-400 tabular-nums">{formatCurrency(summary.pending)}</div>
-        </CardContent></Card>
-        <Card><CardContent className="p-4">
-          <div className="text-xs text-muted-foreground">Paid This Month</div>
-          <div className="text-xl font-semibold tabular-nums">{formatCurrency(summary.paidMTD)}</div>
-        </CardContent></Card>
-        <Card><CardContent className="p-4">
-          <div className="text-xs text-muted-foreground">Paid This Year</div>
-          <div className="text-xl font-semibold tabular-nums">{formatCurrency(summary.paidYTD)}</div>
-        </CardContent></Card>
-      </div>
+      {/* Owed and paid: one rail. What is still owed is amber only while there is something owed. */}
+      <KpiRail
+        label="Partner payout totals"
+        className="border-b border-border/60 pb-4"
+        items={[
+          {
+            key: "pending",
+            label: "Pending obligations",
+            value: formatCurrency(summary.pending),
+            hint: "all-time",
+            tone: summary.pending > 0 ? "warning" : "default",
+          },
+          { key: "paid-mtd", label: "Paid this month", value: formatCurrency(summary.paidMTD) },
+          { key: "paid-ytd", label: "Paid this year", value: formatCurrency(summary.paidYTD) },
+        ]}
+      />
 
 
-      <Card>
+      <Card variant="flat">
         <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <CardTitle className="text-base">Partner Payouts</CardTitle>
           <div className="flex flex-wrap items-center gap-2">
@@ -398,7 +401,7 @@ export function PartnerPayoutsTab() {
                                 aria-label={r.reconcile_note || "Booking changed after payout — review required"}
                                 title={r.reconcile_note || "Booking changed after payout — review required"}
                               >
-                                <AlertTriangle className="h-3.5 w-3.5 text-warning-tinted" aria-hidden="true" />
+                                <AlertTriangle className="h-3.5 w-3.5 text-warning-text" aria-hidden="true" />
                               </span>
                             )}
                           </div>
@@ -540,7 +543,7 @@ function RowActions({
           <DropdownMenuItem onClick={onRecompute}><RefreshCw className="h-4 w-4 mr-2" /> Recompute from booking</DropdownMenuItem>
         )}
         {actions.includes("void") && (
-          <DropdownMenuItem onClick={onVoid} className="text-destructive focus:text-destructive">
+          <DropdownMenuItem onClick={onVoid} className="text-destructive-text focus:text-destructive-text">
             <Ban className="h-4 w-4 mr-2" /> Void
           </DropdownMenuItem>
         )}

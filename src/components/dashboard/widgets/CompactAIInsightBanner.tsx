@@ -52,7 +52,7 @@ export const CompactAIInsightBanner = ({
         onClick={handleShowInsight}
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
       >
-        <Sparkles className="h-3.5 w-3.5 text-warning" />
+        <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
         <span>View AI Insight</span>
         <ChevronRight className="h-3.5 w-3.5" />
       </motion.button>
@@ -68,14 +68,12 @@ export const CompactAIInsightBanner = ({
         className={cn(
           "flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4",
           "p-3 sm:p-4 rounded-lg",
-          "bg-warning/5 border border-warning/30",
-          "transition-all"
+          // An AI suggestion, not a warning: a neutral surface with the orange sparkle.
+          "bg-card border border-border"
         )}
       >
         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-          <div className="p-1.5 bg-warning/10 rounded-lg flex-shrink-0">
-            <Sparkles className="h-4 w-4 text-warning" />
-          </div>
+          <Sparkles className="h-4 w-4 text-accent flex-shrink-0" aria-hidden="true" />
           <div className="text-sm min-w-0">
             <span className="text-muted-foreground">
               Consider +{suggestedIncrease}% rate for{" "}
@@ -84,7 +82,7 @@ export const CompactAIInsightBanner = ({
               {vehicleName}
             </span>
             {estimatedExtraRevenue > 0 && (
-              <span className="text-success font-semibold ml-1">
+              <span className="text-success-text font-semibold ml-1">
                 — about +{formatCurrency(estimatedExtraRevenue)} over {openDays} open {openDays === 1 ? "day" : "days"} this week
               </span>
             )}
@@ -95,7 +93,7 @@ export const CompactAIInsightBanner = ({
           <Button
             size="sm"
             onClick={onApply}
-            className="flex-1 sm:flex-none bg-warning hover:bg-warning/90 text-warning-foreground"
+            className="flex-1 sm:flex-none"
           >
             Apply
           </Button>

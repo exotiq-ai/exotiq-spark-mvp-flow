@@ -1,59 +1,53 @@
-# Exotiq Design System - Phase 2 & 4 Implementation Complete
+# exotiq design system
 
-## ✅ Implementation Status
+The operator app is a working tool: restraint and precision, not decoration. Tokens live in
+`src/index.css` (values) and `tailwind.config.ts` (class names). Use the tokens; do not write literal
+palette classes (`blue-600`, `purple-500`, `amber-400` …) for brand or state.
 
-### Phase 2: Unified Design System
-- ✅ Color rationalization (5 colors → 2 semantic colors)
-- ✅ Typography hierarchy established
-- ✅ Module colors consolidated
-- ✅ Design system documentation created
+## Colour
 
-### Phase 4: Navigation & UX Improvements
-- ✅ Badge numbers removed from sidebar
-- ✅ Simplified active state (left border accent)
-- ✅ Touch-friendly targets (44px minimum)
-- ✅ Consistent color application across all components
+### The palette
 
----
+| Token | Light | Dark | Use for |
+| --- | --- | --- | --- |
+| `primary` (Gulf Blue `#0B3D91`) | `218 86% 31%` | `216 85% 52%` | Primary buttons, links, active navigation, selected states, focus rings, the current-period data series |
+| `primary-text` | `218 86% 31%` | `216 90% 70%` | Gulf Blue carrying small words (`text-primary-text`): links, the active nav item |
+| `accent` (Performance Orange `#FF6B35`) | `16 100% 60%` | `16 100% 60%` | The three jobs below, nothing else |
+| `accent-text` | `16 100% 36%` | `16 100% 68%` | Orange carrying words or standing alone as an icon (`text-accent-text`) |
+| `muted` | `220 14% 96%` | `220 13% 18%` | Every neutral hover / selected surface: menus, selects, toggles, list rows |
+| `success` / `warning` / `destructive` | green / amber / red | same | Status only. As words or numbers use `text-success-text`, `text-warning-text`, `text-destructive-text` |
 
-## Color Rationalization Strategy (IMPLEMENTED)
+Contrast, measured (WCAG): white on `primary` 9.99:1 light, 4.59:1 dark. `accent-foreground` (near-black) on
+`accent` 6.33:1; white on `accent` is only 2.86:1, which is why the accent's foreground is dark.
+`accent-text` 6.06:1 on white, 7.85:1 on the dark page. `primary-text` 7.39:1 on the dark page.
+`src/test/councilLookShellPalette.test.ts` checks these from the stylesheet.
 
-### Core Principle: Semantic Color Usage
-We've consolidated from 5+ competing colors to a clear semantic hierarchy:
+In the dark theme one blue cannot carry white button text and also read as small link text on a dark
+surface (the two limits cross at about 4.2:1). So `primary` is tuned for the button, and
+`primary-text` is the lighter blue for words.
 
-### Primary Colors
+### Orange has three jobs
 
-**Primary (Deep Slate Blue)**
-- **USE FOR:** Main navigation, primary CTAs, key module actions, primary buttons
-- **HSL:** `221 83% 53%`
-- **Examples:** Module icons (MotorIQ, Pulse, Core), primary action buttons, main navigation highlights
+1. **Where you are:** the 2 px underline under the active tab in a module tab bar, and the small
+   marker over the active tab in the phone bottom bar.
+2. **Rari / AI:** the sparkle on "Ask Rari" and on AI insight markers. The surface stays neutral;
+   only the sparkle is orange.
+3. **One highlight in a chart:** at most one series or marker (`--chart-4`).
 
-**Secondary (Refined Gray)**
-- **USE FOR:** Secondary actions, supporting UI elements, less prominent features
-- **HSL:** `220 9% 46%`
-- **Examples:** Secondary buttons, module icons (Book, Vault), alternative actions
+Never an orange button fill, never orange body text, never orange for a warning (amber is the
+warning colour). Never a hover or selected surface: `bg-accent` on hover is a bug, use `bg-muted`.
 
-### Semantic State Colors
+### Charts
 
-**Success (Green)**
-- **USE ONLY FOR:** Success states, confirmations, positive metrics, completed actions
-- **HSL:** `142 71% 45%`
-- **Examples:** Revenue up indicators, completed bookings, available vehicles
+`--chart-1` is Gulf Blue, `--chart-2` and `--chart-5` are blue tints, `--chart-3` is a neutral grey,
+`--chart-4` is the one orange highlight. A state inside a chart (paid, overdue) uses the status tokens.
 
-**Warning (Orange)**
-- **USE ONLY FOR:** Warnings, pending states, caution notices, attention needed
-- **HSL:** `38 92% 50%`
-- **Examples:** Maintenance due, expiring documents, pending approvals
+### No longer in the palette
 
-**Destructive (Red)**
-- **USE ONLY FOR:** Errors, deletions, critical warnings, failed states
-- **HSL:** `0 84% 60%`
-- **Examples:** Error messages, delete buttons, critical alerts
-
-### Accent (Purple)**
-- **USE ONLY FOR:** AI features, FleetCopilot, premium highlights, special promotions
-- **HSL:** `262 83% 58%`
-- **Examples:** AI recommendation cards, Rari voice interface, premium badges
+Purple / violet and the Rari teal are gone. The old token names (`gulf-blue`, `rari-teal`,
+`rari-blue`, `performance-orange`, `bg-gradient-primary`) still resolve, to the colours above, so
+older code keeps working; do not use them in new code. There are no gradient fills on text, no
+glass / blur surfaces and no glow.
 
 ## Typography Hierarchy
 
@@ -84,113 +78,54 @@ We've consolidated from 5+ competing colors to a clear semantic hierarchy:
 <p className="text-small text-muted-foreground">Last updated 5 min ago</p>
 ```
 
-## Module Color Consolidation (IMPLEMENTED)
+## Navigation
 
-### ✅ Applied Across All Components
-- **DashboardSidebar**: Badges removed, colors updated
-- **Dashboard page**: Module grid colors updated
-- **DashboardOverview**: Module cards use primary/secondary
-- **Mobile navigation**: Consistent primary color for active states
+- **Sidebar:** the page you are on is a Gulf Blue tint with Gulf Blue words
+  (`bg-primary/10 text-primary-text`). No bar down the side, no solid block. Hover is `bg-muted`.
+- **Module tab bars** (`src/components/common/ModuleTabs.tsx`): the active tab is the page's text
+  colour over a 2 px orange underline (`data-[state=active]:border-accent`).
+- **Phone bottom bar** (`src/components/mobile/phoneTabStyle.ts`): the active tab is Gulf Blue words
+  under a small orange marker. Targets stay at least 44 px.
+- **Header:** solid background with a hairline underneath.
+- **Count badges:** red for unread alerts, amber for high priority, Gulf Blue otherwise.
 
-### Color Mapping
-**Primary Modules (Core Operations):**
-- ✅ MotorIQ: `text-primary` / `bg-primary/10`
-- ✅ Pulse: `text-primary` / `bg-primary/10`
-- ✅ Core (FleetCopilot): `text-primary` / `bg-primary/10`
+## Buttons
 
-**Secondary Modules (Management):**
-- ✅ Book: `text-secondary` / `bg-secondary/10`
-- ✅ Vault: `text-secondary` / `bg-secondary/10`
-
-This reduces visual noise and creates clear grouping:
-- **Primary = Core Operations** (analytics, monitoring, AI features)
-- **Secondary = Management** (bookings, documents, compliance)
-
-## Navigation Improvements (Phase 4 - IMPLEMENTED)
-
-### ✅ Sidebar Enhancements
-- **Badges Removed**: All notification badges removed per design recommendations
-- **Active State**: Left border accent (4px) instead of full background fill
-- **Simplified Hover**: Subtle background change only
-- **Touch Targets**: Minimum 44px height for all interactive elements
-- **Cleaner Icons**: Icon-only state when collapsed maintains clarity
-
-### ✅ Before & After
-**Before:**
-- Multiple badge colors cluttering the sidebar
-- Complex active state with background + border + shadow
-- Inconsistent module colors (5 different colors)
-
-**After:**
-- Clean, badge-free navigation
-- Simple left border accent for active state
-- Consistent primary/secondary color system
-- Better visual hierarchy
-
-### Implementation Details
-```tsx
-// Active state (simplified)
-isActive 
-  ? "bg-sidebar-accent border-l-4 border-primary" 
-  : "hover:bg-sidebar-accent/50 border-l-4 border-transparent"
-
-// Touch-friendly minimum height
-className="min-h-[44px]"
-```
-
-Use shadcn button variants consistently:
+One filled style: solid Gulf Blue, flat. One primary button per view; everything else is outline,
+ghost or a text link.
 
 ```tsx
-// Primary action
-<Button variant="default">Save Changes</Button>
-
-// Secondary action
+<Button variant="default">Save changes</Button>   {/* the one primary action */}
 <Button variant="outline">Cancel</Button>
-
-// Tertiary action
-<Button variant="ghost">Learn More</Button>
-
-// Destructive action
+<Button variant="ghost">Learn more</Button>
 <Button variant="destructive">Delete</Button>
 ```
 
-## Card Patterns
+`secondary` is a quiet neutral (muted) button. The names `premium`, `accent` and `glass` still exist
+for older callers and render as the styles above; do not use them in new code.
 
-Use consistent border and shadow weights:
+## Surfaces and summaries
 
-```tsx
-// Standard card
-<Card className="p-6 border-2 border-border shadow-sm hover:shadow-md">
+- One elevation device per surface: a hairline border **or** a shadow, not both. A `<Card>` is a
+  hairline border with no shadow. Card radius 12–16 px; pills only for small chips.
+- Lists are flat rows with hairline dividers inside one surface, not a card full of bordered cards.
+- A module summary is `<KpiRail>` (`src/components/common/KpiRail.tsx`): tabular figures,
+  sentence-case 12 px labels, hairline dividers, no boxes and no icon chips.
+- Headings are sentence case. No uppercase tracked "eyebrow" line above a heading; uppercase
+  micro-labels only for column or field labels.
+- Money and counts use `tabular-nums` (or the `.num` utility).
 
-// Emphasized card (modules, important features)
-<Card className="p-8 border-2 border-border shadow-md hover:shadow-lg">
+## Dos and don'ts
 
-// Interactive card (clickable)
-<Card className="p-6 border-2 border-border hover:border-primary/50 shadow-sm hover:shadow-md cursor-pointer">
-```
+**Do**
+- Use `primary` for the main action, links and selected states.
+- Use `muted` for hover and neutral selection.
+- Use the status colours only for a state, and their `-text` partners when the colour carries words.
+- Colour a number only when its state is the message (overdue money, an expired document).
+- Check both themes.
 
-## Dos and Don'ts
-
-### ✅ DO
-- Use `primary` for all main actions and core modules
-- Use semantic colors (success/warning/destructive) only for their intended states
-- Use `accent` sparingly for AI/premium features
-- Apply typography hierarchy consistently
-- Use `border-2` for emphasized elements
-
-### ❌ DON'T
-- Don't use `success` for general positive actions (use `primary`)
-- Don't use `warning` for general CTAs (use `secondary`)
-- Don't create custom color classes (use design tokens)
-- Don't use `text-white` or `bg-white` directly (use `foreground`/`background`)
-- Don't mix border weights randomly
-
-## Migration Checklist
-
-When updating components:
-- [ ] Replace hardcoded colors with semantic tokens
-- [ ] Apply typography hierarchy classes
-- [ ] Use shadcn button variants (not custom classes)
-- [ ] Update module colors to primary/secondary
-- [ ] Ensure border-2 on emphasized cards
-- [ ] Test in both light and dark mode
+**Don't**
+- Don't use orange outside its three jobs.
+- Don't write literal palette classes for brand or state.
+- Don't use `text-white` / `bg-white` directly (use `foreground` / `background` / `card`).
+- Don't add gradients on text, blur, glow, or a coloured bar down one side of a rounded box.

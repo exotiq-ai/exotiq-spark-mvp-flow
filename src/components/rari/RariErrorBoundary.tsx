@@ -40,7 +40,7 @@ export class RariErrorBoundary extends Component<Props, State> {
           this.props.className
         )}>
           <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
-            <AlertTriangle className="h-6 w-6 text-destructive" />
+            <AlertTriangle className="h-6 w-6 text-destructive-text" />
           </div>
           <h3 className="text-sm font-medium text-foreground mb-2">
             Something went wrong

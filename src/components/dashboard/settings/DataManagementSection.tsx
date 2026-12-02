@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
+import { SettingsBlock, SettingsRow, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Upload, Trash2, AlertTriangle } from "lucide-react";
+import { Upload, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ImportWizard } from "@/components/import/ImportWizard";
 import { useQuery } from "@tanstack/react-query";
@@ -62,27 +62,29 @@ export const DataManagementSection = () => {
   const getStatusBadge = (status: string | null) => {
     switch (status) {
       case 'completed':
-        return <Badge className="bg-success/10 text-success hover:bg-success/10">Completed</Badge>;
+        return <Badge variant="success">Completed</Badge>;
       case 'failed':
-        return <Badge variant="destructive">Failed</Badge>;
+        return (
+          <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive-text">
+            Failed
+          </Badge>
+        );
       case 'processing':
-        return <Badge variant="outline">Processing</Badge>;
+        return <Badge variant="neutral">Processing</Badge>;
       default:
-        return <Badge variant="outline">Pending</Badge>;
+        return <Badge variant="neutral">Pending</Badge>;
     }
   };
 
+  const hasHistory = !historyFailed && !!importHistory && importHistory.length > 0;
+
   return (
-    <div className="space-y-6">
-      {/* Import */}
-      <Card className="card-premium p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h3 className="text-lg font-semibold">Import data</h3>
-            <p className="text-sm text-muted-foreground">
-              Bring vehicles, customers or bookings in from another system (CSV or Excel).
-            </p>
-          </div>
+    <div className="space-y-8">
+      {/* Import, with the recent imports as its rows */}
+      <SettingsSection
+        title="Import data"
+        description="Bring vehicles, customers or bookings in from another system (CSV or Excel)."
+        action={
           <Button
             className="w-full sm:w-auto shrink-0"
             onClick={() => setShowImportWizard(true)}
@@ -90,13 +92,12 @@ export const DataManagementSection = () => {
             <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
             Import Data
           </Button>
-        </div>
-
-        {/* Import History */}
-        {historyFailed && (
-          <div
+        }
+      >
+        {historyFailed ? (
+          <SettingsBlock
             role="alert"
-            className="mt-6 pt-6 border-t flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="text-sm text-muted-foreground">
               Couldn't load your recent imports. {describeError(historyError, '')}
@@ -104,16 +105,15 @@ export const DataManagementSection = () => {
             <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={() => refetchHistory()}>
               Retry
             </Button>
-          </div>
-        )}
-        {!historyFailed && importHistory && importHistory.length > 0 && (
-          <div className="mt-6 pt-6 border-t">
-            <h4 className="text-sm font-medium text-muted-foreground mb-3">Recent imports</h4>
-            <ul className="divide-y divide-border/60">
+          </SettingsBlock>
+        ) : hasHistory ? (
+          <>
+            <h3 className="px-4 py-2.5 text-xs font-medium text-muted-foreground sm:px-5">Recent imports</h3>
+            <ul className="divide-y divide-border">
               {importHistory.map((batch) => (
                 <li
                   key={batch.id}
-                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium capitalize">
@@ -130,7 +130,7 @@ export const DataManagementSection = () => {
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <div className="text-xs tabular-nums whitespace-nowrap">
-                      <span className="text-success">{batch.imported_count ?? 0} imported</span>
+                      <span className="text-foreground">{batch.imported_count ?? 0} imported</span>
                       {(batch.skipped_count ?? 0) > 0 && (
                         <span className="text-muted-foreground ml-2">{batch.skipped_count} skipped</span>
                       )}
@@ -140,36 +140,26 @@ export const DataManagementSection = () => {
                 </li>
               ))}
             </ul>
-          </div>
-        )}
-      </Card>
+          </>
+        ) : null}
+      </SettingsSection>
 
-      {/* Danger Zone */}
-      <Card className="border-destructive/50 p-6">
-        <div className="flex items-center space-x-3 mb-6">
-          <AlertTriangle className="w-5 h-5 text-destructive" aria-hidden="true" />
-          <h3 className="text-lg font-semibold text-destructive">Danger Zone</h3>
-        </div>
-
-        <div className="p-4 rounded-lg bg-destructive/5 border border-destructive/20">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h4 className="font-medium">Delete All Data</h4>
-              <p className="text-sm text-muted-foreground">
-                Permanently delete all your data. This requires email verification and cannot be undone.
-              </p>
-            </div>
-            <Button 
-              variant="destructive" 
-              onClick={() => setShowDeleteDialog(true)}
-              className="w-full sm:w-auto shrink-0"
-            >
-              <Trash2 className="w-4 h-4 mr-2" aria-hidden="true" />
-              Delete All Data
-            </Button>
-          </div>
-        </div>
-      </Card>
+      {/* Danger zone: the red is on the action, not on a box around it */}
+      <SettingsSection title="Danger zone" surfaceClassName="border-destructive/40">
+        <SettingsRow
+          label="Delete All Data"
+          description="Permanently delete all your data. This requires email verification and cannot be undone."
+        >
+          <Button
+            variant="destructive"
+            onClick={() => setShowDeleteDialog(true)}
+            className="w-full sm:w-auto shrink-0"
+          >
+            <Trash2 className="w-4 h-4 mr-2" aria-hidden="true" />
+            Delete All Data
+          </Button>
+        </SettingsRow>
+      </SettingsSection>
 
       {/* Import Wizard Dialog */}
       <Dialog open={showImportWizard} onOpenChange={setShowImportWizard}>

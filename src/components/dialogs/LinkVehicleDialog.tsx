@@ -122,10 +122,10 @@ export function LinkVehicleDialog({
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'available': return 'bg-green-500/10 text-green-500 border-green-500/30';
-      case 'rented': return 'bg-blue-500/10 text-blue-500 border-blue-500/30';
-      case 'maintenance': return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30';
-      default: return 'bg-muted/10 text-muted-foreground';
+      case 'available': return 'bg-success/10 text-success-text border-success/30';
+      case 'rented': return 'bg-primary/10 text-primary border-primary/30';
+      case 'maintenance': return 'bg-warning/10 text-warning-text border-warning/30';
+      default: return 'bg-muted text-muted-foreground';
     }
   };
 

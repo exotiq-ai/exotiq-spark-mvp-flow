@@ -46,13 +46,14 @@ const RariOrb = ({
   onClick: () => void;
 }) => {
   const getBadgeClasses = () => {
+    // Colour only when the state is the message: urgent is red, high is amber, anything else is a plain count.
     if (urgentCount > 0) {
-      return "bg-destructive text-destructive-foreground animate-pulse";
+      return "bg-destructive text-destructive-foreground";
     }
     if (highCount > 0) {
-      return "bg-orange-500 text-white";
+      return "bg-warning text-warning-foreground";
     }
-    return "bg-yellow-500 text-white";
+    return "bg-foreground text-background";
   };
 
   return (
@@ -67,17 +68,18 @@ const RariOrb = ({
       className={cn(
         "fixed right-4 md:bottom-6 md:right-6 z-50",
         "h-14 px-4 rounded-full",
-        "bg-rari-blue/90 hover:bg-rari-blue",
-        "shadow-lg hover:shadow-xl",
+        // A neutral surface with Rari's orange mark: orange is never a button fill.
+        "bg-card text-foreground border border-border hover:bg-muted",
+        "shadow-md",
         "flex items-center justify-center gap-2",
-        "transition-shadow duration-200 animate-rari-glow",
+        "transition-colors duration-200",
         isActiveCall && "ring-2 ring-success ring-offset-2 ring-offset-background"
       )}
       style={{ bottom: 'calc(7rem + env(safe-area-inset-bottom))' }}
       aria-label="Open Rari AI Assistant"
     >
-      <Sparkles className="h-5 w-5 text-slate-700" />
-      <span className="text-slate-700 font-medium text-sm hidden sm:inline">Ask Rari</span>
+      <Sparkles className="h-5 w-5 text-accent-text" aria-hidden="true" />
+      <span className="font-medium text-sm hidden sm:inline">Ask Rari</span>
       
       {unreadCount > 0 && (
         <motion.span 
@@ -85,7 +87,7 @@ const RariOrb = ({
           animate={{ scale: 1 }}
           key={unreadCount}
           className={cn(
-            "absolute -top-1 -right-1 text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center px-1",
+            "absolute -top-1 -right-1 text-xs font-semibold tabular-nums min-w-5 h-5 rounded-full flex items-center justify-center px-1",
             getBadgeClasses()
           )}
         >
@@ -94,8 +96,8 @@ const RariOrb = ({
       )}
       
       {isActiveCall && (
-        <span className="absolute -bottom-1 -right-1 bg-success text-success-foreground text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center">
-          <Phone className="h-2.5 w-2.5" />
+        <span className="absolute -bottom-1 -right-1 bg-success text-success-foreground min-w-5 h-5 rounded-full flex items-center justify-center">
+          <Phone className="h-3 w-3" aria-hidden="true" />
         </span>
       )}
     </motion.button>
@@ -138,7 +140,7 @@ const RariPanel = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="fixed inset-0 bg-background/40 backdrop-blur-sm z-40 md:bg-transparent md:backdrop-blur-none md:pointer-events-none"
+        className="fixed inset-0 bg-foreground/30 z-40 md:bg-transparent md:pointer-events-none"
         onClick={onMinimize}
       />
       
@@ -154,7 +156,7 @@ const RariPanel = ({
           "fixed top-0 right-0 h-full z-50",
           "w-full md:w-[420px] lg:w-[480px]",
           "bg-background border-l border-border",
-          "shadow-2xl",
+          "shadow-lg",
           "flex flex-col",
           isActiveCall && "ring-2 ring-inset ring-success/50"
         )}
@@ -162,31 +164,25 @@ const RariPanel = ({
         aria-label="Rari AI Assistant"
       >
         {/* Header */}
-        <div className={cn(
-          "flex flex-col gap-2 px-4 py-3 border-b border-border",
-          "bg-gradient-to-r from-gulf-blue/5 to-transparent"
-        )}>
+        <div className="flex flex-col gap-2 px-4 py-3 border-b border-border">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className={cn(
-                "w-10 h-10 rounded-full flex items-center justify-center",
-                "bg-gradient-to-br from-gulf-blue to-gulf-blue/80"
-              )}>
-                <Sparkles className="h-5 w-5 text-white" />
+              <div className="w-10 h-10 rounded-full flex items-center justify-center bg-accent/15">
+                <Sparkles className="h-5 w-5 text-accent-text" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="font-semibold text-sm">Rari AI Assistant</h2>
+                <h2 className="font-semibold text-sm">Rari, your AI assistant</h2>
                 <div className="flex items-center gap-2">
                   <Badge 
                     variant="outline" 
                     className={cn(
-                      "text-[10px] px-1.5 py-0",
-                      isActiveCall 
-                        ? "bg-success/10 text-success border-success/20" 
+                      "text-xs px-1.5 py-0",
+                      isActiveCall
+                        ? "bg-success/10 text-success-text border-success/20"
                         : "bg-muted text-muted-foreground"
                     )}
                   >
-                  {isActiveCall ? '● Connected' : 'Ready'}
+                  {isActiveCall ? 'Connected' : 'Ready'}
                   </Badge>
                 </div>
               </div>
@@ -203,7 +199,7 @@ const RariPanel = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="h-10 w-10 md:h-8 md:w-8"
                 onClick={onMinimize}
                 aria-label="Minimize Rari"
               >
@@ -212,7 +208,7 @@ const RariPanel = ({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8"
+                className="h-10 w-10 md:h-8 md:w-8"
                 onClick={onClose}
                 aria-label="Close Rari"
               >
@@ -242,9 +238,10 @@ const RariPanel = ({
         <div className="border-t border-border">
           <button
             onClick={() => setActionItemsExpanded(!actionItemsExpanded)}
-            className="w-full flex items-center justify-between px-4 py-2 hover:bg-muted/50 transition-colors"
+            className="w-full flex min-h-10 items-center justify-between px-4 py-2 hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            aria-expanded={actionItemsExpanded}
           >
-            <span className="text-xs font-medium text-muted-foreground">Action Items</span>
+            <span className="text-xs font-medium text-muted-foreground">Action items</span>
             {actionItemsExpanded ? (
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
             ) : (
@@ -273,8 +270,8 @@ const RariPanel = ({
           <div className="px-4 py-2 border-t border-border bg-success/5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-success animate-pulse" />
-                <span className="text-xs text-success font-medium">Voice active</span>
+                <Phone className="h-4 w-4 text-success-text" aria-hidden="true" />
+                <span className="text-xs text-success-text font-medium">Voice active</span>
               </div>
               <span className="text-xs text-muted-foreground">
                 Speak naturally or click entity links
@@ -348,13 +345,14 @@ export const RariSidebarTrigger = ({
   className?: string;
 }) => {
   const getBadgeClasses = () => {
+    // Colour only when the state is the message: urgent is red, high is amber, anything else is a plain count.
     if (urgentCount > 0) {
-      return "bg-destructive text-destructive-foreground animate-pulse";
+      return "bg-destructive text-destructive-foreground";
     }
     if (highCount > 0) {
-      return "bg-orange-500 text-white";
+      return "bg-warning text-warning-foreground";
     }
-    return "bg-yellow-500 text-white";
+    return "bg-foreground text-background";
   };
 
   return (
@@ -365,17 +363,17 @@ export const RariSidebarTrigger = ({
       className={cn(
         "fixed right-4 md:bottom-6 md:right-6 z-40",
         "h-14 px-4 rounded-full",
-        "bg-rari-blue/90 hover:bg-rari-blue",
-        "text-slate-700 font-medium text-sm",
-        "shadow-lg hover:shadow-xl",
+        "bg-card text-foreground border border-border hover:bg-muted",
+        "font-medium text-sm",
+        "shadow-md",
         "flex items-center gap-2",
-        "transition-shadow duration-200 animate-rari-glow",
+        "transition-colors duration-200",
         className
       )}
       style={{ bottom: 'calc(7rem + env(safe-area-inset-bottom))' }}
       aria-label="Open Rari AI Assistant"
     >
-      <Sparkles className="h-5 w-5" />
+      <Sparkles className="h-5 w-5 text-accent-text" aria-hidden="true" />
       <span className="hidden sm:inline">Ask Rari</span>
       
       {unreadCount > 0 && (
@@ -384,7 +382,7 @@ export const RariSidebarTrigger = ({
           animate={{ scale: 1 }}
           key={unreadCount}
           className={cn(
-            "absolute -top-1 -right-1 text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center px-1",
+            "absolute -top-1 -right-1 text-xs font-semibold tabular-nums min-w-5 h-5 rounded-full flex items-center justify-center px-1",
             getBadgeClasses()
           )}
         >

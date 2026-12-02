@@ -417,7 +417,7 @@ export const RecordPaymentDialog = ({
                   <span className="font-medium">{money(financials.rentalSubtotal)}</span>
                 </div>
                 {financials.discountAmount > 0 && (
-                  <div className="flex justify-between text-success">
+                  <div className="flex justify-between text-success-text">
                     <span>Discount {booking.discount_reason && `(${booking.discount_reason})`}</span>
                     <span>-{money(financials.discountAmount)}</span>
                   </div>
@@ -459,13 +459,13 @@ export const RecordPaymentDialog = ({
                   <>
                     <Separator />
                     {financials.depositsPaid > 0 && (
-                      <div className="flex justify-between text-success">
+                      <div className="flex justify-between text-success-text">
                         <span>Deposits Received</span>
                         <span>-{money(financials.depositsPaid)}</span>
                       </div>
                     )}
                     {financials.balancePayments > 0 && (
-                      <div className="flex justify-between text-success">
+                      <div className="flex justify-between text-success-text">
                         <span>Balance Payments</span>
                         <span>-{money(financials.balancePayments)}</span>
                       </div>
@@ -513,7 +513,7 @@ export const RecordPaymentDialog = ({
                       </p>
                     )}
                     {financials.mileageOverage > 0 && (
-                      <div className="flex justify-between items-center text-warning font-medium">
+                      <div className="flex justify-between items-center text-warning-text font-medium">
                         <span>Overage ({financials.mileageOverage.toLocaleString()} mi × {money(financials.mileageRate)}/mi)</span>
                         <span>{money(financials.mileageCharge)}</span>
                       </div>
@@ -524,7 +524,7 @@ export const RecordPaymentDialog = ({
                 <Separator />
                 <div className={cn(
                   "flex justify-between font-bold text-base",
-                  financials.balanceRemaining > 0 ? "text-warning" : "text-success"
+                  financials.balanceRemaining > 0 ? "text-warning-text" : "text-success-text"
                 )}>
                   <span>Balance Remaining</span>
                   <span>{money(Math.max(0, financials.balanceRemaining))}</span>
@@ -640,7 +640,7 @@ export const RecordPaymentDialog = ({
                           className="h-8 w-20 text-xs"
                         />
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeAdjustment(adj.id)}>
-                          <Trash2 className="h-3 w-3 text-destructive" />
+                          <Trash2 className="h-3 w-3 text-destructive-text" />
                         </Button>
                       </div>
                     </div>
@@ -690,7 +690,7 @@ export const RecordPaymentDialog = ({
                 </div>
               </div>
               {discountAmount > 0 && (
-                <p className="text-xs text-success">
+                <p className="text-xs text-success-text">
                   -${discountAmount.toFixed(2)} discount applied
                 </p>
               )}
@@ -733,7 +733,7 @@ export const RecordPaymentDialog = ({
                 </p>
               )}
               {manualOverride && (
-                <p className="text-xs text-warning">Manual override — amount won't auto-update</p>
+                <p className="text-xs text-warning-text">Manual override — amount won't auto-update</p>
               )}
             </div>
 

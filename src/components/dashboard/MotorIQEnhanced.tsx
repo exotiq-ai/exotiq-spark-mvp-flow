@@ -15,6 +15,7 @@ import { NoVehiclesState } from "@/components/common/EmptyState";
 import { AddVehicleDialog } from "@/components/dialogs/AddVehicleDialog";
 import { ApplyRatesDialog } from "@/components/motoriq/ApplyRatesDialog";
 import { MotorIQOverview } from "@/components/motoriq/MotorIQOverview";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { PricingEngineCard } from "@/components/motoriq/PricingEngineCard";
 
 type TabId = "overview" | "calendar" | "pricing" | "forecast" | "rate-tiers";
@@ -43,6 +44,7 @@ export const MotorIQEnhanced = () => {
   if (!loading && vehicles.length === 0) {
     return (
       <div className="space-y-6">
+        <ModuleHeader title="MotorIQ" />
         <NoVehiclesState onAddVehicle={() => setShowAddVehicle(true)} />
         <AddVehicleDialog open={showAddVehicle} onOpenChange={setShowAddVehicle} onSubmit={createVehicle} />
       </div>
@@ -52,6 +54,7 @@ export const MotorIQEnhanced = () => {
   if (loading || !motoriq.snapshot) {
     return (
       <div className="space-y-6" aria-busy="true">
+        <ModuleHeader title="MotorIQ" />
         <SkeletonAIInsight />
         <SkeletonStatsRow count={4} />
         <SkeletonVehicleCard />
@@ -78,9 +81,9 @@ export const MotorIQEnhanced = () => {
         recommendation={editRecommendation}
       />
 
-      <div className="w-full space-y-4 overflow-x-hidden sm:space-y-6">
-        {/* The page heading for screen readers and the heading outline; the tab bar is the visible title. */}
-        <h1 className="sr-only">MotorIQ</h1>
+      <div className="w-full space-y-4 overflow-x-hidden">
+        {/* One visible page title, the same in every module. */}
+        <ModuleHeader title="MotorIQ" />
         <ModuleTabs
           tabs={[
             // Phone labels are the desktop names, shortened but never renamed ("Home" and "Trends" were

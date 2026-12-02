@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
@@ -39,7 +38,6 @@ interface AlertCategory {
   icon: typeof AlertTriangle;
   count: number;
   color: string;
-  bgColor: string;
   action: () => void;
   items: AlertItem[];
 }
@@ -95,11 +93,10 @@ export const AttentionRequiredTab = () => {
   const categories: AlertCategory[] = [
     { 
       id: 'late', 
-      label: 'Late Returns', 
+      label: 'Late returns', 
       icon: Clock, 
       count: lateReturns.length, 
-      color: 'text-destructive',
-      bgColor: 'bg-destructive/10',
+      color: 'text-destructive-text',
       action: () => navigate(moduleIdToPath("book")),
       items: lateReturns.slice(0, 5).map(b => {
         const vehicle = vehicles.find(v => v.id === b.vehicle_id);
@@ -113,11 +110,10 @@ export const AttentionRequiredTab = () => {
     },
     { 
       id: 'pickups', 
-      label: 'Pending Pickups', 
+      label: 'Pending pickups', 
       icon: AlertTriangle, 
       count: pendingPickups.length, 
-      color: 'text-warning',
-      bgColor: 'bg-warning/10',
+      color: 'text-warning-text',
       action: () => navigate(moduleIdToPath("book")),
       items: pendingPickups.slice(0, 5).map(b => {
         const vehicle = vehicles.find(v => v.id === b.vehicle_id);
@@ -131,11 +127,10 @@ export const AttentionRequiredTab = () => {
     },
     { 
       id: 'payments', 
-      label: 'Unpaid Payments', 
+      label: 'Unpaid payments', 
       icon: CreditCard, 
       count: unpaidPayments.length, 
-      color: 'text-warning',
-      bgColor: 'bg-warning/10',
+      color: 'text-warning-text',
       // Vault reads `view`; a single payment opens on its booking's payment record.
       action: () => navigate(moduleIdToPath("vault", { view: "payments" })),
       items: unpaidPayments.slice(0, 5).map(p => {
@@ -154,11 +149,10 @@ export const AttentionRequiredTab = () => {
     },
     { 
       id: 'tasks', 
-      label: 'Overdue Tasks', 
+      label: 'Overdue tasks', 
       icon: ClipboardList, 
       count: overdueTasks.length, 
-      color: 'text-destructive',
-      bgColor: 'bg-destructive/10',
+      color: 'text-destructive-text',
       // Tasks live in Fleet → Maintenance (MotorIQ is pricing and has no task view).
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
       items: overdueTasks.slice(0, 5).map(t => {
@@ -173,11 +167,10 @@ export const AttentionRequiredTab = () => {
     },
     { 
       id: 'overdue_wo', 
-      label: 'Overdue Work Orders', 
+      label: 'Overdue work orders', 
       icon: Wrench, 
       count: overdueOrders.length, 
-      color: 'text-destructive',
-      bgColor: 'bg-destructive/10',
+      color: 'text-destructive-text',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
       items: overdueOrders.slice(0, 5).map(wo => {
         const vehicle = vehicles.find(v => v.id === wo.vehicle_id);
@@ -191,11 +184,10 @@ export const AttentionRequiredTab = () => {
     },
     { 
       id: 'blocked_wo', 
-      label: 'Blocked Work Orders', 
+      label: 'Blocked work orders', 
       icon: AlertTriangle, 
       count: blockedOrders.length, 
-      color: 'text-warning',
-      bgColor: 'bg-warning/10',
+      color: 'text-warning-text',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
       items: blockedOrders.slice(0, 5).map(wo => {
         const vehicle = vehicles.find(v => v.id === wo.vehicle_id);
@@ -209,11 +201,10 @@ export const AttentionRequiredTab = () => {
     },
     { 
       id: 'docs', 
-      label: 'Expiring Docs', 
+      label: 'Expiring documents', 
       icon: FileWarning, 
       count: expiringDocs.length, 
       color: 'text-muted-foreground',
-      bgColor: 'bg-muted/50',
       action: () => navigate(moduleIdToPath("customers")),
       items: expiringDocs.slice(0, 5).map(c => ({
         id: c.id,
@@ -224,11 +215,10 @@ export const AttentionRequiredTab = () => {
     },
     { 
       id: 'maintenance', 
-      label: 'Maintenance Due', 
+      label: 'Maintenance due', 
       icon: Wrench, 
       count: maintenanceDue.length, 
       color: 'text-muted-foreground',
-      bgColor: 'bg-muted/50',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
       items: maintenanceDue.slice(0, 5).map(m => {
         const vehicle = vehicles.find(v => v.id === m.vehicle_id);
@@ -250,82 +240,76 @@ export const AttentionRequiredTab = () => {
 
   if (totalAlerts === 0) {
     return (
-      <Card className="p-8 text-center">
-        <CheckCircle2 className="h-12 w-12 text-success mx-auto mb-4" aria-hidden="true" />
-        <h2 className="text-lg font-semibold mb-2">All Clear</h2>
+      <Card variant="flat" className="p-8 text-center">
+        <CheckCircle2 className="h-10 w-10 text-success-text mx-auto mb-3" aria-hidden="true" />
+        <h2 className="text-lg font-semibold mb-1">All clear</h2>
         <p className="text-sm text-muted-foreground">No items require your attention right now.</p>
       </Card>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* Summary header: the total is stated once */}
-      <Card className="p-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-warning/10">
-            <AlertTriangle className="h-5 w-5 text-warning" aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="font-semibold">
-              {totalAlerts} {totalAlerts === 1 ? "Item Needs" : "Items Need"} Attention
-            </h2>
-            <p className="text-sm text-muted-foreground">Review and resolve these issues</p>
-          </div>
-        </div>
-      </Card>
+    <div className="space-y-3">
+      {/* The total is stated once, as the heading of the list */}
+      <div>
+        <h2 className="text-lg font-semibold">
+          <span className="tabular-nums">{totalAlerts}</span> {totalAlerts === 1 ? "item needs" : "items need"} attention
+        </h2>
+        <p className="text-sm text-muted-foreground">Open a row to see what is behind the count.</p>
+      </div>
 
-      {/* Category cards */}
-      <div className="grid gap-3">
+      {/* One surface, one row per kind of problem. Severity is the colour of the icon and the count. */}
+      <Card variant="flat" className="overflow-hidden">
+        <ul className="divide-y divide-border/60">
         {categories.map((category) => {
           const Icon = category.icon;
           const isExpanded = expandedCategory === category.id;
           
           return (
-            <Card key={category.id} className="overflow-hidden">
-              {/* Category header */}
+            <li key={category.id}>
               <button
                 type="button"
                 onClick={() => toggleCategory(category.id)}
                 aria-expanded={isExpanded}
                 aria-controls={`attention-${category.id}`}
-                className={`w-full flex items-center justify-between gap-2 px-4 py-3 min-h-11 ${category.bgColor} hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 min-h-12 text-left hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <div className="flex items-center gap-3">
-                  <Icon className={`h-5 w-5 ${category.color}`} aria-hidden="true" />
-                  <span className="font-medium">{category.label}</span>
-                  <Badge variant="secondary" className="text-xs">
-                    {category.count}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-2">
+                <span className="flex min-w-0 items-center gap-3">
+                  <Icon className={`h-5 w-5 shrink-0 ${category.color}`} aria-hidden="true" />
+                  <span className="truncate font-medium">{category.label}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3">
+                  <span className={`text-base font-semibold tabular-nums ${category.color}`}>{category.count}</span>
                   {isExpanded ? (
                     <ChevronDown className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   ) : (
                     <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   )}
-                </div>
+                </span>
               </button>
 
-              {/* Expanded items */}
+              {/* Expanded items: plain rows under the category, on the same surface */}
               {isExpanded && category.items.length > 0 && (
-                <div id={`attention-${category.id}`} className="p-3 space-y-2 bg-background">
+                <div id={`attention-${category.id}`} className="border-t border-border/60 bg-muted/30 pl-12 pr-2">
+                  <ul className="divide-y divide-border/60">
                   {category.items.map((item) => (
+                    <li key={item.id}>
                     <button
-                      key={item.id}
                       type="button"
                       onClick={item.onClick}
-                      className="w-full flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full flex min-h-11 items-center justify-between rounded-md py-2 pr-2 text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate">{item.label}</p>
                         {item.sublabel && (
-                          <p className="text-xs text-muted-foreground truncate">{item.sublabel}</p>
+                          <p className="text-xs text-muted-foreground truncate tabular-nums">{item.sublabel}</p>
                         )}
                       </div>
                       <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" aria-hidden="true" />
                     </button>
+                    </li>
                   ))}
+                  </ul>
                   {category.count > 5 && (
                     <Button
                       variant="ghost"
@@ -338,10 +322,11 @@ export const AttentionRequiredTab = () => {
                   )}
                 </div>
               )}
-            </Card>
+            </li>
           );
         })}
-      </div>
+        </ul>
+      </Card>
     </div>
   );
 };

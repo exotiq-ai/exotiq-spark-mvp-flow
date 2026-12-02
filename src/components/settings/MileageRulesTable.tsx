@@ -20,8 +20,8 @@ import {
 const SOURCE_LABEL = {
   team: { text: "Team default", className: "border-border text-muted-foreground" },
   custom: { text: "Custom", className: "border-primary/40 text-primary" },
-  unlimited: { text: "Unlimited", className: "border-success/40 text-success" },
-  none: { text: "No rule", className: "border-warning/40 text-warning" },
+  unlimited: { text: "Unlimited", className: "border-transparent bg-success/10 text-success-text" },
+  none: { text: "No rule", className: "border-transparent bg-warning/10 text-warning-text" },
 } as const;
 
 /**
@@ -197,7 +197,7 @@ export const MileageRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: s
                   {[v.year, v.make, v.model].filter(Boolean).join(" ")}
                   {v.license_plate ? ` · ${v.license_plate}` : ""}
                 </p>
-                {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+                {error && <p className="text-xs text-destructive-text mt-1">{error}</p>}
               </div>
 
               <label className="space-y-1 md:space-y-0">

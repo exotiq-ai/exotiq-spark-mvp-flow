@@ -165,7 +165,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
         {createdVehicle ? (
           // Success state with photo prompt
           <div className="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
-            <CheckCircle2 className="h-16 w-16 text-success mb-4" />
+            <CheckCircle2 className="h-16 w-16 text-success-text mb-4" />
             <h3 className="text-xl font-semibold mb-2">Vehicle Added Successfully!</h3>
             
             

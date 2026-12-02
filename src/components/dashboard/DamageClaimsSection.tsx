@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
+import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -15,8 +16,6 @@ import {
   Plus,
   Search,
   FileText,
-  DollarSign,
-  Calendar,
   CheckCircle2,
   Clock,
   XCircle,
@@ -101,30 +100,32 @@ export const DamageClaimsSection = () => {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'open': return <Clock className="h-4 w-4" />;
-      case 'pending_review': return <AlertTriangle className="h-4 w-4" />;
-      case 'resolved': return <CheckCircle2 className="h-4 w-4" />;
-      case 'rejected': return <XCircle className="h-4 w-4" />;
-      default: return <FileText className="h-4 w-4" />;
+      case 'open': return <Clock className="h-4 w-4" aria-hidden="true" />;
+      case 'pending_review': return <AlertTriangle className="h-4 w-4" aria-hidden="true" />;
+      case 'resolved': return <CheckCircle2 className="h-4 w-4" aria-hidden="true" />;
+      case 'rejected': return <XCircle className="h-4 w-4" aria-hidden="true" />;
+      default: return <FileText className="h-4 w-4" aria-hidden="true" />;
     }
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'open': return 'bg-warning/10 text-warning-tinted border-warning/30';
-      case 'pending_review': return 'bg-info/10 text-info border-info/30';
-      case 'resolved': return 'bg-success/10 text-success border-success/30';
-      case 'rejected': return 'bg-destructive/10 text-destructive border-destructive/30';
-      default: return 'bg-muted/20 text-muted-foreground';
+      case 'open': return 'bg-warning/10 text-warning-text border-warning/30';
+      // "In progress" is not a warning: the Gulf Blue tint.
+      case 'pending_review': return 'bg-primary/10 text-primary border-primary/20';
+      case 'resolved': return 'bg-success/10 text-success-text border-success/30';
+      case 'rejected': return 'bg-destructive/10 text-destructive-text border-destructive/30';
+      default: return 'bg-muted text-muted-foreground';
     }
   };
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
-      case 'minor': return 'bg-success/10 text-success border-success/30';
-      case 'moderate': return 'bg-warning/10 text-warning-tinted border-warning/30';
-      case 'major': return 'bg-destructive/10 text-destructive border-destructive/30';
-      default: return 'bg-muted/20 text-muted-foreground';
+      // Minor damage is still damage, not a success: neutral.
+      case 'minor': return 'bg-muted text-muted-foreground border-border';
+      case 'moderate': return 'bg-warning/10 text-warning-text border-warning/30';
+      case 'major': return 'bg-destructive/10 text-destructive-text border-destructive/30';
+      default: return 'bg-muted text-muted-foreground';
     }
   };
 
@@ -148,52 +149,30 @@ export const DamageClaimsSection = () => {
       )}
 
       <div className="space-y-6">
-        {/* Stats Overview */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Card className="card-module p-3 sm:p-4">
-            <div className="flex items-center space-x-2 sm:space-x-3 mb-2">
-              <FileText className="h-4 w-4 sm:h-5 sm:w-5 text-primary flex-shrink-0" />
-              <span className="text-xs sm:text-sm text-muted-foreground">Total Claims</span>
-            </div>
-            <div className="text-xl sm:text-2xl font-bold">{claimStats.total}</div>
-          </Card>
-
-          <Card className="card-module p-3 sm:p-4">
-            <div className="flex items-center space-x-2 sm:space-x-3 mb-2">
-              <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 text-warning flex-shrink-0" />
-              <span className="text-xs sm:text-sm text-muted-foreground">Open</span>
-            </div>
-            <div className="text-xl sm:text-2xl font-bold">{claimStats.open}</div>
-          </Card>
-
-          <Card className="card-module p-3 sm:p-4">
-            <div className="flex items-center space-x-2 sm:space-x-3 mb-2">
-              <Clock className="h-4 w-4 sm:h-5 sm:w-5 text-info flex-shrink-0" />
-              <span className="text-xs sm:text-sm text-muted-foreground">Pending</span>
-            </div>
-            <div className="text-xl sm:text-2xl font-bold">{claimStats.pending}</div>
-          </Card>
-
-          <Card className="card-module p-3 sm:p-4">
-            <div className="flex items-center space-x-2 sm:space-x-3 mb-2">
-              <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 text-destructive flex-shrink-0" />
-              <span className="text-xs sm:text-sm text-muted-foreground">Total Cost</span>
-            </div>
-            <div className="text-xl sm:text-2xl font-bold">{formatCurrency(claimStats.totalCost)}</div>
-          </Card>
+        {/* Summary: one rail. Open and pending are coloured only when there is something to do. */}
+        <div className="border-b border-border/60 pb-4">
+          <KpiRail
+            label="Claim totals"
+            items={[
+              { key: "open", label: "Open", value: claimStats.open, tone: claimStats.open > 0 ? "warning" : "default" },
+              { key: "pending", label: "Pending review", value: claimStats.pending },
+              { key: "total", label: "Total claims", value: claimStats.total, hint: `${claimStats.resolved} resolved` },
+              { key: "cost", label: "Total cost", value: formatCurrency(claimStats.totalCost), hint: "Actual, or estimated where not final" },
+            ]}
+          />
         </div>
 
-        {/* Search and Filters */}
-        <Card className="card-premium p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 mb-6">
-            <h3 className="text-base sm:text-lg font-semibold">Damage Claims</h3>
-            <Button onClick={() => setShowReportDialog(true)} className="w-full sm:w-auto">
-              <Plus className="h-4 w-4 mr-2" />
-              New Claim
+        {/* Claims: one surface, one flat row per claim */}
+        <Card variant="flat" className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5 mb-4">
+            <h2 className="text-lg font-semibold">Damage claims</h2>
+            <Button onClick={() => setShowReportDialog(true)} className="min-h-10 w-full sm:w-auto">
+              <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
+              New claim
             </Button>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 mb-6">
+          <div className="flex flex-col sm:flex-row gap-3 px-4 sm:px-6 mb-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
@@ -208,14 +187,14 @@ export const DamageClaimsSection = () => {
               {['all', 'open', 'pending_review', 'resolved'].map((status) => (
                 <Button
                   key={status}
-                  variant={statusFilter === status ? "default" : "outline"}
+                  variant="outline"
                   size="sm"
                   aria-pressed={statusFilter === status}
-                  className="min-h-10 md:min-h-9"
+                  className={`min-h-10 md:min-h-9 ${statusFilter === status ? "border-primary bg-primary/10 hover:bg-primary/10" : ""}`}
                   onClick={() => setStatusFilter(status)}
                 >
                   {status === 'all' ? 'All' : 
-                   status === 'pending_review' ? 'Pending Review' : 
+                   status === 'pending_review' ? 'Pending review' : 
                    status.charAt(0).toUpperCase() + status.slice(1)}
                 </Button>
               ))}
@@ -223,10 +202,10 @@ export const DamageClaimsSection = () => {
           </div>
 
           {/* Claims List */}
-          <div className="space-y-3">
+          <div className="divide-y divide-border/60 border-t border-border/60">
             {filteredClaims.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
-                <AlertTriangle className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                <AlertTriangle className="w-12 h-12 mx-auto mb-3 opacity-50" aria-hidden="true" />
                 <p>No damage claims found</p>
               </div>
             ) : (
@@ -235,7 +214,7 @@ export const DamageClaimsSection = () => {
                 return (
                   <div
                     key={claim.id}
-                    className="p-3 sm:p-4 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors"
+                    className="px-4 py-4 sm:px-6"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
                       <VehicleThumbnail 
@@ -247,7 +226,7 @@ export const DamageClaimsSection = () => {
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-1">
-                          <h4 className="min-w-0 font-semibold">
+                          <h3 className="min-w-0 font-semibold">
                             <button
                               type="button"
                               className="max-w-full truncate text-left hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
@@ -255,7 +234,7 @@ export const DamageClaimsSection = () => {
                             >
                               {vehicle?.name || 'Unknown Vehicle'}
                             </button>
-                          </h4>
+                          </h3>
                           <Badge className={getSeverityColor(claim.severity)}>
                             {claim.severity}
                           </Badge>
@@ -266,7 +245,7 @@ export const DamageClaimsSection = () => {
                       <Badge className={`${getStatusColor(claim.claim_status || 'open')} flex-shrink-0 self-start whitespace-nowrap`}>
                         <span className="flex items-center gap-1">
                           {getStatusIcon(claim.claim_status || 'open')}
-                          {claim.claim_status === 'pending_review' ? 'Pending Review' : 
+                          {claim.claim_status === 'pending_review' ? 'Pending review' : 
                            (claim.claim_status || 'open').replace('_', ' ')}
                         </span>
                       </Badge>
@@ -279,17 +258,17 @@ export const DamageClaimsSection = () => {
                       </div>
                       <div>
                         <span className="text-muted-foreground">Estimated:</span>
-                        <span className="ml-2 font-medium">{money(claim.estimated_cost || 0)}</span>
+                        <span className="ml-2 font-medium tabular-nums">{money(claim.estimated_cost || 0)}</span>
                       </div>
                       {claim.actual_cost && (
                         <div>
                           <span className="text-muted-foreground">Actual:</span>
-                          <span className="ml-2 font-medium">{money(claim.actual_cost)}</span>
+                          <span className="ml-2 font-medium tabular-nums">{money(claim.actual_cost)}</span>
                         </div>
                       )}
                       <div>
                         <span className="text-muted-foreground">Reported:</span>
-                        <span className="ml-2 font-medium">
+                        <span className="ml-2 font-medium tabular-nums">
                           {format(new Date(claim.reported_date || ''), 'MMM d, yyyy')}
                         </span>
                       </div>
@@ -303,7 +282,7 @@ export const DamageClaimsSection = () => {
 
                     {/* Activity (mentions) — audit-log style */}
                     {claim.team_id && (
-                      <div className="mt-3 pt-3 border-t border-border/40">
+                      <div className="mt-2">
                         <button
                           type="button"
                           onClick={() => {

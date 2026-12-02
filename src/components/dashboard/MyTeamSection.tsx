@@ -38,7 +38,7 @@ const roleColors: Record<AppRole, string> = {
   owner: "bg-amber-500/10 text-amber-600 border-amber-500/20",
   admin: "bg-destructive/10 text-destructive border-destructive/20",
   manager: "bg-primary/10 text-primary border-primary/20",
-  operator: "bg-accent/10 text-accent border-accent/20",
+  operator: "bg-accent/10 text-accent-text border-accent/20",
   viewer: "bg-muted text-muted-foreground border-muted",
 };
 

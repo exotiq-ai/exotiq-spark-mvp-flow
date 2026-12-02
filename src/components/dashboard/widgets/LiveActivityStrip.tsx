@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { formatDistanceToNow } from "date-fns";
 import {
@@ -46,13 +45,13 @@ const iconMap: Record<string, typeof ActivityIcon> = {
 // The wording for each event lives in src/lib/dashboardActivity.ts (describeActivity).
 
 const toneMap: Record<string, string> = {
-  booking_created: "text-primary",
-  marketplace_booking_created: "text-primary",
+  booking_created: "text-primary-text",
+  marketplace_booking_created: "text-primary-text",
   marketplace_booking_approved: "text-success-text",
   payment_recorded: "text-success-text",
   booking_cancelled: "text-destructive-text",
-  vehicle_added: "text-primary",
-  customer_added: "text-primary",
+  vehicle_added: "text-primary-text",
+  customer_added: "text-primary-text",
   comment_added: "text-foreground/70",
 };
 
@@ -65,7 +64,7 @@ export const LiveActivityStrip = () => {
   return (
     <section className="space-y-3" aria-label="Recent team activity">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <h2 className="text-sm font-semibold tracking-normal [word-spacing:0.08em] text-foreground">
           Recent activity
         </h2>
       </div>
@@ -95,7 +94,7 @@ export const LiveActivityStrip = () => {
               aria-hidden
               className="absolute left-[13px] top-2 bottom-2 w-px bg-border/60"
             />
-            {items.map((a, i) => {
+            {items.map((a) => {
               const Icon = iconMap[a.activity_type] || ActivityIcon;
               const tone = toneMap[a.activity_type] || "text-muted-foreground";
               const line = describeActivity(a);
@@ -133,13 +132,7 @@ export const LiveActivityStrip = () => {
                 </>
               );
               return (
-                <motion.li
-                  key={a.id}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, delay: i * 0.04 }}
-                  className="relative"
-                >
+                <li key={a.id} className="relative">
                   {bookingId ? (
                     <button
                       type="button"
@@ -151,7 +144,7 @@ export const LiveActivityStrip = () => {
                   ) : (
                     <div className="min-h-[40px] flex items-center gap-3">{content}</div>
                   )}
-                </motion.li>
+                </li>
               );
             })}
           </ol>

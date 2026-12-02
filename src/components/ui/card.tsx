@@ -3,19 +3,23 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+// One elevation device per surface: a card is a hairline border, no shadow. The old `glass`,
+// `elevated` and `premium` names are kept for callers and no longer blur, lift or glow.
 const cardVariants = cva(
-  "rounded-xl border bg-card text-card-foreground transition-all duration-300 ease-out",
+  "rounded-xl border bg-card text-card-foreground",
   {
     variants: {
       variant: {
         // No hover style: a plain card is a container, not a control. Use `interactive` for a
         // card that can be pressed.
-        default: "shadow-sm",
-        interactive: "shadow-sm hover:shadow-lg hover:scale-[1.01] hover:border-primary/20 cursor-pointer active:scale-[0.99]",
-        elevated: "shadow-md hover:shadow-xl hover:-translate-y-1",
-        glass: "bg-background/60 backdrop-blur-xl border-border/50 shadow-sm hover:shadow-md hover:bg-background/80",
-        flat: "shadow-none border-border/50",
-        premium: "shadow-lg hover:shadow-xl border-primary/10 hover:border-primary/30",
+        default: "",
+        interactive: "cursor-pointer transition-colors hover:border-foreground/25 hover:bg-muted/40",
+        // The one variant that uses a shadow instead of the border (dark theme keeps the border,
+        // where a shadow does not show).
+        elevated: "border-transparent shadow-md dark:border-border dark:shadow-none",
+        glass: "",
+        flat: "border-border/50",
+        premium: "",
       },
     },
     defaultVariants: {

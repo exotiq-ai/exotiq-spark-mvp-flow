@@ -67,26 +67,26 @@ export const InspectionChecklistForm = ({
     switch (condition) {
       case 'excellent':
         return (
-          <Badge className="bg-green-500/10 text-green-600 border-green-500/30">
+          <Badge className="bg-success/10 text-success-text border-success/30">
             <CheckCircle className="w-3 h-3 mr-1" />
             Excellent
           </Badge>
         );
       case 'good':
         return (
-          <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/30">
+          <Badge className="bg-primary/10 text-primary border-primary/30">
             Good
           </Badge>
         );
       case 'fair':
         return (
-          <Badge className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
+          <Badge className="bg-warning/10 text-warning-text border-warning/30">
             Fair
           </Badge>
         );
       case 'poor':
         return (
-          <Badge className="bg-red-500/10 text-red-600 border-red-500/30">
+          <Badge className="bg-destructive/10 text-destructive-text border-destructive/30">
             <AlertTriangle className="w-3 h-3 mr-1" />
             Poor
           </Badge>
@@ -179,10 +179,10 @@ export const InspectionChecklistForm = ({
               className={cn(
                 'h-full transition-all duration-300',
                 fuelLevel[0] <= 25
-                  ? 'bg-red-500'
+                  ? 'bg-destructive'
                   : fuelLevel[0] <= 50
-                  ? 'bg-yellow-500'
-                  : 'bg-green-500'
+                  ? 'bg-warning'
+                  : 'bg-success'
               )}
               style={{ width: `${fuelLevel[0]}%` }}
             />
@@ -239,7 +239,7 @@ export const InspectionChecklistForm = ({
                 className={cn(
                   'p-2 rounded-full transition-all',
                   checklist.cleanlinessRating >= rating
-                    ? 'text-yellow-500'
+                    ? 'text-primary'
                     : 'text-muted-foreground/30'
                 )}
               >

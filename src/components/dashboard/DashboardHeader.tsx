@@ -48,7 +48,8 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
 
   return (
     <>
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    {/* Solid, with a hairline underneath: no translucency, no blur. */}
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-background">
       {/* Same gutters and max width as the page below, so the header and the content share an edge. */}
       <div className="mobile-padding">
       <div className="max-w-7xl mx-auto flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-4">
@@ -135,7 +136,7 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
                   e.preventDefault();
                   void signOut();
                 }}
-                className="text-destructive cursor-pointer"
+                className="text-destructive-text focus:text-destructive-text cursor-pointer"
               >
                 <LogOut className="mr-2 h-4 w-4" />
                 <span>Sign out</span>

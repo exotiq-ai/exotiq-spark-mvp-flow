@@ -54,10 +54,10 @@ export const BookingDetailsDialog = ({
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'confirmed': return 'bg-success/10 text-success border-success/30';
-      case 'pending': return 'bg-warning/10 text-warning border-warning/30';
+      case 'confirmed': return 'bg-success/10 text-success-text border-success/30';
+      case 'pending': return 'bg-warning/10 text-warning-text border-warning/30';
       case 'completed': return 'bg-primary/10 text-primary border-primary/30';
-      case 'cancelled': return 'bg-destructive/10 text-destructive border-destructive/30';
+      case 'cancelled': return 'bg-destructive/10 text-destructive-text border-destructive/30';
       default: return 'bg-muted/10 text-muted-foreground';
     }
   };
@@ -179,7 +179,7 @@ export const BookingDetailsDialog = ({
                 <Button
                   variant="outline"
                   onClick={() => onUpdateStatus(booking.id, 'cancelled')}
-                  className="w-full sm:w-auto text-destructive border-destructive/30 hover:bg-destructive/10"
+                  className="w-full sm:w-auto text-destructive-text border-destructive/30 hover:bg-destructive/10"
                 >
                   <XCircle className="h-4 w-4 mr-2" />
                   Cancel

@@ -5,6 +5,7 @@ import { AttentionRequiredTab } from "@/components/dashboard/pulse/AttentionRequ
 import { TelematicsTab } from "@/components/dashboard/pulse/TelematicsTab";
 import { FleetMapTab } from "@/components/dashboard/pulse/FleetMapTab";
 import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { SkeletonCard, SkeletonMetric } from "@/components/ui/skeleton-card";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { useTeam } from "@/contexts/TeamContext";
@@ -40,7 +41,8 @@ export const PulseEnhanced = () => {
 
   if (loading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4" aria-busy="true">
+        <ModuleHeader title="Pulse" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[1, 2, 3, 4].map(i => (
             <SkeletonMetric key={i} />
@@ -58,8 +60,15 @@ export const PulseEnhanced = () => {
 
   return (
     <div className="space-y-4">
-      {/* The page heading for screen readers and the heading outline; the tab bar is the visible title. */}
-      <h1 className="sr-only">Pulse</h1>
+      {/* One visible page title, the same in every module; the place filter, when one is set, sits beside it. */}
+      <ModuleHeader title="Pulse">
+        {showLocationIndicator && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{currentLocation?.name}</span>
+          </p>
+        )}
+      </ModuleHeader>
       {/* Tabbed navigation with Rari action */}
       <ModuleTabs 
         tabs={tabs}
@@ -73,14 +82,6 @@ export const PulseEnhanced = () => {
           />
         }
       >
-        {/* Compact location indicator */}
-        {showLocationIndicator && (
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground px-1 py-1.5 -mt-2 mb-2">
-            <MapPin className="h-3 w-3 text-primary" aria-hidden="true" />
-            <span>{currentLocation?.name}</span>
-          </div>
-        )}
-        
         <TabsContent value="now">
           <HappeningNow />
         </TabsContent>

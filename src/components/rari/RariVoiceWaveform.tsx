@@ -20,7 +20,7 @@ export const RariVoiceWaveform = ({
         {bars.map((i) => (
           <div
             key={i}
-            className="w-1 h-2 bg-gulf-blue/30 rounded-full"
+            className="w-1 h-2 bg-muted-foreground/30 rounded-full"
           />
         ))}
       </div>
@@ -34,7 +34,7 @@ export const RariVoiceWaveform = ({
           key={i}
           className={cn(
             "w-1 rounded-full animate-wave",
-            isSpeaking ? "bg-gulf-blue" : "bg-accent"
+            isSpeaking ? "bg-accent" : "bg-accent/50"
           )}
           style={{
             animationDelay: `${i * 0.1}s`,

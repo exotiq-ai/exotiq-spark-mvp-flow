@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Card } from "@/components/ui/card";
+import { SettingsBlock, SettingsSection } from "@/components/dashboard/settings/SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,7 +31,7 @@ import { useTeamGroups, type TeamGroup } from "@/hooks/useTeamGroups";
 import { useUserRole } from "@/hooks/useUserRole";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
-import { Users, Plus, Trash2, Check } from "lucide-react";
+import { Plus, Trash2, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export const TeamGroupsPanel = () => {
@@ -94,33 +94,31 @@ export const TeamGroupsPanel = () => {
 
   if (!isAdmin) {
     return (
-      <Card className="p-6">
-        <h3 className="font-semibold mb-2">Team Groups</h3>
-        <p className="text-sm text-muted-foreground">
-          Only owners, admins, or managers can create or edit groups. Anyone can @mention them.
-        </p>
-        <GroupListReadOnly groups={groups} />
-      </Card>
+      <SettingsSection
+        title="Team groups"
+        description="Only owners, admins, or managers can create or edit groups. Anyone can @mention them."
+      >
+        <SettingsBlock>
+          <GroupListReadOnly groups={groups} />
+        </SettingsBlock>
+      </SettingsSection>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <Card className="p-6">
-        <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-          <div className="min-w-0">
-            <h3 className="font-semibold text-lg flex items-center gap-2">
-              <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-              Team Groups
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Create groups like <code className="text-xs">@sales</code> or{" "}
-              <code className="text-xs">@detailing</code> to mention multiple teammates at once.
-            </p>
-          </div>
+    <>
+      <SettingsSection
+        title="Team groups"
+        description={
+          <>
+            Create groups like <code className="text-xs">@sales</code> or{" "}
+            <code className="text-xs">@detailing</code> to mention multiple teammates at once.
+          </>
+        }
+        action={
           <Dialog open={showCreate} onOpenChange={setShowCreate}>
             <DialogTrigger asChild>
-              <Button size="sm" className="w-full gap-2 min-h-[40px] shrink-0 sm:w-auto md:min-h-0">
+              <Button variant="outline" size="sm" className="w-full gap-2 min-h-[40px] shrink-0 sm:w-auto md:min-h-0">
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 New group
               </Button>
@@ -179,33 +177,33 @@ export const TeamGroupsPanel = () => {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        </div>
-
+        }
+      >
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading groups…</p>
+          <SettingsBlock>
+            <p className="text-sm text-muted-foreground">Loading groups…</p>
+          </SettingsBlock>
         ) : groups.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <Users className="h-10 w-10 mx-auto mb-3 opacity-40" />
-            <p className="text-sm">No groups yet. Create one to start mentioning teams.</p>
-          </div>
+          <SettingsBlock className="py-10 text-center">
+            <p className="text-sm text-muted-foreground">No groups yet. Create one to start mentioning teams.</p>
+          </SettingsBlock>
         ) : (
-          <div className="space-y-2">
-            {groups.map((g) => (
+            groups.map((g) => (
               <div
                 key={g.id}
-                className="flex items-center justify-between gap-2 p-3 rounded-lg border bg-card/50 sm:gap-3"
+                className="flex items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-5"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 min-w-0">
-                    <Badge variant="outline" className="font-mono shrink-0 max-w-[50%] truncate">@{g.slug}</Badge>
-                    <span className="font-medium truncate">{g.name}</span>
+                    <Badge variant="neutral" className="font-mono shrink-0 max-w-[50%] truncate">@{g.slug}</Badge>
+                    <span className="text-sm font-medium truncate">{g.name}</span>
                   </div>
                   {g.description && (
                     <p className="text-xs text-muted-foreground mt-1 truncate">
                       {g.description}
                     </p>
                   )}
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
                     {g.member_ids.length} {g.member_ids.length === 1 ? "member" : "members"}
                   </p>
                 </div>
@@ -214,7 +212,7 @@ export const TeamGroupsPanel = () => {
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon" className="text-destructive shrink-0" aria-label={`Delete group @${g.slug}`}>
+                    <Button variant="ghost" size="icon" className="text-destructive-text hover:text-destructive-text shrink-0" aria-label={`Delete group @${g.slug}`}>
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </AlertDialogTrigger>
@@ -234,10 +232,9 @@ export const TeamGroupsPanel = () => {
                   </AlertDialogContent>
                 </AlertDialog>
               </div>
-            ))}
-          </div>
+            ))
         )}
-      </Card>
+      </SettingsSection>
 
       {/* Edit members dialog */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
@@ -259,14 +256,14 @@ export const TeamGroupsPanel = () => {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 };
 
 const GroupListReadOnly = ({ groups }: { groups: TeamGroup[] }) => (
-  <div className="mt-4 flex flex-wrap gap-2">
+  <div className="flex flex-wrap gap-2">
     {groups.map((g) => (
-      <Badge key={g.id} variant="secondary" className="font-mono">
+      <Badge key={g.id} variant="neutral" className="font-mono">
         @{g.slug}
       </Badge>
     ))}

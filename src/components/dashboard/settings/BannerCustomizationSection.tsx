@@ -221,7 +221,7 @@ export const BannerCustomizationSection = () => {
                 {isUploadingLogo ? 'Uploading...' : logoUrl ? 'Change Logo' : 'Upload Logo'}
               </Button>
               {logoUrl && (
-                <Button variant="ghost" size="sm" onClick={handleRemoveLogo} className="text-destructive hover:text-destructive">
+                <Button variant="ghost" size="sm" onClick={handleRemoveLogo} className="text-destructive-text hover:text-destructive-text">
                   <X className="h-4 w-4 mr-2" />
                   Remove
                 </Button>

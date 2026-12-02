@@ -28,14 +28,14 @@ export const CustomerListRow = ({
         );
       case 'blacklisted':
         return (
-          <Badge className="bg-destructive/10 text-destructive border-destructive/30 shrink-0">
+          <Badge className="bg-destructive/10 text-destructive-text border-destructive/30 shrink-0">
             <AlertTriangle className="w-3 h-3 mr-1" />
             Blacklisted
           </Badge>
         );
       default:
         return (
-          <Badge className="bg-success/10 text-success border-success/30 shrink-0">
+          <Badge className="bg-success/10 text-success-text border-success/30 shrink-0">
             Active
           </Badge>
         );
@@ -54,7 +54,7 @@ export const CustomerListRow = ({
           onClick();
         }
       }}
-      className="group relative rounded-lg bg-muted/30 border border-primary/10 hover-scale cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      className="relative cursor-pointer transition-colors hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
     >
       {/* Desktop layout */}
       <div className="hidden md:grid grid-cols-12 gap-4 px-4 py-3 items-center text-sm">
@@ -67,7 +67,8 @@ export const CustomerListRow = ({
         <div className="col-span-4 text-muted-foreground truncate">
           {customer.email}
         </div>
-        <div className="col-span-2 font-medium text-success">
+        {/* Neutral: a lifetime value is a figure, not good news. */}
+        <div className="col-span-2 font-medium text-right tabular-nums">
           {formatCurrency(customer.lifetime_value || 0)}
         </div>
         <div className="col-span-2 text-muted-foreground text-xs">
@@ -93,7 +94,7 @@ export const CustomerListRow = ({
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <span>
             <span className="text-xs">LTV</span>{' '}
-            <span className="font-medium text-success">
+            <span className="font-medium text-foreground tabular-nums">
               {formatCurrency(customer.lifetime_value || 0)}
             </span>
           </span>

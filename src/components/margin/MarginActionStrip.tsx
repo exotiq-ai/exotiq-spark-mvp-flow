@@ -100,10 +100,10 @@ export function MarginActionStrip({ onNavigate }: Props) {
   if (items.length === 0) return null;
 
   return (
-    <Card className="border-warning/30 bg-warning/[0.03]">
+    <Card variant="flat" className="border-warning/40">
       <CardContent className="p-3 md:p-4">
-        <h2 className="flex items-center gap-2 mb-2 text-sm font-medium text-warning-tinted">
-          <AlertTriangle className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
+        <h2 className="flex items-center gap-2 mb-2 text-sm font-semibold">
+          <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden="true" />
           Needs your attention
         </h2>
         {/* auto-fit: one item takes the whole row instead of a third of it with its amount cut off */}
@@ -114,24 +114,18 @@ export function MarginActionStrip({ onNavigate }: Props) {
               type="button"
               onClick={() => onNavigate(it.tab)}
               className={cn(
-                "group flex min-h-11 items-center gap-3 rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-left transition hover:border-primary/40 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "group flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               )}
             >
-              <span
-                className={cn(
-                  "shrink-0 grid place-items-center h-8 w-8 rounded-md",
-                  it.tone === "warn"
-                    ? "bg-warning/10 text-warning-tinted"
-                    : "bg-primary/10 text-primary",
-                )}
-              >
-                <it.icon className="h-4 w-4" aria-hidden="true" />
-              </span>
+              <it.icon
+                className={cn("h-4 w-4 shrink-0", it.tone === "warn" ? "text-warning-text" : "text-muted-foreground")}
+                aria-hidden="true"
+              />
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium tabular-nums break-words">{it.label}</div>
                 <div className="text-xs text-muted-foreground">{it.detail}</div>
               </div>
-              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 transition group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
             </button>
           ))}
         </div>

@@ -406,8 +406,8 @@ export const NewBookingDialog = ({
                               className={cn(
                                 'text-xs font-medium',
                                 availability.reason === 'out_of_service' || availability.reason === 'maintenance_status'
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-destructive'
+                                  ? 'text-warning-text'
+                                  : 'text-destructive-text'
                               )}
                             >
                               {availability.label}
@@ -490,14 +490,14 @@ export const NewBookingDialog = ({
                 <CollapsibleTrigger asChild>
                   <button type="button" className="w-full p-3 rounded-lg bg-primary/5 border border-primary/20 flex items-center justify-between hover:bg-primary/10 transition-colors">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-left">
-                      <Sparkles className="h-4 w-4 text-primary" />
+                      <Sparkles className="h-4 w-4 text-accent-text" />
                       <span className="text-sm font-medium">
                         {rateAdvice.action === 'hold'
                           ? `MotorIQ: keep ${money(rateAdvice.listedRate)}/day`
                           : `MotorIQ suggests ${money(rateAdvice.recommendedRate)}/day`}
                       </span>
                       {rateAdvice.eventQuotes.length > 0 && (
-                        <span className="text-xs text-success font-semibold">
+                        <span className="text-xs text-success-text font-semibold">
                           Event dates: {money(rateAdvice.eventQuotes[0].rate)}/day (+{Math.round(rateAdvice.eventQuotes[0].premiumPct)}%)
                         </span>
                       )}
@@ -786,7 +786,7 @@ export const NewBookingDialog = ({
                         <span>{money(pricing.rentalSubtotal)}</span>
                       </div>
                       {pricing.discountAmount > 0 && (
-                        <div className="flex justify-between text-success">
+                        <div className="flex justify-between text-success-text">
                           <span>Discount</span>
                           <span>-{money(pricing.discountAmount)}</span>
                         </div>
@@ -819,7 +819,7 @@ export const NewBookingDialog = ({
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {gasFeeWaived && <span className="text-xs text-warning">Waived</span>}
+                {gasFeeWaived && <span className="text-xs text-warning-text">Waived</span>}
                 <Switch checked={!gasFeeWaived} onCheckedChange={(checked) => setGasFeeWaived(!checked)} />
               </div>
             </div>

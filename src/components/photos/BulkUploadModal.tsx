@@ -62,12 +62,12 @@ interface BulkUploadModalProps {
 
 const STATUS_ICONS: Record<string, React.ReactNode> = {
   pending: <ImageIcon className="h-4 w-4 text-muted-foreground" />,
-  preprocessing: <Zap className="h-4 w-4 animate-pulse text-amber-500" />,
+  preprocessing: <Zap className="h-4 w-4 animate-pulse text-primary" />,
   uploading: <Loader2 className="h-4 w-4 animate-spin text-primary" />,
-  matching: <Link className="h-4 w-4 animate-pulse text-blue-500" />,
-  analyzing: <Sparkles className="h-4 w-4 animate-pulse text-amber-500" />,
-  complete: <CheckCircle2 className="h-4 w-4 text-success" />,
-  error: <AlertCircle className="h-4 w-4 text-destructive" />,
+  matching: <Link className="h-4 w-4 animate-pulse text-primary" />,
+  analyzing: <Sparkles className="h-4 w-4 animate-pulse text-accent-text" />,
+  complete: <CheckCircle2 className="h-4 w-4 text-success-text" />,
+  error: <AlertCircle className="h-4 w-4 text-destructive-text" />,
   skipped: <CheckCircle2 className="h-4 w-4 text-muted-foreground" />,
 };
 
@@ -83,8 +83,8 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const MATCH_BADGES: Record<string, { label: string; className: string }> = {
-  'auto-matched': { label: 'Auto-matched', className: 'border-success/50 text-success' },
-  'suggested': { label: 'Suggested', className: 'border-amber-500/50 text-amber-600' },
+  'auto-matched': { label: 'Auto-matched', className: 'border-success/50 text-success-text' },
+  'suggested': { label: 'Suggested', className: 'border-warning/50 text-warning-text' },
   'unmatched': { label: 'Review needed', className: 'border-muted-foreground/30 text-muted-foreground' },
   'skipped': { label: 'Assigned', className: 'border-primary/50 text-primary' },
 };
@@ -269,7 +269,7 @@ export const BulkUploadModal = ({
                     <p className="text-sm text-muted-foreground mt-1">
                       Supports JPG, PNG, WEBP • Max 50MB per file
                     </p>
-                    <p className="text-xs text-amber-600 mt-1">
+                    <p className="text-xs text-warning-text mt-1">
                       ⚠️ HEIC files (iPhone) not supported - please convert to JPEG
                     </p>
                   </div>
@@ -341,12 +341,12 @@ export const BulkUploadModal = ({
                     <span className="font-medium flex items-center gap-2">
                       {isComplete ? (
                         <>
-                          <CheckCircle2 className="h-4 w-4 text-success" />
+                          <CheckCircle2 className="h-4 w-4 text-success-text" />
                           Upload Complete
                         </>
                       ) : (
                         <>
-                          <Sparkles className="h-4 w-4 text-primary animate-pulse" />
+                          <Sparkles className="h-4 w-4 text-accent-text animate-pulse" />
                           <AnimatePresence mode="wait">
                             <motion.span
                               key={
@@ -392,17 +392,17 @@ export const BulkUploadModal = ({
                     >
                       <div className="grid grid-cols-3 gap-3">
                         <div className="p-3 rounded-lg bg-success/10 border border-success/20 text-center">
-                          <p className="text-2xl font-bold text-success">{matchedCount}</p>
-                          <p className="text-xs text-success">Matched</p>
+                          <p className="text-2xl font-bold text-success-text">{matchedCount}</p>
+                          <p className="text-xs text-success-text">Matched</p>
                         </div>
-                        <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-center">
-                          <p className="text-2xl font-bold text-amber-600">{unmatchedCount}</p>
-                          <p className="text-xs text-amber-600">Review Queue</p>
+                        <div className="p-3 rounded-lg bg-warning/10 border border-warning/20 text-center">
+                          <p className="text-2xl font-bold text-warning-text">{unmatchedCount}</p>
+                          <p className="text-xs text-warning-text">Review Queue</p>
                         </div>
                         {errorCount > 0 && (
                           <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-center">
-                            <p className="text-2xl font-bold text-destructive">{errorCount}</p>
-                            <p className="text-xs text-destructive">Failed</p>
+                            <p className="text-2xl font-bold text-destructive-text">{errorCount}</p>
+                            <p className="text-xs text-destructive-text">Failed</p>
                           </div>
                         )}
                       </div>
@@ -412,7 +412,7 @@ export const BulkUploadModal = ({
                         <div className="flex items-center gap-4 p-3 rounded-lg bg-muted/50 border text-xs text-muted-foreground">
                           {sessionStats.savedBytes > 0 && (
                             <span className="flex items-center gap-1">
-                              <TrendingDown className="h-3 w-3 text-success" />
+                              <TrendingDown className="h-3 w-3 text-success-text" />
                               Saved {formatBytes(sessionStats.savedBytes)} ({Math.round(sessionStats.compressionRatio * 100)}% smaller)
                             </span>
                           )}
@@ -447,8 +447,8 @@ export const BulkUploadModal = ({
                             variant="outline" 
                             className={cn(
                               'text-xs',
-                              item.status === 'complete' && 'border-success/50 text-success',
-                              item.status === 'error' && 'border-destructive/50 text-destructive'
+                              item.status === 'complete' && 'border-success/50 text-success-text',
+                              item.status === 'error' && 'border-destructive/50 text-destructive-text'
                             )}
                           >
                             {STATUS_LABELS[item.status] || item.status}
@@ -504,7 +504,7 @@ export const BulkUploadModal = ({
                     setUploadProgress([]);
                     setIsComplete(false);
                   }}
-                  className="text-destructive border-destructive/30"
+                  className="text-destructive-text border-destructive/30"
                 >
                   <AlertCircle className="h-4 w-4 mr-2" />
                   Retry {errorCount} Failed

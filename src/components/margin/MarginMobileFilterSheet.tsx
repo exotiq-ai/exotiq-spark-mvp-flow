@@ -23,7 +23,7 @@ export function MarginMobileFilterSheet() {
             <SlidersHorizontal className="h-3.5 w-3.5 mr-1.5" />
             Filters
             {count > 0 && (
-              <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-[10px]">{count}</Badge>
+              <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">{count}</Badge>
             )}
           </Button>
         </SheetTrigger>

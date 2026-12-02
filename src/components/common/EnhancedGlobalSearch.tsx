@@ -374,7 +374,7 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
   const getStatusColor = (status?: string) => {
     switch (status?.toLowerCase()) {
       case "available": return "bg-success/10 text-success-text";
-      case "rented": return "bg-primary/10 text-primary";
+      case "rented": return "bg-primary/10 text-primary-text";
       case "maintenance": return "bg-warning/10 text-warning-text";
       case "confirmed": return "bg-success/10 text-success-text";
       case "pending": return "bg-warning/10 text-warning-text";
@@ -537,9 +537,9 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
                       navigate(moduleIdToPath("core"));
                     }
                   }, searchQuery)}
-                  className="flex items-center gap-3 bg-primary/5"
+                  className="flex items-center gap-3"
                 >
-                  <Sparkles className="w-4 h-4 text-primary" />
+                  <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
                   <div>
                     <p className="font-medium">Ask Rari</p>
                     <p className="text-xs text-muted-foreground">

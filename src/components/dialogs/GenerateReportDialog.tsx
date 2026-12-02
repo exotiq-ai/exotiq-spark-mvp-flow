@@ -248,9 +248,9 @@ export const GenerateReportDialog = ({
 
                 {/* AI Insights */}
                 {aiInsights && (
-                  <div className="p-4 rounded-lg bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20">
+                  <div className="p-4 rounded-lg bg-primary/5 border border-primary/20">
                     <div className="flex items-center gap-2 mb-2">
-                      <Sparkles className="h-4 w-4 text-primary" />
+                      <Sparkles className="h-4 w-4 text-accent-text" />
                       <span className="font-semibold text-sm">AI Insights</span>
                     </div>
                     <p className="text-sm text-muted-foreground whitespace-pre-wrap">{aiInsights}</p>

@@ -103,15 +103,8 @@ const renderMessageWithMentions = (
         ctx.teamMembers.find((m) => m.id === token.userIds[0])?.is_active === false;
 
       const tint =
-        token.kind === 'all'
-          ? 'bg-destructive/15 text-destructive'
-          : token.kind === 'role'
-            ? 'bg-warning/15 text-warning'
-            : token.kind === 'group'
-              ? 'bg-primary/15 text-primary'
-              : isOwn
-                ? 'bg-primary-foreground/20 text-primary-foreground'
-                : 'bg-primary/20 text-primary';
+        // One mention tint, whatever the kind: on your own (primary) bubble it is the light-on-primary pair.
+        isOwn ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-primary/15 text-primary';
 
       parts.push(
         <span
@@ -230,9 +223,7 @@ const MessageBubble = ({
   const hasBeenRead = otherReaders.length > 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+    <div
       className={cn(
         "group flex gap-2",
         isOwn ? "flex-row-reverse" : "flex-row"
@@ -255,7 +246,7 @@ const MessageBubble = ({
         {showAvatar && (
           <div className={cn("flex items-center gap-2 mb-1", isOwn && "flex-row-reverse")}>
             <span className="text-xs font-medium">{message.sender_name}</span>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {format(new Date(message.created_at), 'h:mm a')}
             </span>
           </div>
@@ -278,7 +269,7 @@ const MessageBubble = ({
           isOwn 
             ? "bg-primary text-primary-foreground rounded-tr-sm" 
             : "bg-muted rounded-tl-sm",
-          isPinned && "ring-2 ring-warning/50"
+          isPinned && "ring-2 ring-primary/40"
         )}>
           {message.content && (
             <p className="text-sm whitespace-pre-wrap break-words">
@@ -294,11 +285,11 @@ const MessageBubble = ({
           )}
 
           {message.is_edited && (
-            <span className="text-[10px] opacity-60 ml-1">(edited)</span>
+            <span className="text-xs opacity-70 ml-1">(edited)</span>
           )}
 
           {isPinned && (
-            <Pin className="absolute -top-1 -right-1 h-3 w-3 text-warning fill-warning" />
+            <Pin className="absolute -top-1 -right-1 h-3 w-3 text-primary fill-primary" aria-hidden="true" />
           )}
         </div>
 
@@ -323,7 +314,7 @@ const MessageBubble = ({
                   key={emoji}
                   variant="outline"
                   size="sm"
-                  className="h-5 px-1.5 text-xs hover:scale-105 transition-transform"
+                  className="h-5 px-1.5 text-xs tabular-nums"
                   onClick={() => onReaction(emoji)}
                 >
                   {emoji} {userIds.length}
@@ -358,7 +349,7 @@ const MessageBubble = ({
                         key={emoji}
                         onClick={() => onReaction(emoji)}
                         aria-label={`React with ${emoji}`}
-                        className="text-lg hover:scale-125 transition-transform p-1"
+                        className="rounded p-1 text-lg transition-colors hover:bg-muted"
                       >
                         {emoji}
                       </button>
@@ -394,7 +385,7 @@ const MessageBubble = ({
                         <Edit className="h-3 w-3 mr-2" />
                         Edit message
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={onDelete} className="text-destructive">
+                      <DropdownMenuItem onClick={onDelete} className="text-destructive-text focus:text-destructive-text">
                         <Trash2 className="h-3 w-3 mr-2" />
                         Delete message
                       </DropdownMenuItem>
@@ -406,7 +397,7 @@ const MessageBubble = ({
           )}
         </AnimatePresence>
       </div>
-    </motion.div>
+    </div>
   );
 };
 
@@ -750,7 +741,7 @@ export const MessageThread = ({
                 ? conversation.other_user?.name 
                 : conversation.name}
               {conversation.is_company_wide && (
-                <Badge variant="outline" className="text-[10px] px-1 py-0 bg-warning/10 text-warning border-warning/30">
+                <Badge variant="neutral" className="px-1.5 py-0 text-xs font-medium">
                   Company-wide
                 </Badge>
               )}
@@ -769,9 +760,9 @@ export const MessageThread = ({
         </div>
         <div className="flex items-center gap-1">
           <Button 
-            variant={showSearch ? "secondary" : "ghost"} 
-            size="icon" 
-            className="h-10 w-10 md:h-8 md:w-8"
+            variant="ghost"
+            size="icon"
+            className={cn("h-10 w-10 md:h-8 md:w-8", showSearch && "bg-muted text-foreground")}
             aria-label={showSearch ? "Close message search" : "Search messages"}
             aria-pressed={showSearch}
             onClick={() => {
@@ -914,12 +905,12 @@ export const MessageThread = ({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="px-4 py-2 bg-warning/10 border-t border-warning/30"
+            className="px-4 py-2 bg-muted/60 border-t border-border"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm">
-                <Edit className="h-4 w-4 text-warning" />
-                <span className="text-warning font-medium">Editing message</span>
+                <Edit className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span className="text-primary font-medium">Editing message</span>
               </div>
               <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Cancel editing" onClick={() => {
                 setEditingMessage(null);

@@ -92,7 +92,7 @@ export const AttentionRequired = () => {
       label: 'Late Returns', 
       icon: Clock, 
       count: lateReturns.length, 
-      color: 'text-destructive',
+      color: 'text-destructive-text',
       bgColor: 'bg-destructive/10',
       action: () => navigate(moduleIdToPath("book", { filter: "overdue" })),
       items: lateReturns.slice(0, 5).map(b => {
@@ -110,7 +110,7 @@ export const AttentionRequired = () => {
       label: 'Pending Pickups', 
       icon: AlertTriangle, 
       count: pendingPickups.length, 
-      color: 'text-warning',
+      color: 'text-warning-text',
       bgColor: 'bg-warning/10',
       action: () => navigate(moduleIdToPath("book", { filter: "pending-pickup" })),
       items: pendingPickups.slice(0, 5).map(b => {
@@ -128,7 +128,7 @@ export const AttentionRequired = () => {
       label: 'Overdue Payments', 
       icon: CreditCard, 
       count: overduePayments.length, 
-      color: 'text-warning',
+      color: 'text-warning-text',
       bgColor: 'bg-warning/10',
       action: () => navigate(moduleIdToPath("vault", { tab: "payments", filter: "overdue" })),
       items: overduePayments.slice(0, 5).map(p => {
@@ -187,12 +187,12 @@ export const AttentionRequired = () => {
       <CollapsibleSection
         id="attention"
         title="Attention Required"
-        icon={<CheckCircle2 className="h-4 w-4 text-success" />}
+        icon={<CheckCircle2 className="h-4 w-4 text-success-text" />}
         badge={0}
         badgeVariant="secondary"
       >
         <div className="flex items-center gap-3 py-2">
-          <CheckCircle2 className="h-5 w-5 text-success" />
+          <CheckCircle2 className="h-5 w-5 text-success-text" />
           <span className="text-sm text-muted-foreground">All clear — no items require attention</span>
         </div>
       </CollapsibleSection>
@@ -203,7 +203,7 @@ export const AttentionRequired = () => {
     <CollapsibleSection
       id="attention"
       title="Attention Required"
-      icon={<AlertTriangle className="h-4 w-4 text-warning" />}
+      icon={<AlertTriangle className="h-4 w-4 text-warning-text" />}
       badge={totalAlerts}
       badgeVariant="destructive"
     >

@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
 import { SettingSwitchRow } from "./SettingSwitchRow";
+import { SettingsActions, SettingsBlock, SettingsSection, SettingsSurface } from "./SettingsSection";
 import { describeError } from "@/lib/describeError";
 import { describeFunctionError } from "@/lib/functionError";
 import { canSavePreferences } from "@/lib/notificationPrefsGuard";
@@ -9,16 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { 
-  Bell, 
-  Mail, 
-  MessageSquare, 
-  Calendar, 
-  DollarSign, 
-  Slack,
   Check,
-  AlertCircle,
   Loader2,
   Eye,
   EyeOff
@@ -167,222 +158,153 @@ export const NotificationSettingsSection = () => {
 
   if (loadError) {
     return (
-      <Card>
-        <CardContent className="p-6">
-          <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2 text-sm">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-destructive" aria-hidden="true" />
-              <p>
-                Couldn't load your notification preferences.{" "}
-                <span className="text-muted-foreground">{loadError}</span>
-              </p>
-            </div>
-            <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchPreferences}>
-              Retry
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <SettingsSurface
+        role="alert"
+        className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p className="text-sm">
+          Couldn't load your notification preferences.{" "}
+          <span className="text-muted-foreground">{loadError}</span>
+        </p>
+        <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchPreferences}>
+          Retry
+        </Button>
+      </SettingsSurface>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Email Notifications */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Mail className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-            <CardTitle className="text-lg">Email Notifications</CardTitle>
-          </div>
-          <CardDescription>
-            Configure when you receive email notifications
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <SettingSwitchRow
-            id="email-mentions"
-            label="@Mentions"
-            description="Receive an email when someone mentions you in a message"
-            checked={preferences.email_mentions}
-            onCheckedChange={(checked) => updatePreference("email_mentions", checked)}
-          />
+    <div className="space-y-8">
+      {/* Email */}
+      <SettingsSection title="Email notifications" description="Configure when you receive email notifications">
+        <SettingSwitchRow
+          id="email-mentions"
+          label="@Mentions"
+          description="Receive an email when someone mentions you in a message"
+          checked={preferences.email_mentions}
+          onCheckedChange={(checked) => updatePreference("email_mentions", checked)}
+        />
+        <SettingSwitchRow
+          id="email-dm"
+          label="Direct Messages"
+          description="Receive an email for new direct messages when offline"
+          checked={preferences.email_direct_messages}
+          onCheckedChange={(checked) => updatePreference("email_direct_messages", checked)}
+        />
+        <SettingSwitchRow
+          id="email-updates"
+          label="Team Updates"
+          description="Weekly digest of team activity and updates"
+          checked={preferences.email_team_updates}
+          onCheckedChange={(checked) => updatePreference("email_team_updates", checked)}
+        />
+      </SettingsSection>
 
-          <Separator />
+      {/* Slack */}
+      <SettingsSection
+        title="Slack integration"
+        description="Send notifications to your Slack workspace"
+        action={
+          <Badge variant={preferences.slack_enabled ? "success" : "neutral"}>
+            {preferences.slack_enabled ? "Connected" : "Disabled"}
+          </Badge>
+        }
+      >
+        <SettingSwitchRow
+          id="slack-enabled"
+          label="Enable Slack Notifications"
+          description="Send notifications to your connected Slack channel"
+          checked={preferences.slack_enabled}
+          onCheckedChange={(checked) => updatePreference("slack_enabled", checked)}
+        />
 
-          <SettingSwitchRow
-            id="email-dm"
-            label="Direct Messages"
-            description="Receive an email for new direct messages when offline"
-            checked={preferences.email_direct_messages}
-            onCheckedChange={(checked) => updatePreference("email_direct_messages", checked)}
-          />
-
-          <Separator />
-
-          <SettingSwitchRow
-            id="email-updates"
-            label="Team Updates"
-            description="Weekly digest of team activity and updates"
-            checked={preferences.email_team_updates}
-            onCheckedChange={(checked) => updatePreference("email_team_updates", checked)}
-          />
-        </CardContent>
-      </Card>
-
-      {/* Slack Integration */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Slack className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-              <CardTitle className="text-lg">Slack Integration</CardTitle>
-            </div>
-            <Badge variant="outline" className={preferences.slack_enabled ? "border-success/30 bg-success/10 text-success" : "text-muted-foreground"}>
-              {preferences.slack_enabled ? "Connected" : "Disabled"}
-            </Badge>
-          </div>
-          <CardDescription>
-            Send notifications to your Slack workspace
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <SettingSwitchRow
-            id="slack-enabled"
-            label="Enable Slack Notifications"
-            description="Send notifications to your connected Slack channel"
-            checked={preferences.slack_enabled}
-            onCheckedChange={(checked) => updatePreference("slack_enabled", checked)}
-          />
-
-          <Separator />
-
-          <div className="space-y-3">
-            <Label htmlFor="slack-webhook">Webhook URL</Label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Input
-                  id="slack-webhook"
-                  type={showWebhook ? "text" : "password"}
-                  placeholder="https://hooks.slack.com/services/..."
-                  value={preferences.slack_webhook_url || ""}
-                  onChange={(e) => updatePreference("slack_webhook_url", e.target.value || null)}
-                  className="pr-10"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 md:right-1 md:h-7 md:w-7"
-                  onClick={() => setShowWebhook(!showWebhook)}
-                  aria-label={showWebhook ? "Hide webhook URL" : "Show webhook URL"}
-                  aria-pressed={showWebhook}
-                >
-                  {showWebhook ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-                </Button>
-              </div>
+        <SettingsBlock className="space-y-3">
+          <Label htmlFor="slack-webhook">Webhook URL</Label>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Input
+                id="slack-webhook"
+                type={showWebhook ? "text" : "password"}
+                placeholder="https://hooks.slack.com/services/..."
+                value={preferences.slack_webhook_url || ""}
+                onChange={(e) => updatePreference("slack_webhook_url", e.target.value || null)}
+                className="pr-10"
+              />
               <Button
-                variant="outline"
-                onClick={testSlackWebhook}
-                disabled={testingSlack || !preferences.slack_webhook_url}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 md:right-1 md:h-7 md:w-7"
+                onClick={() => setShowWebhook(!showWebhook)}
+                aria-label={showWebhook ? "Hide webhook URL" : "Show webhook URL"}
+                aria-pressed={showWebhook}
               >
-                {testingSlack ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Sending test" /> : "Test"}
+                {showWebhook ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Create an incoming webhook in your Slack workspace settings.{" "}
-              <a 
-                href="https://api.slack.com/messaging/webhooks" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
-                Learn how →
-              </a>
-            </p>
+            <Button
+              variant="outline"
+              onClick={testSlackWebhook}
+              disabled={testingSlack || !preferences.slack_webhook_url}
+            >
+              {testingSlack ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Sending test" /> : "Test"}
+            </Button>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Create an incoming webhook in your Slack workspace settings.{" "}
+            <a
+              href="https://api.slack.com/messaging/webhooks"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              Learn how →
+            </a>
+          </p>
+        </SettingsBlock>
 
-          {preferences.slack_enabled && (
-            <>
-              <Separator />
-              
-              <div className="space-y-4">
-                <p className="text-sm font-medium">Notification Types</p>
-                
-                <div className="flex items-center justify-between gap-4">
-                  <Label
-                    htmlFor="slack-mentions"
-                    className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 font-normal md:min-h-0"
-                  >
-                    <MessageSquare className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                    <span className="text-sm">@Mentions</span>
-                  </Label>
-                  <Switch
-                    id="slack-mentions"
-                    checked={preferences.slack_mentions}
-                    onCheckedChange={(checked) => updatePreference("slack_mentions", checked)}
-                  />
-                </div>
+        {/* What goes to Slack, once it is on */}
+        {preferences.slack_enabled && (
+          <>
+            <h3 className="px-4 py-2.5 text-xs font-medium text-muted-foreground sm:px-5">Notification types</h3>
+            <SettingSwitchRow
+              id="slack-mentions"
+              label="@Mentions"
+              checked={preferences.slack_mentions}
+              onCheckedChange={(checked) => updatePreference("slack_mentions", checked)}
+            />
+            <SettingSwitchRow
+              id="slack-bookings"
+              label="New Bookings"
+              checked={preferences.slack_bookings}
+              onCheckedChange={(checked) => updatePreference("slack_bookings", checked)}
+            />
+            <SettingSwitchRow
+              id="slack-payments"
+              label="Payments Received"
+              checked={preferences.slack_payments}
+              onCheckedChange={(checked) => updatePreference("slack_payments", checked)}
+            />
+          </>
+        )}
+      </SettingsSection>
 
-                <div className="flex items-center justify-between gap-4">
-                  <Label
-                    htmlFor="slack-bookings"
-                    className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 font-normal md:min-h-0"
-                  >
-                    <Calendar className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                    <span className="text-sm">New Bookings</span>
-                  </Label>
-                  <Switch
-                    id="slack-bookings"
-                    checked={preferences.slack_bookings}
-                    onCheckedChange={(checked) => updatePreference("slack_bookings", checked)}
-                  />
-                </div>
+      {/* In-app */}
+      <SettingsSection
+        title="In-app notifications"
+        description="Configure browser and in-app notification settings"
+      >
+        <SettingSwitchRow
+          id="push-enabled"
+          label="Enable Notifications"
+          description="Show real-time notifications in the app"
+          checked={preferences.push_enabled}
+          onCheckedChange={(checked) => updatePreference("push_enabled", checked)}
+        />
+      </SettingsSection>
 
-                <div className="flex items-center justify-between gap-4">
-                  <Label
-                    htmlFor="slack-payments"
-                    className="flex min-h-[44px] flex-1 cursor-pointer items-center gap-2 font-normal md:min-h-0"
-                  >
-                    <DollarSign className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                    <span className="text-sm">Payments Received</span>
-                  </Label>
-                  <Switch
-                    id="slack-payments"
-                    checked={preferences.slack_payments}
-                    onCheckedChange={(checked) => updatePreference("slack_payments", checked)}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Push Notifications */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-            <CardTitle className="text-lg">In-App Notifications</CardTitle>
-          </div>
-          <CardDescription>
-            Configure browser and in-app notification settings
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SettingSwitchRow
-            id="push-enabled"
-            label="Enable Notifications"
-            description="Show real-time notifications in the app"
-            checked={preferences.push_enabled}
-            onCheckedChange={(checked) => updatePreference("push_enabled", checked)}
-          />
-        </CardContent>
-      </Card>
-
-      {/* Save Button */}
-      <div className="flex justify-end">
+      {/* Save */}
+      <SettingsActions>
         <Button
           onClick={savePreferences}
           disabled={!canSavePreferences({ loading, loadFailed: loadError !== null, saving })}
@@ -400,7 +322,7 @@ export const NotificationSettingsSection = () => {
             </>
           )}
         </Button>
-      </div>
+      </SettingsActions>
     </div>
   );
 };

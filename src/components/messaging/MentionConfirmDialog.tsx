@@ -38,7 +38,7 @@ export const MentionConfirmDialog = ({
       <AlertDialogContent className="max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2">
-            {hasGroupMention && <Megaphone className="h-4 w-4 text-destructive" />}
+            {hasGroupMention && <Megaphone className="h-4 w-4 text-warning-text" aria-hidden="true" />}
             Notify {count} {count === 1 ? "person" : "people"}?
           </AlertDialogTitle>
           <AlertDialogDescription>

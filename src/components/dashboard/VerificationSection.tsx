@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Progress } from "@/components/ui/progress";
 import {
   Dialog,
   DialogContent,
@@ -15,7 +15,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  ShieldCheck,
   IdCard,
   FileCheck,
   AlertTriangle,
@@ -177,9 +176,9 @@ export const VerificationSection = () => {
       case "verified":
         return {
           label: idVerifiedAt
-            ? `ID Verified · ${format(new Date(idVerifiedAt), "MMM d, yyyy")}`
-            : "ID Verified",
-          className: "bg-success/10 text-success border-success/30 hover:bg-success/10",
+            ? `ID verified · ${format(new Date(idVerifiedAt), "MMM d, yyyy")}`
+            : "ID verified",
+          className: "bg-success/10 text-success-text border-success/30 hover:bg-success/10",
           Icon: CheckCircle2,
         };
       case "created":
@@ -197,13 +196,13 @@ export const VerificationSection = () => {
       case "requires_input":
         return {
           label: "Action needed",
-          className: "bg-warning/10 text-warning-tinted border-warning/30 hover:bg-warning/10",
+          className: "bg-warning/10 text-warning-text border-warning/30 hover:bg-warning/10",
           Icon: AlertTriangle,
         };
       case "manual_review":
         return {
           label: "Needs review",
-          className: "bg-destructive/10 text-destructive border-destructive/30 hover:bg-destructive/10",
+          className: "bg-destructive/10 text-destructive-text border-destructive/30 hover:bg-destructive/10",
           Icon: AlertTriangle,
         };
       case "canceled":
@@ -293,9 +292,9 @@ export const VerificationSection = () => {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
           {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-32" />
+            <Skeleton key={i} className="h-16" />
           ))}
         </div>
         <Skeleton className="h-96" />
@@ -305,54 +304,42 @@ export const VerificationSection = () => {
 
   return (
     <div className="space-y-6">
-      {/* Summary Cards: neutral, with a state colour only on the two counts that mean "act" */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {[
-          { title: "ID Verified · Doc on file", value: verifiedCount, note: "ID verified + insurance document on file", Icon: ShieldCheck, tone: "" },
-          { title: "Partial Verification", value: partialCount, note: "Missing documents", Icon: Clock, tone: "" },
-          { title: "Unverified", value: unverifiedCount, note: "No documents on file", Icon: XCircle, tone: unverifiedCount > 0 ? "text-destructive" : "" },
-          { title: "Expiring Soon", value: expiringCount, note: "Within 30 days", Icon: AlertTriangle, tone: expiringCount > 0 ? "text-warning-tinted" : "" },
-        ].map(({ title, value, note, Icon, tone }) => (
-          <Card key={title}>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 p-4 pb-2 sm:p-6 sm:pb-2">
-              <CardTitle className="text-sm font-medium">{title}</CardTitle>
-              <Icon className={cn("h-4 w-4 shrink-0", tone || "text-muted-foreground")} aria-hidden="true" />
-            </CardHeader>
-            <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-              <div className={cn("text-2xl font-bold tabular-nums", tone)}>{value}</div>
-              <p className="text-xs text-muted-foreground mt-1">{note}</p>
-            </CardContent>
-          </Card>
-        ))}
+      {/* Summary: one rail. A state colour only on the two counts that mean "act". The share of customers
+          fully verified sits under the first figure (it used to be a second card repeating the same count). */}
+      <div className="border-b border-border/60 pb-4">
+        <KpiRail
+          label="Customer verification"
+          items={[
+            {
+              key: "verified",
+              label: "ID verified · doc on file",
+              value: verifiedCount,
+              hint: `${verificationRate}% of ${customerList.length} customers`,
+            },
+            { key: "partial", label: "Partly verified", value: partialCount, hint: "ID or insurance missing" },
+            {
+              key: "unverified",
+              label: "Unverified",
+              value: unverifiedCount,
+              hint: "No documents on file",
+              tone: unverifiedCount > 0 ? "danger" : "default",
+            },
+            {
+              key: "expiring",
+              label: "Expiring soon",
+              value: expiringCount,
+              hint: "Within 30 days",
+              tone: expiringCount > 0 ? "warning" : "default",
+            },
+          ]}
+        />
       </div>
 
-      {/* Verification Progress */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Customer verification</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Customers fully verified</span>
-              <span className="font-medium tabular-nums">{verificationRate}%</span>
-            </div>
-            <Progress value={verificationRate} className="h-3" aria-label="Customers fully verified" />
-            <p className="text-xs text-muted-foreground">
-              {verifiedCount} of {customerList.length} customers fully verified
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Customer Verification List */}
-      <Card>
-        <CardHeader>
+      {/* Customer verification list: one surface, one flat row per customer */}
+      <Card variant="flat" className="overflow-hidden">
+        <div className="space-y-3 px-4 pt-4 sm:px-6 sm:pt-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Users className="h-5 w-5" aria-hidden="true" />
-              Customer Verification Status
-            </CardTitle>
+            <h2 className="text-lg font-semibold">Customers</h2>
             <div className="flex gap-2">
               <div className="relative flex-1 md:w-64">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -369,7 +356,7 @@ export const VerificationSection = () => {
               </Button>
             </div>
           </div>
-          <div role="group" aria-label="Which customers to list" className="flex flex-wrap gap-2 pt-2">
+          <div role="group" aria-label="Which customers to list" className="flex flex-wrap gap-2">
             {([
               { id: "needs_action", label: "Needs action", count: needsActionTotal },
               { id: "all", label: "All customers", count: filteredCustomers.length },
@@ -378,19 +365,19 @@ export const VerificationSection = () => {
                 key={f.id}
                 type="button"
                 size="sm"
-                variant={listFilter === f.id ? "default" : "outline"}
+                variant="outline"
                 aria-pressed={listFilter === f.id}
-                className="min-h-10 md:min-h-9"
+                className={cn("min-h-10 md:min-h-9", listFilter === f.id && "border-primary bg-primary/10 hover:bg-primary/10")}
                 onClick={() => { setListFilter(f.id); setPagesShown(1); }}
               >
-                {f.label} <span className="ml-1.5 tabular-nums opacity-80">{f.count}</span>
+                {f.label} <span className="ml-1.5 tabular-nums text-muted-foreground">{f.count}</span>
               </Button>
             ))}
           </div>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div className="mt-4">
           {matchingCount === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
+            <div className="text-center py-12 px-4 text-muted-foreground">
               <Users className="h-12 w-12 mx-auto mb-4 opacity-50" aria-hidden="true" />
               {filteredCustomers.length > 0 ? (
                 <>
@@ -410,7 +397,7 @@ export const VerificationSection = () => {
               )}
             </div>
           ) : (
-            <div className="space-y-3">
+            <ul className="divide-y divide-border/60 border-t border-border/60">
               {visibleCustomers.map((customer) => {
                 const status = getVerificationStatus(customer);
                 const StatusIcon = status.icon;
@@ -418,22 +405,24 @@ export const VerificationSection = () => {
                 const insuranceStatus = getExpiryStatus(customer.insurance_expiry);
 
                 return (
-                  <div
+                  <li
                     key={customer.id}
-                    className="flex flex-col lg:flex-row lg:items-center p-4 border rounded-lg hover:bg-muted/50 transition-colors gap-3 lg:gap-4"
+                    className="flex flex-col lg:flex-row lg:items-center px-4 py-3 sm:px-6 gap-3 lg:gap-4"
                   >
                     {/* Fixed-width name column from lg, so every row's actions start at the same x. */}
                     <div className="flex min-w-0 items-center gap-3 lg:w-72 lg:shrink-0">
-                      <div
+                      <span
                         role="img"
                         aria-label={status.label}
-                        className={`h-10 w-10 shrink-0 rounded-full flex items-center justify-center ${
-                        status.variant === "default" ? "bg-success/10 text-success" :
-                        status.variant === "secondary" ? "bg-warning/10 text-warning-tinted" :
-                        "bg-muted text-muted-foreground"
-                      }`}>
+                        className={cn(
+                          "shrink-0",
+                          status.variant === "default" ? "text-success-text" :
+                          status.variant === "secondary" ? "text-warning-text" :
+                          "text-muted-foreground",
+                        )}
+                      >
                         <StatusIcon className="h-5 w-5" aria-hidden="true" />
-                      </div>
+                      </span>
                       <div className="min-w-0">
                         <p className="font-medium truncate">{customer.full_name}</p>
                         <p className="text-sm text-muted-foreground truncate">{customer.email}</p>
@@ -458,11 +447,11 @@ export const VerificationSection = () => {
                                 variant="outline"
                                 className={
                                   badge?.className ??
-                                  "bg-success/10 text-success border-success/30 hover:bg-success/10"
+                                  "bg-success/10 text-success-text border-success/30 hover:bg-success/10"
                                 }
                               >
                                 <Icon className="h-3 w-3 mr-1" />
-                                {badge?.label ?? "ID Verified"}
+                                {badge?.label ?? "ID verified"}
                               </Badge>
                             );
                           }
@@ -535,8 +524,8 @@ export const VerificationSection = () => {
                               setInsuranceUploadOpen(true);
                             }}
                           >
-                            <Upload className="h-3 w-3 mr-1" />
-                            Upload Insurance
+                            <Upload className="h-3 w-3 mr-1" aria-hidden="true" />
+                            Upload insurance
                           </Button>
                         )}
                         {insuranceStatus && (
@@ -563,19 +552,19 @@ export const VerificationSection = () => {
                         </Button>
                       )}
                     </div>
-                  </div>
+                  </li>
                 );
               })}
               {remainingCount > 0 && (
-                <div className="flex justify-center pt-2">
+                <li className="flex justify-center py-4">
                   <Button variant="outline" className="min-h-10" onClick={() => setPagesShown((n) => n + 1)}>
                     Show more ({remainingCount} left)
                   </Button>
-                </div>
+                </li>
               )}
-            </div>
+            </ul>
           )}
-        </CardContent>
+        </div>
       </Card>
 
       {/* Dialogs */}

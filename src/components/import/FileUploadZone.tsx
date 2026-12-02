@@ -83,9 +83,9 @@ export function FileUploadZone({
 
   const getFileIcon = (fileName: string) => {
     if (fileName.endsWith('.csv')) {
-      return <FileText className="h-8 w-8 text-green-500" />;
+      return <FileText className="h-8 w-8 text-muted-foreground" />;
     }
-    return <FileSpreadsheet className="h-8 w-8 text-blue-500" />;
+    return <FileSpreadsheet className="h-8 w-8 text-muted-foreground" />;
   };
 
   const formatFileSize = (bytes: number) => {
@@ -187,7 +187,7 @@ export function FileUploadZone({
 
       {/* Error Display */}
       {error && (
-        <div className="flex items-center gap-2 text-sm text-destructive">
+        <div className="flex items-center gap-2 text-sm text-destructive-text">
           <AlertCircle className="h-4 w-4" />
           <span>{error}</span>
         </div>

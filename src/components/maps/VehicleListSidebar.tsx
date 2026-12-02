@@ -13,13 +13,13 @@ interface VehicleListSidebarProps {
 const getStatusBadge = (status: VehicleMapData['status']) => {
   switch (status) {
     case 'available':
-      return <Badge variant="outline" className="bg-success/10 text-success border-success/30 text-xs">Available</Badge>;
+      return <Badge variant="outline" className="bg-success/10 text-success-text border-success/30 text-xs">Available</Badge>;
     case 'rented':
       return <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30 text-xs">On rent</Badge>;
     case 'attention':
-      return <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30 text-xs">Attention</Badge>;
+      return <Badge variant="outline" className="bg-destructive/10 text-destructive-text border-destructive/30 text-xs">Attention</Badge>;
     case 'transit':
-      return <Badge variant="outline" className="bg-warning/10 text-warning-tinted border-warning/30 text-xs">In Transit</Badge>;
+      return <Badge variant="outline" className="bg-warning/10 text-warning-text border-warning/30 text-xs">In transit</Badge>;
     default:
       return null;
   }
@@ -39,7 +39,7 @@ export const VehicleListSidebar = ({ vehicles, selectedVehicleId, onSelectVehicl
       {/* Header */}
       <div className="p-3 border-b border-border">
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-sm">Fleet Vehicles</h3>
+          <h3 className="font-semibold text-sm">Fleet vehicles</h3>
           <Badge variant="secondary" className="text-xs">
             {vehicles.length}
           </Badge>

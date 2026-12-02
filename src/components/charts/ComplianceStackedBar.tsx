@@ -2,25 +2,18 @@ import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { Shield, FileText, CheckCircle, AlertTriangle, Upload } from "lucide-react";
-import { motion } from "framer-motion";
+import { Shield, Upload } from "lucide-react";
 import { useChartHeight, getMobileLegendProps } from "@/components/ui/adaptive-chart";
-import { complianceSummary, type ComplianceCategoryKey } from "@/lib/vaultCompliance";
+import { complianceSummary } from "@/lib/vaultCompliance";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { Button } from "@/components/ui/button";
-
-const CATEGORY_ICONS: Record<ComplianceCategoryKey, React.ComponentType<{ className?: string }>> = {
-  insurance: Shield,
-  registration: FileText,
-  inspection: CheckCircle,
-  license: AlertTriangle,
-};
+import { KpiRail } from "@/components/common/KpiRail";
 
 const STATUS_CHIP: Record<'good' | 'warning' | 'critical', { label: string; className: string }> = {
-  good: { label: 'Good', className: 'bg-success/15 text-success' },
-  warning: { label: 'Needs attention', className: 'bg-warning/15 text-warning-tinted' },
-  critical: { label: 'Critical', className: 'bg-destructive/15 text-destructive' },
+  good: { label: 'Good', className: 'bg-success/15 text-success-text' },
+  warning: { label: 'Needs attention', className: 'bg-warning/15 text-warning-text' },
+  critical: { label: 'Critical', className: 'bg-destructive/15 text-destructive-text' },
 };
 
 interface ComplianceStackedBarProps {
@@ -29,7 +22,7 @@ interface ComplianceStackedBarProps {
 }
 
 /**
- * The one compliance block of Vault → Documents: headline score, chart and category tiles all read
+ * The one compliance block of Vault → Documents: headline score, chart and category figures all read
  * complianceSummary() (src/lib/vaultCompliance.ts), so they cannot show two different percentages.
  */
 export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {}) => {
@@ -61,14 +54,9 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
       const total = payload.reduce((sum, entry) => sum + Number(entry.value || 0), 0);
       
       return (
-        <motion.div 
-          className="bg-card border border-border rounded-xl p-4 shadow-lg"
-          initial={{ opacity: 0, scale: 0.9, y: -10 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-        >
+        <div className="bg-card border border-border rounded-xl p-4 shadow-md">
           <p className="font-semibold mb-2">{label}</p>
-          <div className="space-y-1.5 text-sm">
+          <div className="space-y-1.5 text-sm tabular-nums">
             <div className="flex items-center justify-between gap-4">
               <span className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-success" />
@@ -95,7 +83,7 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
               <span className="font-semibold">{total}</span>
             </div>
           </div>
-        </motion.div>
+        </div>
       );
     }
     return null;
@@ -104,185 +92,135 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
   // Empty state when no documents
   if (totalItems === 0) {
     return (
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <Card 
-          className="p-4 sm:p-6 border-2 border-dashed border-border"
-          role="region"
-          aria-label="Compliance overview"
-        >
-          <div className="flex flex-col items-center justify-center py-8 text-center">
-            <div className="p-4 rounded-full bg-muted/50 mb-4">
-              <Shield className="w-10 h-10 text-muted-foreground" aria-hidden="true" />
-            </div>
-            <h2 className="text-lg font-semibold mb-2">No compliance documents yet</h2>
-            <p className="text-sm text-muted-foreground max-w-md mb-4">
-              Upload insurance, registration, inspection, and license documents to track compliance across your fleet.
-            </p>
-            {onUpload && (
-              <Button onClick={onUpload}>
-                <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
-                Upload Document
-              </Button>
-            )}
-          </div>
-        </Card>
-      </motion.div>
-    );
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-    >
-      <Card 
-        className="p-4 sm:p-6 border-2 border-border shadow-sm"
+      <Card
+        variant="flat"
+        className="p-4 sm:p-6 border-dashed"
         role="region"
         aria-label="Compliance overview"
       >
-        <motion.div 
-          className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-4"
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.4, delay: 0.1 }}
-        >
-          <div>
-            <h2 className="text-lg sm:text-xl font-semibold mb-1">Compliance Overview</h2>
-            <p className="text-sm text-muted-foreground">
-              <span className="font-semibold text-foreground tabular-nums">{compliancePercentage}% compliant</span>
-              {' · '}
-              {summary.compliant} of {totalItems} documents
-              {summary.expired > 0 && (
-                <span className="text-destructive"> · {summary.expired} expired</span>
-              )}
-              {summary.expiringSoon > 0 && (
-                <span className="text-warning-tinted"> · {summary.expiringSoon} expiring within 30 days</span>
-              )}
-            </p>
-          </div>
-          {summary.status !== 'empty' && (
-            <Badge className={`self-start whitespace-nowrap text-xs ${STATUS_CHIP[summary.status].className}`}>
-              {STATUS_CHIP[summary.status].label}
-            </Badge>
+        <div className="flex flex-col items-center justify-center py-8 text-center">
+          <Shield className="w-10 h-10 text-muted-foreground mb-4" aria-hidden="true" />
+          <h2 className="text-lg font-semibold mb-2">No compliance documents yet</h2>
+          <p className="text-sm text-muted-foreground max-w-md mb-4">
+            Upload insurance, registration, inspection, and license documents to track compliance across your fleet.
+          </p>
+          {onUpload && (
+            <Button variant="outline" className="min-h-10" onClick={onUpload}>
+              <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
+              Upload document
+            </Button>
           )}
-        </motion.div>
-
-        <motion.div 
-          role="img" 
-          aria-label={`Stacked bar chart of document status by category: ${summary.categories
-            .map((c) => `${c.label} ${c.compliant} compliant, ${c.expiringSoon} expiring, ${c.expired} expired`)
-            .join('; ')}`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-        >
-          <ResponsiveContainer width="100%" height={chartHeight}>
-            <BarChart data={complianceData} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
-              {/* Document counts are whole numbers: no 0.75 / 1.5 ticks. */}
-              <XAxis 
-                type="number" 
-                allowDecimals={false}
-                stroke="hsl(var(--muted-foreground))"
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-                tickLine={false}
-              />
-              <YAxis 
-                dataKey="category" 
-                type="category"
-                stroke="hsl(var(--muted-foreground))"
-                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
-                width={isMobile ? 84 : 90}
-              />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--muted) / 0.3)' }} />
-              <Legend 
-                {...legendProps}
-                formatter={(value) => {
-                  const labels: { [key: string]: string } = {
-                    compliant: 'Compliant',
-                    expiringSoon: 'Expiring',
-                    expired: 'Expired'
-                  };
-                  return labels[value] || value;
-                }}
-              />
-              <Bar 
-                dataKey="compliant" 
-                stackId="a" 
-                fill="hsl(var(--success))" 
-                radius={[0, 0, 0, 0]}
-                animationDuration={1200}
-                animationEasing="ease-out"
-              />
-              <Bar 
-                dataKey="expiringSoon" 
-                stackId="a" 
-                fill="hsl(var(--warning))"
-                animationDuration={1200}
-                animationEasing="ease-out"
-              />
-              <Bar 
-                dataKey="expired" 
-                stackId="a" 
-                fill="hsl(var(--destructive))" 
-                radius={[0, 4, 4, 0]}
-                animationDuration={1200}
-                animationEasing="ease-out"
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </motion.div>
-
-        {/* Category tiles: the same figures as the bars above, at every width */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 mt-4 sm:mt-6">
-          {summary.categories.map((category) => {
-            const CategoryIcon = CATEGORY_ICONS[category.key];
-            return (
-              <div key={category.key} className="p-3 sm:p-4 rounded-lg border border-border">
-                <CategoryIcon className={`h-5 w-5 mb-2 ${
-                  category.total === 0 ? 'text-muted-foreground' :
-                  category.status === 'compliant' ? 'text-success' :
-                  category.status === 'warning' ? 'text-warning' : 'text-destructive'
-                }`} aria-hidden="true" />
-                <div className="font-semibold text-sm mb-1">{category.label}</div>
-                <div className="text-xl sm:text-2xl font-bold mb-1 tabular-nums">
-                  {category.total > 0 ? `${category.percentage}%` : '—'}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {category.total > 0 ? `${category.compliant} of ${category.total} compliant` : 'No documents'}
-                </div>
-                {category.expired > 0 && (
-                  <div className="text-xs text-destructive mt-0.5">{category.expired} expired</div>
-                )}
-                {category.expiringSoon > 0 && (
-                  <div className="text-xs text-warning-tinted mt-0.5">{category.expiringSoon} expiring</div>
-                )}
-              </div>
-            );
-          })}
         </div>
-
-        {/* Action summary */}
-        <motion.div 
-          className="mt-4 p-2 sm:p-3 bg-muted/30 rounded-lg text-xs text-muted-foreground"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.8 }}
-        >
-          {(() => {
-            const needsAttention = summary.expiringSoon + summary.expired;
-            if (needsAttention === 0) {
-              return <><strong className="text-foreground">All clear!</strong> No documents need immediate attention.</>;
-            }
-            return <><strong className="text-foreground">Action:</strong> {needsAttention} document{needsAttention !== 1 ? 's' : ''} need attention.</>;
-          })()}
-        </motion.div>
       </Card>
-    </motion.div>
+    );
+  }
+
+  const needsAttention = summary.expiringSoon + summary.expired;
+
+  return (
+    <Card
+      variant="flat"
+      className="p-4 sm:p-6"
+      role="region"
+      aria-label="Compliance overview"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-4">
+        <div>
+          <h2 className="text-lg font-semibold mb-1">Compliance overview</h2>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground tabular-nums">{compliancePercentage}% compliant</span>
+            {' · '}
+            {summary.compliant} of {totalItems} documents
+            {summary.expired > 0 && (
+              <span className="text-destructive-text"> · {summary.expired} expired</span>
+            )}
+            {summary.expiringSoon > 0 && (
+              <span className="text-warning-text"> · {summary.expiringSoon} expiring within 30 days</span>
+            )}
+            {needsAttention === 0 && ' · nothing needs attention'}
+          </p>
+        </div>
+        {summary.status !== 'empty' && (
+          <Badge className={`self-start whitespace-nowrap text-xs ${STATUS_CHIP[summary.status].className}`}>
+            {STATUS_CHIP[summary.status].label}
+          </Badge>
+        )}
+      </div>
+
+      {/* The three bars are states, so they take the three state colours and nothing else. */}
+      <div
+        role="img"
+        className="tabular-nums"
+        aria-label={`Stacked bar chart of document status by category: ${summary.categories
+          .map((c) => `${c.label} ${c.compliant} compliant, ${c.expiringSoon} expiring, ${c.expired} expired`)
+          .join('; ')}`}
+      >
+        <ResponsiveContainer width="100%" height={chartHeight}>
+          <BarChart data={complianceData} layout="vertical">
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
+            {/* Document counts are whole numbers: no 0.75 / 1.5 ticks. */}
+            <XAxis
+              type="number"
+              allowDecimals={false}
+              stroke="hsl(var(--muted-foreground))"
+              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+              tickLine={false}
+            />
+            <YAxis
+              dataKey="category"
+              type="category"
+              stroke="hsl(var(--muted-foreground))"
+              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+              width={isMobile ? 84 : 90}
+            />
+            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--muted) / 0.3)' }} />
+            <Legend
+              {...legendProps}
+              formatter={(value) => {
+                const labels: { [key: string]: string } = {
+                  compliant: 'Compliant',
+                  expiringSoon: 'Expiring',
+                  expired: 'Expired'
+                };
+                return labels[value] || value;
+              }}
+            />
+            <Bar dataKey="compliant" stackId="a" fill="hsl(var(--success))" radius={[0, 0, 0, 0]} isAnimationActive={false} />
+            <Bar dataKey="expiringSoon" stackId="a" fill="hsl(var(--warning))" isAnimationActive={false} />
+            <Bar dataKey="expired" stackId="a" fill="hsl(var(--destructive))" radius={[0, 4, 4, 0]} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      {/* Per category: the same figures as the bars above, as one rail (no boxes inside the box). */}
+      <KpiRail
+        label="Compliance by category"
+        className="mt-4 border-t border-border/60 pt-4 sm:mt-6"
+        items={summary.categories.map((category) => ({
+          key: category.key,
+          label: category.label,
+          value: category.total > 0 ? `${category.percentage}%` : '—',
+          tone:
+            category.total === 0 || category.status === 'compliant'
+              ? ('default' as const)
+              : category.status === 'warning'
+                ? ('warning' as const)
+                : ('danger' as const),
+          hint: (
+            <>
+              <span className="block">
+                {category.total > 0 ? `${category.compliant} of ${category.total} compliant` : 'No documents'}
+              </span>
+              {category.expired > 0 && (
+                <span className="block text-destructive-text">{category.expired} expired</span>
+              )}
+              {category.expiringSoon > 0 && (
+                <span className="block text-warning-text">{category.expiringSoon} expiring</span>
+              )}
+            </>
+          ),
+        }))}
+      />
+    </Card>
   );
 };

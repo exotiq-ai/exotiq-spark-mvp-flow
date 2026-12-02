@@ -251,7 +251,7 @@ export const DocumentUploadDialog = ({
             
             {uploadedFile ? (
               <div className="border rounded-lg p-4 flex items-center gap-3 bg-muted/50">
-                <CheckCircle2 className="h-8 w-8 text-success" />
+                <CheckCircle2 className="h-8 w-8 text-success-text" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{uploadedFile.name}</p>
                   <p className="text-xs text-muted-foreground">

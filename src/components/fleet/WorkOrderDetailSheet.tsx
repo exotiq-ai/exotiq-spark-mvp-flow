@@ -107,15 +107,15 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline" className={cn('text-xs',
-              workOrder.status.includes('blocked') ? 'bg-destructive/10 text-destructive border-destructive/30' :
-              workOrder.status === 'completed' ? 'bg-success/10 text-success border-success/30' :
+              workOrder.status.includes('blocked') ? 'bg-destructive/10 text-destructive-text border-destructive/30' :
+              workOrder.status === 'completed' ? 'bg-success/10 text-success-text border-success/30' :
               'bg-primary/10 text-primary border-primary/30'
             )}>{statusLabel}</Badge>
             <Badge variant={workOrder.priority === 'urgent' ? 'destructive' : 'outline'} className="capitalize">{workOrder.priority}</Badge>
             <Badge variant="outline" className="capitalize">{workOrder.issue_type}</Badge>
             <Badge variant="outline">{workOrder.internal_or_outsourced === 'outsourced' ? 'Outsourced' : 'Internal'}</Badge>
             {workOrder.out_of_rotation && (
-              <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400"><Ban className="h-3 w-3 mr-1" />Out of Service</Badge>
+              <Badge variant="outline" className="border-warning/50 text-warning-text"><Ban className="h-3 w-3 mr-1" />Out of Service</Badge>
             )}
           </div>
         </SheetHeader>
@@ -126,9 +126,9 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {isOverdue && (
             <div className="flex items-center gap-3 p-3 rounded-lg bg-destructive/5 border border-destructive/20">
-              <AlertTriangle className="h-5 w-5 text-destructive flex-shrink-0" />
+              <AlertTriangle className="h-5 w-5 text-destructive-text flex-shrink-0" />
               <div>
-                <p className="text-sm font-medium text-destructive">Overdue</p>
+                <p className="text-sm font-medium text-destructive-text">Overdue</p>
                 <p className="text-xs text-muted-foreground">
                   Due {formatDistanceToNow(new Date(workOrder.due_at!), { addSuffix: true })}
                 </p>
@@ -199,7 +199,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
                 />
                 {conflictingBookings.length > 0 && (
                   <div className="p-2 rounded-lg bg-warning/10 border border-warning/20 text-xs">
-                    <div className="flex items-center gap-1 text-warning font-medium">
+                    <div className="flex items-center gap-1 text-warning-text font-medium">
                       <AlertTriangle className="h-3 w-3" />
                       {conflictingBookings.length} booking{conflictingBookings.length > 1 ? 's' : ''} may need rebooking
                     </div>
@@ -301,7 +301,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
                     className={cn(
                       'flex-1 min-w-[100px]',
                       isComplete && 'bg-success hover:bg-success/90 text-success-foreground',
-                      isCancel && 'text-destructive hover:text-destructive'
+                      isCancel && 'text-destructive-text hover:text-destructive-text'
                     )}
                     onClick={() => handleStatusChange(status)}
                   >

@@ -234,33 +234,34 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
   };
 
 
+  // Orange marks an AI insight (the darker text orange: the icon stands alone).
   const getAIIcon = (category: string) => {
     switch (category) {
       case 'pricing':
-        return <DollarSign className="w-4 h-4 text-gulf-blue" />;
+        return <DollarSign className="w-4 h-4 text-accent-text" />;
       case 'utilization':
-        return <TrendingUp className="w-4 h-4 text-gulf-blue" />;
+        return <TrendingUp className="w-4 h-4 text-accent-text" />;
       case 'maintenance':
-        return <Wrench className="w-4 h-4 text-gulf-blue" />;
+        return <Wrench className="w-4 h-4 text-accent-text" />;
       case 'compliance':
-        return <Shield className="w-4 h-4 text-gulf-blue" />;
+        return <Shield className="w-4 h-4 text-accent-text" />;
       case 'demand':
-        return <Calendar className="w-4 h-4 text-gulf-blue" />;
+        return <Calendar className="w-4 h-4 text-accent-text" />;
       case 'damage':
-        return <AlertCircle className="w-4 h-4 text-rari-teal" />;
+        return <AlertCircle className="w-4 h-4 text-accent-text" />;
       default:
-        return <Sparkles className="w-4 h-4 text-rari-teal" />;
+        return <Sparkles className="w-4 h-4 text-accent-text" />;
     }
   };
 
   const getTypeColor = (type: string) => {
     switch (type) {
       case 'critical':
-        return 'bg-destructive/10 text-destructive border-destructive/30';
+        return 'bg-destructive/10 text-destructive-text border-destructive/30';
       case 'high':
-        return 'bg-warning/10 text-warning border-warning/30';
+        return 'bg-warning/10 text-warning-text border-warning/30';
       case 'medium':
-        return 'bg-gulf-blue/10 text-gulf-blue border-gulf-blue/30';
+        return 'bg-primary/10 text-primary-text border-primary/30';
       default:
         return 'bg-muted text-muted-foreground border-border';
     }
@@ -391,7 +392,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
               whileDrag={isMobile ? { cursor: "grabbing", scale: 0.98 } : undefined}
               className={`p-4 hover:bg-muted/30 transition-smooth ${
                 isMobile ? "cursor-grab active:cursor-grabbing touch-manipulation" : ""
-              } ${!notification.read ? "bg-gulf-blue/5" : ""}`}
+              } ${!notification.read ? "bg-primary/5" : ""}`}
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-start space-x-3 flex-1">
@@ -409,7 +410,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                         </Badge>
                       )}
                       {!notification.read && (
-                        <div className="w-2 h-2 rounded-full bg-gulf-blue flex-shrink-0" />
+                        <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
@@ -527,7 +528,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
           <TabsTrigger value="all" className="flex-1">
             All
             {unreadCount > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-gulf-blue text-white text-[10px]">
+              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-primary text-primary-foreground text-[10px]">
                 {unreadCount}
               </Badge>
             )}
@@ -536,7 +537,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
             <Sparkles className="w-3 h-3 mr-1" />
             AI Insights
             {aiAlerts.filter(a => !a.read && shouldShowNotification(a)).length > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-gulf-blue text-white text-[10px]">
+              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-primary text-primary-foreground text-[10px]">
                 {aiAlerts.filter(a => !a.read && shouldShowNotification(a)).length}
               </Badge>
             )}
@@ -544,7 +545,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
           <TabsTrigger value="system" className="flex-1">
             System
             {systemNotifications.filter(n => !n.read && shouldShowNotification(n)).length > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-gulf-blue text-white text-[10px]">
+              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-primary text-primary-foreground text-[10px]">
                 {systemNotifications.filter(n => !n.read && shouldShowNotification(n)).length}
               </Badge>
             )}
@@ -582,8 +583,10 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
       <Bell className="h-5 w-5" />
       {unreadCount > 0 && (
         <Badge
-          className={`absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-white ${
-            criticalCount > 0 ? 'bg-destructive' : 'bg-gulf-blue'
+          className={`absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 ${
+            criticalCount > 0
+              ? 'bg-destructive text-destructive-foreground hover:bg-destructive'
+              : 'bg-primary text-primary-foreground hover:bg-primary'
           }`}
         >
           {unreadCount > 9 ? '9+' : unreadCount}

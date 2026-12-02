@@ -242,7 +242,7 @@ function ImportBatchCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <span className="font-medium truncate">{batch.fileName || 'Import'}</span>
-            <Badge variant="secondary" className="text-xs">
+            <Badge variant="neutral" className="text-xs">
               {entityLabel}
             </Badge>
           </div>
@@ -252,7 +252,7 @@ function ImportBatchCard({
               {batch.importedCount || 0} imported
             </span>
             {hasFailures && (
-              <span className="text-destructive">
+              <span className="text-destructive-text">
                 {batch.failedCount} failed
               </span>
             )}
@@ -267,7 +267,7 @@ function ImportBatchCard({
 
           {/* Error Message */}
           {batch.status === 'failed' && batch.errorDetails && (
-            <p className="text-xs text-destructive mt-2">
+            <p className="text-xs text-destructive-text mt-2">
               Error: {String((batch.errorDetails as any).message || 'Unknown error')}
             </p>
           )}
@@ -312,7 +312,7 @@ function ImportBatchCard({
                 size="sm"
                 variant="ghost"
                 onClick={onDelete}
-                className="h-7 text-xs gap-1 text-muted-foreground hover:text-destructive"
+                className="h-7 text-xs gap-1 text-muted-foreground hover:text-destructive-text"
               >
                 <Trash2 className="h-3 w-3" />
                 Delete

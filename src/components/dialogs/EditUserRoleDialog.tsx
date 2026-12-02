@@ -52,7 +52,7 @@ const ROLE_CONFIG: Record<AppRole, {
     label: "Admin",
     description: "Full system access including billing and user management",
     defaultPermissions: ["full_access", "billing", "user_management", "fleet_management", "bookings", "reports", "customers"],
-    color: "bg-destructive/10 text-destructive border-destructive/20"
+    color: "bg-destructive/10 text-destructive-text border-destructive/20"
   },
   manager: {
     label: "Manager",
@@ -64,13 +64,13 @@ const ROLE_CONFIG: Record<AppRole, {
     label: "Operator",
     description: "Bookings, customers, and inspections access",
     defaultPermissions: ["bookings", "customers", "inspections"],
-    color: "bg-accent/10 text-accent border-accent/20"
+    color: "bg-muted text-foreground border-border"
   },
   viewer: {
     label: "Viewer",
     description: "Read-only access to dashboard and reports",
     defaultPermissions: ["dashboard_view", "reports_view"],
-    color: "bg-muted/10 text-muted-foreground border-muted/20"
+    color: "bg-muted text-muted-foreground border-border"
   }
 };
 

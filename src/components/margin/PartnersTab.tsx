@@ -80,7 +80,7 @@ export function PartnersTab() {
 
   return (
     <>
-      <Card>
+      <Card variant="flat">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Vehicle Partners</CardTitle>
           <Button size="sm" onClick={() => { setEditing(null); setDialogOpen(true); }}>
@@ -123,10 +123,10 @@ export function PartnersTab() {
                         <TableCell className="text-sm capitalize">{p.payout_method?.replace("_", " ") || "—"}</TableCell>
                         <TableCell className="text-right">{s.activeVehicles}</TableCell>
                         <TableCell className="text-right">{formatCurrency(s.lifetimePaid)}</TableCell>
-                        <TableCell className="text-right text-warning-tinted tabular-nums">{formatCurrency(s.outstanding)}</TableCell>
+                        <TableCell className="text-right text-warning-text tabular-nums">{formatCurrency(s.outstanding)}</TableCell>
                         <TableCell>
                           {p.is_active ? (
-                            <Badge variant="outline" className="bg-success/10 text-success border-success/20">Active</Badge>
+                            <Badge variant="outline" className="bg-success/10 text-success-text border-success/20">Active</Badge>
                           ) : (
                             <Badge variant="outline" className="text-muted-foreground">Inactive</Badge>
                           )}

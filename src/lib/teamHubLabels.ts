@@ -32,7 +32,7 @@ export const ACTIVITY_TYPES: Record<string, ActivityTypeInfo> = {
   vehicle_updated: { label: 'Updated vehicle', color: 'text-warning-tinted', icon: 'Car' },
   customer_added: { label: 'Added customer', color: 'text-primary', icon: 'UserPlus' },
   customer_updated: { label: 'Updated customer', color: 'text-warning-tinted', icon: 'User' },
-  role_changed: { label: 'Role changed', color: 'text-accent', icon: 'Shield' },
+  role_changed: { label: 'Role changed', color: 'text-accent-text', icon: 'Shield' },
   settings_updated: { label: 'Updated settings', color: 'text-muted-foreground', icon: 'Settings' },
   settings_changed: { label: 'Updated settings', color: 'text-muted-foreground', icon: 'Settings' },
   message_sent: { label: 'Sent message', color: 'text-primary', icon: 'MessageSquare' },

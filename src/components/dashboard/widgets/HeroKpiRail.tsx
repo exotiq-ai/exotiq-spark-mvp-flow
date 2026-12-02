@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
@@ -12,7 +11,11 @@ import {
 import { DeltaChip } from "./DeltaChip";
 
 /**
- * HeroKpiRail — editorial 4-cell KPI rail for the Daily Brief hero.
+ * HeroKpiRail — the 4-cell KPI rail for the Daily Brief hero.
+ *
+ * Same look as the shared <KpiRail> (src/components/common/KpiRail.tsx): tabular figures,
+ * sentence-case 12 px labels, hairline dividers. It is its own component only because it also
+ * counts up, shows a change chip beside each figure and a faint sparkline behind "Collected".
  *
  * Every filter/status decision routes through src/lib/fleetMetrics so today's
  * and yesterday's numbers use identical definitions. "Collected" reads from
@@ -126,22 +129,19 @@ export const HeroKpiRail = ({
     <dl
       className={cn(
         "grid grid-cols-2 sm:grid-cols-4 gap-y-4",
-        "sm:divide-x divide-border/50",
+        "sm:divide-x sm:divide-border/60",
       )}
       aria-label="Today's fleet KPIs"
     >
       {cells.map((cell, i) => (
-        <motion.div
+        <div
           key={cell.key}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, delay: i * 0.05, ease: "easeOut" }}
           className={cn(
             "relative px-0 sm:px-5 first:sm:pl-0 last:sm:pr-0 py-2 sm:py-0",
             "min-w-0",
             // Phone (two columns): one rule across the top of the second row. `divide-y` drew it
             // above three of the four cells, so the first row was half-ruled.
-            i >= 2 && "border-t border-border/50 sm:border-t-0",
+            i >= 2 && "border-t border-border/60 sm:border-t-0",
           )}
         >
           {cell.spark && (
@@ -153,14 +153,14 @@ export const HeroKpiRail = ({
             delta={cell.delta}
             unit={cell.key === "collected" ? undefined : ""}
             format={cell.format}
-            delay={i * 0.05}
+            delay={0}
             subline={cell.subline}
           />
-        </motion.div>
+        </div>
       ))}
     </dl>
       {!fourthIsUtilization && (
-        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground tabular-nums">
+        <p className="text-xs text-muted-foreground tabular-nums">
           Utilization today {utilization}% · 7-day avg {utilization7dAvg}%
         </p>
       )}
@@ -198,7 +198,7 @@ const KpiCell = ({ label, value, delta, format, delay, subline }: KpiCellProps) 
           <DeltaChip delta={delta} title="vs yesterday" />
         )}
       </div>
-      <dt className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+      <dt className="mt-0.5 text-xs font-medium text-muted-foreground">
         {label}
       </dt>
       {subline && (

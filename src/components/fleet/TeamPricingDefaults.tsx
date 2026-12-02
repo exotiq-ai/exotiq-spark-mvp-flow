@@ -141,7 +141,7 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
           <Button variant="ghost" onClick={() => setForm(teamDefaultsFormFrom(currentTeam))} disabled={saving || !dirty}>
             <Undo2 className="h-4 w-4 mr-2" /> Discard
           </Button>
-          {result.ok === false && <p className="text-xs text-destructive self-center">{result.error}</p>}
+          {result.ok === false && <p className="text-xs text-destructive-text self-center">{result.error}</p>}
         </div>
       )}
     </section>

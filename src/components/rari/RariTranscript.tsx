@@ -76,8 +76,8 @@ export const RariTranscript = ({
   };
 
   return (
-    <Card className={cn(
-      "glass-card flex flex-col h-full",
+    <Card variant="flat" className={cn(
+      "flex flex-col h-full",
       compact ? "p-2 min-h-0" : "p-3 md:p-4 lg:p-6 min-h-[500px] lg:min-h-[600px]"
     )}>
       {!compact && (
@@ -96,14 +96,14 @@ export const RariTranscript = ({
       <ScrollArea className={cn("flex-1 pr-2", !compact && "mt-3 md:mt-4 md:pr-4")} ref={scrollRef}>
         {messages.length === 0 && !partialTranscript ? (
           <div className="flex flex-col items-center justify-center h-[300px] md:h-[400px] text-muted-foreground">
-            <MessageSquare className="h-10 w-10 md:h-12 md:w-12 mb-3 md:mb-4 opacity-20" />
+            <MessageSquare className="h-10 w-10 md:h-12 md:w-12 mb-3 md:mb-4 opacity-20" aria-hidden="true" />
             <p className="text-xs md:text-sm text-center px-4">
               {isConnected 
                 ? "Start speaking — your conversation transcript will appear here in real-time..."
                 : "Start a conversation to see the live transcript"}
             </p>
             {isConnected && (
-              <p className="text-xs text-muted-foreground/60 mt-2 text-center px-4">
+              <p className="text-xs text-muted-foreground mt-2 text-center px-4">
                 Phone numbers, customer names, and booking IDs will be clickable
               </p>
             )}
@@ -129,11 +129,11 @@ export const RariTranscript = ({
             
             {/* Partial transcript - shows what user is currently saying */}
             {partialTranscript && (
-              <div className="flex justify-end mb-2 animate-in fade-in slide-in-from-right duration-200">
-                <div className="max-w-[85%] md:max-w-[75%] bg-gulf-blue/10 text-foreground rounded-2xl px-3 py-2 md:px-4 md:py-2.5 border border-gulf-blue/20">
+              <div className="flex justify-end mb-2">
+                <div className="max-w-[85%] md:max-w-[75%] bg-primary/10 text-foreground rounded-2xl px-3 py-2 md:px-4 md:py-2.5">
                   <p className="text-xs md:text-sm italic text-muted-foreground">
                     {partialTranscript}
-                    <span className="inline-block w-1 h-4 ml-1 bg-gulf-blue animate-pulse" />
+                    <span className="inline-block w-1 h-4 ml-1 bg-primary animate-pulse" />
                   </p>
                 </div>
               </div>

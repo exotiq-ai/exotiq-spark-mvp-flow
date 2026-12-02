@@ -31,7 +31,7 @@ const TASK_TYPE_ICONS: Record<TaskType, React.ElementType> = {
 };
 
 const PRIORITY_COLORS: Record<TaskPriority, string> = {
-  urgent: "text-destructive bg-destructive/10 border-destructive/20",
+  urgent: "text-destructive-text bg-destructive/10 border-destructive/20",
   normal: "text-foreground bg-muted/50 border-border",
   low: "text-muted-foreground bg-muted/30 border-border",
 };
@@ -136,7 +136,7 @@ export const VehicleTasksList = ({
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 px-2 text-xs text-success hover:text-success"
+                    className="h-7 px-2 text-xs text-success-text hover:text-success-text"
                     onClick={(e) => {
                       e.stopPropagation();
                       onCompleteTask(task.id);

@@ -24,14 +24,14 @@ import {
   Search,
   Camera,
   AlertTriangle,
-  Timer,
-  CheckCircle2,
   Calendar,
   Car,
 } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Tables } from '@/integrations/supabase/types';
 import { INSPECTION_COPY, inspectionKindLabel } from '@/lib/inspectionLabels';
+import { KpiRail } from '@/components/common/KpiRail';
+import { inspectionKpis } from '@/lib/fleetTabKpis';
 
 type Vehicle = Tables<'vehicles'>;
 
@@ -206,7 +206,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
           <div className="flex items-center gap-3">
             <VehicleThumbnail vehicleName={selectedInspectionVehicle.name} imageUrl={selectedInspectionVehicle.image_url} size="lg" />
             <div>
-              <h3 className="font-semibold">{selectedInspectionVehicle.name}</h3>
+              <h2 className="font-semibold">{selectedInspectionVehicle.name}</h2>
               <p className="text-sm text-muted-foreground">
                 {INSPECTION_COPY[inspectionDirection].title}
               </p>
@@ -228,103 +228,54 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
 
   return (
     <div className="space-y-6">
-      {/* Stats Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="p-4 bg-muted/30">
-          <div className="flex items-center gap-2 mb-1">
-            <ClipboardCheck className="h-4 w-4 text-primary" />
-            <span className="text-xs text-muted-foreground">This Month</span>
-          </div>
-          <div className="text-2xl font-bold">{inspectionStats.total}</div>
-        </Card>
-        
-        <Card className="p-4 bg-muted/30">
-          <div className="flex items-center gap-2 mb-1">
-            <CheckCircle2 className="h-4 w-4 text-warning-text" />
-            <span className="text-xs text-muted-foreground">Pending Review</span>
-          </div>
-          <div className="text-2xl font-bold">{inspectionStats.pendingReview}</div>
-        </Card>
-        
-        <Card className="p-4 bg-muted/30">
-          <div className="flex items-center gap-2 mb-1">
-            <AlertTriangle className="h-4 w-4 text-destructive-text" />
-            <span className="text-xs text-muted-foreground">Damage Items</span>
-          </div>
-          <div className="text-2xl font-bold">{inspectionStats.damageCount}</div>
-        </Card>
-        
-        <Card className="p-4 bg-muted/30">
-          <div className="flex items-center gap-2 mb-1">
-            <Timer className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xs text-muted-foreground">Avg Time</span>
-          </div>
-          <div className="text-2xl font-bold">{inspectionStats.avgTime}</div>
-        </Card>
+      {/* Summary: drawn only once there is something to count */}
+      <KpiRail label="Inspection totals" items={inspectionKpis(inspectionStats)} />
+
+      {/* The two start actions: equal outline buttons, named by the job. On this tab "check_in" is the
+          inspection before the renter takes the car (saved as pre_rental, available cars listed first)
+          and "check_out" is the one on return (post_rental, rented cars first). */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-11 justify-start"
+            onClick={() => handleStartInspection('check_in')}
+          >
+            <ArrowUpFromLine className="h-4 w-4 mr-2" />
+            {INSPECTION_COPY.check_in.start}
+          </Button>
+          <p className="mt-1.5 text-xs text-muted-foreground">{INSPECTION_COPY.check_in.description}</p>
+        </div>
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-11 justify-start"
+            onClick={() => handleStartInspection('check_out')}
+          >
+            <ArrowDownToLine className="h-4 w-4 mr-2" />
+            {INSPECTION_COPY.check_out.start}
+          </Button>
+          <p className="mt-1.5 text-xs text-muted-foreground">{INSPECTION_COPY.check_out.description}</p>
+        </div>
       </div>
 
-      {/* Quick Action Cards. Each card is one real button, both in the same style; the words say which
-          job it is. On this tab "check_in" is the inspection before the renter takes the car (saved as
-          pre_rental, available cars listed first) and "check_out" is the one on return (post_rental,
-          rented cars first), so the cards are named by the job, not by check-in / check-out. */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <button
-          type="button"
-          className="group card-premium p-6 text-left hover:border-primary/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          onClick={() => handleStartInspection('check_in')}
-        >
-          <span className="flex items-start gap-4">
-            <span className="p-3 rounded-xl bg-primary/10">
-              <ArrowUpFromLine className="h-6 w-6 text-primary" />
-            </span>
-            <span className="flex-1 min-w-0">
-              <span className="block font-semibold text-lg mb-1">{INSPECTION_COPY.check_in.title}</span>
-              <span className="block text-sm text-muted-foreground mb-4">{INSPECTION_COPY.check_in.description}</span>
-              <span className="inline-flex items-center justify-center h-10 px-4 rounded-md border border-border bg-background text-foreground text-sm font-medium group-hover:border-primary/60">
-                <Camera className="h-4 w-4 mr-2" />
-                {INSPECTION_COPY.check_in.start}
-              </span>
-            </span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          className="group card-premium p-6 text-left hover:border-primary/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          onClick={() => handleStartInspection('check_out')}
-        >
-          <span className="flex items-start gap-4">
-            <span className="p-3 rounded-xl bg-primary/10">
-              <ArrowDownToLine className="h-6 w-6 text-primary" />
-            </span>
-            <span className="flex-1 min-w-0">
-              <span className="block font-semibold text-lg mb-1">{INSPECTION_COPY.check_out.title}</span>
-              <span className="block text-sm text-muted-foreground mb-4">{INSPECTION_COPY.check_out.description}</span>
-              <span className="inline-flex items-center justify-center h-10 px-4 rounded-md border border-border bg-background text-foreground text-sm font-medium group-hover:border-primary/60">
-                <Camera className="h-4 w-4 mr-2" />
-                {INSPECTION_COPY.check_out.start}
-              </span>
-            </span>
-          </span>
-        </button>
-      </div>
-
-      {/* Recent Inspections */}
-      <Card className="card-module p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-primary" />
-            Recent Inspections
-          </h3>
-          {recentInspections && recentInspections.length > 0 && (
-            <Badge variant="secondary">{recentInspections.length}</Badge>
-          )}
+      {/* Recent inspections: flat rows in one surface */}
+      <Card variant="flat" className="p-4 sm:p-6">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-base sm:text-lg font-semibold">
+            Recent inspections
+            {recentInspections && recentInspections.length > 0 && (
+              <span className="ml-2 text-sm font-normal text-muted-foreground tabular-nums">{recentInspections.length}</span>
+            )}
+          </h2>
         </div>
 
         {!recentInspections || recentInspections.length === 0 ? (
           <EmptyState
             icon={<ClipboardCheck className="h-16 w-16" />}
-            title="No Inspections Yet"
+            title="No inspections yet"
             description="Start documenting vehicle conditions with guided photo capture"
             action={{
               label: "Start First Inspection",
@@ -332,11 +283,11 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
             }}
           />
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-border/60">
             {recentInspections.map((inspection) => (
               <div
                 key={inspection.id}
-                className="p-3 sm:p-4 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors"
+                className="py-3 last:pb-0"
               >
                 <div className="flex items-center gap-3">
                   <VehicleThumbnail
@@ -359,7 +310,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                         </Badge>
                       )}
                     </div>
-                    <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1 text-sm text-muted-foreground tabular-nums">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
                         {inspection.created_at

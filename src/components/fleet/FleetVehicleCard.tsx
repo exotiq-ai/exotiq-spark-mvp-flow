@@ -174,17 +174,17 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
     if (isRetired) return { label: 'Retired', dot: 'bg-muted-foreground', className: 'border-muted-foreground/50 bg-muted/50 text-muted-foreground' };
     if (isOutOfService) return {
       label: oosReturnLabel ? `Out of Service · back ${oosReturnLabel}` : 'Out of Service',
-      dot: 'bg-amber-500',
-      className: 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400',
+      dot: 'bg-warning',
+      className: 'border-warning/50 bg-warning/10 text-warning-text',
     };
     if (blockedUntil) return {
       label: blockedReasonLabel ? `Blocked · ${blockedReasonLabel}` : 'Blocked',
-      dot: 'bg-slate-400',
-      className: 'border-slate-400/50 bg-slate-500/10 text-slate-600 dark:text-slate-300',
+      dot: 'bg-muted-foreground',
+      className: 'border-border bg-muted text-muted-foreground',
     };
     if (isWithRenter) return { label: 'With Renter', dot: 'bg-primary', className: 'border-primary/50 bg-primary/10 text-primary' };
     if (hasActiveBooking) return { label: 'On Rental', dot: 'bg-primary', className: 'border-primary/50 bg-primary/10 text-primary' };
-    if (nextBooking) return { label: 'Booked', dot: 'bg-accent', className: 'border-accent/50 bg-accent/10 text-accent' };
+    if (nextBooking) return { label: 'Booked', dot: 'bg-primary/60', className: 'border-primary/30 bg-primary/5 text-primary' };
     return { label: 'Available', dot: 'bg-success', className: 'border-success/50 bg-success/10 text-success-text' };
 
   };
@@ -200,7 +200,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
       : isListed
         ? 'On booking site'
         : 'Not public';
-  const listingDotClass = listingChip === 'On booking site' ? 'bg-emerald-500' : 'bg-muted-foreground';
+  const listingDotClass = listingChip === 'On booking site' ? 'bg-success' : 'bg-muted-foreground';
 
   // Publish / hide menu entry, shared by both layouts
   const listingMenuItems = marketplaceLive && onSetListing && !isRetired ? (
@@ -247,8 +247,6 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
     return (
       <motion.div
         ref={ref}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
         onHoverStart={() => setIsHovered(true)}
         onHoverEnd={() => setIsHovered(false)}
       >
@@ -351,7 +349,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
       : photoCount >= 8
         ? 'text-success-text'
         : photoCount >= 4
-          ? 'text-amber-700 dark:text-amber-400'
+          ? 'text-warning-text'
           : 'text-muted-foreground';
 
     return (
@@ -470,7 +468,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 text-primary hover:text-primary"
+                      className="h-6 w-6 text-accent-text hover:text-accent-text"
                       aria-label={`MotorIQ suggests a rate change for ${vehicle.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -572,23 +570,19 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
     : photoCount >= 8
       ? 'text-success-text'
       : photoCount >= 4
-        ? 'text-amber-700 dark:text-amber-400'
+        ? 'text-warning-text'
         : 'text-muted-foreground';
 
   return (
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: isRetired ? 0 : -2 }}
-      transition={{ duration: 0.2 }}
       onHoverStart={() => setIsHovered(true)}
       onHoverEnd={() => setIsHovered(false)}
     >
       <Card
         className={cn(
           'overflow-hidden transition-all duration-300 group p-0',
-          !isRetired && 'hover:shadow-xl hover:border-primary/20',
+          !isRetired && 'hover:border-primary/30',
           isRetired && 'opacity-50 grayscale',
           className
         )}
@@ -614,7 +608,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
           <div className="absolute top-3 left-3 right-14 flex flex-wrap items-center gap-2">
             {onSelectChange ? (
               <div
-                className="bg-background/90 backdrop-blur-sm rounded-md p-1 shadow-sm"
+                className="bg-background/95 rounded-md p-1 shadow-sm"
                 onClick={(e) => e.stopPropagation()}
               >
                 <Checkbox
@@ -649,7 +643,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-10 w-10 sm:h-8 sm:w-8 bg-background/80 backdrop-blur-md hover:bg-background shadow-sm"
+                  className="h-10 w-10 sm:h-8 sm:w-8 bg-background/90 hover:bg-background shadow-sm"
                   aria-label={`Actions for ${vehicle.name}`}
                 >
                   <MoreHorizontal className="h-4 w-4" />
@@ -769,7 +763,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6 text-primary hover:text-primary -mt-0.5"
+                          className="h-6 w-6 text-accent-text hover:text-accent-text -mt-0.5"
                           aria-label={`MotorIQ suggests a rate change for ${vehicle.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -842,7 +836,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
               {marketplaceLive && !isListed && listingBlocker && (
                 <>
                   <span className="text-muted-foreground/40">·</span>
-                  <span className="text-amber-700 dark:text-amber-400">{listingBlocker}</span>
+                  <span className="text-warning-text">{listingBlocker}</span>
                 </>
               )}
             </div>

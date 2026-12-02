@@ -50,10 +50,10 @@ export const RariConversationHistory = ({
 
   if (isLoading) {
     return (
-      <Card className={cn("p-6 glass-card", className)}>
+      <Card variant="flat" className={cn("p-6", className)}>
         <div className="flex items-center justify-center py-12">
           <div className="text-center">
-            <Loader2 className="h-8 w-8 animate-spin text-gulf-blue mx-auto mb-4" />
+            <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto mb-4" />
             <p className="text-sm text-muted-foreground">Loading conversations...</p>
           </div>
         </div>
@@ -63,10 +63,10 @@ export const RariConversationHistory = ({
 
   if (error) {
     return (
-      <Card className={cn("p-6 glass-card", className)}>
+      <Card variant="flat" className={cn("p-6", className)}>
         <div className="flex items-center justify-center py-12">
           <div className="text-center">
-            <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
+            <AlertCircle className="h-12 w-12 text-destructive-text mx-auto mb-4" />
             <p className="text-sm text-muted-foreground mb-4">{error}</p>
             <Button onClick={loadHistory} variant="outline" size="sm">
               Try Again
@@ -79,7 +79,7 @@ export const RariConversationHistory = ({
 
   if (conversations.length === 0) {
     return (
-      <Card className={cn("p-6 glass-card", className)}>
+      <Card variant="flat" className={cn("p-6", className)}>
         <div className="flex items-center justify-center py-12">
           <div className="text-center">
             <MessageSquare className="h-12 w-12 text-muted-foreground mx-auto mb-4 opacity-50" />
@@ -94,10 +94,10 @@ export const RariConversationHistory = ({
   }
 
   return (
-    <Card className={cn("p-4 md:p-6 glass-card flex flex-col", className)}>
+    <Card variant="flat" className={cn("p-4 md:p-6 flex flex-col", className)}>
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <MessageSquare className="h-5 w-5 text-gulf-blue" />
+          <MessageSquare className="h-5 w-5 text-primary" />
           <h3 className="font-semibold">Conversation History</h3>
         </div>
         <Badge variant="outline" className="text-xs">
@@ -134,7 +134,7 @@ const ConversationCard = ({ conversation, onClick }: ConversationCardProps) => {
   return (
     <button
       onClick={onClick}
-      className="w-full text-left p-3 rounded-lg border border-border/50 hover:border-gulf-blue/50 hover:bg-accent/5 transition-all duration-200 group"
+      className="w-full text-left p-3 rounded-lg border border-border/50 hover:bg-muted/60 transition-all duration-200 group"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
@@ -163,7 +163,7 @@ const ConversationCard = ({ conversation, onClick }: ConversationCardProps) => {
           )}
         </div>
 
-        <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-gulf-blue transition-colors flex-shrink-0" />
+        <ChevronRight className="h-5 w-5 text-muted-foreground group-hover:text-foreground transition-colors flex-shrink-0" />
       </div>
     </button>
   );

@@ -3,16 +3,19 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Confidence, Insight, InsightAction, InsightKind } from "@/lib/motoriq/types";
 
+// The icon names the kind. Only the one kind you can act on at once (a rate change) is Gulf Blue; the rest are
+// neutral, because an event or a booking pace is a topic, not a state.
+const NEUTRAL = "bg-muted text-muted-foreground";
 const KIND: Record<InsightKind, { icon: typeof Zap; tone: string; label: string }> = {
-  "price-action": { icon: Zap, tone: "bg-primary/15 text-primary", label: "Rates" },
-  pace: { icon: BarChart3, tone: "bg-accent/15 text-accent", label: "Booking pace" },
-  event: { icon: CalendarDays, tone: "bg-warning/15 text-warning-tinted", label: "Event" },
-  gap: { icon: PackageOpen, tone: "bg-muted text-muted-foreground", label: "Open days" },
-  realization: { icon: TrendingDown, tone: "bg-destructive/10 text-destructive", label: "Price accepted" },
-  idle: { icon: CircleHelp, tone: "bg-muted text-muted-foreground", label: "Idle cars" },
-  revenue: { icon: DollarSign, tone: "bg-success/15 text-success", label: "Booked revenue" },
-  results: { icon: Sparkles, tone: "bg-primary/15 text-primary", label: "Your results" },
-  data: { icon: Info, tone: "bg-muted text-muted-foreground", label: "About the data" },
+  "price-action": { icon: Zap, tone: "bg-primary/10 text-primary", label: "Rates" },
+  pace: { icon: BarChart3, tone: NEUTRAL, label: "Booking pace" },
+  event: { icon: CalendarDays, tone: NEUTRAL, label: "Event" },
+  gap: { icon: PackageOpen, tone: NEUTRAL, label: "Open days" },
+  realization: { icon: TrendingDown, tone: NEUTRAL, label: "Price accepted" },
+  idle: { icon: CircleHelp, tone: NEUTRAL, label: "Idle cars" },
+  revenue: { icon: DollarSign, tone: NEUTRAL, label: "Booked revenue" },
+  results: { icon: Sparkles, tone: NEUTRAL, label: "Your results" },
+  data: { icon: Info, tone: NEUTRAL, label: "About the data" },
 };
 
 const CONF: Record<Confidence, string> = {
@@ -58,14 +61,14 @@ export const InsightCard = ({ insight, onAction, canApply = true }: Props) => {
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {actions.map((a, i) => (
-              <Button key={`${a.kind}-${i}`} size="sm" variant={i === 0 && a.kind === "apply-rates" ? "default" : "outline"} className="min-h-10 sm:min-h-9" onClick={() => onAction(a)}>
+              // Outline, every one: the page has one filled button ("Review all rate changes"). The action that
+              // changes a rate gets a Gulf Blue edge so it still reads as the main thing to do on its card.
+              <Button key={`${a.kind}-${i}`} size="sm" variant="outline" className={cn("min-h-10 sm:min-h-9", a.kind === "apply-rates" && "border-primary/50")} onClick={() => onAction(a)}>
                 {a.kind === "apply-rates" && <TrendingUp className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />}
                 {a.label}
               </Button>
             ))}
-            <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Sparkles className="h-3 w-3" aria-hidden="true" /> {CONF[insight.confidence]}
-            </span>
+            <span className="ml-auto text-xs text-muted-foreground">{CONF[insight.confidence]}</span>
           </div>
 
           {first && (

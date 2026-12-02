@@ -104,10 +104,10 @@ export const RariAnalytics = () => {
 
   if (loading) {
     return (
-      <Card className="glass-card">
+      <Card variant="flat" className="">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5 text-gulf-blue" />
+            <BarChart3 className="h-5 w-5 text-primary" />
             Rari Analytics
           </CardTitle>
         </CardHeader>
@@ -127,10 +127,10 @@ export const RariAnalytics = () => {
   }
 
   return (
-    <Card className="glass-card">
+    <Card variant="flat" className="">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <BarChart3 className="h-5 w-5 text-gulf-blue" />
+          <BarChart3 className="h-5 w-5 text-primary" />
           Rari Analytics
         </CardTitle>
         <CardDescription>
@@ -140,17 +140,17 @@ export const RariAnalytics = () => {
       <CardContent>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="text-center p-4 bg-muted/30 rounded-lg">
-            <MessageSquare className="h-6 w-6 mx-auto mb-2 text-gulf-blue" />
+            <MessageSquare className="h-6 w-6 mx-auto mb-2 text-primary" />
             <p className="text-2xl font-bold">{analytics.totalConversations}</p>
             <p className="text-xs text-muted-foreground">Conversations</p>
           </div>
           <div className="text-center p-4 bg-muted/30 rounded-lg">
-            <TrendingUp className="h-6 w-6 mx-auto mb-2 text-success" />
+            <TrendingUp className="h-6 w-6 mx-auto mb-2 text-success-text" />
             <p className="text-2xl font-bold">{analytics.totalMessages}</p>
             <p className="text-xs text-muted-foreground">Messages</p>
           </div>
           <div className="text-center p-4 bg-muted/30 rounded-lg">
-            <Clock className="h-6 w-6 mx-auto mb-2 text-performance-orange" />
+            <Clock className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
             <p className="text-2xl font-bold">{analytics.avgDuration}s</p>
             <p className="text-xs text-muted-foreground">Avg Duration</p>
           </div>

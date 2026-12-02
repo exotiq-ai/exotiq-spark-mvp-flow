@@ -30,9 +30,9 @@ export function FormatDetectionBanner({
   }
 
   const getConfidenceColor = (confidence: number) => {
-    if (confidence >= 80) return 'text-green-500 bg-green-500/10';
-    if (confidence >= 50) return 'text-yellow-500 bg-yellow-500/10';
-    return 'text-orange-500 bg-orange-500/10';
+    if (confidence >= 80) return 'text-success-text bg-success/10';
+    if (confidence >= 50) return 'text-warning-text bg-warning/10';
+    return 'text-muted-foreground bg-muted';
   };
 
   return (
@@ -53,8 +53,8 @@ export function FormatDetectionBanner({
             <Sparkles className="h-4 w-4 text-primary" />
             <span className="font-semibold text-sm">Format Detected</span>
             <Badge 
-              variant="secondary" 
-              className={cn('text-xs', getConfidenceColor(format.confidence))}
+              variant="outline"
+              className={cn('border-transparent text-xs tabular-nums', getConfidenceColor(format.confidence))}
             >
               {format.confidence}% match
             </Badge>

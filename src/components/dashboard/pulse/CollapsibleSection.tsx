@@ -44,7 +44,7 @@ export const CollapsibleSection = ({
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <Card className={cn("overflow-hidden", className)}>
+      <Card variant="flat" className={cn("overflow-hidden", className)}>
         {/* The chevron button is the real control (named, keyboard-reachable, aria-expanded from Radix).
             Clicking anywhere on the header row is a mouse shortcut for the same toggle. */}
         <div
@@ -56,9 +56,9 @@ export const CollapsibleSection = ({
         >
           <div className="flex items-center gap-2">
             {icon}
-            <h3 className="font-semibold">{title}</h3>
+            <h2 className="text-base font-semibold">{title}</h2>
             {badge !== undefined && (
-              <Badge variant={badgeVariant} className="ml-1">
+              <Badge variant={badgeVariant} className="ml-1 tabular-nums">
                 {badge}
               </Badge>
             )}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useMoney } from "@/hooks/useMoney";
@@ -9,6 +9,7 @@ import { niceRange } from "@/lib/motoriq/format";
 import { placeName } from "@/lib/motoriq/voice";
 import type { InsightAction, PriceRecommendation, VehicleFacts } from "@/lib/motoriq/types";
 import { cn } from "@/lib/utils";
+import { KpiRail } from "@/components/common/KpiRail";
 import { InsightCard } from "./InsightCard";
 import { OutcomesCard } from "./OutcomesCard";
 import { UtilizationRateChart } from "./UtilizationRateChart";
@@ -22,14 +23,6 @@ interface Props {
 }
 
 const pc = (x: number | null | undefined) => (x == null ? "n/a" : `${Math.round(x * 100)}%`);
-
-const Kpi = ({ label, value, sub, hint }: { label: string; value: string; sub: string; hint: string }) => (
-  <div className="rounded-xl border bg-card p-3.5" title={hint}>
-    <div className="text-xs text-muted-foreground">{label}</div>
-    <div className="mt-1 text-2xl font-bold tabular-nums leading-none">{value}</div>
-    <div className="mt-1.5 text-xs text-muted-foreground">{sub}</div>
-  </div>
-);
 
 export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, onOpenTab }: Props) => {
   const { money } = useMoney();
@@ -70,9 +63,12 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
 
   return (
     <div className="space-y-5">
-      {/* The read */}
-      <section className="rounded-xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4" aria-label="MotorIQ summary">
-        <p className="text-xs text-muted-foreground">{snapshot.scope} · as of {niceRange(snapshot.asOf, snapshot.asOf)} ({placeName(snapshot.timeZone)} time)</p>
+      {/* The read: a plain surface. The one orange mark says MotorIQ wrote it; the line beside it says from what. */}
+      <section className="rounded-xl border bg-card p-4" aria-label="MotorIQ summary">
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" role="img" aria-label="Written by MotorIQ" />
+          <span>{snapshot.scope} · as of {niceRange(snapshot.asOf, snapshot.asOf)} ({placeName(snapshot.timeZone)} time)</span>
+        </p>
         <p className="mt-1.5 text-base font-semibold leading-snug sm:text-lg">{snapshot.summary}</p>
         {(!state.eventsReady || state.blockedUnavailable) && (
           <p className="mt-1 text-xs text-muted-foreground">
@@ -93,12 +89,27 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       </section>
 
       {/* Key numbers */}
-      <section className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]" aria-label="Key numbers">
-        <Kpi label="Next 7 days booked" value={pc(f.fleet.forward7.share)} sub={`${f.fleet.forward7.booked} of ${f.fleet.forward7.available} car-days`} hint="Booked days divided by available days over the next 7 days (blocked days excluded)." />
-        <Kpi label="Utilization, last 30 days" value={pc(f.fleet.trailing30.share)} sub="booked days ÷ available days" hint="Computed from your bookings, not from a stored value." />
-        <Kpi label="Booked ahead, next 30 days" value={f.fleet.bookedRevenueNext30.value == null ? "n/a" : money(f.fleet.bookedRevenueNext30.value)} sub={f.fleet.earnedLast30.value == null ? "no booked days last 30" : `last 30 days earned ${money(f.fleet.earnedLast30.value)}`} hint="Booked days at their booked daily rates. More bookings will still arrive." />
-        <Kpi label="Rate changes suggested" value={String(baseChanges)} sub={eventQuotes ? `+ event quotes for ${eventQuotes} cars` : "no event quotes"} hint="Base-rate changes MotorIQ is confident enough to suggest this week." />
-      </section>
+      {/* Each figure's second line says what it is made of (blocked days are excluded from "available"). */}
+      <KpiRail
+        label="Key numbers"
+        className="border-b border-border/60 pb-4"
+        items={[
+          { key: "forward7", label: "Next 7 days booked", value: pc(f.fleet.forward7.share), hint: `${f.fleet.forward7.booked} of ${f.fleet.forward7.available} car-days` },
+          { key: "trailing30", label: "Utilization, last 30 days", value: pc(f.fleet.trailing30.share), hint: "booked days ÷ available days" },
+          {
+            key: "booked-ahead",
+            label: "Booked ahead, next 30 days",
+            value: f.fleet.bookedRevenueNext30.value == null ? "n/a" : money(f.fleet.bookedRevenueNext30.value),
+            hint: f.fleet.earnedLast30.value == null ? "no booked days last 30" : `last 30 days earned ${money(f.fleet.earnedLast30.value)}`,
+          },
+          {
+            key: "rate-changes",
+            label: "Rate changes suggested",
+            value: String(baseChanges),
+            hint: eventQuotes ? `+ event quotes for ${eventQuotes} cars` : "no event quotes",
+          },
+        ]}
+      />
 
       {/* What deserves attention */}
       <section aria-label="What deserves attention">
@@ -106,7 +117,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           {/* A section heading outranks the card titles (text-base semibold) under it. */}
           <h2 className="text-lg font-semibold">What deserves your attention</h2>
           {canApply && baseChanges > 0 && (
-            <Button size="sm" variant="outline" className="min-h-10 sm:min-h-9" onClick={() => onApplyRates(undefined)}>Review all rate changes</Button>
+            <Button size="sm" className="min-h-10 sm:min-h-9" onClick={() => onApplyRates(undefined)}>Review all rate changes</Button>
           )}
         </div>
         {snapshot.insights.length === 0 ? (
@@ -129,7 +140,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           <h2 className="text-lg font-semibold">Your cars <span className="text-sm font-normal text-muted-foreground">· {cars.length}</span></h2>
           <span className="text-xs text-muted-foreground">needs a decision first</span>
         </div>
-        <ul className="divide-y">
+        <ul className="divide-y divide-border/60">
           {shownCars.map((v) => (
             <CarRow key={v.id} v={v} rec={recById.get(v.id)} money={money} onOpen={() => onOpenVehicle(v.id)} />
           ))}
@@ -165,7 +176,7 @@ const CarRow = ({ v, rec, money, onOpen }: { v: VehicleFacts; rec?: PriceRecomme
   const fwd = v.forward7.share;
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex min-h-14 w-full flex-col gap-2 px-4 py-3 text-left hover:bg-muted/30 sm:grid sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)] sm:items-center sm:gap-3" aria-label={`${v.name}: open rate editor`}>
+      <button type="button" onClick={onOpen} className="flex min-h-14 w-full flex-col gap-2 px-4 py-3 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)] sm:items-center sm:gap-3" aria-label={`${v.name}: open rate editor`}>
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{v.name}</span>
           <span className="block text-xs text-muted-foreground">{SEGMENT_LABELS[v.segment]}</span>
@@ -199,7 +210,7 @@ const Suggestion = ({ rec, money }: { rec?: PriceRecommendation; money: (n: numb
       {rec.action === "hold" ? (
         <span className="text-xs text-muted-foreground">Keep rate</span>
       ) : (
-        <span className={cn("text-xs font-medium tabular-nums", rec.action === "raise" ? "text-success" : "text-warning-tinted")}>
+        <span className="text-xs font-semibold tabular-nums text-foreground">
           {rec.action === "raise" ? "Raise" : "Lower"} to {money(rec.recommendedRate)} ({rec.changePct > 0 ? "+" : ""}{Math.round(rec.changePct * 100)}%)
         </span>
       )}

@@ -55,7 +55,7 @@ const ROLE_TIPS: Record<AppRole, RoleInfo> = {
   manager: {
     title: "You're a Manager",
     subtitle: "Monitor performance and approve operations",
-    color: 'text-purple-500 bg-purple-500/10',
+    color: 'text-primary-text bg-primary/10',
     tips: [
       {
         icon: <BarChart3 className="h-5 w-5" />,
