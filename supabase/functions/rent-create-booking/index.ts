@@ -30,6 +30,7 @@ import { checkRateLimit, clientIp, verifyTurnstile } from "../_shared/rateLimit.
 import { sendRenterEmail } from "../_shared/rentEmail.ts";
 import { loadListingVehicleName, loadRenterEmailContext } from "../_shared/renterEmailContext.ts";
 import { renterSubject } from "../_shared/renterEmailVars.ts";
+import { verifyRenterProof } from "../_shared/renterProof.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -242,6 +243,29 @@ serve(async (req) => {
       logStep("Vehicle name snapshot failed", { ref: row.booking_ref, error: String(nameError) });
     }
 
+    // Renter accounts (2026-12-02): a signed-in renter's browser sends a proof from the renter site that this
+    // address was verified with an e-mailed code. A valid proof for the same address marks the booking. Optional
+    // during rollout: a request without one (or with a bad one) is created exactly as before.
+    let renterEmailVerified = false;
+    if (bookingId && body.renter_proof != null) {
+      try {
+        const proof = await verifyRenterProof(body.renter_proof, Deno.env.get("RENTER_PROOF_SECRET"));
+        if (proof.ok && proof.email === email) {
+          const { error: flagError } = await admin
+            .from("bookings")
+            .update({ renter_email_verified: true })
+            .eq("id", bookingId);
+          if (flagError) throw flagError;
+          renterEmailVerified = true;
+          logStep("Renter email verified", { ref: row.booking_ref });
+        } else {
+          logStep("Renter proof not accepted", { ref: row.booking_ref, reason: proof.ok ? "other_address" : proof.reason });
+        }
+      } catch (proofError) {
+        logStep("Renter proof check failed", { ref: row.booking_ref, error: String(proofError) });
+      }
+    }
+
     // Request-sent email (2026-08-18). This is the renter's only durable copy of the private booking link:
     // without it, closing the tab locks them out of their own booking until the operator approves.
     // Best-effort: a Resend outage must never fail booking creation.
@@ -271,6 +295,7 @@ serve(async (req) => {
       confirmation_token: row.confirmation_token,
       status: row.status,
       identity_verified: identityVerified,
+      renter_email_verified: renterEmailVerified,
       quote,
     });
   } catch (error) {
