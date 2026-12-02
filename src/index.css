@@ -1031,12 +1031,12 @@
   }
 }
 @media (min-width: 1536px) {
-  :is(h1, h2, h3, h4, h5, h6):is(.2xl\:text-xs, .2xl\:text-sm, .2xl\:text-base, .2xl\:text-lg, .2xl\:text-xl) {
+  :is(h1, h2, h3, h4, h5, h6):is(.\32xl\:text-xs, .\32xl\:text-sm, .\32xl\:text-base, .\32xl\:text-lg, .\32xl\:text-xl) {
     --heading-tracking: 0em;
     --heading-word-spacing: 0.08em;
     --heading-tight: 0;
   }
-  :is(h1, h2, h3, h4, h5, h6):is(.2xl\:text-2xl, .2xl\:text-3xl, .2xl\:text-4xl, .2xl\:text-5xl, .2xl\:text-6xl, .2xl\:text-7xl, .2xl\:text-8xl, .2xl\:text-9xl) {
+  :is(h1, h2, h3, h4, h5, h6):is(.\32xl\:text-2xl, .\32xl\:text-3xl, .\32xl\:text-4xl, .\32xl\:text-5xl, .\32xl\:text-6xl, .\32xl\:text-7xl, .\32xl\:text-8xl, .\32xl\:text-9xl) {
     --heading-tracking: -0.02em;
     --heading-word-spacing: normal;
     --heading-tight: 1;
