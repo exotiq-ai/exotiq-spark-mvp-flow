@@ -59,3 +59,26 @@ export function paymentTypeLabel(paymentType: string | null | undefined): { labe
   const words = type.replace(/_/g, ' ');
   return { label: words.charAt(0).toUpperCase() + words.slice(1), exotiqFee: false };
 }
+
+export type PaymentStatusBadgeVariant = "success" | "warning" | "destructive" | "neutral";
+
+const PAYMENT_STATUS_BADGES: Record<string, { label: string; variant: PaymentStatusBadgeVariant }> = {
+  completed: { label: "Completed", variant: "success" },
+  succeeded: { label: "Paid", variant: "success" },
+  pending: { label: "Pending", variant: "warning" },
+  processing: { label: "Processing", variant: "warning" },
+  failed: { label: "Failed", variant: "destructive" },
+  canceled: { label: "Cancelled", variant: "neutral" },
+  cancelled: { label: "Cancelled", variant: "neutral" },
+  refunded: { label: "Refunded", variant: "neutral" },
+};
+
+/** The word and colour for a payment row's status. A stored key is never shown as it is. */
+export function paymentStatusBadge(status: string | null | undefined): { label: string; variant: PaymentStatusBadgeVariant } {
+  const key = (status ?? "").trim().toLowerCase();
+  if (!key) return PAYMENT_STATUS_BADGES.pending;
+  const known = PAYMENT_STATUS_BADGES[key];
+  if (known) return known;
+  const words = key.replace(/[_-]+/g, " ");
+  return { label: words.charAt(0).toUpperCase() + words.slice(1), variant: "neutral" };
+}

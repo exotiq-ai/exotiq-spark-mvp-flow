@@ -6,7 +6,7 @@ import { Lock } from "lucide-react";
 import { MarginFiltersProvider } from "@/components/margin/MarginFiltersContext";
 import { MarginFilterBar } from "@/components/margin/MarginFilterBar";
 import { MarginMobileFilterSheet } from "@/components/margin/MarginMobileFilterSheet";
-import { MarginPeriodSummary } from "@/components/margin/MarginPeriodSummary";
+import { MarginCharts, MarginPeriodSummary } from "@/components/margin/MarginPeriodSummary";
 import { MarginActionStrip } from "@/components/margin/MarginActionStrip";
 import { VehiclePnLTable } from "@/components/margin/VehiclePnLTable";
 import { ExpensesTab } from "@/components/margin/ExpensesTab";
@@ -126,8 +126,9 @@ export default function MarginEnhanced() {
               ))}
             </TabsList>
           </div>
-          <TabsContent value="vehicles" className="mt-4">
+          <TabsContent value="vehicles" className="mt-4 space-y-4">
             <VehiclePnLTable />
+            <MarginCharts />
           </TabsContent>
           <TabsContent value="expenses" className="mt-4">
             <ExpensesTab />

@@ -33,7 +33,7 @@ import { useMoney } from "@/hooks/useMoney";
 import { useModuleNavigation } from "@/hooks/useModuleNavigation";
 import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
-import { paymentTypeLabel, readStripeBalance, type StripeBalanceResponse } from "@/lib/vaultPayments";
+import { paymentStatusBadge, paymentTypeLabel, readStripeBalance, type StripeBalanceResponse } from "@/lib/vaultPayments";
 import { cn } from "@/lib/utils";
 
 interface StripePayment {
@@ -239,22 +239,13 @@ export const PaymentsSection = () => {
   };
 
   const getStatusBadge = (status: string) => {
-    const statusConfig: Record<string, { variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
-      succeeded: { variant: "default", icon: CheckCircle2 },
-      completed: { variant: "default", icon: CheckCircle2 },
-      pending: { variant: "secondary", icon: Clock },
-      processing: { variant: "secondary", icon: Clock },
-      failed: { variant: "destructive", icon: XCircle },
-      canceled: { variant: "outline", icon: XCircle },
-    };
-
-    const config = statusConfig[status?.toLowerCase()] || { variant: "outline" as const, icon: Clock };
-    const Icon = config.icon;
+    const { label, variant } = paymentStatusBadge(status);
+    const Icon = variant === "success" ? CheckCircle2 : variant === "destructive" ? XCircle : Clock;
 
     return (
-      <Badge variant={config.variant} className="gap-1">
+      <Badge variant={variant} className="gap-1">
         <Icon className="h-3 w-3" aria-hidden="true" />
-        {status}
+        {label}
       </Badge>
     );
   };
