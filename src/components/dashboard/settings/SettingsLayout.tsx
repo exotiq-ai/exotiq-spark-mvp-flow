@@ -1,10 +1,12 @@
 import { useState, useMemo, useRef, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { useBreakpoint } from "@/hooks/use-mobile";
 import { useUserRole } from "@/hooks/useUserRole";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
 import {
   Settings,
   User,
@@ -22,7 +24,6 @@ import {
 
 // Settings sections
 import { MyAccountSection } from "./MyAccountSection";
-import { TeamHub } from "../TeamHub";
 import { LocationsSection } from "./LocationsSection";
 import { NotificationSettingsSection } from "./NotificationSettingsSection";
 import { SubscriptionSection } from "./SubscriptionSection";
@@ -53,6 +54,23 @@ const allSettingsTabs: SettingsTab[] = [
   { id: "marketplace", label: "Marketplace", icon: Store, requiresAdmin: true },
   { id: "legal", label: "Legal", icon: ShieldCheck },
 ];
+
+// Settings → Team. The team's tools have one home, Team Hub; this section points there instead of drawing a
+// second copy of the whole hub inside Settings. `?tab=team` still lands here.
+const TeamSection = () => (
+  <Card className="p-6 space-y-4">
+    <div className="flex items-center gap-2">
+      <Users className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+      <h2 className="text-lg font-semibold">Team</h2>
+    </div>
+    <p className="text-sm text-muted-foreground">
+      Members, invitations, groups and the audit log live in Team Hub.
+    </p>
+    <Button asChild className="w-full sm:w-auto">
+      <Link to={moduleIdToPath("team-hub")}>Open Team Hub</Link>
+    </Button>
+  </Card>
+);
 
 interface SettingsNavProps {
   /** `strip`: the sideways-scrolling row used on phone and tablet. `sidebar`: the desktop list. */
@@ -219,7 +237,7 @@ export const SettingsLayout = () => {
       case "account":
         return <MyAccountSection />;
       case "team":
-        return <TeamHub embedded />;
+        return <TeamSection />;
       case "business":
         return isAdmin ? <BusinessProfileSection /> : null;
       case "locations":

@@ -137,16 +137,18 @@ export const BusinessProfileSection = () => {
           _new_name: trimmedName,
         });
         if (renameErr) throw renameErr;
+      }
 
-        // Keep profiles.company_name aligned so it doesn't drift
-        try {
-          await supabase
-            .from("profiles")
-            .update({ company_name: trimmedName })
-            .eq("id", currentTeam.owner_id as any);
-        } catch (e) {
-          console.warn("[BusinessProfile] company_name sync failed", e);
-        }
+      // Keep the owner's profiles.company_name aligned with the business name on every save, not only on a
+      // rename: this page is now the only place the name is edited (My Account shows it read-only), and the
+      // daily brief, the dashboard welcome and the role-change email still read the profile copy. Saving here
+      // also repairs a different name typed into My Account before that field was removed.
+      const { error: companyNameErr } = await supabase
+        .from("profiles")
+        .update({ company_name: trimmedName })
+        .eq("id", currentTeam.owner_id);
+      if (companyNameErr) {
+        console.warn("[BusinessProfile] company_name sync failed", describeError(companyNameErr));
       }
 
       const { error } = await supabase

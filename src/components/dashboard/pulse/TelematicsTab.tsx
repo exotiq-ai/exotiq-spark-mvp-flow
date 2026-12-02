@@ -1,7 +1,8 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DriverPerformanceTrend } from "@/components/charts/DriverPerformanceTrend";
-import { useDemo } from "@/contexts/DemoContext";
+import { useTeam } from "@/contexts/TeamContext";
+import { isDemoTeam } from "@/lib/pulseTabs";
 import { 
   User,
   Gauge,
@@ -74,40 +75,10 @@ const getScoreColor = (score: number) => {
 };
 
 export const TelematicsTab = () => {
-  // Check if demo account - use hook at top level
-  const demoContext = useDemo();
-  const isDemo = demoContext?.demoState?.isDemo ?? false;
-
-  if (!isDemo) {
-    return (
-      <Card className="p-8 text-center border-2 border-dashed border-muted-foreground/20">
-        <div className="p-4 rounded-full bg-primary/10 w-fit mx-auto mb-4">
-          <Gauge className="h-8 w-8 text-primary" />
-        </div>
-        <h3 className="text-lg font-semibold mb-2">Telematics Integration</h3>
-        <p className="text-sm text-muted-foreground mb-4 max-w-md mx-auto">
-          Connect your telematics provider to see real-time driver behavior, safety scores, and live vehicle tracking.
-        </p>
-        <div className="flex flex-wrap gap-3 justify-center mb-4">
-          <Badge variant="secondary" className="text-xs">
-            <Plug className="h-3 w-3 mr-1" />
-            Zubie
-          </Badge>
-          <Badge variant="secondary" className="text-xs">
-            <Plug className="h-3 w-3 mr-1" />
-            Bouncie
-          </Badge>
-          <Badge variant="secondary" className="text-xs">
-            <Plug className="h-3 w-3 mr-1" />
-            Samsara
-          </Badge>
-        </div>
-        <Badge variant="outline" className="text-xs text-muted-foreground">
-          Coming Soon
-        </Badge>
-      </Card>
-    );
-  }
+  // Sample drivers are for a demo team only (teams.is_demo_account, the flag the Pulse tab bar hides this tab
+  // by). This used to read DemoContext, whose isDemo is always true, so every team was shown these drivers.
+  const { currentTeam } = useTeam();
+  if (!isDemoTeam(currentTeam)) return null;
 
   return (
     <div className="space-y-4">

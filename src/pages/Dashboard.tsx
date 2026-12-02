@@ -36,12 +36,13 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
   Calendar, 
-  Brain, 
+  Car,
   Users,
   BarChart3,
   Home,
   Eye,
-  MessageSquare
+  MessageSquare,
+  type LucideIcon
 } from "lucide-react";
 // Lazy-loaded dashboard modules for code splitting
 const MotorIQEnhanced = lazyWithRetry(() => import('@/components/dashboard/MotorIQEnhanced'));
@@ -62,6 +63,7 @@ import { KeyboardShortcutsHelp } from "@/components/common/KeyboardShortcutsHelp
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
 import { FloatingActionMenu } from "@/components/mobile/FloatingActionMenu";
+import { activePhoneTab, phoneNavTabs, showPhoneFab, type PhoneTabId } from "@/lib/phoneNav";
 import { useTeamMessaging } from "@/hooks/useTeamMessaging";
 import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -70,6 +72,20 @@ import { AddLocationDialog } from "@/components/dialogs/AddLocationDialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { TrialBanner } from "@/components/trial/TrialBanner";
+
+// Icons for the phone bottom bar; the sidebar's icons for the same pages.
+const PHONE_TAB_ICONS: Record<PhoneTabId, LucideIcon> = {
+  dashboard: Home,
+  book: Calendar,
+  fleet: Car,
+};
+
+// Tabs plus "More": the bar always fills its width, also when a role gets fewer tabs.
+const PHONE_BAR_COLUMNS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+};
 
 const DashboardInner = () => {
   const [searchParams] = useSearchParams();
@@ -297,6 +313,11 @@ const DashboardInner = () => {
   const fabActions = allFabActions.filter(action => 
     !action.minRole || hasRoleOrHigher(action.minRole)
   );
+
+  // Phone bottom bar: Home / Bookings / Fleet, then More. Which tabs this role gets and which
+  // one is lit are decided in phoneNav.ts.
+  const phoneTabs = phoneNavTabs(hasRoleOrHigher, { roleLoading });
+  const activePhoneTabId = activePhoneTab(activeModule, phoneTabs);
 
   const getModuleSkeleton = (moduleId: string) => {
     switch (moduleId) {
@@ -536,41 +557,40 @@ const DashboardInner = () => {
         </div>
       </nav>
 
-        {/* Mobile Bottom Navigation - 4 Items + More Menu */}
+        {/* Phone bottom bar: Home / Bookings / Fleet / More. Same names as the sidebar; a tab the
+            role cannot open is not drawn (see phoneNav.ts). FleetCopilot lives in More. */}
         <nav className="mobile-nav" aria-label="Primary">
-          <div className="grid grid-cols-4 gap-1 px-2 py-2.5">
-            {[
-              { id: "dashboard", label: "Home", icon: Home },
-              { id: "book", label: "Book", icon: Calendar },
-              { id: "core", label: "AI", icon: Brain },
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = activeModule === item.id;
+          <div className={cn("grid gap-1 px-2 py-2.5", PHONE_BAR_COLUMNS[phoneTabs.length + 1] ?? "grid-cols-4")}>
+            {phoneTabs.map((item) => {
+              const Icon = PHONE_TAB_ICONS[item.id];
+              const isActive = activePhoneTabId === item.id;
               
               return (
                 <motion.button
                   key={item.id}
+                  type="button"
                   onClick={() => {
                     handleModuleChange(item.id);
                     if (navigator.vibrate) navigator.vibrate(10);
                   }}
                   whileTap={{ scale: 0.92 }}
                   className={cn(
-                    "flex flex-col items-center justify-center py-2 px-1 rounded-2xl transition-colors min-h-[56px]",
+                    "flex flex-col items-center justify-center py-2 px-1 rounded-2xl transition-colors min-h-[56px] min-w-[44px]",
                     isActive 
                       ? "bg-primary text-primary-foreground shadow-sm" 
                       : "text-muted-foreground active:bg-muted/50"
                   )}
-                  aria-label={item.label}
                   aria-current={isActive ? "page" : undefined}
+                  data-testid={`phone-nav-${item.id}`}
                 >
-                  <Icon className="h-5 w-5 mb-0.5" strokeWidth={isActive ? 2.5 : 2} />
+                  <Icon className="h-5 w-5 mb-0.5" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
                   <span className="text-xs font-semibold tracking-tight">{item.label}</span>
                 </motion.button>
               );
             })}
 
-            {/* More Menu - Contains Vault, Settings, Profile */}
+            {/* More: every other page, grouped as in the sidebar. Lit when the page on screen is
+                not one of the tabs above. */}
             <MobileMoreMenu 
               activeModule={activeModule}
               onModuleChange={handleModuleChange}
@@ -580,9 +600,11 @@ const DashboardInner = () => {
           </div>
         </nav>
 
-        {/* Phone "+" button. Hidden in Settings, and when the role has no quick actions (a view-only
-            user used to get a button that opened an empty menu). On Bookings it starts a booking directly. */}
-        {activeModule !== "settings" && fabActions.length > 0 && (
+        {/* Phone "+" button. Hidden on Fleet (its header has "Add Vehicle") and in Settings, and
+            when the role has no quick actions (a view-only user used to get a button that opened
+            an empty menu). On Bookings it stays and starts a booking directly: the page's own
+            "New Booking" button is only on the Overview tab. */}
+        {showPhoneFab(activeModule) && fabActions.length > 0 && (
           <FloatingActionMenu
             actions={fabActions}
             onMainClick={activeModule === "book" ? startNewBooking : undefined}

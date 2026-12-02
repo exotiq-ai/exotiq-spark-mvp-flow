@@ -1,4 +1,5 @@
-import { ModuleTabs, TabsContent } from "@/components/common/ModuleTabs";
+import { useState } from "react";
+import { ModuleTabs, TabsContent, type ModuleTab } from "@/components/common/ModuleTabs";
 import { HappeningNow } from "@/components/dashboard/pulse/HappeningNow";
 import { AttentionRequiredTab } from "@/components/dashboard/pulse/AttentionRequiredTab";
 import { TelematicsTab } from "@/components/dashboard/pulse/TelematicsTab";
@@ -7,6 +8,7 @@ import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { SkeletonCard, SkeletonMetric } from "@/components/ui/skeleton-card";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { useTeam } from "@/contexts/TeamContext";
+import { resolvePulseTab, visiblePulseTabIds, type PulseTabId } from "@/lib/pulseTabs";
 import { 
   Activity,
   AlertTriangle,
@@ -14,7 +16,9 @@ import {
   MapPin
 } from "lucide-react";
 
-const pulseTabs = [
+// Every Pulse tab. Which of them a team is offered is decided in src/lib/pulseTabs.ts: Telematics and
+// Fleet Map show sample data, so only a demo team sees them.
+const pulseTabs: (ModuleTab & { id: PulseTabId })[] = [
   { id: 'now', label: 'Happening Now', shortLabel: 'Now', icon: Activity },
   { id: 'attention', label: 'Attention Required', shortLabel: 'Attention', icon: AlertTriangle },
   { id: 'telematics', label: 'Telematics', shortLabel: 'Telematics', icon: Gauge },
@@ -23,8 +27,15 @@ const pulseTabs = [
 
 export const PulseEnhanced = () => {
   const { loading } = useLocationFilteredFleet();
-  const { selectedLocationId, currentLocation, locations } = useTeam();
-  
+  const { selectedLocationId, currentLocation, locations, currentTeam } = useTeam();
+
+  const visibleTabIds = visiblePulseTabIds(currentTeam);
+  const tabs = pulseTabs.filter((tab) => visibleTabIds.includes(tab.id));
+  // The open tab is resolved against what this team may see, so state left on a hidden tab (after switching
+  // from a demo team to a real one) shows the first tab instead of an empty page.
+  const [requestedTab, setRequestedTab] = useState<string>(pulseTabs[0].id);
+  const activeTab = resolvePulseTab(requestedTab, visibleTabIds);
+
   const showLocationIndicator = selectedLocationId !== 'all' && locations.length > 1;
 
   if (loading) {
@@ -51,8 +62,9 @@ export const PulseEnhanced = () => {
       <h1 className="sr-only">Pulse</h1>
       {/* Tabbed navigation with Rari action */}
       <ModuleTabs 
-        tabs={pulseTabs} 
-        defaultValue="now" 
+        tabs={tabs}
+        value={activeTab}
+        onValueChange={setRequestedTab}
         data-tour="pulse-tabs"
         rightContent={
           <AskRariQuickAction
@@ -77,13 +89,17 @@ export const PulseEnhanced = () => {
           <AttentionRequiredTab />
         </TabsContent>
 
-        <TabsContent value="telematics">
-          <TelematicsTab />
-        </TabsContent>
+        {visibleTabIds.includes('telematics') && (
+          <TabsContent value="telematics">
+            <TelematicsTab />
+          </TabsContent>
+        )}
 
-        <TabsContent value="map">
-          <FleetMapTab />
-        </TabsContent>
+        {visibleTabIds.includes('map') && (
+          <TabsContent value="map">
+            <FleetMapTab />
+          </TabsContent>
+        )}
       </ModuleTabs>
     </div>
   );

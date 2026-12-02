@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AvatarUpload } from "./AvatarUpload";
 import { 
   User, 
@@ -14,35 +15,65 @@ import {
   LogOut,
   RotateCcw,
   Building2,
-  Sparkles
+  Sparkles,
+  Timer
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTeam } from "@/contexts/TeamContext";
+import { useUserRole } from "@/hooks/useUserRole";
+import { useUserSettings } from "@/hooks/useUserSettings";
 import { supabase } from "@/integrations/supabase/client";
 import { CompanyLogoUpload } from "@/components/shared/CompanyLogoUpload";
 import { cn } from "@/lib/utils";
 import { describeError } from "@/lib/describeError";
+import { accountBusinessName } from "@/lib/accountBusinessName";
+import {
+  DEFAULT_SESSION_TIMEOUT_MINUTES,
+  SESSION_TIMEOUT_CATEGORY,
+  sessionTimeoutMinutes,
+  sessionTimeoutOptions,
+  withSessionTimeout,
+} from "@/lib/sessionTimeoutSetting";
 
 interface Profile {
   full_name: string | null;
   phone: string | null;
-  company_name: string | null;
   avatar_url: string | null;
   handle: string | null;
   handle_changed_at: string | null;
 }
 
+// The row useSessionHealth reads. Only the timeout is edited here; whatever else that row holds is kept on save.
+interface SessionSettings {
+  sessionTimeout: string;
+}
+const defaultSessionSettings: SessionSettings = { sessionTimeout: String(DEFAULT_SESSION_TIMEOUT_MINUTES) };
+
 export const MyAccountSection = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user, signOut } = useAuth();
+  const { currentTeam } = useTeam();
+  const { role } = useUserRole();
+  // The business name is the team's, edited only in Settings → Business; here it is shown, not typed.
+  const business = accountBusinessName({ role, teamName: currentTeam?.name });
+  const {
+    settings: sessionSettings,
+    saveSettings: saveSessionSettings,
+    isLoading: sessionSettingsLoading,
+    isSaving: sessionSettingsSaving,
+  } = useUserSettings<SessionSettings>({
+    category: SESSION_TIMEOUT_CATEGORY,
+    defaultSettings: defaultSessionSettings,
+  });
+  const sessionMinutes = sessionTimeoutMinutes(sessionSettings.sessionTimeout);
   const [isLoading, setIsLoading] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [formData, setFormData] = useState({
     fullName: "",
     email: user?.email || "",
     phone: "",
-    companyName: "",
     handle: ""
   });
   const [handleAvailable, setHandleAvailable] = useState<null | boolean>(null);
@@ -60,7 +91,7 @@ export const MyAccountSection = () => {
       
       const { data } = await supabase
         .from('profiles')
-        .select('full_name, phone, company_name, avatar_url, handle, handle_changed_at')
+        .select('full_name, phone, avatar_url, handle, handle_changed_at')
         .eq('id', user.id)
         .single();
 
@@ -70,7 +101,6 @@ export const MyAccountSection = () => {
           fullName: data.full_name || "",
           email: user.email || "",
           phone: data.phone || "",
-          companyName: data.company_name || "",
           handle: data.handle || ""
         });
       }
@@ -107,7 +137,6 @@ export const MyAccountSection = () => {
       const updates: Record<string, unknown> = {
         full_name: formData.fullName,
         phone: formData.phone,
-        company_name: formData.companyName,
         updated_at: new Date().toISOString(),
       };
       // Only attempt handle update if changed AND valid
@@ -185,6 +214,17 @@ export const MyAccountSection = () => {
       });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleSessionTimeoutChange = async (minutes: string) => {
+    const saved = await saveSessionSettings(withSessionTimeout(sessionSettings, minutes));
+    // A failed save is reported by the settings hook itself.
+    if (saved) {
+      toast({
+        title: "Session timeout saved",
+        description: "It applies from the next time you open the app.",
+      });
     }
   };
 
@@ -288,13 +328,21 @@ export const MyAccountSection = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="account-company-name">Company Name</Label>
+                <Label htmlFor="account-business-name">Business name</Label>
                 <Input
-                  id="account-company-name"
-                  value={formData.companyName}
-                  onChange={(e) => setFormData(prev => ({ ...prev, companyName: e.target.value }))}
-                  placeholder="Your Company"
+                  id="account-business-name"
+                  aria-describedby={business.changePath ? "account-business-name-hint" : undefined}
+                  value={business.name ?? "Not set yet"}
+                  disabled
+                  className="bg-muted/50"
                 />
+                {business.changePath && (
+                  <p id="account-business-name-hint" className="text-xs text-muted-foreground">
+                    <Link to={business.changePath} className="text-primary underline underline-offset-2">
+                      Change in Settings → Business
+                    </Link>
+                  </p>
+                )}
               </div>
             </div>
 
@@ -371,6 +419,42 @@ export const MyAccountSection = () => {
             <Lock className="w-4 h-4 mr-2" aria-hidden="true" />
             Update Password
           </Button>
+        </div>
+      </Card>
+
+      {/* Session timeout: read per signed-in person (useSessionHealth), so it is set here, not for the team. */}
+      <Card className="card-premium p-6">
+        <div className="flex items-center space-x-3 mb-6">
+          <Timer className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+          <h3 className="text-lg font-semibold">Session timeout</h3>
+        </div>
+
+        <div className="space-y-2">
+          {/* The card title is the visible name; the label gives the control the same name for a screen reader. */}
+          <Label htmlFor="account-session-timeout" className="sr-only">Session timeout</Label>
+          <p id="account-session-timeout-hint" className="text-sm text-muted-foreground">
+            Signs you out after this long without activity. Applies to your own sign-in, not to the rest of your team.
+          </p>
+          <Select
+            value={String(sessionMinutes)}
+            onValueChange={handleSessionTimeoutChange}
+            disabled={sessionSettingsLoading || sessionSettingsSaving}
+          >
+            <SelectTrigger
+              id="account-session-timeout"
+              aria-describedby="account-session-timeout-hint"
+              className="w-full sm:w-[200px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sessionTimeoutOptions(sessionMinutes).map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </Card>
 

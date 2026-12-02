@@ -15,7 +15,6 @@ import {
   TrendingUp,
   Brain,
   BarChart3,
-  Car,
   DollarSign,
   Users,
   Activity,
@@ -24,14 +23,21 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { featureFlags } from "@/lib/featureFlags";
+import { activePhoneTab, phoneMoreGroups, phoneNavTabs } from "@/lib/phoneNav";
 import { MobileLocationSelector } from "./MobileLocationSelector";
 
-interface MoreItem {
-  id: string;
-  label: string;
-  description: string;
-  icon: LucideIcon;
-}
+/** The icon and the one-line description for each page More can list (names come from phoneNav.ts). */
+const ITEM_DETAILS: Record<string, { description: string; icon: LucideIcon }> = {
+  customers: { description: "CRM & customer profiles", icon: Users },
+  pulse: { description: "Analytics & performance insights", icon: BarChart3 },
+  motoriq: { description: "AI-powered pricing & demand intelligence", icon: TrendingUp },
+  core: { description: "AI-powered fleet assistant", icon: Brain },
+  vault: { description: "Documents & Knowledge Base", icon: Shield },
+  margin: { description: "Per-vehicle P&L, expenses & partner payouts", icon: DollarSign },
+  "team-hub": { description: "Members, invitations & activity", icon: Activity },
+  settings: { description: "Preferences & Account", icon: Settings },
+  "super-admin": { description: "Platform controls", icon: Shield },
+};
 
 /** Where the app's support mail goes; the same address the dashboard's "Contact Support" uses. */
 const SUPPORT_MAILTO = "mailto:hello@exotiq.ai?subject=Help%20with%20exotiq%20Command%20Center";
@@ -48,53 +54,16 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
   const navigate = useNavigate();
   const location = useLocation();
   const activeModule = activeModuleProp ?? pathToModuleId(location.pathname);
-  const { hasRoleOrHigher } = useUserRole();
+  const { hasRoleOrHigher, loading: roleLoading } = useUserRole();
 
-  // Intelligence group items
-  const intelligenceItems: MoreItem[] = [
-    { id: "motoriq", label: "MotorIQ", description: "AI-powered pricing & demand intelligence", icon: TrendingUp },
-    { id: "core", label: "FleetCopilot™", description: "AI-powered fleet assistant", icon: Brain },
-    { id: "vault", label: "Vault", description: "Documents & Knowledge Base", icon: Shield },
-    ...(featureFlags.margin
-      ? [{ id: "margin", label: "Margin", description: "Per-vehicle P&L, expenses & partner payouts", icon: DollarSign }]
-      : []),
-  ];
-
-  // Operations group items
-  const operationsItems: MoreItem[] = [
-    { id: "customers", label: "Customers", description: "CRM & customer profiles", icon: Users },
-    { id: "fleet", label: "Fleet", description: "Vehicle ops & task management", icon: Car },
-    { id: "pulse", label: "Pulse", description: "Analytics & performance insights", icon: BarChart3 },
-  ];
-
-  // Team: the desktop sidebar has Team Hub for managers and up; the phone had no way to reach it.
-  // (Team messages are the speech-bubble button in the phone header.)
-  const teamItems: MoreItem[] = hasRoleOrHigher('manager')
-    ? [{ id: "team-hub", label: "Team Hub", description: "Members, invitations & activity", icon: Activity }]
-    : [];
-
-  // Management items
-  const managementItems: MoreItem[] = [
-    { 
-      id: "settings", 
-      label: "Settings", 
-      description: "Preferences & Account",
-      icon: Settings 
-    },
-    ...(isSuperAdmin ? [{
-      id: "super-admin",
-      label: "Super Admin",
-      description: "Platform controls",
-      icon: Shield,
-    }] : []),
-  ];
-
-  const menuGroups = [
-    { id: "operations", label: "Operations", items: operationsItems },
-    { id: "intelligence", label: "Intelligence", items: intelligenceItems },
-    { id: "team", label: "Team", items: teamItems },
-    { id: "management", label: "Management", items: managementItems },
-  ].filter((group) => group.items.length > 0);
+  // Which pages More lists, and in what order, is decided in phoneNav.ts (the sidebar's groups,
+  // minus Home / Bookings / Fleet, which have a tab of their own). Team Hub is for managers and
+  // up, as in the sidebar. (Team messages are the speech-bubble button in the phone header.)
+  const menuGroups = phoneMoreGroups({
+    margin: featureFlags.margin,
+    teamHub: hasRoleOrHigher('manager'),
+    superAdmin: isSuperAdmin,
+  });
 
   const openSearch = () => {
     if (navigator.vibrate) navigator.vibrate(10);
@@ -129,7 +98,9 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
     setOpen(false);
   };
 
-  const isActive = ["motoriq", "pulse", "vault", "margin", "fleet", "customers", "team-hub", "settings", "super-admin"].includes(activeModule);
+  // Lit whenever the page on screen is not one of the tabs beside it (it used to stay dark on
+  // FleetCopilot and on any page missing from a hand-kept list).
+  const isActive = activePhoneTab(activeModule, phoneNavTabs(hasRoleOrHigher, { roleLoading })) === "more";
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -143,6 +114,7 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
               : "text-muted-foreground active:bg-muted/50"
           )}
           aria-label="More options"
+          aria-current={isActive ? "true" : undefined}
         >
           <MoreHorizontal className="h-5 w-5 mb-0.5" strokeWidth={isActive ? 2.5 : 2} />
           <span className="text-xs font-semibold tracking-tight">More</span>
@@ -182,7 +154,11 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
                 <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   {group.label}
                 </p>
-                {group.items.map((item) => (
+                {group.items.map((item) => {
+                  const details = ITEM_DETAILS[item.id];
+                  if (!details) return null;
+                  const Icon = details.icon;
+                  return (
                   <button
                     key={item.id}
                     type="button"
@@ -200,16 +176,17 @@ export const MobileMoreMenu = ({ onAddLocation, activeModule: activeModuleProp, 
                         "w-11 h-11 rounded-xl flex items-center justify-center shrink-0",
                         activeModule === item.id ? "bg-primary text-primary-foreground" : "bg-background shadow-sm"
                       )}>
-                        <item.icon className="h-5 w-5" />
+                        <Icon className="h-5 w-5" />
                       </div>
                       <div className="text-left min-w-0">
                         <p className={cn("font-medium text-sm truncate", activeModule === item.id && "text-primary")}>{item.label}</p>
-                        <p className="text-xs text-muted-foreground truncate">{item.description}</p>
+                        <p className="text-xs text-muted-foreground truncate">{details.description}</p>
                       </div>
                     </div>
                     <ChevronRight className="h-5 w-5 text-muted-foreground shrink-0" />
                   </button>
-                ))}
+                  );
+                })}
               </div>
             ))}
           </nav>

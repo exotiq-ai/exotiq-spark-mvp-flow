@@ -18,7 +18,6 @@ import {
   Car,
   CircleCheck,
   RefreshCw,
-  Settings,
   CheckCircle,
   Sparkles,
   Bell,
@@ -31,7 +30,6 @@ import { SendMessageDialog } from "@/components/dialogs/SendMessageDialog";
 import { GenerateReportDialog } from "@/components/dialogs/GenerateReportDialog";
 import { PriceOptimizationDialog } from "@/components/dialogs/PriceOptimizationDialog";
 import { RariVoiceInterface } from "@/components/rari/RariVoiceInterface";
-import { AISettingsSection } from "@/components/dashboard/AISettingsSection";
 import { formatDistanceToNow } from "date-fns";
 import { fleetStatusCounts } from "@/lib/fleetMetrics";
 import { describeError } from "@/lib/describeError";
@@ -214,7 +212,8 @@ export const CoreEnhanced = () => {
           // Phone labels are the desktop names, shortened but never renamed.
           { id: "rari", label: "Rari", shortLabel: "Rari", icon: Brain },
           { id: "insights", label: "Insights", shortLabel: "Insights", icon: Zap },
-          { id: "ai-settings", label: "AI Settings", shortLabel: "Settings", icon: Settings },
+          // No settings tab: the automation and Rari preferences it saved were read by nothing, so the
+          // switches did nothing. It comes back when a setting has an effect.
         ]}
         defaultValue="rari"
       >
@@ -355,10 +354,6 @@ export const CoreEnhanced = () => {
               </div>
             </Card>
           </div>
-        </TabsContent>
-
-        <TabsContent value="ai-settings" className="space-y-6">
-          <AISettingsSection />
         </TabsContent>
       </ModuleTabs>
 
