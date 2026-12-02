@@ -446,7 +446,7 @@ const BriefHeader = ({
   <header className="flex items-start justify-between gap-3 flex-wrap">
     <div className="min-w-0">
       {/* No negative tracking, a little word spacing: at this size the display face ran the
-          words together ("Good afternoon,Gregory."). */}
+          words together ("Good afternoon,Sam."). */}
       <h1 className="text-lg sm:text-xl font-semibold tracking-normal [word-spacing:0.08em] text-foreground leading-tight truncate">
         {greeting}, {name}.
       </h1>
