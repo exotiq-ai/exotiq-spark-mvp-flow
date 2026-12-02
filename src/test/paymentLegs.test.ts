@@ -36,7 +36,7 @@ describe('Stripe Checkout separate-charge notice', () => {
     expect(text).toContain('EXOTIQ RENT');
     expect(text).not.toContain('protection');
     expect(text.length).toBeLessThanOrEqual(1200);
-    expect(separateChargeNotice({ ...bk03637, protection_total_cents: 4500 }, 'usd')).toContain('$51.61 by EXOTIQ RENT for trip fees and protection');
+    expect(separateChargeNotice({ ...bk03637, protection_total_cents: 4500 }, 'usd')).toContain('$51.61 by EXOTIQ RENT for the service fee and protection');
   });
   it('says nothing when there is no Exotiq charge', () => {
     expect(separateChargeNotice({}, 'usd')).toBeNull();

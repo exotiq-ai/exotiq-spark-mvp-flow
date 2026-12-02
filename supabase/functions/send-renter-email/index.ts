@@ -1,10 +1,11 @@
 // M6d: renter transactional email sender.
-// Sends the HTML templates from exotiq-rent/docs/rent/emails via Resend.
+// Sends the renter templates (templates.ts, filled by render.ts) via Resend.
 // Internal-only: gated by INTERNAL_FUNCTION_TOKEN. Called by other edge
 // functions and the payment scheduler, never directly from the browser.
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { templates, TemplateName } from "./templates.ts";
+import { missingVariables, renderTemplate, type TemplateVars } from "./render.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,7 +17,7 @@ interface SendBody {
   templateName: TemplateName;
   to: string;
   subject: string;
-  variables: Record<string, string | number | undefined>;
+  variables: TemplateVars;
   idempotencyKey?: string;
   replyTo?: string;
   /** Tenant display name for the From header ("Exotics By The Bay <bookings@…>"). */
@@ -30,49 +31,6 @@ function jsonResponse(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-// Operator-entered fields (pickup instructions, business name, …) flow into
-// these templates. Always escape — never let a Business Profile field inject
-// markup into a renter email.
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function interpolate(html: string, variables: Record<string, string | number | undefined>): string {
-  return html.replace(/\{\{(\w+)\}\}/g, (_, key) => {
-    const value = variables[key];
-    return value === undefined || value === null ? "" : escapeHtml(String(value));
-  });
-}
-
-
-function stripHtml(html: string): string {
-  return html
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&middot;/g, " · ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function derivePlainText(html: string, variables: Record<string, string | number | undefined>): string {
-  const text = stripHtml(html)
-    .replace(/\{\{(\w+)\}\}/g, (_, key) => {
-      const value = variables[key];
-      return value === undefined || value === null ? "" : String(value);
-    });
-  // Replace multiple spaces with a single space and clean up
-  return text.replace(/\s{2,}/g, " ").replace(/\n\s*/g, "\n").trim();
 }
 
 serve(async (req) => {
@@ -99,18 +57,17 @@ serve(async (req) => {
       return jsonResponse({ error: `Unknown template: ${body.templateName}` }, 400);
     }
 
-    // Every placeholder the template names must be supplied, checked BEFORE interpolation: interpolate()
-    // turns a missing variable into "", so a check on the result could never fire and a caller that forgot a
-    // variable sent blank-field mail ("auto-cancels at unless .") with a 200. Found on the rehearsal, 2026-11-01.
-    const required = Array.from(new Set(Array.from(template.matchAll(/\{\{(\w+)\}\}/g), (m) => m[1])));
+    // Every placeholder and section the template names must be supplied (an empty string is fine), checked
+    // BEFORE filling: filling turns a missing variable into "", so a caller that forgot one would send blank-field
+    // mail ("auto-cancels at unless .") with a 200. Found on the rehearsal, 2026-11-01. Values are HTML-escaped
+    // when filled: operator-entered fields must never inject markup into a renter email (render.ts).
     const supplied = body.variables ?? {};
-    const missing = required.filter((key) => supplied[key] === undefined || supplied[key] === null);
+    const missing = missingVariables(template, supplied);
     if (missing.length > 0) {
       return jsonResponse({ error: "Unresolved template variables", variables: missing }, 400);
     }
 
-    const html = interpolate(template, supplied);
-    const text = derivePlainText(template, supplied);
+    const { html, text } = renderTemplate(template, supplied);
 
     // Tenant-first branding (2026-08-18): the operator's business name is the
     // From display name; the sending address stays on the platform domain so

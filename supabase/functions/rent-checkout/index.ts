@@ -28,6 +28,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.77.0";
 import { resolveStripeMode, teamConnectedAccountId } from "../_shared/stripeMode.ts";
 import { checkRateLimit, clientIp } from "../_shared/rateLimit.ts";
 import { separateChargeNotice } from "../_shared/checkoutDisclosure.ts";
+import { vehicleNameForEmail } from "../_shared/renterEmailVars.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -83,7 +84,7 @@ serve(async (req) => {
       .select(
         "id, booking_ref, status, booking_source, confirmation_token, payment_due_at, " +
         "total_value, platform_fee_cents, protection_total_cents, protection_tier, state_fee_cents, processing_fee_cents, " +
-        "operator_payment_intent_id, customer_name, customer_email, team_id, vehicle_id",
+        "operator_payment_intent_id, customer_name, customer_email, team_id, vehicle_id, vehicle_name",
       )
       .eq("booking_ref", bookingRef)
       .eq("booking_source", "marketplace")
@@ -118,9 +119,11 @@ serve(async (req) => {
 
     const { data: vehicle } = await admin
       .from("vehicles")
-      .select("name")
+      .select("name, year, make, model")
       .eq("id", booking.vehicle_id)
-      .single();
+      .maybeSingle();
+    // The name the renter booked (stored on the booking), else the listing's name; never the word "Vehicle".
+    const carName = vehicleNameForEmail(booking, vehicle);
 
     const mode = resolveStripeMode();
     const operatorAccountId = teamConnectedAccountId(team, mode);
@@ -166,7 +169,7 @@ serve(async (req) => {
             price_data: {
               currency,
               product_data: {
-                name: `${vehicle?.name ?? "Vehicle"} rental — ${team.name}`,
+                name: `${carName} rental — ${team.name}`,
                 description: `Booking ${booking.booking_ref}`,
               },
               unit_amount: rentalCents,

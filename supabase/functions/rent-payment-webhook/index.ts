@@ -22,16 +22,9 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.77.0";
 import { resolveStripeMode } from "../_shared/stripeMode.ts";
-import { sendRenterEmail, resolveRenterReplyTo } from "../_shared/rentEmail.ts";
-import {
-  buildPayUrl,
-  buildStorefrontUrl,
-  buildVehicleUrl,
-  formatCurrency,
-  formatDateRange,
-  formatPickupTime,
-  shortVehicleName,
-} from "../_shared/rentFormat.ts";
+import { sendRenterEmail } from "../_shared/rentEmail.ts";
+import { loadRenterEmailContext, renterOrigin } from "../_shared/renterEmailContext.ts";
+import { renterSubject } from "../_shared/renterEmailVars.ts";
 
 
 const logStep = (step: string, details?: Record<string, unknown>) => {
@@ -109,81 +102,34 @@ async function confirmIfFullyPaid(db: ReturnType<typeof admin>, bookingRef: stri
   // Send receipt email either way — payment cleared, renter deserves a receipt.
   if (booking.customer_email) {
     try {
-      const { data: team } = await db
-        .from("teams")
-        .select("slug, name, currency, timezone, support_email")
-        .eq("id", booking.team_id)
-        .single();
-      const { data: vehicle } = await db
-        .from("vehicles")
-        .select("slug")
-        .eq("id", booking.vehicle_id)
-        .maybeSingle();
-      const currency = team?.currency ?? "USD";
-      const timezone = team?.timezone ?? "UTC";
-      const rentalAmount = Number(booking.total_value ?? 0);
-      const exotiqAmount =
-        (Number(booking.platform_fee_cents ?? 0)
-          + Number(booking.protection_total_cents ?? 0)
-          + Number(booking.state_fee_cents ?? 0)
-          + Number(booking.processing_fee_cents ?? 0)) / 100;
-      const totalPaid = rentalAmount + exotiqAmount;
-
-      const vehicleName = booking.vehicle_name || "Vehicle";
-      const vehicleShort = shortVehicleName(vehicleName);
-      // L1/L2 (2026-07-25 handoff): renter URLs are a fixed destination —
-      // never derived from request headers or `{slug}.exotiq.rent` (no
-      // wildcard DNS). Use the canonical helpers.
-      const renterOrigin = Deno.env.get("RENTER_APP_ORIGIN") ?? "https://book.exotiq.rent";
-      const payUrl = buildPayUrl(bookingRef, booking.confirmation_token, renterOrigin);
-      const storefrontUrl = buildStorefrontUrl(team?.slug ?? "", renterOrigin);
-      const vehicleUrl = vehicle?.slug
-        ? buildVehicleUrl(team?.slug ?? "", vehicle.slug, renterOrigin)
-        : storefrontUrl;
-
-        await sendRenterEmail({
-          templateName: "receiptConfirmed",
-          to: booking.customer_email,
-          subject: `Receipt confirmed — booking ${bookingRef} · ${team?.name ?? "Operator"}`,
-          variables: {
-            BOOKING_REF: bookingRef,
-            OPERATOR_NAME: team?.name ?? "Operator",
-            VEHICLE_NAME: vehicleName,
-            VEHICLE_SHORT: vehicleShort,
-            DATE_RANGE: formatDateRange(booking.start_date, booking.end_date),
-            PICKUP_TIME: formatPickupTime(booking.start_date, timezone),
-            LOCATION: booking.pickup_location,
-            RENTAL_AMOUNT: formatCurrency(rentalAmount, currency),
-            EXOTIQ_AMOUNT: formatCurrency(exotiqAmount, currency),
-            TOTAL_PAID: formatCurrency(totalPaid, currency),
-            CONFIRMATION_URL: payUrl,
-            STOREFRONT_URL: storefrontUrl,
-            VEHICLE_URL: vehicleUrl,
-          },
-          idempotencyKey: `receipt-${bookingRef}`,
-          replyTo: resolveRenterReplyTo(team?.support_email),
-          fromName: team?.name ?? undefined,
-          tags: [{ name: "booking_ref", value: bookingRef }, { name: "email_type", value: "receipt_confirmed" }],
-        });
+      // Read back after the update: paid_at and the status are set, so the receipt shows the operator's phone.
+      const ctx = await loadRenterEmailContext(db, booking.id);
+      if (!ctx) throw new Error("booking not found for email");
+      const v: Record<string, string> = { ...ctx.variables, ID_VERIFIED: identityVerified ? "yes" : "" };
+      await sendRenterEmail({
+        templateName: "receiptConfirmed",
+        to: booking.customer_email,
+        subject: renterSubject("receiptConfirmed", v),
+        variables: v,
+        idempotencyKey: `receipt-${bookingRef}`,
+        replyTo: ctx.replyTo,
+        fromName: v.OPERATOR_NAME,
+        tags: [{ name: "booking_ref", value: bookingRef }, { name: "email_type", value: "receipt_confirmed" }],
+      });
       logStep("Receipt email sent", { bookingRef });
 
       // ID-verify drip — only when we parked at pending_documents.
       if (!identityVerified) {
-        const verifyUrl = `${renterOrigin}/verify?ref=${bookingRef}&token=${booking.confirmation_token}`;
+        const verifyUrl =
+          `${renterOrigin()}/verify?ref=${encodeURIComponent(bookingRef)}&token=${encodeURIComponent(String(booking.confirmation_token))}`;
         await sendRenterEmail({
           templateName: "verifyIdRequested",
           to: booking.customer_email,
-          subject: `Verify your ID — booking ${bookingRef} · ${team?.name ?? "Operator"}`,
-          variables: {
-            BOOKING_REF: bookingRef,
-            OPERATOR_NAME: team?.name ?? "Operator",
-            VEHICLE_SHORT: vehicleShort,
-            DATE_RANGE: formatDateRange(booking.start_date, booking.end_date),
-            VERIFY_URL: verifyUrl,
-          },
+          subject: renterSubject("verifyIdRequested", v),
+          variables: { ...v, VERIFY_URL: verifyUrl },
           idempotencyKey: `verify-id-${bookingRef}`,
-          replyTo: resolveRenterReplyTo(team?.support_email),
-          fromName: team?.name ?? undefined,
+          replyTo: ctx.replyTo,
+          fromName: v.OPERATOR_NAME,
           tags: [{ name: "booking_ref", value: bookingRef }, { name: "email_type", value: "verify_id_requested" }],
         });
         logStep("ID-verify drip sent", { bookingRef });

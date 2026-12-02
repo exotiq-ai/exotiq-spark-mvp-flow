@@ -7,16 +7,10 @@
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.77.0";
-import { sendRenterEmail, resolveRenterReplyTo } from "../_shared/rentEmail.ts";
-import {
-  buildPayUrl,
-  computePaymentDueAt,
-  formatCurrency,
-  formatDateRange,
-  formatPaymentDeadline,
-  formatPickupTime,
-  shortVehicleName,
-} from "../_shared/rentFormat.ts";
+import { sendRenterEmail } from "../_shared/rentEmail.ts";
+import { computePaymentDueAt } from "../_shared/rentFormat.ts";
+import { loadRenterEmailContext } from "../_shared/renterEmailContext.ts";
+import { renterSubject } from "../_shared/renterEmailVars.ts";
 
 
 const corsHeaders = {
@@ -144,58 +138,19 @@ serve(async (req) => {
     }
 
     if (isMarketplace && booking.customer_email) {
-      const { data: team } = await admin
-        .from("teams")
-        .select("id, slug, name, currency, timezone, support_email")
-        .eq("id", booking.team_id)
-        .single();
-      const { data: vehicle } = await admin
-        .from("vehicles")
-        .select("slug")
-        .eq("id", booking.vehicle_id)
-        .maybeSingle();
-
-      const currency = team?.currency ?? "USD";
-      const timezone = team?.timezone ?? "UTC";
-      const rentalAmount = Number(booking.total_value ?? 0);
-      const exotiqAmount =
-        (Number(booking.platform_fee_cents ?? 0) + Number(booking.protection_total_cents ?? 0)) / 100;
-      const totalDue = rentalAmount + exotiqAmount;
-      // L1 (2026-07-25 handoff): NEVER derive the renter's pay link from
-      // req.headers.get("origin"). The CC calls this from the browser, so
-      // the browser sends the operator app's origin and the emailed link
-      // 404s. Renter app is a fixed destination.
-      const renterOrigin = Deno.env.get("RENTER_APP_ORIGIN") ?? "https://book.exotiq.rent";
-      const payUrl = buildPayUrl(booking.booking_ref, String(booking.confirmation_token), renterOrigin);
-
-      const vehicleName = booking.vehicle_name || "Vehicle";
-      const vehicleShort = shortVehicleName(vehicleName);
-      const operatorName = team?.name ?? "Operator";
-
-      const variables = {
-        BOOKING_REF: booking.booking_ref,
-        OPERATOR_NAME: operatorName,
-        VEHICLE_NAME: vehicleName,
-        VEHICLE_SHORT: vehicleShort,
-        DATE_RANGE: formatDateRange(booking.start_date, booking.end_date),
-        PICKUP_TIME: formatPickupTime(booking.start_date, timezone),
-        LOCATION: booking.pickup_location,
-        RENTAL_AMOUNT: formatCurrency(rentalAmount, currency),
-        EXOTIQ_AMOUNT: formatCurrency(exotiqAmount, currency),
-        TOTAL_DUE: formatCurrency(totalDue, currency),
-        PAYMENT_DEADLINE: formatPaymentDeadline(updates.payment_due_at as string, timezone),
-        PAY_URL: payUrl,
-      };
-
       try {
+        // Read back after the update so the deadline and status are the ones just written. Renter links are a
+        // fixed destination (RENTER_APP_ORIGIN), never this request's origin (the operator app).
+        const ctx = await loadRenterEmailContext(admin, bookingId);
+        if (!ctx) throw new Error("booking not found for email");
         await sendRenterEmail({
           templateName: "paymentApproved",
           to: booking.customer_email,
-          subject: `You're approved — complete your ${vehicleShort} booking · ${operatorName}`,
-          variables,
+          subject: renterSubject("paymentApproved", ctx.variables),
+          variables: ctx.variables,
           idempotencyKey: `approve-${booking.booking_ref}`,
-          replyTo: resolveRenterReplyTo(team?.support_email),
-          fromName: operatorName,
+          replyTo: ctx.replyTo,
+          fromName: ctx.variables.OPERATOR_NAME,
           tags: [{ name: "booking_ref", value: booking.booking_ref }, { name: "email_type", value: "payment_approved" }],
         });
         logStep("Payment-approved email sent", { bookingRef: booking.booking_ref });

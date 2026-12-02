@@ -1,24 +1,21 @@
 // M6d: payment scheduler.
-// Runs every 15 minutes via pg_cron. Handles two jobs:
+// Runs every 15 minutes via pg_cron. Handles four jobs:
 //   1. Expire overdue marketplace bookings and notify renter + operator.
 //   2. Send 24-hour payment reminder to pending_payment bookings.
+//   3. Warn renter + operator before an unfinished request is cancelled.
+//   4. Notify renter + operator after an unfinished request was cancelled.
+// Every email's shared variables come from loadRenterEmailContext, so the car's name and totals match the others.
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.77.0";
 
-import { sendRenterEmail, resolveRenterReplyTo } from "../_shared/rentEmail.ts";
+import { sendRenterEmail } from "../_shared/rentEmail.ts";
 import { requireCronToken } from "../_shared/serviceAuth.ts";
-import {
-  buildPayUrl,
-  buildStorefrontUrl,
-  buildVehicleUrl,
-  formatCurrency,
-  formatDateRange,
-  formatPaymentDeadline,
-  formatPickupTime,
-  shortVehicleName,
-} from "../_shared/rentFormat.ts";
+import { formatPaymentDeadline } from "../_shared/rentFormat.ts";
+import { loadRenterEmailContext, operatorSupportLine } from "../_shared/renterEmailContext.ts";
+import { renterSubject } from "../_shared/renterEmailVars.ts";
 
+const OPERATOR_APP = "https://app.exotiq.ai";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,34 +38,6 @@ interface ExpiredBooking {
   booking_id: string;
   booking_ref: string;
   team_id: string;
-  vehicle_id: string;
-  customer_email: string;
-  customer_name: string;
-  vehicle_name: string;
-  start_date: string;
-  end_date: string;
-  pickup_location: string;
-  total_value: number;
-  platform_fee_cents: number;
-  protection_total_cents: number;
-  confirmation_token: string;
-}
-
-interface TeamContext {
-  slug: string;
-  name: string;
-  currency: string;
-  timezone: string;
-  support_email: string | null;
-}
-
-async function getTeamContext(db: SupabaseClient, teamId: string): Promise<TeamContext | null> {
-  const { data } = await db
-    .from("teams")
-    .select("id, slug, name, currency, timezone, support_email")
-    .eq("id", teamId)
-    .single();
-  return data ?? null;
 }
 
 async function getOperatorEmails(db: SupabaseClient, teamId: string): Promise<string[]> {
@@ -79,43 +48,10 @@ async function getOperatorEmails(db: SupabaseClient, teamId: string): Promise<st
     .eq("is_active", true)
     .in("role", ["owner", "admin"]);
   return (data ?? [])
-    .map((row: any) => row.profiles?.email)
+    // profiles is one row at runtime (many-to-one); the generated type says an array, so accept both.
+    .map((row: { profiles: { email: string | null } | Array<{ email: string | null }> | null }) =>
+      Array.isArray(row.profiles) ? row.profiles[0]?.email : row.profiles?.email)
     .filter((email): email is string => Boolean(email));
-}
-
-async function getVehicleSlug(db: SupabaseClient, vehicleId: string): Promise<string | null> {
-  const { data } = await db.from("vehicles").select("slug").eq("id", vehicleId).maybeSingle();
-  return data?.slug ?? null;
-}
-
-function baseVariables(
-  booking: ExpiredBooking,
-  team: TeamContext,
-  vehicleSlug: string | null,
-  origin: string,
-): Record<string, string | number | undefined> {
-  const vehicleName = booking.vehicle_name || "Vehicle";
-  const vehicleShort = shortVehicleName(vehicleName);
-  const operatorName = team.name;
-  const currency = team.currency ?? "USD";
-  const timezone = team.timezone ?? "UTC";
-  return {
-    BOOKING_REF: booking.booking_ref,
-    OPERATOR_NAME: operatorName,
-    VEHICLE_NAME: vehicleName,
-    VEHICLE_SHORT: vehicleShort,
-    DATE_RANGE: formatDateRange(booking.start_date, booking.end_date),
-    PICKUP_TIME: formatPickupTime(booking.start_date, timezone),
-    LOCATION: booking.pickup_location,
-    CONFIRMATION_URL: buildPayUrl(booking.booking_ref, booking.confirmation_token, origin),
-    STOREFRONT_URL: buildStorefrontUrl(team.slug, origin),
-    VEHICLE_URL: vehicleSlug ? buildVehicleUrl(team.slug, vehicleSlug, origin) : buildStorefrontUrl(team.slug, origin),
-    RENTAL_AMOUNT: formatCurrency(Number(booking.total_value ?? 0), currency),
-    EXOTIQ_AMOUNT: formatCurrency(
-      (Number(booking.platform_fee_cents ?? 0) + Number(booking.protection_total_cents ?? 0)) / 100,
-      currency,
-    ),
-  };
 }
 
 serve(async (req) => {
@@ -135,7 +71,6 @@ serve(async (req) => {
       { auth: { persistSession: false } },
     );
 
-    const origin = "https://book.exotiq.rent";
     let expiredCount = 0;
     let reminderCount = 0;
     let errorCount = 0;
@@ -149,26 +84,25 @@ serve(async (req) => {
 
     for (const booking of (expired ?? []) as ExpiredBooking[]) {
       expiredCount += 1;
-      const team = await getTeamContext(admin, booking.team_id);
-      if (!team) {
-        logStep("Team not found for expired booking", { bookingRef: booking.booking_ref });
+      const ctx = await loadRenterEmailContext(admin, booking.booking_id);
+      if (!ctx) {
+        logStep("Booking not found for expiry email", { bookingRef: booking.booking_ref });
         errorCount += 1;
         continue;
       }
-      const vehicleSlug = await getVehicleSlug(admin, booking.vehicle_id);
-      const vars = baseVariables(booking, team, vehicleSlug, origin);
+      const vars = ctx.variables;
 
       // Renter expiry email
-      if (booking.customer_email) {
+      if (ctx.booking.customer_email) {
         try {
           await sendRenterEmail({
             templateName: "paymentExpired",
-            to: booking.customer_email,
-            subject: `The payment window closed — booking ${booking.booking_ref} · ${team.name}`,
+            to: ctx.booking.customer_email,
+            subject: renterSubject("paymentExpired", vars),
             variables: vars,
             idempotencyKey: `expired-renter-${booking.booking_ref}`,
-            replyTo: resolveRenterReplyTo(team.support_email),
-            fromName: team.name,
+            replyTo: ctx.replyTo,
+            fromName: vars.OPERATOR_NAME,
             tags: [{ name: "booking_ref", value: booking.booking_ref }, { name: "email_type", value: "payment_expired_renter" }],
           });
         } catch (emailError) {
@@ -177,15 +111,19 @@ serve(async (req) => {
         }
       }
 
-      // Operator expiry email
+      // Operator expiry email: links to the Command Center, never to the renter's private booking link.
       const operatorEmails = await getOperatorEmails(admin, booking.team_id);
       for (const email of operatorEmails) {
         try {
           await sendRenterEmail({
             templateName: "operatorExpired",
             to: email,
-            subject: `Booking ${booking.booking_ref} payment window expired`,
-            variables: vars,
+            subject: `Booking ${booking.booking_ref} payment window expired: ${vars.VEHICLE_NAME}`,
+            variables: {
+              ...vars,
+              OPERATOR_URL: `${OPERATOR_APP}/bookings?ref=${encodeURIComponent(booking.booking_ref)}`,
+              SUPPORT_LINE: operatorSupportLine(),
+            },
             idempotencyKey: `expired-operator-${booking.booking_ref}-${email}`,
             tags: [{ name: "booking_ref", value: booking.booking_ref }, { name: "email_type", value: "payment_expired_operator" }],
           });
@@ -200,11 +138,7 @@ serve(async (req) => {
     //    and reminder has not been sent for this exact window.
     const { data: reminders, error: reminderError } = await admin
       .from("bookings")
-      .select(
-        "id, booking_ref, customer_email, customer_name, start_date, end_date, pickup_location, " +
-        "total_value, platform_fee_cents, protection_total_cents, vehicle_id, vehicle_name, team_id, " +
-        "confirmation_token, payment_due_at, payment_reminder_sent_at",
-      )
+      .select("id, booking_ref, customer_email, payment_due_at, payment_reminder_sent_at")
       .eq("status", "pending_payment")
       .eq("booking_source", "marketplace")
       .lte("payment_due_at", new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString())
@@ -215,50 +149,27 @@ serve(async (req) => {
       return json({ error: "Reminder query failed", detail: reminderError }, 500);
     }
 
-    for (const booking of (reminders ?? []) as any[]) {
+    for (const booking of (reminders ?? []) as Array<{ id: string; booking_ref: string; customer_email: string | null; payment_reminder_sent_at: string | null }>) {
       // Skip if already sent during this pending_payment window
-      if (booking.payment_reminder_sent_at) continue;
+      if (booking.payment_reminder_sent_at || !booking.customer_email) continue;
 
       reminderCount += 1;
-      const team = await getTeamContext(admin, booking.team_id);
-      if (!team) {
-        logStep("Team not found for reminder", { bookingRef: booking.booking_ref });
+      const ctx = await loadRenterEmailContext(admin, booking.id);
+      if (!ctx) {
+        logStep("Booking not found for reminder", { bookingRef: booking.booking_ref });
         errorCount += 1;
         continue;
       }
-      const vehicleSlug = await getVehicleSlug(admin, booking.vehicle_id);
-      const currency = team.currency ?? "USD";
-      const timezone = team.timezone ?? "UTC";
-      const rentalAmount = Number(booking.total_value ?? 0);
-      const exotiqAmount =
-        (Number(booking.platform_fee_cents ?? 0) + Number(booking.protection_total_cents ?? 0)) / 100;
-      const totalDue = rentalAmount + exotiqAmount;
-      const vehicleName = booking.vehicle_name || "Vehicle";
-      const vehicleShort = shortVehicleName(vehicleName);
-      const payUrl = buildPayUrl(booking.booking_ref, booking.confirmation_token, origin);
-
-      const variables = {
-        BOOKING_REF: booking.booking_ref,
-        OPERATOR_NAME: team.name,
-        VEHICLE_NAME: vehicleName,
-        VEHICLE_SHORT: vehicleShort,
-        DATE_RANGE: formatDateRange(booking.start_date, booking.end_date),
-        PICKUP_TIME: formatPickupTime(booking.start_date, timezone),
-        LOCATION: booking.pickup_location,
-        TOTAL_DUE: formatCurrency(totalDue, currency),
-        PAYMENT_DEADLINE: formatPaymentDeadline(booking.payment_due_at, timezone),
-        PAY_URL: payUrl,
-      };
 
       try {
         await sendRenterEmail({
           templateName: "paymentReminder",
           to: booking.customer_email,
-          subject: `24 hours left to lock in your ${vehicleShort} · ${team.name}`,
-          variables,
+          subject: renterSubject("paymentReminder", ctx.variables),
+          variables: ctx.variables,
           idempotencyKey: `reminder-${booking.booking_ref}`,
-          replyTo: resolveRenterReplyTo(team.support_email),
-            fromName: team.name,
+          replyTo: ctx.replyTo,
+          fromName: ctx.variables.OPERATOR_NAME,
           tags: [{ name: "booking_ref", value: booking.booking_ref }, { name: "email_type", value: "payment_reminder" }],
         });
         await admin
@@ -278,23 +189,14 @@ serve(async (req) => {
     if (warningError) {
       console.error("[RENT-PAYMENT-SCHEDULER] warning query failed", warningError);
     }
-    for (const b of (warnings ?? []) as any[]) {
+    for (const b of (warnings ?? []) as Array<{ id: string; booking_ref: string; team_id: string; status: string; deadline: string; customer_email: string | null }>) {
       warningCount += 1;
-      const team = await getTeamContext(admin, b.team_id);
-      if (!team) { errorCount += 1; continue; }
-      const vehicleSlug = await getVehicleSlug(admin, b.vehicle_id);
+      const ctx = await loadRenterEmailContext(admin, b.id);
+      if (!ctx) { errorCount += 1; continue; }
       const isRenterHold = b.status === "pending_documents";
-      const renterActionUrl = buildPayUrl(b.booking_ref, b.confirmation_token, origin);
-      const operatorActionUrl = `https://app.exotiq.ai/bookings?ref=${b.booking_ref}`;
-      const deadlineFmt = formatPaymentDeadline(b.deadline, team.timezone ?? "UTC");
-      const vehicleShort = shortVehicleName(b.vehicle_name || "Vehicle");
-      const baseVars = {
-        BOOKING_REF: b.booking_ref,
-        OPERATOR_NAME: team.name,
-        VEHICLE_NAME: b.vehicle_name || "Vehicle",
-        VEHICLE_SHORT: vehicleShort,
-        DATE_RANGE: formatDateRange(b.start_date, b.end_date),
-        DEADLINE: deadlineFmt,
+      const baseVars: Record<string, string> = {
+        ...ctx.variables,
+        DEADLINE: formatPaymentDeadline(b.deadline, ctx.team.timezone ?? "UTC"),
       };
 
       // Renter side (only makes sense on pending_documents — ID verification needed)
@@ -303,11 +205,11 @@ serve(async (req) => {
           await sendRenterEmail({
             templateName: "holdWarning",
             to: b.customer_email,
-            subject: `Heads up — booking ${b.booking_ref} needs your ID · ${team.name}`,
-            variables: { ...baseVars, ACTION_NEEDED: "your ID verification", ACTION_URL: renterActionUrl, ACTION_LABEL: "Verify my ID" },
+            subject: renterSubject("holdWarningRenter", baseVars),
+            variables: { ...baseVars, ACTION_NEEDED: "your ID check", ACTION_URL: baseVars.BOOKING_URL, ACTION_LABEL: "Verify my ID" },
             idempotencyKey: `hold-warn-renter-${b.booking_ref}`,
-            replyTo: resolveRenterReplyTo(team.support_email),
-            fromName: team.name,
+            replyTo: ctx.replyTo,
+            fromName: baseVars.OPERATOR_NAME,
             tags: [{ name: "booking_ref", value: b.booking_ref }, { name: "email_type", value: "hold_warning_renter" }],
           });
         } catch (e) { logStep("Renter warning failed", { ref: b.booking_ref, error: String(e) }); errorCount += 1; }
@@ -315,15 +217,21 @@ serve(async (req) => {
 
       // Operator side (both statuses — approve or nudge the renter)
       const opEmails = await getOperatorEmails(admin, b.team_id);
-      const opActionNeeded = isRenterHold ? "your renter to finish ID verification" : "your approval";
-      const opLabel = isRenterHold ? "Open booking" : "Review & approve";
+      const opActionNeeded = isRenterHold ? "the renter to finish the ID check" : "your approval";
+      const opLabel = isRenterHold ? "Open booking" : "Review and approve";
       for (const email of opEmails) {
         try {
           await sendRenterEmail({
             templateName: "holdWarning",
             to: email,
-            subject: `Booking ${b.booking_ref} auto-cancels ${deadlineFmt}`,
-            variables: { ...baseVars, ACTION_NEEDED: opActionNeeded, ACTION_URL: operatorActionUrl, ACTION_LABEL: opLabel },
+            subject: `Booking ${b.booking_ref} is cancelled ${baseVars.DEADLINE} without action: ${baseVars.VEHICLE_NAME}`,
+            variables: {
+              ...baseVars,
+              ACTION_NEEDED: opActionNeeded,
+              ACTION_URL: `${OPERATOR_APP}/bookings?ref=${encodeURIComponent(b.booking_ref)}`,
+              ACTION_LABEL: opLabel,
+              SUPPORT_LINE: operatorSupportLine(),
+            },
             idempotencyKey: `hold-warn-operator-${b.booking_ref}-${email}`,
             tags: [{ name: "booking_ref", value: b.booking_ref }, { name: "email_type", value: "hold_warning_operator" }],
           });
@@ -341,57 +249,50 @@ serve(async (req) => {
     if (cancelError) {
       console.error("[RENT-PAYMENT-SCHEDULER] hold-cancel sweep failed", cancelError);
     }
-    for (const row of (cancelled ?? []) as any[]) {
+    for (const row of (cancelled ?? []) as Array<{ booking_id: string; status: string }>) {
       holdCancelledCount += 1;
-      const { data: full } = await admin
-        .from("bookings")
-        .select("id, booking_ref, customer_email, customer_name, start_date, end_date, pickup_location, vehicle_id, vehicle_name, team_id, confirmation_token")
-        .eq("id", row.booking_id)
-        .maybeSingle();
-      if (!full) continue;
-      const team = await getTeamContext(admin, full.team_id);
-      if (!team) { errorCount += 1; continue; }
-      const vehicleShort = shortVehicleName(full.vehicle_name || "Vehicle");
-      const reasonHuman = row.status === "unverified_hold_expired"
-        ? "the renter didn't finish ID verification in time"
-        : "the request wasn't approved in time";
-      const renterUrl = buildStorefrontUrl(team.slug, origin);
-      const operatorUrl = "https://app.exotiq.ai/bookings";
-      const baseVars = {
-        BOOKING_REF: full.booking_ref,
-        OPERATOR_NAME: team.name,
-        VEHICLE_NAME: full.vehicle_name || "Vehicle",
-        VEHICLE_SHORT: vehicleShort,
-        DATE_RANGE: formatDateRange(full.start_date, full.end_date),
-        REASON_HUMAN: reasonHuman,
-      };
+      const ctx = await loadRenterEmailContext(admin, row.booking_id);
+      if (!ctx) { errorCount += 1; continue; }
+      const ref = ctx.booking.booking_ref;
+      const idTimedOut = row.status === "unverified_hold_expired";
 
-      if (full.customer_email) {
+      if (ctx.booking.customer_email) {
         try {
           await sendRenterEmail({
             templateName: "holdCancelled",
-            to: full.customer_email,
-            subject: `Booking ${full.booking_ref} released — nothing charged · ${team.name}`,
-            variables: { ...baseVars, ACTION_URL: renterUrl, ACTION_LABEL: "Browse other dates" },
-            idempotencyKey: `hold-cancel-renter-${full.booking_ref}`,
-            replyTo: resolveRenterReplyTo(team.support_email),
-            fromName: team.name,
-            tags: [{ name: "booking_ref", value: full.booking_ref }, { name: "email_type", value: "hold_cancelled_renter" }],
+            to: ctx.booking.customer_email,
+            subject: renterSubject("holdCancelledRenter", ctx.variables),
+            variables: {
+              ...ctx.variables,
+              REASON_HUMAN: idTimedOut ? "the ID check was not finished in time" : "the rental company did not approve it in time",
+              ACTION_URL: ctx.variables.STOREFRONT_URL,
+              ACTION_LABEL: "Browse other dates",
+            },
+            idempotencyKey: `hold-cancel-renter-${ref}`,
+            replyTo: ctx.replyTo,
+            fromName: ctx.variables.OPERATOR_NAME,
+            tags: [{ name: "booking_ref", value: ref }, { name: "email_type", value: "hold_cancelled_renter" }],
           });
-        } catch (e) { logStep("Renter cancel email failed", { ref: full.booking_ref, error: String(e) }); errorCount += 1; }
+        } catch (e) { logStep("Renter cancel email failed", { ref, error: String(e) }); errorCount += 1; }
       }
-      const opEmails = await getOperatorEmails(admin, full.team_id);
+      const opEmails = await getOperatorEmails(admin, ctx.booking.team_id);
       for (const email of opEmails) {
         try {
           await sendRenterEmail({
             templateName: "holdCancelled",
             to: email,
-            subject: `Booking ${full.booking_ref} auto-cancelled`,
-            variables: { ...baseVars, ACTION_URL: operatorUrl, ACTION_LABEL: "Open bookings" },
-            idempotencyKey: `hold-cancel-operator-${full.booking_ref}-${email}`,
-            tags: [{ name: "booking_ref", value: full.booking_ref }, { name: "email_type", value: "hold_cancelled_operator" }],
+            subject: `Booking ${ref} cancelled automatically: ${ctx.variables.VEHICLE_NAME}`,
+            variables: {
+              ...ctx.variables,
+              REASON_HUMAN: idTimedOut ? "the renter did not finish the ID check in time" : "it was not approved in time",
+              ACTION_URL: `${OPERATOR_APP}/bookings`,
+              ACTION_LABEL: "Open bookings",
+              SUPPORT_LINE: operatorSupportLine(),
+            },
+            idempotencyKey: `hold-cancel-operator-${ref}-${email}`,
+            tags: [{ name: "booking_ref", value: ref }, { name: "email_type", value: "hold_cancelled_operator" }],
           });
-        } catch (e) { logStep("Operator cancel email failed", { ref: full.booking_ref, error: String(e) }); errorCount += 1; }
+        } catch (e) { logStep("Operator cancel email failed", { ref, error: String(e) }); errorCount += 1; }
       }
     }
 

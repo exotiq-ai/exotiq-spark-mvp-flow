@@ -1,970 +1,474 @@
-// AUTO-GENERATED from PR #32 HTML templates + operator expiry template.
-// Do not hand-edit; regenerate from the source HTML files if copy changes.
+// Renter emails in the Drive Exotiq look (renter site PR 128, 2026-12-02). Table-based and inline-styled so they
+// survive Gmail, Apple Mail and Outlook. Each template is built from the same parts, in this order: the lockup,
+// the car's photo, a status line with a large heading, a trip card, where the booking stands, one gold button,
+// and a short footer. render.ts fills the placeholders; renterEmailVars.ts supplies the shared variables.
+//
+// Words: the car is always {{VEHICLE_NAME}}, the name the listing shows. Money reads Rental, Service fee and Total,
+// as on the site. Nothing says "reserved" or "confirmed" before the booking is paid.
+
+const FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const C = {
+  page: "#06070a",
+  card: "#0D0F14",
+  inner: "#161922",
+  line: "#2A2E3A",
+  ring: "#3A3F4D",
+  ink: "#F4F6F9",
+  body: "#E1E4EA",
+  muted: "#B9BFCC",
+  gold: "#C8A664",
+  onGold: "#1A1308",
+};
+const LOCKUP = "https://book.exotiq.rent/images/logos/drive-exotiq-lockup-transparent.png";
+
+const td = (style: string) => `style="font-family:${FONT}; ${style}"`;
+
+function page(title: string, preheader: string, rows: string): string {
+  return `<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>${title}</title>
+  <!--[if mso]>
+  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
+  <![endif]-->
+  <style>
+    :root { color-scheme: dark; supported-color-schemes: dark; }
+    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
+    a { color: ${C.gold}; }
+    @media only screen and (max-width: 620px) {
+      .container { width: 100% !important; }
+      .px { padding-left: 20px !important; padding-right: 20px !important; }
+      .h1 { font-size: 28px !important; line-height: 34px !important; }
+    }
+  </style>
+</head>
+<body style="margin:0; padding:0; background-color:${C.page};" bgcolor="${C.page}">
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">${preheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.page}" style="background-color:${C.page};">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.card}" style="width:600px; max-width:600px; background-color:${C.card}; border:1px solid ${C.line}; border-radius:24px; overflow:hidden;">
+${rows}
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+`;
+}
+
+const brand = `          <tr>
+            <td class="px" style="padding:24px 32px 20px;">
+              <img src="${LOCKUP}" width="130" height="26" alt="Drive Exotiq" style="display:block; height:26px; width:auto; border:0;">
+            </td>
+          </tr>`;
+
+// The listing's hero photo, full width; left out when the car has none.
+const photo = `{{#VEHICLE_PHOTO_URL}}
+          <tr>
+            <td style="padding:0;">
+              <img src="{{VEHICLE_PHOTO_URL}}" width="600" alt="{{VEHICLE_NAME}}" style="display:block; width:100%; max-width:600px; height:auto; border:0;">
+            </td>
+          </tr>{{/VEHICLE_PHOTO_URL}}`;
+
+function status(heading: string, lead: string, label = "Booking {{BOOKING_REF}}"): string {
+  return `
+          <tr>
+            <td class="px" ${td("padding:28px 32px 4px;")}>
+              <div style="font-size:15px; line-height:22px; color:${C.gold};">&#9679;&nbsp; ${label}</div>
+              <div class="h1" style="padding-top:8px; font-size:34px; line-height:40px; font-weight:600; letter-spacing:-0.5px; color:${C.ink};">${heading}</div>
+              <div style="padding-top:10px; font-size:17px; line-height:26px; color:${C.body};">${lead}</div>
+            </td>
+          </tr>`;
+}
+
+type MoneyRow = { label: string; sub?: string; value: string; total?: boolean };
+
+function moneyRows(rows: MoneyRow[]): string {
+  return rows
+    .map((r) => {
+      const left = r.total
+        ? `<div style="font-size:16px; line-height:22px; color:${C.ink};">${r.label}</div>${r.sub ? `<div style="font-size:14px; line-height:20px; color:${C.muted};">${r.sub}</div>` : ""}`
+        : `<div style="font-size:15px; line-height:22px; color:${C.body};">${r.label}</div>${r.sub ? `<div style="font-size:14px; line-height:20px; color:${C.muted};">${r.sub}</div>` : ""}`;
+      const right = r.total
+        ? `font-size:24px; line-height:30px; font-weight:600; color:${C.gold};`
+        : `font-size:16px; line-height:22px; color:${C.ink};`;
+      return `
+                <tr>
+                  <td ${td(`border-top:1px solid ${C.line}; padding:14px 22px;`)}>${left}</td>
+                  <td align="right" ${td(`border-top:1px solid ${C.line}; padding:14px 22px; white-space:nowrap; ${right}`)}>${r.value}</td>
+                </tr>`;
+    })
+    .join("");
+}
+
+type TripOptions = {
+  returnLabel?: string;
+  returnDay?: string;
+  returnSub?: string;
+  money?: MoneyRow[];
+  extra?: string;
+};
+
+function tripCard(o: TripOptions = {}): string {
+  return `
+          <tr>
+            <td class="px" style="padding:24px 32px 8px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.inner}" style="background-color:${C.inner}; border:1px solid ${C.line}; border-radius:20px;">
+                <tr>
+                  <td colspan="2" ${td("padding:20px 22px 16px;")}>
+                    <div style="font-size:20px; line-height:26px; font-weight:600; color:${C.ink};">{{VEHICLE_NAME}}</div>
+                    <div style="padding-top:4px; font-size:14px; line-height:20px; color:${C.muted};">{{OPERATOR_NAME}}{{#PICKUP_CITY}} &middot; {{PICKUP_CITY}}{{/PICKUP_CITY}}</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td width="50%" valign="top" ${td(`border-top:1px solid ${C.line}; padding:16px 22px;`)}>
+                    <div style="font-size:14px; line-height:20px; color:${C.muted};">Pickup</div>
+                    <div style="padding-top:4px; font-size:17px; line-height:24px; color:${C.ink};">{{PICKUP_DAY}}</div>
+                    <div style="font-size:15px; line-height:22px; color:${C.body};">{{PICKUP_TIME}}</div>
+                  </td>
+                  <td width="50%" valign="top" ${td(`border-top:1px solid ${C.line}; border-left:1px solid ${C.line}; padding:16px 22px;`)}>
+                    <div style="font-size:14px; line-height:20px; color:${C.muted};">${o.returnLabel ?? "Return"}</div>
+                    <div style="padding-top:4px; font-size:17px; line-height:24px; color:${C.ink};">${o.returnDay ?? "{{RETURN_DAY}}"}</div>
+                    <div style="font-size:15px; line-height:22px; color:${C.body};">${o.returnSub ?? "{{DAYS_LABEL}}"}</div>
+                  </td>
+                </tr>${o.extra ?? ""}${o.money ? moneyRows(o.money) : ""}
+              </table>
+            </td>
+          </tr>`;
+}
+
+// "Where your booking stands": the five steps of the site's last screen, in the same order.
+type StepState = "done" | "now" | "next";
+type Step = { title: string; sub: Partial<Record<StepState, string>> };
+
+const STEP: Record<"request" | "review" | "pay" | "id" | "pickup", Step> = {
+  request: { title: "Request sent", sub: { done: "" } },
+  review: {
+    title: "{{OPERATOR_NAME}} reviews it",
+    sub: { now: "They check the dates and your details.", done: "Approved." },
+  },
+  pay: {
+    title: "Pay from your secure link",
+    sub: {
+      next: "We email it once approved. Nothing is charged before.",
+      now: "Pay by {{PAYMENT_DEADLINE}} to keep your dates.",
+      done: "Paid.",
+    },
+  },
+  id: {
+    title: "Verify your ID",
+    sub: {
+      next: "About 2 minutes with your driver&rsquo;s license. You can do it now from your booking page.",
+      now: "About 2 minutes with your driver&rsquo;s license.",
+      done: "Done.",
+    },
+  },
+  pickup: {
+    title: "Pick up your car",
+    sub: {
+      next: "{{PICKUP_DAY}} at {{PICKUP_TIME}}{{#PICKUP_CITY}}, {{PICKUP_CITY}}{{/PICKUP_CITY}}. The rental company collects a refundable deposit at pickup.",
+      now: "{{PICKUP_DAY}} at {{PICKUP_TIME}}{{#PICKUP_CITY}}, {{PICKUP_CITY}}{{/PICKUP_CITY}}. The rental company collects a refundable deposit at pickup.",
+    },
+  },
+};
+
+function marker(state: StepState): string {
+  if (state === "done") {
+    return `<div style="width:24px; height:24px; border-radius:12px; background-color:${C.gold}; color:${C.onGold}; font-size:14px; line-height:24px; text-align:center; font-weight:700;">&#10003;</div>`;
+  }
+  if (state === "now") {
+    return `<div style="width:20px; height:20px; border-radius:12px; border:2px solid ${C.gold}; text-align:center;"><div style="display:inline-block; margin-top:6px; width:8px; height:8px; border-radius:4px; background-color:${C.gold};"></div></div>`;
+  }
+  return `<div style="width:20px; height:20px; border-radius:12px; border:2px solid ${C.ring};"></div>`;
+}
+
+function stepRow(step: Step, state: StepState, last: boolean, subOverride?: string): string {
+  const pad = last ? "padding:4px 0 0;" : "padding:4px 0 14px;";
+  const sub = subOverride ?? step.sub[state] ?? "";
+  const now = state === "now" ? `<span style="font-size:14px; color:${C.gold};">&nbsp;Now</span>` : "";
+  const color = state === "next" ? C.body : C.ink;
+  return `
+                <tr>
+                  <td width="36" valign="top" style="${pad}">${marker(state)}</td>
+                  <td valign="top" ${td(`${pad} font-size:16px; line-height:24px; color:${color};`)}>${step.title} ${now}${sub ? `<div style="font-size:14px; line-height:20px; color:${C.muted};">${sub}</div>` : ""}</td>
+                </tr>`;
+}
+
+/** A step whose state depends on whether the renter's ID check is done. */
+type StepPlan = StepState | { verified: StepState; unverified: StepState };
+
+function steps(plan: [StepPlan, StepPlan, StepPlan, StepPlan, StepPlan], requestSub = ""): string {
+  const order = [STEP.request, STEP.review, STEP.pay, STEP.id, STEP.pickup];
+  const rows = order
+    .map((step, i) => {
+      const p = plan[i];
+      const last = i === order.length - 1;
+      const override = i === 0 ? requestSub : undefined;
+      if (typeof p === "string") return stepRow(step, p, last, override);
+      if (p.verified === p.unverified) return stepRow(step, p.verified, last, override);
+      return `{{#ID_VERIFIED}}${stepRow(step, p.verified, last, override)}{{/ID_VERIFIED}}{{^ID_VERIFIED}}${stepRow(step, p.unverified, last, override)}{{/ID_VERIFIED}}`;
+    })
+    .join("");
+  return `
+          <tr>
+            <td class="px" ${td("padding:24px 32px 4px;")}>
+              <div style="font-size:20px; line-height:26px; font-weight:600; color:${C.ink};">Where your booking stands</div>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;">${rows}
+              </table>
+            </td>
+          </tr>`;
+}
+
+function button(label: string, urlVar: string): string {
+  return `
+          <tr>
+            <td class="px" style="padding:28px 32px 8px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" bgcolor="${C.gold}" style="background-color:${C.gold}; border-radius:999px;">
+                    <a href="{{${urlVar}}}" target="_blank" style="display:block; padding:16px 24px; font-family:${FONT}; font-size:17px; line-height:22px; font-weight:600; color:${C.onGold}; text-decoration:none;">${label}</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`;
+}
+
+function note(text: string): string {
+  return `
+          <tr>
+            <td class="px" ${td(`padding:14px 32px 0; font-size:15px; line-height:22px; color:${C.body};`)}>${text}</td>
+          </tr>`;
+}
+
+const footer = `
+          <tr>
+            <td class="px" ${td("padding:20px 32px 28px;")}>
+              <div style="border-top:1px solid ${C.line}; padding-top:18px; font-size:14px; line-height:21px; color:${C.muted};">{{SUPPORT_LINE}}</div>
+              <div style="padding-top:10px; font-size:13px; line-height:19px; color:${C.muted};">Drive Exotiq &middot; Booking {{BOOKING_REF}}</div>
+            </td>
+          </tr>`;
+
+const TWO_CHARGES = "Your card shows two charges: {{OPERATOR_NAME}} for the rental and EXOTIQ RENT for the service fee.";
+
+const ID: StepPlan = { verified: "done", unverified: "next" };
 
 export const templates = {
-  paymentApproved: `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
-  <title>Approved — complete payment | {{OPERATOR_NAME}}</title>
-  <!--[if mso]>
-  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
-  <![endif]-->
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap');
-    :root { color-scheme: dark; supported-color-schemes: dark; }
-    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
-    a { color: #C8A664; }
-    @media only screen and (max-width: 620px) {
-      .container { width: 100% !important; }
-      .px { padding-left: 20px !important; padding-right: 20px !important; }
-      .h1 { font-size: 26px !important; line-height: 32px !important; }
-    }
-  </style>
-</head>
-<body style="margin:0; padding:0; background-color:#06070a;" bgcolor="#06070a">
-  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">{{OPERATOR_NAME}} approved your {{VEHICLE_NAME}}. Complete payment by {{PAYMENT_DEADLINE}}.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a" style="background-color:#06070a;">
-    <tr>
-      <td align="center" style="padding: 28px 12px 40px;">
-        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="width:600px; max-width:600px; background-color:#0D0F14; border-radius:16px; overflow:hidden; border:1px solid #2A2E3A;">
+  // rent-create-booking, the moment a request is made. The renter's durable copy of the private booking link.
+  bookingRequest: page(
+    "Request sent",
+    "Request sent for the {{VEHICLE_NAME}}, {{PICKUP_DAY}} to {{RETURN_DAY}}. Nothing has been charged.",
+    [
+      brand,
+      photo,
+      status("Request sent", "{{OPERATOR_NAME}} is reviewing your request. Nothing has been charged yet."),
+      tripCard({ money: [{ label: "Total", sub: "Includes all fees", value: "{{GRAND_TOTAL}}", total: true }] }),
+      steps(["done", "now", "next", ID, "next"], "Nothing has been charged."),
+      button("View your booking", "BOOKING_URL"),
+      note("Keep this email. The button is your private link to booking {{BOOKING_REF}}."),
+      footer,
+    ].join(""),
+  ),
 
-          <!-- Wordmark -->
-          <tr>
-            <td align="center" class="px" style="padding: 30px 40px 6px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</div>
-            </td>
-          </tr>
+  // rent-approve-booking and rent-resend-payment-link: approved, the pay link is open until the deadline.
+  paymentApproved: page(
+    "Approved. Pay to confirm.",
+    "{{OPERATOR_NAME}} approved your {{VEHICLE_NAME}}. Pay by {{PAYMENT_DEADLINE}} to confirm.",
+    [
+      brand,
+      photo,
+      status("Approved. Pay to confirm.", "{{OPERATOR_NAME}} approved your request. Pay by {{PAYMENT_DEADLINE}} to confirm your booking."),
+      tripCard({
+        money: [
+          { label: "Rental", value: "{{RENTAL_AMOUNT}}" },
+          { label: "Service fee", value: "{{SERVICE_FEE}}" },
+          { label: "Total", sub: "Includes all fees", value: "{{GRAND_TOTAL}}", total: true },
+        ],
+      }),
+      note(TWO_CHARGES),
+      steps(["done", "done", "now", ID, "next"]),
+      button("Pay to confirm", "BOOKING_URL"),
+      note("If the payment window closes, the dates go back on the calendar. Nothing is charged until you pay."),
+      footer,
+    ].join(""),
+  ),
 
-          <tr>
-            <td align="center" class="px" style="padding: 22px 40px 0;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">You're approved</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 10px 40px 0;">
-              <div class="h1" style="font-family:'Newsreader', Georgia, 'Times New Roman', serif; font-size:32px; line-height:38px; font-weight:500; letter-spacing:-0.4px; color:#F0F2F5;">The {{VEHICLE_SHORT}} is yours to lock in.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 8px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">{{OPERATOR_NAME}} approved booking {{BOOKING_REF}}. Complete payment and it's confirmed.</div>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 18px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#14130F" style="background-color:#14130F; border:1px solid #C8A664; border-radius:12px;">
-                <tr><td style="padding: 18px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td style=" padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#9BA1B0; font-weight:400;">{{OPERATOR_NAME}} rental<br><span style="font-size:11px; color:#5C6272;">Appears as your operator on your statement</span></td>
-                      <td align="right" style=" padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:400; white-space:nowrap;">{{RENTAL_AMOUNT}}</td>
-                    </tr>
-                    <tr>
-                      <td style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#9BA1B0; font-weight:400;">Booking fee + protection<br><span style="font-size:11px; color:#5C6272;">Appears as EXOTIQ RENT</span></td>
-                      <td align="right" style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:400; white-space:nowrap;">{{EXOTIQ_AMOUNT}}</td>
-                    </tr>
-                    <tr>
-                      <td style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#F0F2F5; font-weight:700;">Total due</td>
-                      <td align="right" style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:700; white-space:nowrap;">{{TOTAL_DUE}}</td>
-                    </tr>
+  // rent-payment-scheduler, about 24 hours before the payment window closes.
+  paymentReminder: page(
+    "Your dates are held until {{PAYMENT_DEADLINE}}",
+    "Your {{VEHICLE_NAME}} is held until {{PAYMENT_DEADLINE}}. Pay to confirm.",
+    [
+      brand,
+      photo,
+      status("Still holding your dates.", "Pay by {{PAYMENT_DEADLINE}} to confirm your {{VEHICLE_NAME}}. After that the dates go back on the calendar."),
+      tripCard({ money: [{ label: "Total", sub: "Includes all fees", value: "{{GRAND_TOTAL}}", total: true }] }),
+      steps(["done", "done", "now", ID, "next"]),
+      button("Pay to confirm", "BOOKING_URL"),
+      note("Nothing has been charged yet."),
+      footer,
+    ].join(""),
+  ),
 
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 14px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#161922" style="background-color:#161922; border:1px solid #2A2E3A; border-radius:12px;">
-                <tr><td style="padding: 16px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Vehicle</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{VEHICLE_NAME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Dates</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{DATE_RANGE}}</div></td>
-                    </tr>
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Pickup</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{PICKUP_TIME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Location</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{LOCATION}}</div></td>
-                    </tr>
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 24px 40px 6px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+  // rent-payment-webhook, once both charges have cleared.
+  receiptConfirmed: page(
+    "Your {{VEHICLE_NAME}} is booked.",
+    "Paid. Your {{VEHICLE_NAME}} is booked for {{PICKUP_DAY}} to {{RETURN_DAY}}.",
+    [
+      brand,
+      photo,
+      status(
+        "Your {{VEHICLE_NAME}} is booked.",
+        "Payment received.{{^ID_VERIFIED}} One step left: verify your ID.{{/ID_VERIFIED}}{{#ID_VERIFIED}} {{OPERATOR_NAME}} will be in touch before pickup.{{/ID_VERIFIED}}",
+      ),
+      tripCard({
+        extra: `{{#LOCATION}}
                 <tr>
-                  <td align="center" bgcolor="#C8A664" style="background-color:#C8A664; border-radius:12px;">
-                    <a href="{{PAY_URL}}" target="_blank" style="display:block; padding:16px 24px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:700; color:#1A1308; text-decoration:none;">Complete payment</a>
+                  <td colspan="2" ${td(`border-top:1px solid ${C.line}; padding:14px 22px;`)}>
+                    <div style="font-size:14px; line-height:20px; color:${C.muted};">Pickup place</div>
+                    <div style="padding-top:4px; font-size:15px; line-height:22px; color:${C.ink};">{{LOCATION}}</div>
                   </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 14px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">Your payment window closes <span style="color:#9BA1B0;">{{PAYMENT_DEADLINE}}</span> — after that the dates release back to the calendar.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 14px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">Two charges on your statement: your operator's rental, and an <span style="color:#9BA1B0;">EXOTIQ&nbsp;RENT</span> charge for booking fee + protection. One card entry.</div>
-            </td>
-          </tr>
+                </tr>{{/LOCATION}}`,
+        money: [
+          { label: "Rental", value: "{{RENTAL_AMOUNT}}" },
+          { label: "Service fee", value: "{{SERVICE_FEE}}" },
+          { label: "Total paid", sub: "Includes all fees", value: "{{GRAND_TOTAL}}", total: true },
+        ],
+      }),
+      note(TWO_CHARGES),
+      steps(["done", "done", "done", { verified: "done", unverified: "now" }, { verified: "now", unverified: "next" }]),
+      button("View your booking", "BOOKING_URL"),
+      note("Free cancellation with a full refund until 72 hours before pickup."),
+      footer,
+    ].join(""),
+  ),
 
+  // rent-cancel-booking and rent-refund-booking.
+  refundConfirmation: page(
+    "Refunded in full",
+    "Booking {{BOOKING_REF}} is cancelled and both charges are refunded.",
+    [
+      brand,
+      photo,
+      status("Refunded in full.", "Booking {{BOOKING_REF}} is cancelled. Both charges are on their way back to your card."),
+      tripCard({
+        money: [
+          { label: "Rental", value: "{{RENTAL_AMOUNT}}" },
+          { label: "Service fee", value: "{{SERVICE_FEE}}" },
+          { label: "Total refunded", value: "{{GRAND_TOTAL}}", total: true },
+        ],
+      }),
+      note("Refunds usually reach your statement in 5 to 10 business days, depending on your bank."),
+      button("Browse the fleet", "STOREFRONT_URL"),
+      footer,
+    ].join(""),
+  ),
 
-          <!-- Footer -->
-          <tr>
-            <td class="px" style="padding: 8px 40px 30px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td style="border-top:1px solid #2A2E3A; padding-top:20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">
-                  Booking {{BOOKING_REF}} &middot; {{OPERATOR_NAME}}<br>
-                  Questions? Reply to this email or call your operator.<br><br>
-                  <span style="letter-spacing:3px; text-transform:uppercase; font-size:10px;">Curated exotic &amp; luxury rentals</span>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
+  // rent-payment-scheduler, when an approved booking was not paid in time.
+  paymentExpired: page(
+    "Payment window closed",
+    "The payment window for your {{VEHICLE_NAME}} closed and the dates were released. Nothing was charged.",
+    [
+      brand,
+      photo,
+      status("Payment window closed.", "Booking {{BOOKING_REF}} was not paid in time, so the dates went back on the calendar. Nothing was charged."),
+      tripCard(),
+      button("Book it again", "VEHICLE_URL"),
+      note("Same car, new dates: send a new request whenever you are ready."),
+      footer,
+    ].join(""),
+  ),
 
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`,
-  // Sent by rent-create-booking the moment a marketplace request is created.
-  // This is the renter's durable copy of the tokenized confirmation link —
-  // before it existed, losing the browser tab locked them out until approval.
-  bookingRequest: `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
-  <title>Request received | {{OPERATOR_NAME}}</title>
-  <!--[if mso]>
-  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
-  <![endif]-->
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap');
-    :root { color-scheme: dark; supported-color-schemes: dark; }
-    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
-    a { color: #C8A664; }
-    @media only screen and (max-width: 620px) {
-      .container { width: 100% !important; }
-      .px { padding-left: 20px !important; padding-right: 20px !important; }
-      .h1 { font-size: 26px !important; line-height: 32px !important; }
-    }
-  </style>
-</head>
-<body style="margin:0; padding:0; background-color:#06070a;" bgcolor="#06070a">
-  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">{{OPERATOR_NAME}} is reviewing your {{VEHICLE_NAME}} request for {{DATE_RANGE}}. No charge yet.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a" style="background-color:#06070a;">
-    <tr>
-      <td align="center" style="padding: 28px 12px 40px;">
-        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="width:600px; max-width:600px; background-color:#0D0F14; border-radius:16px; overflow:hidden; border:1px solid #2A2E3A;">
+  // rent-payment-scheduler, to the rental company's owners and admins.
+  operatorExpired: page(
+    "Payment window expired",
+    "Booking {{BOOKING_REF}} was not paid in time. The dates are back on your calendar.",
+    [
+      brand,
+      photo,
+      status("Payment window expired.", "Booking {{BOOKING_REF}} was not paid in time. The dates are back on your calendar and the renter was told."),
+      tripCard(),
+      button("Open bookings", "OPERATOR_URL"),
+      footer,
+    ].join(""),
+  ),
 
-          <!-- Wordmark -->
-          <tr>
-            <td align="center" class="px" style="padding: 30px 40px 6px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</div>
-            </td>
-          </tr>
+  // rent-payment-webhook, after payment when the renter's ID check is not done yet.
+  verifyIdRequested: page(
+    "Verify your ID",
+    "Paid. Verify your ID to finish booking the {{VEHICLE_NAME}}.",
+    [
+      brand,
+      photo,
+      status("Verify your ID.", "Your payment for the {{VEHICLE_NAME}} went through. The last step is a quick ID check with our secure partner."),
+      tripCard(),
+      steps(["done", "done", "done", "now", "next"]),
+      button("Verify my ID", "VERIFY_URL"),
+      note("Once it clears, {{OPERATOR_NAME}} will be in touch with pickup details."),
+      footer,
+    ].join(""),
+  ),
 
-          <tr>
-            <td align="center" class="px" style="padding: 22px 40px 0;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Request received</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 10px 40px 0;">
-              <div class="h1" style="font-family:'Newsreader', Georgia, 'Times New Roman', serif; font-size:32px; line-height:38px; font-weight:500; letter-spacing:-0.4px; color:#F0F2F5;">{{OPERATOR_NAME}} is reviewing your dates.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 8px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">We have your request for the {{VEHICLE_SHORT}} — booking {{BOOKING_REF}}. Nothing has been charged yet.</div>
-            </td>
-          </tr>
+  // rent-payment-scheduler, a few hours before an unfinished request is cancelled. Sent to the renter and to the
+  // rental company; ACTION_NEEDED, ACTION_LABEL and ACTION_URL say what each of them has to do.
+  holdWarning: page(
+    "Action needed by {{DEADLINE}}",
+    "Booking {{BOOKING_REF}} needs {{ACTION_NEEDED}} by {{DEADLINE}}.",
+    [
+      brand,
+      photo,
+      status("Action needed.", "Booking {{BOOKING_REF}} needs {{ACTION_NEEDED}}. Without it, the request is cancelled on {{DEADLINE}} and the dates go back on the calendar. Nothing has been charged."),
+      tripCard(),
+      button("{{ACTION_LABEL}}", "ACTION_URL"),
+      footer,
+    ].join(""),
+  ),
 
-          <!-- Trip summary -->
-          <tr>
-            <td class="px" style="padding: 18px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#161922" style="background-color:#161922; border:1px solid #2A2E3A; border-radius:12px;">
-                <tr><td style="padding: 16px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Vehicle</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{VEHICLE_NAME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Dates</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{DATE_RANGE}}</div></td>
-                    </tr>
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Pickup</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{PICKUP_TIME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Location</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{LOCATION}}</div></td>
-                    </tr>
-                    <tr>
-                      <td colspan="2" style="border-top:1px solid #2A2E3A; padding:12px 0 4px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Estimated rental total</div><div style="font-size:15px; color:#F0F2F5; padding-top:2px;">{{RENTAL_TOTAL}}</div><div style="font-size:11px; color:#5C6272; padding-top:4px;">Booking fee and protection are shown on your payment link once approved.</div></td>
-                    </tr>
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
+  // rent-payment-scheduler, after an unfinished request was cancelled. Sent to the renter and the rental company.
+  holdCancelled: page(
+    "Request cancelled",
+    "Booking {{BOOKING_REF}} was cancelled: {{REASON_HUMAN}}. Nothing was charged.",
+    [
+      brand,
+      photo,
+      status("Request cancelled.", "Booking {{BOOKING_REF}} was cancelled because {{REASON_HUMAN}}. Nothing was charged and the dates went back on the calendar."),
+      tripCard(),
+      button("{{ACTION_LABEL}}", "ACTION_URL"),
+      footer,
+    ].join(""),
+  ),
 
-          <!-- CTA: the durable tokenized link -->
-          <tr>
-            <td align="center" class="px" style="padding: 24px 40px 6px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                  <td align="center" bgcolor="#C8A664" style="background-color:#C8A664; border-radius:12px;">
-                    <a href="{{BOOKING_URL}}" target="_blank" style="display:block; padding:16px 24px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:700; color:#1A1308; text-decoration:none;">View your booking</a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 10px 48px 4px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">Keep this email — the link above is your private access to booking {{BOOKING_REF}}.</div>
-            </td>
-          </tr>
-
-          <!-- What happens next -->
-          <tr>
-            <td class="px" style="padding: 18px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#14130F" style="background-color:#14130F; border:1px solid #C8A664; border-radius:12px;">
-                <tr><td style="padding: 18px 22px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-                  <div style="font-size:10px; letter-spacing:2.5px; color:#C8A664; text-transform:uppercase; padding-bottom:10px;">What happens next</div>
-                  <div style="font-size:14px; line-height:22px; color:#C4C9D3; padding-bottom:8px;"><strong style="color:#F0F2F5;">1. Review.</strong> {{NEXT_STEP_NOTE}}</div>
-                  <div style="font-size:14px; line-height:22px; color:#C4C9D3; padding-bottom:8px;"><strong style="color:#F0F2F5;">2. Payment link.</strong> If approved, we email you a secure payment link with a deadline. Your dates are held until then.</div>
-                  <div style="font-size:14px; line-height:22px; color:#C4C9D3;"><strong style="color:#F0F2F5;">3. Pickup.</strong> Once paid, {{OPERATOR_NAME}} confirms pickup details and you're set for {{DATE_RANGE}}.</div>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- Footer -->
-          <tr>
-            <td class="px" style="padding: 20px 40px 30px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td style="border-top:1px solid #2A2E3A; padding-top:20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">
-                  Booking {{BOOKING_REF}} &middot; {{OPERATOR_NAME}}<br>
-                  {{SUPPORT_LINE}}<br><br>
-                  <span style="letter-spacing:3px; text-transform:uppercase; font-size:10px;">Curated exotic &amp; luxury rentals</span>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`,
-  paymentReminder: `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
-  <title>24 hours left to complete payment | {{OPERATOR_NAME}}</title>
-  <!--[if mso]>
-  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
-  <![endif]-->
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap');
-    :root { color-scheme: dark; supported-color-schemes: dark; }
-    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
-    a { color: #C8A664; }
-    @media only screen and (max-width: 620px) {
-      .container { width: 100% !important; }
-      .px { padding-left: 20px !important; padding-right: 20px !important; }
-      .h1 { font-size: 26px !important; line-height: 32px !important; }
-    }
-  </style>
-</head>
-<body style="margin:0; padding:0; background-color:#06070a;" bgcolor="#06070a">
-  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Your {{VEHICLE_NAME}} is still held — payment window closes {{PAYMENT_DEADLINE}}.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a" style="background-color:#06070a;">
-    <tr>
-      <td align="center" style="padding: 28px 12px 40px;">
-        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="width:600px; max-width:600px; background-color:#0D0F14; border-radius:16px; overflow:hidden; border:1px solid #2A2E3A;">
-
-          <!-- Wordmark -->
-          <tr>
-            <td align="center" class="px" style="padding: 30px 40px 6px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</div>
-            </td>
-          </tr>
-
-          <tr>
-            <td align="center" class="px" style="padding: 22px 40px 0;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Payment reminder</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 10px 40px 0;">
-              <div class="h1" style="font-family:'Newsreader', Georgia, 'Times New Roman', serif; font-size:32px; line-height:38px; font-weight:500; letter-spacing:-0.4px; color:#F0F2F5;">Still holding your {{VEHICLE_SHORT}}.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 8px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">Booking {{BOOKING_REF}} is approved and waiting — the payment window closes {{PAYMENT_DEADLINE}}.</div>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 18px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#14130F" style="background-color:#14130F; border:1px solid #C8A664; border-radius:12px;">
-                <tr><td style="padding: 18px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td style=" padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#F0F2F5; font-weight:700;">Total due<br><span style="font-size:11px; color:#5C6272;">Rental + booking fee + protection</span></td>
-                      <td align="right" style=" padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:700; white-space:nowrap;">{{TOTAL_DUE}}</td>
-                    </tr>
-
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 14px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#161922" style="background-color:#161922; border:1px solid #2A2E3A; border-radius:12px;">
-                <tr><td style="padding: 16px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Vehicle</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{VEHICLE_NAME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Dates</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{DATE_RANGE}}</div></td>
-                    </tr>
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Pickup</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{PICKUP_TIME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Location</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{LOCATION}}</div></td>
-                    </tr>
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 24px 40px 6px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                  <td align="center" bgcolor="#C8A664" style="background-color:#C8A664; border-radius:12px;">
-                    <a href="{{PAY_URL}}" target="_blank" style="display:block; padding:16px 24px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:700; color:#1A1308; text-decoration:none;">Complete payment</a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 14px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">If the window closes, the dates release automatically and the reservation ends. No charges have been made yet.</div>
-            </td>
-          </tr>
-
-
-          <!-- Footer -->
-          <tr>
-            <td class="px" style="padding: 8px 40px 30px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td style="border-top:1px solid #2A2E3A; padding-top:20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">
-                  Booking {{BOOKING_REF}} &middot; {{OPERATOR_NAME}}<br>
-                  Questions? Reply to this email or call your operator.<br><br>
-                  <span style="letter-spacing:3px; text-transform:uppercase; font-size:10px;">Curated exotic &amp; luxury rentals</span>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`,
-  receiptConfirmed: `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
-  <title>Confirmed — your receipt | {{OPERATOR_NAME}}</title>
-  <!--[if mso]>
-  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
-  <![endif]-->
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap');
-    :root { color-scheme: dark; supported-color-schemes: dark; }
-    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
-    a { color: #C8A664; }
-    @media only screen and (max-width: 620px) {
-      .container { width: 100% !important; }
-      .px { padding-left: 20px !important; padding-right: 20px !important; }
-      .h1 { font-size: 26px !important; line-height: 32px !important; }
-    }
-  </style>
-</head>
-<body style="margin:0; padding:0; background-color:#06070a;" bgcolor="#06070a">
-  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Paid and confirmed. {{VEHICLE_NAME}}, {{DATE_RANGE}} — your operator will reach out before pickup.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a" style="background-color:#06070a;">
-    <tr>
-      <td align="center" style="padding: 28px 12px 40px;">
-        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="width:600px; max-width:600px; background-color:#0D0F14; border-radius:16px; overflow:hidden; border:1px solid #2A2E3A;">
-
-          <!-- Wordmark -->
-          <tr>
-            <td align="center" class="px" style="padding: 30px 40px 6px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</div>
-            </td>
-          </tr>
-
-          <tr>
-            <td align="center" class="px" style="padding: 22px 40px 0;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Booking confirmed</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 10px 40px 0;">
-              <div class="h1" style="font-family:'Newsreader', Georgia, 'Times New Roman', serif; font-size:32px; line-height:38px; font-weight:500; letter-spacing:-0.4px; color:#F0F2F5;">Confirmed. The keys are next.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 8px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">Payment received for booking {{BOOKING_REF}}. {{OPERATOR_NAME}} will reach out before pickup.</div>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 18px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#14130F" style="background-color:#14130F; border:1px solid #C8A664; border-radius:12px;">
-                <tr><td style="padding: 18px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td style=" padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#9BA1B0; font-weight:400;">{{OPERATOR_NAME}} rental<br><span style="font-size:11px; color:#5C6272;">Appears as your operator on your statement</span></td>
-                      <td align="right" style=" padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:400; white-space:nowrap;">{{RENTAL_AMOUNT}}</td>
-                    </tr>
-                    <tr>
-                      <td style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#9BA1B0; font-weight:400;">Booking fee + protection<br><span style="font-size:11px; color:#5C6272;">Appears as EXOTIQ RENT</span></td>
-                      <td align="right" style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:400; white-space:nowrap;">{{EXOTIQ_AMOUNT}}</td>
-                    </tr>
-                    <tr>
-                      <td style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#F0F2F5; font-weight:700;">Total paid</td>
-                      <td align="right" style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:700; white-space:nowrap;">{{TOTAL_PAID}}</td>
-                    </tr>
-
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 14px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#161922" style="background-color:#161922; border:1px solid #2A2E3A; border-radius:12px;">
-                <tr><td style="padding: 16px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Vehicle</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{VEHICLE_NAME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Dates</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{DATE_RANGE}}</div></td>
-                    </tr>
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Pickup</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{PICKUP_TIME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Location</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{LOCATION}}</div></td>
-                    </tr>
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 24px 40px 6px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                  <td align="center" bgcolor="#C8A664" style="background-color:#C8A664; border-radius:12px;">
-                    <a href="{{CONFIRMATION_URL}}" target="_blank" style="display:block; padding:16px 24px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:700; color:#1A1308; text-decoration:none;">View your booking</a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 14px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">Free cancellation with a full refund until 72 hours before pickup.</div>
-            </td>
-          </tr>
-
-
-          <!-- Footer -->
-          <tr>
-            <td class="px" style="padding: 8px 40px 30px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td style="border-top:1px solid #2A2E3A; padding-top:20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">
-                  Booking {{BOOKING_REF}} &middot; {{OPERATOR_NAME}}<br>
-                  Questions? Reply to this email or call your operator.<br><br>
-                  <span style="letter-spacing:3px; text-transform:uppercase; font-size:10px;">Curated exotic &amp; luxury rentals</span>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`,
-  refundConfirmation: `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
-  <title>Refunded in full | {{OPERATOR_NAME}}</title>
-  <!--[if mso]>
-  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
-  <![endif]-->
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap');
-    :root { color-scheme: dark; supported-color-schemes: dark; }
-    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
-    a { color: #C8A664; }
-    @media only screen and (max-width: 620px) {
-      .container { width: 100% !important; }
-      .px { padding-left: 20px !important; padding-right: 20px !important; }
-      .h1 { font-size: 26px !important; line-height: 32px !important; }
-    }
-  </style>
-</head>
-<body style="margin:0; padding:0; background-color:#06070a;" bgcolor="#06070a">
-  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Both charges for booking {{BOOKING_REF}} have been refunded.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a" style="background-color:#06070a;">
-    <tr>
-      <td align="center" style="padding: 28px 12px 40px;">
-        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="width:600px; max-width:600px; background-color:#0D0F14; border-radius:16px; overflow:hidden; border:1px solid #2A2E3A;">
-
-          <!-- Wordmark -->
-          <tr>
-            <td align="center" class="px" style="padding: 30px 40px 6px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</div>
-            </td>
-          </tr>
-
-          <tr>
-            <td align="center" class="px" style="padding: 22px 40px 0;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Refund confirmed</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 10px 40px 0;">
-              <div class="h1" style="font-family:'Newsreader', Georgia, 'Times New Roman', serif; font-size:32px; line-height:38px; font-weight:500; letter-spacing:-0.4px; color:#F0F2F5;">Refunded in full.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 8px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">Booking {{BOOKING_REF}} was cancelled inside the free window — both charges are on their way back.</div>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 18px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#14130F" style="background-color:#14130F; border:1px solid #C8A664; border-radius:12px;">
-                <tr><td style="padding: 18px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td style=" padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#9BA1B0; font-weight:400;">{{OPERATOR_NAME}} rental<br><span style="font-size:11px; color:#5C6272;">Refunded to your card</span></td>
-                      <td align="right" style=" padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:400; white-space:nowrap;">{{RENTAL_AMOUNT}}</td>
-                    </tr>
-                    <tr>
-                      <td style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#9BA1B0; font-weight:400;">Booking fee + protection<br><span style="font-size:11px; color:#5C6272;">Refunded to your card</span></td>
-                      <td align="right" style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:400; white-space:nowrap;">{{EXOTIQ_AMOUNT}}</td>
-                    </tr>
-                    <tr>
-                      <td style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; color:#F0F2F5; font-weight:700;">Total refunded</td>
-                      <td align="right" style="border-top:1px solid #2A2E3A; padding:10px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; color:#F0F2F5; font-weight:700; white-space:nowrap;">{{TOTAL_REFUNDED}}</td>
-                    </tr>
-
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 14px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">Refunds typically appear on your statement within 5–10 business days, depending on your bank.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 24px 40px 6px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                  <td align="center" bgcolor="#C8A664" style="background-color:#C8A664; border-radius:12px;">
-                    <a href="{{STOREFRONT_URL}}" target="_blank" style="display:block; padding:16px 24px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:700; color:#1A1308; text-decoration:none;">Browse the fleet</a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 14px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">The road's still there whenever you're ready.</div>
-            </td>
-          </tr>
-
-
-          <!-- Footer -->
-          <tr>
-            <td class="px" style="padding: 8px 40px 30px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td style="border-top:1px solid #2A2E3A; padding-top:20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">
-                  Booking {{BOOKING_REF}} &middot; {{OPERATOR_NAME}}<br>
-                  Questions? Reply to this email or call your operator.<br><br>
-                  <span style="letter-spacing:3px; text-transform:uppercase; font-size:10px;">Curated exotic &amp; luxury rentals</span>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`,
-  paymentExpired: `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
-  <title>Payment window closed | {{OPERATOR_NAME}}</title>
-  <!--[if mso]>
-  <noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript>
-  <![endif]-->
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap');
-    :root { color-scheme: dark; supported-color-schemes: dark; }
-    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
-    a { color: #C8A664; }
-    @media only screen and (max-width: 620px) {
-      .container { width: 100% !important; }
-      .px { padding-left: 20px !important; padding-right: 20px !important; }
-      .h1 { font-size: 26px !important; line-height: 32px !important; }
-    }
-  </style>
-</head>
-<body style="margin:0; padding:0; background-color:#06070a;" bgcolor="#06070a">
-  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">The payment window for booking {{BOOKING_REF}} has closed and the dates were released.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a" style="background-color:#06070a;">
-    <tr>
-      <td align="center" style="padding: 28px 12px 40px;">
-        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="width:600px; max-width:600px; background-color:#0D0F14; border-radius:16px; overflow:hidden; border:1px solid #2A2E3A;">
-
-          <!-- Wordmark -->
-          <tr>
-            <td align="center" class="px" style="padding: 30px 40px 6px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</div>
-            </td>
-          </tr>
-
-          <tr>
-            <td align="center" class="px" style="padding: 22px 40px 0;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Window closed</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 10px 40px 0;">
-              <div class="h1" style="font-family:'Newsreader', Georgia, 'Times New Roman', serif; font-size:32px; line-height:38px; font-weight:500; letter-spacing:-0.4px; color:#F0F2F5;">The window closed on this one.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 8px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">The 48-hour payment window for booking {{BOOKING_REF}} passed, so the dates released back to the calendar. Nothing was charged.</div>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 14px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#161922" style="background-color:#161922; border:1px solid #2A2E3A; border-radius:12px;">
-                <tr><td style="padding: 16px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Vehicle</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{VEHICLE_NAME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Dates</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{DATE_RANGE}}</div></td>
-                    </tr>
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Pickup</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{PICKUP_TIME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Location</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{LOCATION}}</div></td>
-                    </tr>
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 24px 40px 6px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                  <td align="center" bgcolor="#C8A664" style="background-color:#C8A664; border-radius:12px;">
-                    <a href="{{VEHICLE_URL}}" target="_blank" style="display:block; padding:16px 24px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:700; color:#1A1308; text-decoration:none;">Book it again</a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 14px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">Same car, new dates — approval is usually faster the second time.</div>
-            </td>
-          </tr>
-
-
-          <!-- Footer -->
-          <tr>
-            <td class="px" style="padding: 8px 40px 30px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td style="border-top:1px solid #2A2E3A; padding-top:20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">
-                  Booking {{BOOKING_REF}} &middot; {{OPERATOR_NAME}}<br>
-                  Questions? Reply to this email or call your operator.<br><br>
-                  <span style="letter-spacing:3px; text-transform:uppercase; font-size:10px;">Curated exotic &amp; luxury rentals</span>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-`,
-  operatorExpired: `<!DOCTYPE html>
-<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <meta name="color-scheme" content="dark">
-  <meta name="supported-color-schemes" content="dark">
-  <title>Payment window expired | {{OPERATOR_NAME}}</title>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap');
-    :root { color-scheme: dark; supported-color-schemes: dark; }
-    body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; }
-    a { color: #C8A664; }
-    @media only screen and (max-width: 620px) {
-      .container { width: 100% !important; }
-      .px { padding-left: 20px !important; padding-right: 20px !important; }
-      .h1 { font-size: 26px !important; line-height: 32px !important; }
-    }
-  </style>
-</head>
-<body style="margin:0; padding:0; background-color:#06070a;" bgcolor="#06070a">
-  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Booking {{BOOKING_REF}} payment window expired and the dates were released.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a" style="background-color:#06070a;">
-    <tr>
-      <td align="center" style="padding: 28px 12px 40px;">
-        <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="width:600px; max-width:600px; background-color:#0D0F14; border-radius:16px; overflow:hidden; border:1px solid #2A2E3A;">
-          <tr>
-            <td align="center" class="px" style="padding: 30px 40px 6px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 22px 40px 0;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Booking expired</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 10px 40px 0;">
-              <div class="h1" style="font-family:'Newsreader', Georgia, 'Times New Roman', serif; font-size:32px; line-height:38px; font-weight:500; letter-spacing:-0.4px; color:#F0F2F5;">Payment window expired.</div>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 12px 48px 8px;">
-              <div style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">The 48-hour payment window for booking {{BOOKING_REF}} passed. The dates have been released back to your calendar and the renter was notified.</div>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 14px 40px 0;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#161922" style="background-color:#161922; border:1px solid #2A2E3A; border-radius:12px;">
-                <tr><td style="padding: 16px 22px;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Vehicle</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{VEHICLE_NAME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Dates</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{DATE_RANGE}}</div></td>
-                    </tr>
-                    <tr>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Pickup</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{PICKUP_TIME}}</div></td>
-                      <td width="50%" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding:6px 0;"><div style="font-size:10px; letter-spacing:2.5px; color:#5C6272; text-transform:uppercase;">Location</div><div style="font-size:14px; color:#F0F2F5; padding-top:2px;">{{LOCATION}}</div></td>
-                    </tr>
-                  </table>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td align="center" class="px" style="padding: 24px 40px 6px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-                <tr>
-                  <td align="center" bgcolor="#C8A664" style="background-color:#C8A664; border-radius:12px;">
-                    <a href="{{CONFIRMATION_URL}}" target="_blank" style="display:block; padding:16px 24px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; font-weight:700; color:#1A1308; text-decoration:none;">View booking</a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td class="px" style="padding: 8px 40px 30px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td style="border-top:1px solid #2A2E3A; padding-top:20px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">
-                  Booking {{BOOKING_REF}} &middot; {{OPERATOR_NAME}}<br>
-                  Operator notification from {{OPERATOR_NAME}}.<br><br>
-                  <span style="letter-spacing:3px; text-transform:uppercase; font-size:10px;">Curated exotic &amp; luxury rentals</span>
-                </td></tr>
-              </table>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`,
-
-  // Post-payment ID-verify drip. Insurance-upload surface does not exist yet
-  // and is not on the launch path — do not mention it in copy until it ships.
-  verifyIdRequested: `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Payment received — verify your ID next | {{OPERATOR_NAME}}</title>
-</head>
-<body style="margin:0; padding:0; background:#0E1013; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color:#F0F2F5;">
-  <div style="display:none; max-height:0; overflow:hidden;">Payment received for booking {{BOOKING_REF}} — verify your ID to lock in {{VEHICLE_SHORT}} for {{DATE_RANGE}}.</div>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#0E1013;">
-    <tr><td align="center" style="padding:32px 16px;">
-      <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="max-width:600px; background:#151821; border-radius:12px; padding:32px;">
-        <tr><td>
-          <div style="font-size:12px; letter-spacing:2px; color:#8E95A3; text-transform:uppercase; margin-bottom:8px;">Payment received</div>
-          <h1 style="font-size:24px; line-height:32px; margin:0 0 16px; color:#F0F2F5; font-weight:700;">Now let's verify your ID</h1>
-          <p style="font-size:14px; line-height:22px; color:#C4C9D3; margin:0 0 20px;">
-            Thanks — your payment for <strong>{{VEHICLE_SHORT}}</strong> on {{DATE_RANGE}} has cleared
-            (booking {{BOOKING_REF}}). To finalize your reservation, please verify your ID with our
-            secure partner. It takes about two minutes.
-          </p>
-          <div style="margin:24px 0;">
-            <a href="{{VERIFY_URL}}" style="display:inline-block; background:#F0F2F5; color:#0E1013; text-decoration:none; padding:12px 24px; border-radius:8px; font-weight:600; font-size:14px;">Verify my ID</a>
-          </div>
-          <p style="font-size:13px; line-height:20px; color:#8E95A3; margin:0 0 16px;">
-            Once verification clears, {{OPERATOR_NAME}} will be in touch with pickup details.
-          </p>
-          <p style="font-size:12px; line-height:18px; color:#5C6272; margin:24px 0 0; padding-top:16px; border-top:1px solid #2A2E3A;">
-            Booking {{BOOKING_REF}} · Operator: {{OPERATOR_NAME}} · Questions? Just reply to this email.
-          </p>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
-</html>`,
-  // depositCardRequested template removed 2026-07-28. Exotiq exited the
-  // security-deposit flow entirely — renters settle the deposit with the
-  // operator at pickup by whatever method the operator accepts.
-
-  // Sent to renter + operator when a marketplace booking is within a few
-  // hours of the auto-cancel deadline (pending_documents 24h / requested 72h).
-  holdWarning: `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Heads up — booking {{BOOKING_REF}} | {{OPERATOR_NAME}}</title></head>
-<body style="margin:0; padding:0; background-color:#06070a;">
-  <div style="display:none; max-height:0; overflow:hidden;">Booking {{BOOKING_REF}} auto-cancels at {{DEADLINE}} unless {{ACTION_NEEDED}}.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a">
-    <tr><td align="center" style="padding:28px 12px 40px;">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="max-width:600px; background:#0D0F14; border-radius:16px; border:1px solid #2A2E3A; overflow:hidden;">
-        <tr><td align="center" style="padding:30px 40px 6px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</td></tr>
-        <tr><td align="center" style="padding:22px 40px 0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Action needed</td></tr>
-        <tr><td align="center" style="padding:10px 40px 0; font-family:Georgia, serif; font-size:28px; line-height:34px; color:#F0F2F5;">Booking {{BOOKING_REF}} needs {{ACTION_NEEDED}}.</td></tr>
-        <tr><td align="center" style="padding:12px 48px 8px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">Without action, it will auto-cancel on <strong style="color:#F0F2F5;">{{DEADLINE}}</strong> and the {{VEHICLE_SHORT}} dates ({{DATE_RANGE}}) will release back to the calendar.</td></tr>
-        <tr><td align="center" style="padding:20px 40px;"><a href="{{ACTION_URL}}" style="display:inline-block; background:#C8A664; color:#1A1308; text-decoration:none; padding:14px 26px; border-radius:10px; font-weight:700; font-size:14px; font-family:-apple-system, sans-serif;">{{ACTION_LABEL}}</a></td></tr>
-        <tr><td style="padding:8px 40px 30px; border-top:1px solid #2A2E3A; font-family:-apple-system, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">Booking {{BOOKING_REF}} · {{OPERATOR_NAME}} · Reply to this email with questions.</td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body></html>`,
-
-  // Sent to renter + operator after an unpaid marketplace booking auto-cancels
-  // (either pending_documents timed out or the operator didn't approve in time).
-  holdCancelled: `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Booking {{BOOKING_REF}} released | {{OPERATOR_NAME}}</title></head>
-<body style="margin:0; padding:0; background-color:#06070a;">
-  <div style="display:none; max-height:0; overflow:hidden;">Booking {{BOOKING_REF}} was auto-cancelled: {{REASON_HUMAN}}.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a">
-    <tr><td align="center" style="padding:28px 12px 40px;">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="max-width:600px; background:#0D0F14; border-radius:16px; border:1px solid #2A2E3A; overflow:hidden;">
-        <tr><td align="center" style="padding:30px 40px 6px; font-family:-apple-system, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</td></tr>
-        <tr><td align="center" style="padding:22px 40px 0; font-family:-apple-system, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Booking released</td></tr>
-        <tr><td align="center" style="padding:10px 40px 0; font-family:Georgia, serif; font-size:28px; line-height:34px; color:#F0F2F5;">The dates released back to the calendar.</td></tr>
-        <tr><td align="center" style="padding:12px 48px 8px; font-family:-apple-system, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">Booking {{BOOKING_REF}} for the {{VEHICLE_SHORT}} on {{DATE_RANGE}} was auto-cancelled — {{REASON_HUMAN}}. Nothing was charged.</td></tr>
-        <tr><td align="center" style="padding:20px 40px;"><a href="{{ACTION_URL}}" style="display:inline-block; background:#C8A664; color:#1A1308; text-decoration:none; padding:14px 26px; border-radius:10px; font-weight:700; font-size:14px; font-family:-apple-system, sans-serif;">{{ACTION_LABEL}}</a></td></tr>
-        <tr><td style="padding:8px 40px 30px; border-top:1px solid #2A2E3A; font-family:-apple-system, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">Booking {{BOOKING_REF}} · {{OPERATOR_NAME}} · Reply to this email with questions.</td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body></html>`,
-  // Renter consent + receipt for an operator-initiated extension charged
-  // off-session to the card on file. Silent card charges MUST be disclosed
-  // in writing per Stripe / card-network mandate.
-  bookingExtended: `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Booking {{BOOKING_REF}} extended | {{OPERATOR_NAME}}</title></head>
-<body style="margin:0; padding:0; background-color:#06070a;">
-  <div style="display:none; max-height:0; overflow:hidden;">Booking {{BOOKING_REF}} extended by {{ADDED_DAYS}} day(s). {{GRAND_TOTAL}} charged to your card on file.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#06070a">
-    <tr><td align="center" style="padding:28px 12px 40px;">
-      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#0D0F14" style="max-width:600px; background:#0D0F14; border-radius:16px; border:1px solid #2A2E3A; overflow:hidden;">
-        <tr><td align="center" style="padding:30px 40px 6px; font-family:-apple-system, sans-serif; font-size:12px; letter-spacing:6px; color:#C8A664; text-transform:uppercase;">{{OPERATOR_NAME}}</td></tr>
-        <tr><td align="center" style="padding:22px 40px 0; font-family:-apple-system, sans-serif; font-size:10px; letter-spacing:4px; color:#5C6272; text-transform:uppercase;">Booking extended</td></tr>
-        <tr><td align="center" style="padding:10px 40px 0; font-family:Georgia, serif; font-size:28px; line-height:34px; color:#F0F2F5;">+{{ADDED_DAYS}} day(s) added to your {{VEHICLE_SHORT}}.</td></tr>
-        <tr><td align="center" style="padding:12px 48px 8px; font-family:-apple-system, sans-serif; font-size:14px; line-height:22px; color:#9BA1B0;">
-          At your request ({{CHANNEL}}), {{OPERATOR_NAME}} extended booking {{BOOKING_REF}}. New return: <strong style="color:#F0F2F5;">{{NEW_END_DATE}}</strong>. Your saved card on file was charged <strong style="color:#F0F2F5;">{{GRAND_TOTAL}}</strong> for the added days.
-        </td></tr>
-        <tr><td style="padding:20px 40px 0;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #2A2E3A;">
-            <tr><td style="padding:14px 0 4px; font-family:-apple-system, sans-serif; font-size:11px; letter-spacing:2px; color:#5C6272; text-transform:uppercase;">Charge summary</td></tr>
-            <tr><td style="padding:6px 0; font-family:-apple-system, sans-serif; font-size:13px; color:#9BA1B0;">Rental ({{ADDED_DAYS}} × {{RATE_PER_DAY}}) <span style="float:right; color:#F0F2F5;">{{RENTAL_TOTAL}}</span></td></tr>
-            <tr><td style="padding:6px 0; font-family:-apple-system, sans-serif; font-size:13px; color:#9BA1B0;">Protection ({{PROTECTION_TIER}}) <span style="float:right; color:#F0F2F5;">{{PROTECTION_TOTAL}}</span></td></tr>
-            <tr><td style="padding:6px 0; font-family:-apple-system, sans-serif; font-size:13px; color:#9BA1B0;">Platform fee <span style="float:right; color:#F0F2F5;">{{PLATFORM_FEE_TOTAL}}</span></td></tr>
-            <tr><td style="padding:6px 0; font-family:-apple-system, sans-serif; font-size:13px; color:#9BA1B0;">State rental fee <span style="float:right; color:#F0F2F5;">{{STATE_FEE_TOTAL}}</span></td></tr>
-            <tr><td style="padding:6px 0 14px; font-family:-apple-system, sans-serif; font-size:13px; color:#9BA1B0;">Processing fee <span style="float:right; color:#F0F2F5;">{{PROCESSING_FEE_TOTAL}}</span></td></tr>
-            <tr><td style="padding:14px 0; border-top:1px solid #2A2E3A; font-family:-apple-system, sans-serif; font-size:15px; color:#F0F2F5; font-weight:700;">Total charged <span style="float:right;">{{GRAND_TOTAL}}</span></td></tr>
-          </table>
-        </td></tr>
-        <tr><td style="padding:14px 40px 30px; border-top:1px solid #2A2E3A; font-family:-apple-system, sans-serif; font-size:12px; line-height:18px; color:#5C6272;">
-          If you did not request this extension, reply to this email immediately — we'll reverse the charge and restore the original return date. Booking {{BOOKING_REF}} · {{OPERATOR_NAME}}.
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body></html>`,
+  // rent-extend-booking: the written notice of an extension charged to the card on file (required for an
+  // off-session charge).
+  bookingExtended: page(
+    "Trip extended",
+    "Booking {{BOOKING_REF}} is extended to {{NEW_RETURN_DAY}}. {{EXTENSION_TOTAL}} was charged to your card on file.",
+    [
+      brand,
+      photo,
+      status("Trip extended.", "At your request ({{CHANNEL}}), {{OPERATOR_NAME}} extended your {{VEHICLE_NAME}} by {{ADDED_DAYS_LABEL}}. Your card on file was charged {{EXTENSION_TOTAL}}."),
+      tripCard({
+        returnLabel: "New return",
+        returnDay: "{{NEW_RETURN_DAY}}",
+        returnSub: "{{ADDED_DAYS_LABEL}} added",
+        money: [
+          { label: "Rental", sub: "{{ADDED_DAYS_LABEL}} at {{RATE_PER_DAY}} a day", value: "{{EXTENSION_RENTAL}}" },
+          { label: "Service fee", value: "{{EXTENSION_SERVICE_FEE}}" },
+          { label: "Total charged", value: "{{EXTENSION_TOTAL}}", total: true },
+        ],
+      }),
+      note(TWO_CHARGES),
+      note("If you did not ask for this extension, reply to this email right away. We will reverse the charge and restore your original return date."),
+      button("View your booking", "BOOKING_URL"),
+      footer,
+    ].join(""),
+  ),
 } as const;
-
-
 
 export type TemplateName = keyof typeof templates;
