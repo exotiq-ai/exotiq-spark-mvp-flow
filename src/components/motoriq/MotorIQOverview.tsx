@@ -100,7 +100,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       {/* Each figure's second line says what it is made of (blocked days are excluded from "available"). */}
       <KpiRail
         label="Key numbers"
-        className="border-b border-border/60 pb-4"
+        className="border-b border-border pb-4"
         items={[
           { key: "forward7", label: "Next 7 days booked", value: pc(f.fleet.forward7.share), hint: `${f.fleet.forward7.booked} of ${f.fleet.forward7.available} car-days` },
           { key: "trailing30", label: "Utilization, last 30 days", value: pc(f.fleet.trailing30.share), hint: "booked days ÷ available days" },
@@ -136,7 +136,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           // A flat ranked list (most important first), like Pulse's Attention list: one hairline row per
           // insight with its sentence, its actions and where it comes from. It was a grid of same-size
           // icon cards that left a hole when four wrapped three and one.
-          <ol className="divide-y divide-border/60 border-y border-border/60">
+          <ol className="divide-y divide-border border-y border-border">
             {snapshot.insights.map((i) => (
               <li key={i.id}>
                 <InsightCard insight={i} onAction={handleAction} canApply={canApply} />
@@ -162,14 +162,14 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           {needsDecision && <span className="text-xs text-muted-foreground">Sorted: needs a decision first</span>}
         </div>
         {/* From lg the figures are columns: their names once, here, not on every row. */}
-        <div aria-hidden="true" className={cn("hidden border-b border-border/60 py-2 text-xs text-muted-foreground lg:grid lg:gap-3", CAR_COLUMNS)}>
+        <div aria-hidden="true" className={cn("hidden border-b border-border py-2 text-xs text-muted-foreground lg:grid lg:gap-3", CAR_COLUMNS)}>
           <span>Car</span>
           <span>Next 7 days</span>
           <span>Last 30 days</span>
           <span>Listed rate</span>
           <span>Suggestion</span>
         </div>
-        <ul className="divide-y divide-border/60 border-y border-border/60 lg:border-t-0">
+        <ul className="divide-y divide-border border-y border-border lg:border-t-0">
           {shownCars.map((v) => (
             <CarRow key={v.id} v={v} rec={recById.get(v.id)} money={money} onOpen={() => onOpenVehicle(v.id)} />
           ))}
@@ -182,8 +182,8 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
         )}
       </section>
 
-      {/* The chart, kept but compact and collapsed */}
-      <Collapsible open={chartOpen} onOpenChange={setChartOpen} className="rounded-xl border">
+      {/* The chart, kept but compact and collapsed: a white surface with an edge, like the summary card above. */}
+      <Collapsible open={chartOpen} onOpenChange={setChartOpen} className="rounded-xl border bg-card">
         <CollapsibleTrigger asChild>
           <button type="button" className="flex min-h-12 w-full items-center justify-between gap-2 px-4 py-3 text-left">
             <span>
@@ -210,7 +210,7 @@ const CarRow = ({ v, rec, money, onOpen }: { v: VehicleFacts; rec?: PriceRecomme
   const label = "block text-xs text-muted-foreground lg:sr-only";
   return (
     <li>
-      <button type="button" onClick={onOpen} className={cn("flex min-h-14 w-full flex-col gap-2 py-3 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid lg:items-center lg:gap-3", CAR_COLUMNS)} aria-label={`${v.name}: open rate editor`}>
+      <button type="button" onClick={onOpen} className={cn("flex min-h-14 w-full flex-col gap-2 py-3 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid lg:items-center lg:gap-3", CAR_COLUMNS)} aria-label={`${v.name}: open rate editor`}>
         <span className="min-w-0">
           <span className="row-title block text-sm lg:truncate">{v.name}</span>
           <span className="block text-xs text-muted-foreground">{SEGMENT_LABELS[v.segment]}</span>

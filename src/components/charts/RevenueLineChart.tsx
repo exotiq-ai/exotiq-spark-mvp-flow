@@ -139,12 +139,14 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
   };
 
   // Compact mode: bare chart for embedding in another tile. No card, no toolbar, no tiles.
+  // It is a picture inside a named control (Home's Revenue card is a button): no accessibility layer, so the
+  // chart is no tab stop and no unnamed "application" inside the button, and hidden from assistive tech.
   if (compact) {
     return (
-      <div className="w-full" style={{ height: compactHeight }} aria-label={`${chartLabel} sparkline`}>
+      <div className="w-full" style={{ height: compactHeight }} aria-hidden="true">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={animatedData} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
+            <AreaChart accessibilityLayer={false} data={animatedData} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
               <defs>
                 <linearGradient id="revenueGradientCompact" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={chartColor} stopOpacity={0.28} />

@@ -38,6 +38,7 @@ import { useTeamGasFeeSettings } from '@/hooks/useTeamGasFeeSettings';
 import { useMoney } from '@/hooks/useMoney';
 import { operatorPayments } from "@/lib/paymentLegs";
 import { computeMileageOverage } from "@/lib/mileage";
+import { depositStatusBadge } from "@/lib/statusLabels";
 
 type Booking = Database['public']['Tables']['bookings']['Row'];
 type Payment = Database['public']['Tables']['payments']['Row'];
@@ -480,7 +481,7 @@ export const RecordPaymentDialog = ({
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground flex items-center gap-1">
                       Security deposit
-                      <Badge variant="outline" className="text-[10px] capitalize">{financials.securityStatus}</Badge>
+                      <Badge variant="outline">{depositStatusBadge(financials.securityStatus).label}</Badge>
                     </span>
                     <span className="font-medium">{money(financials.securityDeposit)}</span>
                   </div>

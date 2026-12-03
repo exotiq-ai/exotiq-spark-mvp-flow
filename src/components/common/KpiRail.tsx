@@ -110,7 +110,8 @@ export function kpiCellLayout(index: number, count: number): string {
   const phoneSpan = kpiCellSpansPhoneRow(index, count);
 
   return cn(
-    "min-w-0 border-border/60 py-2 sm:py-0",
+    // The full edge: the rail mostly sits straight on the grey page, where 60 % of it did not show.
+    "min-w-0 border-border py-2 sm:py-0",
     // Phone
     kpiCellNeedsTopRule(index) && "border-t",
     phoneSpan && "col-span-2",

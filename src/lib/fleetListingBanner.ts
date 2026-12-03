@@ -10,3 +10,18 @@ export function listingBannerVisible(hiddenAtPublishable: number | undefined, pu
   if (hiddenAtPublishable === undefined) return true;
   return publishable > hiddenAtPublishable;
 }
+
+/** Cars that pass every check but are not on the booking site yet (what "Publish all ready" would publish). */
+export function readyUnpublishedCount(vehicles: ReadonlyArray<{ ready: boolean; marketplace_visible: boolean }>): number {
+  return vehicles.filter((v) => v.ready && !v.marketplace_visible).length;
+}
+
+/**
+ * The stored number once the live count is known. When fewer ready cars are waiting than when the summary was
+ * hidden (some were published elsewhere), the number drops to the live count, so the summary comes back as soon
+ * as something new is waiting, not only once the old count is passed. It never rises while hidden.
+ */
+export function lowerListingBannerHiddenAt(hiddenAtPublishable: number | undefined, publishable: number): number | undefined {
+  if (hiddenAtPublishable === undefined) return undefined;
+  return publishable < hiddenAtPublishable ? publishable : hiddenAtPublishable;
+}

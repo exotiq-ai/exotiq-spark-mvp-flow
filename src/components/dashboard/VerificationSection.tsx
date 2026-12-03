@@ -250,7 +250,7 @@ export const VerificationSection = () => {
       {/* Summary: one rail, and it is also the filter (the pressed cells), as on Claims: a second chip row under
           it offered the same choice again, and its "Needs action" often equalled "All" (round 6, opus-B R6-4).
           A state colour only on the two counts that mean "act". */}
-      <div className="border-b border-border/60 pb-4">
+      <div className="border-b border-border pb-4">
         <KpiRail
           label="Customer verification"
           items={[
@@ -331,7 +331,7 @@ export const VerificationSection = () => {
                   : { title: "No customers yet", description: "Customers appear here once they book, ready to verify." })}
             />
           ) : (
-            <ul className="divide-y divide-border/60 border-y border-border/60">
+            <ul className="divide-y divide-border border-y border-border">
               {visibleCustomers.map((customer) => {
                 const status = getVerificationStatus(customer);
                 const StatusIcon = status.icon;

@@ -31,6 +31,8 @@ export default {
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
 				'switch-off': 'hsl(var(--switch-off))',
+				// The light plate behind the team's logo in the dark header (src/index.css --logo-plate).
+				'logo-plate': 'hsl(var(--logo-plate))',
 				ring: 'hsl(var(--ring))',
 				background: 'hsl(var(--background))',
 				// The operator app's canvas (src/index.css --page): grey in the light theme, the background in the dark.

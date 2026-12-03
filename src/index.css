@@ -48,7 +48,7 @@
        foreground is near-black (6.33:1). */
     --accent: 16 100% 60%;
     --accent-foreground: 220 13% 9%;
-    /* Orange as TEXT (text-accent-text): 6.06:1 on white, 5.52:1 on muted. */
+    /* Orange as TEXT (text-accent-text): 6.06:1 on white, 5.14:1 on muted. */
     --accent-text: 16 100% 36%;
 
     /* Legacy names, kept so existing classes keep working. All point at the palette. */
@@ -118,8 +118,11 @@
     --popover: 0 0% 100%;
     --popover-foreground: 220 13% 9%;
 
-    --muted: 220 14% 96%;
-    /* 5:1 on the toned page, 5.4:1 on a white card. */
+    /* A visible step below the grey page (1.10:1, the step it had on the old white page) and a white card
+       (1.18:1): skeletons, neutral pills, avatar discs, progress and segmented tracks and row hovers read on
+       both. At 96% it was one point from the page and they vanished there (council 14). */
+    --muted: 220 14% 93%;
+    /* 5:1 on the toned page, 5.4:1 on a white card, 4.6:1 on muted. */
     --muted-foreground: 220 9% 43%;
 
     /* Card edges and dividers you can see (91% read as nothing on a white page); field outlines a step
@@ -129,6 +132,9 @@
     /* A switch's off track: >= 3:1 on the page, a card and a muted surface, so off never reads as disabled. */
     --switch-off: 220 9% 54%;
     --ring: 218 86% 31%;
+    /* The light plate behind the team's own logo in the dark header (dark:bg-logo-plate): most logos are dark
+       artwork on a transparent ground and vanished on the dark bar. White in both themes, as on paper. */
+    --logo-plate: 0 0% 100%;
 
     /* Shadows - neutral only (no colour-tinted glow) */
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
@@ -250,6 +256,7 @@
     --switch-off: 220 10% 50%;
     /* The focus ring is a line, not a fill: the lighter blue shows better on dark. */
     --ring: 216 90% 70%;
+    --logo-plate: 0 0% 100%;
 
     --shadow-premium: 0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.4);
     --shadow-glass: 0 1px 2px 0 rgb(0 0 0 / 0.3);
@@ -297,6 +304,14 @@
     @apply bg-background text-foreground;
     font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     overflow-x: hidden;
+  }
+
+  /* While the operator shell is mounted (useOperatorCanvas, src/pages/Dashboard.tsx) the root is the canvas
+     too: the reserved scrollbar gutter and the overscroll area showed the body's white beside the grey page.
+     Public pages never get the class. In the dark theme --page is the background, so nothing changes there. */
+  html.operator-canvas,
+  html.operator-canvas body {
+    background-color: hsl(var(--page));
   }
   
   /* Headings, size-proof. The display face has a narrow space, and with negative tracking below

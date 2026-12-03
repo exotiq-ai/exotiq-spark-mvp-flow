@@ -93,14 +93,19 @@ beforeEach(() => {
 });
 
 describe('"View details" on stored notifications (opus-A R12-1)', () => {
-  it("a payment overdue alert opens Bookings → Payments with the booking", () => {
+  // Round 14 (opus-A R13-3): in the keys Bookings reads for its Payments tab, not `view` / `bookingId` (which
+  // opened the booking's card on Overview); and opening it marks it read.
+  it("a payment overdue alert opens Bookings → Payments with the booking, and counts as read", () => {
     state.notifications = [alert("n1", "payment_overdue", "Payment Overdue", { ref: "payment_overdue_b1", booking_id: "b1" })];
     openPanel();
     fireEvent.click(within(rowOf("Payment Overdue")).getByRole("button", { name: "View details" }));
     const p = new URLSearchParams(search);
     expect(p.get("module")).toBe("book");
-    expect(p.get("view")).toBe("payments");
-    expect(p.get("bookingId")).toBe("b1");
+    expect(p.get("tab")).toBe("payments");
+    expect(p.get("paymentBookingId")).toBe("b1");
+    expect(p.get("view")).toBeNull();
+    expect(p.get("bookingId")).toBeNull();
+    expect(state.markAsRead).toHaveBeenCalledWith("n1");
   });
 
   it("a late return opens the booking; maintenance due opens Fleet → Maintenance", () => {

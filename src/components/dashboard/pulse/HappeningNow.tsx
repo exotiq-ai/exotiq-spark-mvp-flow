@@ -11,7 +11,7 @@ import { PulseSection } from "./PulseSection";
 export const HappeningNow = () => {
   return (
     <div className="space-y-6">
-      <div data-tour="fleet-snapshot" className="border-b border-border/60 pb-4">
+      <div data-tour="fleet-snapshot" className="border-b border-border pb-4">
         <TodaySnapshot />
       </div>
 

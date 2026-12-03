@@ -10,6 +10,8 @@ import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { SkeletonAIInsight, SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { 
   Brain, 
   Zap, 
@@ -18,12 +20,15 @@ import {
   RefreshCw,
   CheckCircle,
   Sparkles,
+  ChevronRight,
 } from "lucide-react";
 import { RariVoiceInterface } from "@/components/rari/RariVoiceInterface";
 import { formatDistanceToNow } from "date-fns";
 import { fleetStatusCounts } from "@/lib/fleetMetrics";
 import { describeError } from "@/lib/describeError";
 import { formatMoneyInText } from "@/lib/alertText";
+import { notificationRoute, type NotificationRoute } from "@/lib/notificationPanel";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
 
 interface RariInsight {
   id: string;
@@ -56,6 +61,7 @@ export const CoreEnhanced = () => {
   // quick-action card and nothing could open them.
   const { vehicles, bookings, loading } = useLocationFilteredFleet();
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [insights, setInsights] = useState<RariInsight[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -153,6 +159,22 @@ export const CoreEnhanced = () => {
       <Badge variant="warning" className="shrink-0">Medium</Badge>
     ) : null;
 
+  // An alert with somewhere to land opens it, as "View details" does in the bell, and counts as read. Where each
+  // type lands is notificationRoute (src/lib/notificationPanel.ts); a type with nowhere to land stays text.
+  const alertRoute = (n: Notification) =>
+    notificationRoute(n.type, n.data && typeof n.data === "object" ? (n.data as Record<string, unknown>) : null);
+  const openAlert = (n: Notification, route: NotificationRoute) => {
+    if (!n.read) {
+      setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+      void (async () => {
+        const { error } = await supabase.from("notifications").update({ read: true }).eq("id", n.id);
+        if (error) toast.error("Couldn't mark the alert as read", { description: describeError(error) });
+      })();
+    }
+    const { module, ...params } = route;
+    navigate(moduleIdToPath(module, params));
+  };
+
   const getNotificationPriority = (type: string) => {
     if (type === 'alert' || type === 'error') return 'high';
     if (type === 'warning') return 'medium';
@@ -226,7 +248,7 @@ export const CoreEnhanced = () => {
                       : "No insights yet. Rari adds them here as it reads your fleet data."}
                   </p>
                 ) : (
-                  <ul className="divide-y divide-border/60 border-y border-border/60">
+                  <ul className="divide-y divide-border border-y border-border">
                     {insights.slice(0, 5).map((insight) => (
                       <li key={insight.id} className="flex items-start justify-between gap-3 py-3">
                         <div className="min-w-0 flex-1">
@@ -282,22 +304,43 @@ export const CoreEnhanced = () => {
                 ) : notifications.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No alerts.</p>
                 ) : (
-                  <ul className="divide-y divide-border/60 border-y border-border/60">
+                  // A list straight on the page: full-strength rules, so they read on the grey canvas.
+                  <ul className="divide-y divide-border border-y border-border">
                     {listedAlerts.map((notification) => {
                       const priority = getNotificationPriority(notification.type);
-                      return (
-                        <li key={notification.id} className="flex items-start gap-3 py-3">
+                      const route = alertRoute(notification);
+                      const content = (
+                        <>
                           {getAlertIcon(notification.type)}
-                          <div className="min-w-0 flex-1">
-                            <div className="text-sm font-medium">{formatMoneyInText(notification.message || notification.title)}</div>
-                            <div className="flex items-center justify-between mt-1">
-                              <div className="text-xs text-muted-foreground">
+                          <span className="block min-w-0 flex-1">
+                            <span className="block text-sm font-medium">{formatMoneyInText(notification.message || notification.title)}</span>
+                            <span className="flex items-center justify-between mt-1">
+                              <span className="text-xs text-muted-foreground">
                                 {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
-                              </div>
+                              </span>
                               {/* Only a raised priority earns a pill: a column of identical "low" pills carried no information. */}
                               {priorityBadge(priority)}
-                            </div>
-                          </div>
+                            </span>
+                          </span>
+                        </>
+                      );
+                      return (
+                        <li key={notification.id} className={route ? undefined : "flex items-start gap-3 py-3"}>
+                          {route ? (
+                            <button
+                              type="button"
+                              onClick={() => openAlert(notification, route)}
+                              className="group flex w-full items-start gap-3 rounded-md py-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              {content}
+                              <ChevronRight
+                                className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                                aria-hidden="true"
+                              />
+                            </button>
+                          ) : (
+                            content
+                          )}
                         </li>
                       );
                     })}

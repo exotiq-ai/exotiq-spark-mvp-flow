@@ -416,12 +416,15 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
   );
 };
 
-/** The lg edge cue: solid page colour across `width` px, then a 4 px fade toward the row. */
+/**
+ * The lg edge cue: solid page colour across `width` px, then a 4 px fade toward the row. The bar is
+ * `bg-page`, so the cue is --page: --background is white in the light theme and drew a white block over a tab.
+ */
 function edgeStyle(width: number, toward: "left" | "right"): CSSProperties {
   const solid = Math.max(width, TAB_EDGE_CUE);
   return {
     width: solid + 4,
-    background: `linear-gradient(to ${toward}, hsl(var(--background)) ${solid}px, transparent)`,
+    background: `linear-gradient(to ${toward}, hsl(var(--page)) ${solid}px, transparent)`,
   };
 }
 

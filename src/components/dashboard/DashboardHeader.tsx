@@ -63,11 +63,13 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0, on
             location picker shrinks and truncates its label. It used to overflow instead, and ran
             under the search button on a tablet. */}
         <div className="flex flex-1 lg:flex-initial flex-row items-center gap-2 sm:gap-3 min-w-0">
+          {/* In the dark theme the logo sits on a small light plate: most logos are dark artwork on a
+              transparent ground and disappeared on the dark bar. The light theme is unchanged. */}
           {currentTeam?.logo_url && (
             <img
               src={currentTeam.logo_url}
               alt={currentTeam.name || "Company logo"}
-              className="h-7 sm:h-8 w-auto shrink-0 object-contain max-w-[96px] lg:max-w-[160px]"
+              className="h-7 sm:h-8 w-auto shrink-0 object-contain max-w-[96px] lg:max-w-[160px] dark:rounded-md dark:bg-logo-plate dark:px-1.5 dark:py-0.5"
             />
           )}
           <LocationSwitcher onAddLocation={() => setAddLocationOpen(true)} />

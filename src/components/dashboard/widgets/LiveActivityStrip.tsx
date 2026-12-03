@@ -25,8 +25,8 @@ import { activityRefsText, groupActivities } from "@/lib/activityGroups";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 
 /**
- * LiveActivityStrip: the last team events as a flat hairline list, the same form as the brief's alert
- * list above it (no box, no timeline rail). A run of the same event is one line with its references
+ * LiveActivityStrip: the last team events as hairline rows in one Home card, the same form as the brief's
+ * "needs you" card above it (no timeline rail). A run of the same event is one line with its references
  * ("BK-03634 and 5 more"). Icons are drawn only when the events differ in kind, and an event from the
  * booking site has the same globe mark as in Team Hub's activity feed.
  * Reuses useTeamActivity; no new queries.

@@ -223,7 +223,7 @@ export const WeeklyDigestCard = ({
   // ── CARD VARIANT (Week mode) ─────────────────────────────────────────────
   if (!digest) {
     return (
-      <Card className="p-4 border-border/60">
+      <Card className="p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="section-title">No weekly digest yet</h2>
@@ -263,7 +263,7 @@ export const WeeklyDigestCard = ({
     <>
       {/* A plain card with two real buttons. The whole card used to be the click target (a div
           with a button inside it), which a keyboard could not reach. */}
-      <Card className="p-4 border-border/60">
+      <Card className="p-4">
         {/* Header: the dates on one line, when it was written on the next. Two lines by design at
             every width; as one wrapping row, the separator dot was left alone on a line on a phone. */}
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">

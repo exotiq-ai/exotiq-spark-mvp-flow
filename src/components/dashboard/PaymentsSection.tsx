@@ -312,7 +312,7 @@ export const PaymentsSection = () => {
       )}
 
       {/* Balances and totals: one rail. A Stripe balance that could not be read shows a dash, never a number. */}
-      <div className="border-b border-border/60 pb-4">
+      <div className="border-b border-border pb-4">
         {balancePending ? (
           <div role="status" aria-label="Loading payment totals">
             <SkeletonStatsRow count={4} />
@@ -403,7 +403,7 @@ export const PaymentsSection = () => {
             description="Every open booking is paid up."
           />
         ) : (
-          <ul className="mt-3 divide-y divide-border/60 border-y border-border/60">
+          <ul className="mt-3 divide-y divide-border border-y border-border">
             {outstanding.slice(0, VISIBLE_OUTSTANDING).map((b) => {
               const isMarketplace = b.booking_source === "marketplace";
               return (
@@ -463,7 +463,7 @@ export const PaymentsSection = () => {
       {balanceData?.payouts && balanceData.payouts.length > 0 && (
         <section aria-labelledby="vault-payouts-heading">
           <h2 id="vault-payouts-heading" className="text-lg font-semibold">Upcoming payouts</h2>
-          <ul className="mt-3 divide-y divide-border/60 border-y border-border/60">
+          <ul className="mt-3 divide-y divide-border border-y border-border">
             {balanceData.payouts.slice(0, 3).map((payout) => (
               <li key={payout.id} className="flex items-center justify-between gap-3 py-3">
                 <div>
@@ -552,7 +552,7 @@ export const PaymentsSection = () => {
               }
             />
           ) : (
-            <ul className="divide-y divide-border/60 border-y border-border/60">
+            <ul className="divide-y divide-border border-y border-border">
               {filteredLocalPayments.map((payment) => {
                 // The Exotiq charge of a marketplace booking is listed so the booking adds up to what the
                 // renter paid, but it is Exotiq's revenue, not the operator's: named and muted.
@@ -594,7 +594,7 @@ export const PaymentsSection = () => {
             </ul>
           )}
           {hasMore && !historyError && !historyLoading && (
-            <div className="flex justify-center border-t border-border/60 py-4">
+            <div className="flex justify-center border-t border-border py-4">
               <Button variant="outline" className="min-h-10" onClick={handleLoadMore} disabled={searching}>
                 {searching ? "Loading..." : `Load more (${localTotal - localPayments.length} left)`}
               </Button>

@@ -25,8 +25,8 @@ interface QuickJumpTilesProps {
 }
 
 /**
- * QuickJumpTiles — 2×2 grid of module shortcuts with live counts.
- * Sits to the right of the LiveActivityStrip in the dashboard's 3rd band.
+ * QuickJumpTiles — "Jump to": four module shortcuts with live counts, as rows in one Home card.
+ * Phone only, under Recent activity; from 768 px the sidebar rail lists every destination.
  */
 export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
   const { vehicles, bookings } = useLocationFilteredFleet();

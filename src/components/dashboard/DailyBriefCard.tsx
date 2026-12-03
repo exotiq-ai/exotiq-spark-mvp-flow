@@ -271,9 +271,11 @@ const IssueRow = ({
           )}
         />
         <div className="flex-1 min-w-0 flex items-baseline gap-x-2 flex-wrap">
+          {/* A title can end in a figure ("458 balances outstanding · $2,238,066"), and a figure is never
+              cut: on a phone the title wraps; from 640 px it fits one line. */}
           <p
             className={cn(
-              "text-sm leading-snug truncate text-foreground",
+              "text-sm leading-snug break-words sm:truncate text-foreground",
               isCritical ? "font-semibold" : "font-medium",
             )}
           >

@@ -28,8 +28,8 @@ import { PermissionGuard } from '@/components/common/PermissionGuard';
 import { trashVehiclesInBatch, batchTrashSummary } from '@/lib/fleetBatchTrash';
 import { describeError } from '@/lib/describeError';
 import { FleetListingBanner } from './FleetListingBanner';
-import { LISTING_BANNER_HIDDEN_KEY } from '@/lib/fleetListingBanner';
-import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { FleetMoreMenu } from './FleetMoreMenu';
+import { useListingBannerHidden } from '@/hooks/useListingBannerHidden';
 import { renterStorefrontUrl } from '@/lib/renterApp';
 import { useMarketplaceReadiness, useMarketplaceFeeStatus } from '@/hooks/useMarketplaceReadiness';
 import { FleetFilters, FleetFiltersState, ViewMode, FleetFacets, DEFAULT_FLEET_FILTERS } from './FleetFilters';
@@ -46,7 +46,6 @@ import { ImportWizard } from '@/components/import/ImportWizard';
 import { BulkUploadModal } from '@/components/photos/BulkUploadModal';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ModuleTabs, TabsContent } from '@/components/common/ModuleTabs';
 import { ModuleHeader } from '@/components/dashboard/ModuleHeader';
 import { ShowMoreRow } from '@/components/dashboard/ShowMoreRow';
@@ -59,8 +58,6 @@ import {
   Smartphone,
   Monitor,
   RefreshCw,
-  ExternalLink,
-  Store,
   Camera,
   Plus,
   Upload,
@@ -68,7 +65,6 @@ import {
   Wrench,
   ClipboardCheck,
   Tag,
-  MoreHorizontal,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSearchParams } from 'react-router-dom';
@@ -112,10 +108,9 @@ export const FleetPageEnhanced = () => {
   const { currentTeam } = useTeam();
   const { data: readiness, refetch: refetchReadiness } = useMarketplaceReadiness(currentTeam?.id);
   const { data: marketplaceFeeRow } = useMarketplaceFeeStatus(currentTeam?.id);
-  // Per team: how many ready cars were waiting when the booking-site summary was hidden.
-  const [listingBannerHidden, setListingBannerHidden] = useLocalStorage<Record<string, number>>(LISTING_BANNER_HIDDEN_KEY, {});
+  // Per team: how many ready cars were waiting when the booking-site summary was hidden (lowered when fewer wait).
+  const listingBanner = useListingBannerHidden(currentTeam?.id, readiness);
   const bookingSiteLive = marketplaceFeeRow?.marketplace_visible === true;
-  const listingBannerHiddenAt = currentTeam?.id ? listingBannerHidden[currentTeam.id] : undefined;
   const marketplaceLive = marketplaceFeeRow?.marketplace_visible === true;
 
   /** Plain-English reason a car can't be published yet, keyed by vehicle id. */
@@ -608,7 +603,7 @@ export const FleetPageEnhanced = () => {
   const renderFleetViewControls = (className?: string) => (
     <div className={cn('flex items-center justify-between gap-2', className)}>
       {/* Two labelled options, 40 px on touch widths; a 3 px frame around 32 px options from lg. */}
-      <div className="inline-flex items-center gap-1 rounded-lg bg-muted/50 lg:border lg:p-[3px]" role="group" aria-label="Fleet view">
+      <div className="inline-flex items-center gap-1 rounded-lg bg-muted lg:border lg:p-[3px]" role="group" aria-label="Fleet view">
         <button
           type="button"
           aria-pressed={!isOpsMode}
@@ -635,7 +630,7 @@ export const FleetPageEnhanced = () => {
         </button>
       </div>
       <div className="flex items-center gap-2">
-        {/* Desk jobs: buttons from md; on a phone they wait in one menu. */}
+        {/* Desk jobs: buttons from md; on a phone they wait in the ⋯ menu. */}
         <Button variant="outline" className="hidden md:inline-flex" onClick={() => setShowImportWizard(true)}>
           <Upload className="h-4 w-4 mr-2" />
           Import
@@ -643,47 +638,14 @@ export const FleetPageEnhanced = () => {
         <Button variant="outline" size="icon" className="hidden md:inline-flex" onClick={() => refreshData()} aria-label="Refresh fleet">
           <RefreshCw className="h-4 w-4" />
         </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="h-10 w-10 md:hidden" aria-label="More fleet actions">
-              <MoreHorizontal className="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48 bg-popover">
-            <DropdownMenuItem className="min-h-10" onClick={() => setShowImportWizard(true)}>
-              <Upload className="h-4 w-4 mr-2" />
-              Import vehicles
-            </DropdownMenuItem>
-            <DropdownMenuItem className="min-h-10" onClick={() => refreshData()}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Refresh
-            </DropdownMenuItem>
-            {bookingSiteLive && (
-              <DropdownMenuItem
-                className="min-h-10"
-                onClick={() => window.open(renterStorefrontUrl(marketplaceFeeRow?.slug ?? null), '_blank')}
-              >
-                <ExternalLink className="h-4 w-4 mr-2" />
-                View booking site
-              </DropdownMenuItem>
-            )}
-            {bookingSiteLive && !isOpsMode && listingBannerHiddenAt !== undefined && (
-              <DropdownMenuItem
-                className="min-h-10"
-                onClick={() =>
-                  setListingBannerHidden((prev) => {
-                    const next = { ...prev };
-                    if (currentTeam?.id) delete next[currentTeam.id];
-                    return next;
-                  })
-                }
-              >
-                <Store className="h-4 w-4 mr-2" />
-                Show booking site summary
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* The ⋯ menu: Import and Refresh on a phone; the booking-site items at every width. */}
+        <FleetMoreMenu
+          aria-label="More fleet actions"
+          onImport={() => setShowImportWizard(true)}
+          onRefresh={() => refreshData()}
+          bookingSiteUrl={bookingSiteLive ? renterStorefrontUrl(marketplaceFeeRow?.slug ?? null) : null}
+          onShowSummary={bookingSiteLive && !isOpsMode && listingBanner.hiddenAt !== undefined ? listingBanner.show : undefined}
+        />
       </div>
     </div>
   );
@@ -723,7 +685,7 @@ export const FleetPageEnhanced = () => {
             // Cards in the shape that replaces them: a photo on top, the name and price below.
             <div aria-hidden="true" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {[0, 1, 2, 3, 4, 5].map(i => (
-                <div key={i} className="overflow-hidden rounded-lg border border-border/50">
+                <div key={i} className="overflow-hidden rounded-xl border bg-card">
                   <Skeleton className="aspect-[16/10] w-full rounded-none" />
                   <div className="space-y-2 p-4">
                     <Skeleton className="h-5 w-40 max-w-full" />
@@ -738,10 +700,8 @@ export const FleetPageEnhanced = () => {
           {!isOpsMode && (
             <FleetListingBanner
               onPublished={() => refreshData?.()}
-              hiddenAtPublishable={listingBannerHiddenAt}
-              onHide={(publishable) => {
-                if (currentTeam?.id) setListingBannerHidden((prev) => ({ ...prev, [currentTeam.id]: publishable }));
-              }}
+              hiddenAtPublishable={listingBanner.hiddenAt}
+              onHide={listingBanner.hide}
             />
           )}
 

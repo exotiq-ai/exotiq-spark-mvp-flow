@@ -31,7 +31,7 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
   // Empty state when no documents
   if (totalItems === 0) {
     return (
-      <section aria-label="Compliance overview" className="border-y border-border/60">
+      <section aria-label="Compliance overview" className="border-y border-border">
         <div className="flex flex-col items-center justify-center py-8 text-center">
           <Shield className="w-10 h-10 text-muted-foreground mb-4" aria-hidden="true" />
           <h2 className="text-lg font-semibold mb-2">No compliance documents yet</h2>
@@ -80,7 +80,7 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
       {/* One representation per category: a row with its score, a slim stacked bar and what needs doing.
           (It used to be drawn twice, as a chart and again as four percentage tiles.) The three segments are
           states, so they take the three state colours and nothing else. */}
-      <ul className="divide-y divide-border/60 border-t border-border/60" aria-label="Compliance by category">
+      <ul className="divide-y divide-border border-t border-border" aria-label="Compliance by category">
         {summary.categories.map((c) => {
           const share = (n: number) => (c.total > 0 ? `${(n / c.total) * 100}%` : "0%");
           return (

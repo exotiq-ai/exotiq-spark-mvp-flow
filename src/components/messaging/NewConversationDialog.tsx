@@ -191,7 +191,7 @@ export const NewConversationDialog = ({
               <Label htmlFor="groupName">Group name</Label>
               <Input
                 id="groupName"
-                placeholder="e.g., Fleet Team"
+                placeholder="e.g., Fleet team"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -386,7 +386,7 @@ export const NewConversationDialog = ({
             {isCreating ? (
               <div className="h-4 w-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />
             ) : null}
-            {type === 'direct' ? 'Start Chat' : 'Create'}
+            {type === 'direct' ? 'Start chat' : 'Create'}
           </Button>
         </div>
       </DialogContent>

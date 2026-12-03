@@ -205,7 +205,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
 
       {/* Summary: nothing is drawn before the first photo (the empty state below covers that) */}
       {loading ? (
-        <div className="h-14 rounded-lg bg-muted/50 animate-pulse" aria-hidden="true" />
+        <div className="h-14 rounded-lg bg-muted animate-pulse" aria-hidden="true" />
       ) : (
         <KpiRail label="Photo totals" items={photoKpis({ ...stats, vehiclesWithPhotos }, vehicles.length)} />
       )}
@@ -252,7 +252,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
               Vehicles missing photos
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">{missingPhotosLine(vehiclesMissingPhotos.length)}</p>
-            <ul className="mt-2 divide-y divide-border/60 border-y border-border/60">
+            <ul className="mt-2 divide-y divide-border border-y border-border">
               {missingPage.shown
                 .map(vehicle => (
                   <li
@@ -293,7 +293,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
           <h2 id="photos-by-vehicle-heading" className="section-title">Photos by vehicle</h2>
           <p className="mt-1 text-sm text-muted-foreground">Select a vehicle to manage its photos. A complete listing has 11.</p>
           {/* Paged like the other lists: 24 rows, then "Show 24 more". An open vehicle stays mounted. */}
-          <div className="mt-2 divide-y divide-border/60 border-y border-border/60">
+          <div className="mt-2 divide-y divide-border border-y border-border">
             {vehiclePage.shown.map(vehicle => {
               const count = photoCountByVehicle[vehicle.id] || 0;
               const isExpanded = expandedVehicle === vehicle.id;
@@ -308,7 +308,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                   <CollapsibleTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="w-full justify-between gap-3 rounded-none hover:bg-muted/50 h-auto min-h-10 py-3 px-0 whitespace-normal"
+                      className="w-full justify-between gap-3 rounded-none hover:bg-muted h-auto min-h-10 py-3 px-0 whitespace-normal"
                     >
                       <span className="text-left min-w-0">
                         {/* The name wraps rather than being cut; the second line only shows what the

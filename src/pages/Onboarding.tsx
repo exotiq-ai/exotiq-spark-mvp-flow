@@ -761,7 +761,7 @@ export default function Onboarding() {
                     </div>
                   )}
 
-                  <CompanyLogoUpload compact label="Company Logo" />
+                  <CompanyLogoUpload compact label="Company logo" />
 
                   {isEditMode ? (
                     // The business address has one editor, Settings → Business, like the name: shown here, not typed.

@@ -328,11 +328,12 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
   };
 
   // Where each stored type lands is decided in notificationRoute (src/lib/notificationPanel.ts); a type with
-  // nowhere to land gets no details button.
+  // nowhere to land gets no details button. Opening it counts as reading it, as on FleetCopilot's alerts.
   const handleSystemAction = (notification: SystemNotification) => {
     const params = notificationRoute(notification.notificationType, notification.data);
     if (!params) return;
 
+    if (!notification.read) markAsRead(notification);
     setNotifSearchParams(params);
     setOpen(false);
     if (navigator.vibrate) navigator.vibrate(10);

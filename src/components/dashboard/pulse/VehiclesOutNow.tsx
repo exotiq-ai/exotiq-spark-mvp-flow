@@ -96,7 +96,7 @@ export const VehiclesOutNow = () => {
 
   // Flat rows on hairlines inside the one section surface: car, renter, time left.
   const renderCards = (rows: RentalWithCountdown[]) => (
-    <ul className="divide-y divide-border/60 border-t border-border/60">
+    <ul className="divide-y divide-border border-t border-border">
       {rows.map((rental) => {
         const styles = getStatusStyles(rental.status);
         return (
@@ -105,7 +105,7 @@ export const VehiclesOutNow = () => {
               type="button"
               onClick={() => navigate(moduleIdToPath("book", { bookingId: rental.bookingId }))}
               aria-label={`${rental.vehicleName}, ${rental.customerName}, ${styles.label}: ${rental.timeRemaining}. View booking`}
-              className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{rental.vehicleName}</span>

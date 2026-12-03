@@ -19,7 +19,9 @@ const cardVariants = cva(
         // A bigger lift, for a card that floats over others (dark theme keeps the border instead).
         elevated: "border-transparent shadow-md dark:border-border dark:shadow-none",
         glass: "",
-        flat: "border-border/50",
+        // The full edge, like every card: at half strength it was 1.10:1 on the grey page, as faint as the
+        // edges the owner could not see. A caller's own edge colour (border-warning/40) still wins.
+        flat: "",
         premium: "",
       },
     },

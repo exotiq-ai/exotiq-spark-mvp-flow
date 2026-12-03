@@ -1,7 +1,6 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useId } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTeam } from "@/contexts/TeamContext";
@@ -27,6 +26,7 @@ export const CompanyLogoUpload = ({
   const [isUploading, setIsUploading] = useState(false);
   const [logoUrl, setLogoUrl] = useState<string | null>(currentTeam?.logo_url ?? null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const titleId = useId();
 
   // Sync from team context when it changes
   const effectiveLogoUrl = logoUrl ?? currentTeam?.logo_url ?? null;
@@ -109,15 +109,16 @@ export const CompanyLogoUpload = ({
 
   return (
     <div className="space-y-2">
-      {!compact && <Label>{label}</Label>}
+      {/* The title names the Upload / Remove group below: it was a <label> tied to no control (opus-C R13-7). */}
+      {!compact && <p id={titleId} className="text-sm font-medium leading-none">{label}</p>}
       {!compact && (
         <p className="text-sm text-muted-foreground">{description}</p>
       )}
       {compact && (
-        <Label className="flex items-center gap-2">
-          <Building2 className="w-4 h-4 text-muted-foreground" />
+        <p id={titleId} className="flex items-center gap-2 text-sm font-medium leading-none">
+          <Building2 className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           {label} <span className="text-muted-foreground font-normal">(Optional)</span>
-        </Label>
+        </p>
       )}
       <div className="flex items-center gap-4">
         <Avatar className={`${compact ? "h-12 w-12" : "h-16 w-16"} shrink-0 rounded-xl border-2 border-dashed border-muted-foreground/30`}>
@@ -128,7 +129,7 @@ export const CompanyLogoUpload = ({
         </Avatar>
         {/* Side by side, like the profile photo's "Change photo / Remove" pair, on one line at phone width too
             (the icon spacing was mr-2 on both, which pushed "Remove" onto a line of its own at 375 px). */}
-        <div className="flex min-w-0 flex-nowrap items-center gap-2" data-testid="logo-actions">
+        <div className="flex min-w-0 flex-nowrap items-center gap-2" data-testid="logo-actions" role="group" aria-labelledby={titleId}>
           <Button
             variant="outline"
             size="sm"

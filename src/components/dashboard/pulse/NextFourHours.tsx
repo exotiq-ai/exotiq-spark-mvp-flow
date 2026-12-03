@@ -75,7 +75,7 @@ export const NextFourHours = () => {
     >
         <div>
           {/* Plain rows on hairlines. Pickup or return is the arrow and the word; neither is a state, so no tint. */}
-          <ul className="divide-y divide-border/60 border-t border-border/60">
+          <ul className="divide-y divide-border border-t border-border">
           {events.slice(0, 4).map((event) => {
             const isPickup = event.type === 'pickup';
             const Icon = isPickup ? ArrowUpRight : ArrowDownLeft;
@@ -89,7 +89,7 @@ export const NextFourHours = () => {
                   type="button"
                   onClick={() => handleEventClick(event.bookingId)}
                   aria-label={`${isPickup ? 'Pickup' : 'Return'} at ${format(event.time, 'h:mm a')}: ${event.vehicleName}, ${event.customerName}. View booking`}
-                  className="flex min-h-11 items-center gap-2 flex-1 min-w-0 py-2 pr-2 rounded-md text-left hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex min-h-11 items-center gap-2 flex-1 min-w-0 py-2 pr-2 rounded-md text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
                   <span className="w-[4.5rem] shrink-0 text-sm font-medium tabular-nums">{format(event.time, 'h:mm a')}</span>

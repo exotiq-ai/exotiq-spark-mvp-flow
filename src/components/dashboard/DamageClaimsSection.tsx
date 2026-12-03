@@ -137,7 +137,7 @@ export const DamageClaimsSection = () => {
         {/* Summary: one rail, and it is also the filter (the pressed cells). A second row of status chips
             under it showed the same four states twice (round 5, opus-B R5-3). Open is coloured only when there
             is something to do. */}
-        <div className="border-b border-border/60 pb-4">
+        <div className="border-b border-border pb-4">
           <KpiRail
             label="Claim totals"
             items={[
@@ -174,7 +174,7 @@ export const DamageClaimsSection = () => {
           </div>
 
           {/* Claims List */}
-          <div className="divide-y divide-border/60 border-y border-border/60">
+          <div className="divide-y divide-border border-y border-border">
             {filteredClaims.length === 0 ? (
               <EmptyState
                 variant="inline"

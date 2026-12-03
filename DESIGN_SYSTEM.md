@@ -14,12 +14,18 @@ palette classes (`blue-600`, `purple-500`, `amber-400` …) for brand or state.
 | `primary-text` | `218 86% 31%` | `216 90% 70%` | Gulf Blue carrying small words (`text-primary-text`): links, the active nav item |
 | `accent` (Performance Orange `#FF6B35`) | `16 100% 60%` | `16 100% 60%` | The three jobs below, nothing else |
 | `accent-text` | `16 100% 36%` | `16 100% 68%` | Orange carrying words or standing alone as an icon (`text-accent-text`) |
-| `muted` | `220 14% 96%` | `220 13% 18%` | Every neutral hover / selected surface: menus, selects, toggles, list rows |
+| `page` | `220 16% 97%` | `220 15% 8%` (= `background`) | The operator app's canvas (`bg-page`): the shell and the module tab bar. Nothing else |
+| `background` / `card` | `0 0% 100%` | `220 15% 8%` / `220 15% 12%` | White surfaces on the canvas: cards, fields, dialogs, the sidebar, the header |
+| `border` | `220 13% 86%` | `220 13% 25%` | Card edges and list dividers |
+| `input` | `220 12% 80%` | `220 13% 25%` | Field outlines (a step darker, so a field reads as something to type in) |
+| `muted` | `220 14% 93%` | `220 13% 18%` | Every neutral fill: hover / selected surfaces, skeletons, neutral pills, avatar discs, progress and segmented tracks |
 | `success` / `warning` / `destructive` | green / amber / red | same | Status only. As words or numbers use `text-success-text`, `text-warning-text`, `text-destructive-text` |
 
 Contrast, measured (WCAG): white on `primary` 9.99:1 light, 4.59:1 dark. `accent-foreground` (near-black) on
 `accent` 6.33:1; white on `accent` is only 2.86:1, which is why the accent's foreground is dark.
 `accent-text` 6.06:1 on white, 7.85:1 on the dark page. `primary-text` 7.39:1 on the dark page.
+`muted` is 1.10:1 against the light page and 1.18:1 against a white card, so a neutral fill shows on both;
+`muted-foreground` is 5:1 on the page, 5.4:1 on a card and 4.6:1 on `muted`.
 `src/test/councilLookShellPalette.test.ts` checks these from the stylesheet.
 
 In the dark theme one blue cannot carry white button text and also read as small link text on a dark
@@ -134,7 +140,8 @@ The brand is "exotiq" or "Exotiq".
   alert list, a run of the same event is one line, and icons are drawn only when the events differ.
 - **Rail icons** are all different: with no labels in the 72 px rail, two items with one icon cannot
   be told apart.
-- **Header:** solid background with a hairline underneath.
+- **Header:** solid background with a hairline underneath. The team's own logo sits on a small light plate
+  in the dark theme only (`dark:bg-logo-plate`): most logos are dark artwork on a transparent ground.
 - **Count badges:** red for unread alerts, amber for high priority, Gulf Blue otherwise.
 
 ## Buttons
@@ -191,6 +198,29 @@ it must not be the loudest thing on the page.
 
 ## Surfaces and summaries
 
+### The canvas (light theme)
+The operator shell (`src/pages/Dashboard.tsx`) and the module tab bar are `bg-page`, a faint cool grey;
+cards, fields, dialogs, the sidebar and the header stay white (`bg-card` / `bg-background`). While the
+shell is mounted the root is painted `--page` too (`useOperatorCanvas`, `html.operator-canvas` in
+`src/index.css`), so the scrollbar gutter and the overscroll area are never a white strip. In the dark
+theme `--page` is the background and cards are a lighter tone.
+
+- **One elevation device:** a card is an edge, no shadow. Every `<Card>` variant, `flat` included, draws
+  the full `border`; shadows are only for what floats (menus, dialogs, popovers, the notification panel).
+  A colour edge (`border-warning/40`) may replace the grey one, never a fraction of it.
+- **Home's working sections are cards** (`HOME_CARD` in `src/lib/homeSurface.ts`): one class, so they
+  share an edge and a corner. The figures row stays on the page.
+- **Module lists that sit straight on the canvas** (Pulse, Vault, MotorIQ "Your cars", Photos) draw
+  full-strength dividers: `divide-border`, `border-border`, never `/60`. The softer `divide-border/60`
+  is only for a list inside a white card, where it is a deliberate second level. The `KpiRail`'s own
+  rules are the full edge.
+- **Muted on the page:** use the full `bg-muted` / `hover:bg-muted` for a row hover, a skeleton or a
+  neutral fill that sits on the canvas. A fraction (`hover:bg-muted/60`) is one lightness step from the
+  page and shows nothing there.
+- Anything painted to match the bar or the page behind it (an edge cue, a fade) uses `--page`, not
+  `--background`.
+
+### Rules
 - One elevation device per surface: a hairline border **or** a shadow, not both. A `<Card>` is a
   hairline border with no shadow. Card radius 12–16 px; pills only for small chips.
 - Lists are flat rows with hairline dividers inside one surface, not a card full of bordered cards.
@@ -232,7 +262,7 @@ and Customize sits beneath. The banner is a named region ("Cookie preferences").
 
 **Do**
 - Use `primary` for the main action, links and selected states.
-- Use `muted` for hover and neutral selection.
+- Use `muted` for hover and neutral selection (the full `bg-muted` on the canvas, see "The canvas").
 - Use the status colours only for a state, and their `-text` partners when the colour carries words.
 - Colour a number only when its state is the message (overdue money, an expired document).
 - Check both themes.
@@ -240,5 +270,6 @@ and Customize sits beneath. The banner is a named region ("Cookie preferences").
 **Don't**
 - Don't use orange outside its three jobs.
 - Don't write literal palette classes for brand or state.
-- Don't use `text-white` / `bg-white` directly (use `foreground` / `background` / `card`).
+- Don't use `text-white` / `bg-white` directly (use `foreground` / `background` / `card`, or
+  `logo-plate` for the one surface that is white in both themes).
 - Don't add gradients on text, blur, glow, or a coloured bar down one side of a rounded box.

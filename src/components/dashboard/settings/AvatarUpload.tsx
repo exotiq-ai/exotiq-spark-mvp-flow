@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Camera, Loader2, X } from "lucide-react";
@@ -13,6 +14,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { describeError } from "@/lib/describeError";
+import { profileQueryKey } from "@/hooks/useProfile";
+
+const AVATAR_BUCKET = "user-avatars";
+
+/** The storage path of a photo this app stored for this person ("<user id>/<file>"); null for any other address. */
+const ownAvatarPath = (url: string | null, userId: string): string | null => {
+  if (!url) return null;
+  const marker = `/${AVATAR_BUCKET}/`;
+  const at = url.indexOf(marker);
+  if (at < 0) return null;
+  const path = decodeURIComponent(url.slice(at + marker.length).split(/[?#]/)[0]);
+  return path.startsWith(`${userId}/`) ? path : null;
+};
+
+/** Best effort: a file left behind is not the operator's problem, so a failed removal is not reported. */
+const removeQuietly = async (path: string | null) => {
+  if (!path) return;
+  try {
+    await supabase.storage.from(AVATAR_BUCKET).remove([path]);
+  } catch {
+    // ignore
+  }
+};
 
 interface AvatarUploadProps {
   currentAvatarUrl: string | null;
@@ -25,8 +49,12 @@ interface AvatarUploadProps {
 export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, layout = "stack" }: AvatarUploadProps) => {
   const { toast } = useToast();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [isUploading, setIsUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // The picked file is kept here, not read back from the input: the input is cleared as soon as a file is
+  // read, so picking the same file again (after Cancel, or after a rejected file) still fires a change.
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -34,6 +62,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, la
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
 
     // Validate file type
@@ -56,6 +85,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, la
       return;
     }
 
+    setPendingFile(file);
     // Create preview
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -66,30 +96,24 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, la
   };
 
   const handleUpload = async () => {
-    if (!user?.id || !fileInputRef.current?.files?.[0]) return;
+    const file = pendingFile;
+    if (!user?.id || !file) return;
 
     setIsUploading(true);
     try {
-      const file = fileInputRef.current.files[0];
       const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}/avatar.${fileExt}`;
+      // A new name for every photo (as the company logo does): at one fixed name the address never changed, so
+      // the old photo stayed on screen and in the browser's cache after a replacement.
+      const fileName = `${user.id}/avatar-${Date.now()}.${fileExt}`;
 
-      // Delete old avatar if exists
-      if (currentAvatarUrl) {
-        const oldPath = currentAvatarUrl.split('/').slice(-2).join('/');
-        await supabase.storage.from('user-avatars').remove([oldPath]);
-      }
-
-      // Upload new avatar
       const { error: uploadError } = await supabase.storage
-        .from('user-avatars')
+        .from(AVATAR_BUCKET)
         .upload(fileName, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
-      // Get public URL
       const { data: { publicUrl } } = supabase.storage
-        .from('user-avatars')
+        .from(AVATAR_BUCKET)
         .getPublicUrl(fileName);
 
       // Update profile
@@ -101,21 +125,30 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, la
         })
         .eq('id', user.id);
 
-      if (updateError) throw updateError;
+      if (updateError) {
+        // The profile still points at the old photo, so that one stays; the new file goes.
+        await removeQuietly(fileName);
+        throw updateError;
+      }
+
+      // Only now that the profile points at the new photo is the old file removed.
+      await removeQuietly(ownAvatarPath(currentAvatarUrl, user.id));
 
       onAvatarChange(publicUrl);
+      void queryClient.invalidateQueries({ queryKey: profileQueryKey(user.id) });
       setDialogOpen(false);
       setPreviewUrl(null);
+      setPendingFile(null);
       
       toast({
-        title: "Avatar updated",
+        title: "Photo updated",
         description: "Your profile photo has been updated successfully."
       });
     } catch (error) {
       console.error('Error uploading avatar:', error);
       toast({
         title: "Upload failed",
-        description: describeError(error, "Failed to upload avatar. Please try again."),
+        description: describeError(error, "Couldn't upload the photo. Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -128,13 +161,8 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, la
 
     setIsUploading(true);
     try {
-      // Delete from storage if exists
-      if (currentAvatarUrl) {
-        const path = currentAvatarUrl.split('/').slice(-2).join('/');
-        await supabase.storage.from('user-avatars').remove([path]);
-      }
-
-      // Update profile
+      // The profile first, then the file: the other way round, a failed update left the profile pointing at a
+      // deleted file.
       const { error } = await supabase
         .from('profiles')
         .update({ 
@@ -145,17 +173,20 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, la
 
       if (error) throw error;
 
+      await removeQuietly(ownAvatarPath(currentAvatarUrl, user.id));
+
       onAvatarChange(null);
+      void queryClient.invalidateQueries({ queryKey: profileQueryKey(user.id) });
       
       toast({
-        title: "Avatar removed",
+        title: "Photo removed",
         description: "Your profile photo has been removed."
       });
     } catch (error) {
       console.error('Error removing avatar:', error);
       toast({
-        title: "Error",
-        description: describeError(error, "Failed to remove avatar. Please try again."),
+        title: "Couldn't remove the photo",
+        description: describeError(error, "Please try again."),
         variant: "destructive"
       });
     } finally {
@@ -240,6 +271,7 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, la
               onClick={() => {
                 setDialogOpen(false);
                 setPreviewUrl(null);
+                setPendingFile(null);
               }}
               disabled={isUploading}
             >

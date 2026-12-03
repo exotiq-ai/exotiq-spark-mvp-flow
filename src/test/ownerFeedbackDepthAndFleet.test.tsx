@@ -40,11 +40,13 @@ describe("light theme depth", () => {
     expect(shell).toContain('<div className="min-h-screen bg-page mobile-friendly flex">');
   });
 
-  it("gives a card one elevation device: an edge, no shadow", () => {
+  // The flat variant too (council 14: it halved the edge, so most module cards had none you could see).
+  it.each(["default", "flat"] as const)("gives a %s card one elevation device: the full edge, no shadow", (variant) => {
     expect(css).not.toContain("--shadow-card");
-    render(<Card data-testid="card">x</Card>);
+    render(<Card data-testid="card" variant={variant}>x</Card>);
     const classes = screen.getByTestId("card").className.split(/\s+/);
     expect(classes).toContain("border");
+    expect(classes.some((c) => /^border-border\/\d+$/.test(c))).toBe(false);
     expect(classes.some((c) => c.startsWith("shadow"))).toBe(false);
   });
 

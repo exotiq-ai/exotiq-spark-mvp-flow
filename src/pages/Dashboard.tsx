@@ -32,6 +32,7 @@ import { useAnalytics } from "@/lib/analytics";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useRariSidebar } from "@/hooks/useRariSidebar";
+import { useOperatorCanvas } from "@/hooks/useOperatorCanvas";
 import { performance } from "@/lib/performance";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -131,6 +132,9 @@ const DashboardInner = () => {
     return () => window.removeEventListener(OPEN_TEAM_CHAT_EVENT, openChat);
   }, []);
   
+  // The scrollbar gutter and the overscroll area take the canvas colour while this shell is mounted.
+  useOperatorCanvas();
+
   // Keyboard shortcuts with Rari toggle
   useKeyboardShortcuts({ onToggleRari: rariSidebar.toggle });
   const { track, page } = useAnalytics();

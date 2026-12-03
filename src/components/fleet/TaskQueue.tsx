@@ -233,7 +233,8 @@ export const TaskQueue = ({
           <button
             type="button"
             aria-expanded={open}
-            aria-controls={listId}
+            // The list is not rendered while folded, so it is named only while it exists.
+            aria-controls={open ? listId : undefined}
             onClick={() => setStoredOpen(!open)}
             className="-ml-1 flex min-h-10 items-center gap-2 rounded-md px-1 text-left hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

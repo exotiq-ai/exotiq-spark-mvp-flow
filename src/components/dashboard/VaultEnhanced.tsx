@@ -338,7 +338,7 @@ export const VaultEnhanced = () => {
           </div>
         ) : (
           <>
-          <ul className="divide-y divide-border/60 border-y border-border/60">
+          <ul className="divide-y divide-border border-y border-border">
             {shownDocuments.map((row) => {
               // Signing fields are on the row but not yet in the generated document type.
               const doc = row as typeof row & {
@@ -402,7 +402,7 @@ export const VaultEnhanced = () => {
             })}
           </ul>
           {documentsLeft > 0 && (
-            <div className="flex justify-center border-t border-border/60 py-3">
+            <div className="flex justify-center border-t border-border py-3">
               <Button variant="outline" className="min-h-10" onClick={() => setDocsShown((n) => n + DOCUMENT_PAGE_SIZE)}>
                 Show {Math.min(DOCUMENT_PAGE_SIZE, documentsLeft)} more
                 <span className="ml-1 font-normal text-muted-foreground tabular-nums">({documentsLeft} left)</span>

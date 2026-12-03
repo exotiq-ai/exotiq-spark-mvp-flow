@@ -54,7 +54,9 @@ export const AI_LEVEL_LABEL: Record<"critical" | "high" | "medium" | "info", str
  * module's own tab, view and record keys), or null when the notification has nowhere to land, in which case the
  * panel draws no "View details". Covers every type the app's database triggers and edge functions write:
  * - booking, booking_update, late_return, pending_pickup → the booking (Bookings, opened on it)
- * - payment, payment_overdue, deposit_due → Bookings → Payments, with the booking when there is one
+ * - payment, payment_overdue, deposit_due → Bookings → Payments, with the booking when there is one, in the keys
+ *   Bookings reads for that (`tab=payments`, `paymentBookingId`), as useModuleNavigation's goToPayments sends them;
+ *   a plain `bookingId` would open the booking's card on Overview instead
  * - damage, damage_claim → Vault → Claims, with the claim
  * - maintenance, maintenance_due → Fleet → Maintenance
  * - tenant_document_sent, tenant_document_signed → Vault, with the document to sign
@@ -92,7 +94,7 @@ export function notificationRoute(
     case "payment":
     case "payment_overdue":
     case "deposit_due":
-      return withId({ module: "book", view: "payments" }, "bookingId", d.booking_id);
+      return withId({ module: "book", tab: "payments" }, "paymentBookingId", d.booking_id);
     case "damage":
     case "damage_claim":
       return withId({ module: "vault", view: "claims" }, "damageClaimId", d.claim_id);

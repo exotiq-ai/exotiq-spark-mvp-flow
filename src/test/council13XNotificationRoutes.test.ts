@@ -16,8 +16,8 @@ describe("notificationRoute: where each stored notification lands", () => {
     for (const t of ["payment_overdue", "deposit_due"]) {
       expect(notificationRoute(t, { ref: `${t}_${B}`, booking_id: B })).toEqual({
         module: "book",
-        view: "payments",
-        bookingId: B,
+        tab: "payments",
+        paymentBookingId: B,
       });
     }
   });
@@ -38,7 +38,7 @@ describe("notificationRoute: where each stored notification lands", () => {
   it("keeps the routes the panel already used", () => {
     expect(notificationRoute("booking", { booking_id: B })).toEqual({ module: "book", bookingId: B });
     expect(notificationRoute("booking_update", { booking_id: B })).toEqual({ module: "book", bookingId: B });
-    expect(notificationRoute("payment", { booking_id: B })).toEqual({ module: "book", view: "payments", bookingId: B });
+    expect(notificationRoute("payment", { booking_id: B })).toEqual({ module: "book", tab: "payments", paymentBookingId: B });
     expect(notificationRoute("damage", { claim_id: "c1" })).toEqual({ module: "vault", view: "claims", damageClaimId: "c1" });
     expect(notificationRoute("damage_claim", { claim_id: "c1" })).toEqual({ module: "vault", view: "claims", damageClaimId: "c1" });
     expect(notificationRoute("maintenance", {})).toEqual({ module: "fleet", tab: "maintenance" });
@@ -50,7 +50,7 @@ describe("notificationRoute: where each stored notification lands", () => {
   });
 
   it("leaves out an id that is missing, and does not need data to route", () => {
-    expect(notificationRoute("payment", { subscription_id: "s1" })).toEqual({ module: "book", view: "payments" });
+    expect(notificationRoute("payment", { subscription_id: "s1" })).toEqual({ module: "book", tab: "payments" });
     expect(notificationRoute("late_return", null)).toEqual({ module: "book" });
   });
 
@@ -58,6 +58,54 @@ describe("notificationRoute: where each stored notification lands", () => {
     for (const t of NOTIFICATION_TYPES_WITHOUT_ROUTE) expect(notificationRoute(t, { any: "x" })).toBeNull();
     expect(notificationRoute("something_new", { booking_id: B })).toBeNull();
     expect(notificationRoute(undefined, { booking_id: B })).toBeNull();
+  });
+});
+
+/**
+ * Round 14 (opus-A R13-3): the payment routes said `view=payments` and `bookingId`, which Bookings does not read
+ * for its Payments tab, so "View details" opened the booking's card on Overview and the test above still passed.
+ * These read BookEnhanced itself: every key a Bookings route sets is one the page reads, a `tab` is one of its
+ * tabs, and a booking on the Payments tab rides under the key that focuses it there (as goToPayments sends it).
+ */
+describe("Bookings routes use the keys Bookings reads", () => {
+  const book = readFileSync(resolve(__dirname, "..", "components", "dashboard", "BookEnhanced.tsx"), "utf8");
+  const nav = readFileSync(resolve(__dirname, "..", "hooks", "useModuleNavigation.ts"), "utf8");
+  const readKeys = new Set([...book.matchAll(/searchParams\.get\(\s*['"]([A-Za-z]+)['"]\s*\)/g)].map((m) => m[1]));
+  const tabsBlock = book.slice(book.indexOf("<ModuleTabs"), book.indexOf("</ModuleTabs>"));
+  const tabIds = new Set([...tabsBlock.matchAll(/\{\s*id:\s*["']([a-z-]+)["']/g)].map((m) => m[1]));
+  // `view` is read only for the "never picked up" list, so a route must not use it for anything else.
+  const viewValues = new Set(["never-picked-up"]);
+  const data = { booking_id: B, ref: `x_${B}` };
+  const types = [
+    "booking", "booking_update", "late_return", "pending_pickup", "payment", "payment_overdue", "deposit_due",
+  ];
+
+  it("finds what the page reads (guards this test itself)", () => {
+    for (const k of ["tab", "bookingId", "paymentBookingId"]) expect(readKeys).toContain(k);
+    expect(tabIds).toEqual(new Set(["overview", "calendar", "payments"]));
+  });
+
+  it("sets only keys BookEnhanced reads, with values it acts on", () => {
+    for (const t of types) {
+      const route = notificationRoute(t, data);
+      expect(route?.module).toBe("book");
+      for (const [key, value] of Object.entries(route ?? {})) {
+        if (key === "module") continue;
+        expect(readKeys, `${t}: ${key}`).toContain(key);
+        if (key === "tab") expect(tabIds, `${t}: tab=${value}`).toContain(value);
+        if (key === "view") expect(viewValues, `${t}: view=${value}`).toContain(value);
+      }
+    }
+  });
+
+  it("a booking on the Payments tab uses the key that focuses it there, the one goToPayments sends", () => {
+    expect(nav).toMatch(/goToPayments[\s\S]*?tab: 'payments'[\s\S]*?paymentBookingId: bookingId/);
+    for (const t of ["payment", "payment_overdue", "deposit_due"]) {
+      const route = notificationRoute(t, data);
+      expect(route?.tab).toBe("payments");
+      expect(route?.paymentBookingId).toBe(B);
+      expect(route).not.toHaveProperty("bookingId");
+    }
   });
 });
 

@@ -21,14 +21,14 @@ export const FleetStatusRows = () => {
         <span className="font-semibold tabular-nums text-foreground">{counts.total}</span>{" "}
         {counts.total === 1 ? "vehicle" : "vehicles"} in the fleet
       </p>
-      <ul className="divide-y divide-border/60 border-t border-border/60">
+      <ul className="divide-y divide-border border-t border-border">
         {segments.map((segment) => (
           <li key={segment.label}>
             <button
               type="button"
               onClick={() => navigate(segment.route)}
               aria-label={`${segment.value} ${segment.label}. Open ${segment.destination}`}
-              className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"

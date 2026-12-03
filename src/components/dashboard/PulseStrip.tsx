@@ -17,15 +17,18 @@ interface PulseStripProps {
 
 
 /**
- * PulseStrip — three flat sections below the Daily Brief, on hairlines like the summary row above it
- * (no bordered boxes). Click one, go to its module. Quiet enough that the Daily Brief stays the hero.
+ * PulseStrip — three cards below the Daily Brief (Revenue, Fleet, Next 4 hours), each a button that opens
+ * its module, named for a screen reader by its title, its figure and where it goes. Quiet enough that the
+ * Daily Brief stays the hero.
  *
- * A section with nothing to show says so in one phrase ("Nothing scheduled") with no empty axis; an
- * empty Next 4 hours lists the next moves after the window instead of leaving the cell blank.
+ * A section with nothing to show says so with no empty axis: an empty Next 4 hours lists the next moves
+ * after the window, and with none of those either it says so in the card's body, not only in the caption.
  */
 
 /** The one phrase for "nothing in the next four hours". */
 export const NEXT_HOURS_EMPTY = "Nothing scheduled";
+/** The body of an empty Next 4 hours when nothing comes later either. */
+export const NO_MOVES_COMING = "No pickups or returns coming up";
 export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
   const { vehicles, bookings, payments } = useLocationFilteredFleet();
   const { money } = useMoney();
@@ -51,6 +54,8 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
     return { total, out, available, maintenance };
   }, [vehicles, bookings]);
 
+  const fleetSub = fleet.total === 0 ? "No vehicles yet" : `${fleet.out} of ${fleet.total} out`;
+
   // ── Next 4 hours: pickups + returns by time; when there are none, the next few after the window ──
   const { upcoming, later } = useMemo(() => {
     const now = new Date();
@@ -73,6 +78,11 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
       <Tile
         label="Revenue"
         sub="Booked, last 30 days"
+        ariaLabel={`Revenue: ${money(revenue.rangeTotal)} booked in the last 30 days${
+          revenue.deltaPct !== null && revenue.deltaPct !== 0
+            ? `, ${revenue.deltaPct > 0 ? "up" : "down"} ${Math.abs(revenue.deltaPct)}% on the 30 days before`
+            : ""
+        }, ${money(revenue.todayTotal)} collected today. Open Margin`}
         onClick={() => onModuleClick("margin")}
       >
         <span className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -93,9 +103,15 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
         </span>
       </Tile>
 
+      {/* "Out" is Pulse's split: on rent plus late returns, so a late car is out here as it is there. */}
       <Tile
         label="Fleet"
-        sub={fleet.total === 0 ? "No vehicles yet" : `${fleet.out} of ${fleet.total} on rent`}
+        sub={fleetSub}
+        ariaLabel={`Fleet: ${
+          fleet.total === 0
+            ? "no vehicles yet"
+            : `${fleetSub}, ${fleet.available} available${fleet.maintenance > 0 ? `, ${fleet.maintenance} in maintenance` : ""}`
+        }. Open Pulse`}
         onClick={() => onModuleClick("pulse")}
       >
         {fleet.total > 0 && (
@@ -106,21 +122,37 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
       <Tile
         label="Next 4 hours"
         sub={upcoming.length > 0 ? `${upcoming.length} scheduled` : NEXT_HOURS_EMPTY}
+        ariaLabel={`Next 4 hours: ${
+          upcoming.length > 0
+            ? `${upcoming.length} scheduled: ${movesText(upcoming, NEAR_TIME)}`
+            : later.length > 0
+              ? `${NEXT_HOURS_EMPTY.toLowerCase()}. Coming up: ${movesText(later, LATER_TIME)}`
+              : NO_MOVES_COMING.toLowerCase()
+        }. Open Bookings`}
         onClick={() => onModuleClick("book")}
         className="sm:col-span-2 lg:col-span-1"
       >
         {upcoming.length > 0 ? (
-          <MoveList moves={upcoming} timeFormat="h:mm a" />
+          <MoveList moves={upcoming} timeFormat={NEAR_TIME} />
         ) : later.length > 0 ? (
           <>
             <span className="mb-1.5 block text-xs font-medium text-muted-foreground">Coming up</span>
-            <MoveList moves={later} timeFormat="MMM d · h:mm a" />
+            <MoveList moves={later} timeFormat={LATER_TIME} />
           </>
-        ) : null}
+        ) : (
+          // Nothing now or later: one muted line in the card's body, so the card is not an empty box.
+          <span className="block text-sm text-muted-foreground">{NO_MOVES_COMING}</span>
+        )}
       </Tile>
     </div>
   );
 };
+
+const NEAR_TIME = "h:mm a";
+const LATER_TIME = "MMM d · h:mm a";
+/** The moves as words for the card's accessible name ("pickup Porsche 911 at 3:00 PM"). */
+const movesText = (moves: UpcomingMove[], timeFormat: string) =>
+  moves.map((u) => `${u.kind === "pickup" ? "pickup" : "return"} ${u.label} at ${format(u.time, timeFormat)}`).join(", ");
 
 const MoveList = ({ moves, timeFormat }: { moves: UpcomingMove[]; timeFormat: string }) => (
   <ul className="space-y-1.5">
@@ -145,12 +177,15 @@ const MoveList = ({ moves, timeFormat }: { moves: UpcomingMove[]; timeFormat: st
 const Tile = ({
   label,
   sub,
+  ariaLabel,
   onClick,
   children,
   className,
 }: {
   label: string;
   sub: React.ReactNode;
+  /** The card's name for a screen reader: its title, its figure and where it opens. */
+  ariaLabel: string;
   onClick: () => void;
   children?: React.ReactNode;
   className?: string;
@@ -159,6 +194,7 @@ const Tile = ({
   return (
     <button
       type="button"
+      aria-label={ariaLabel}
       onClick={onClick}
       className={cn(
         "group flex min-h-[44px] flex-col text-left p-4 sm:p-5",
@@ -204,7 +240,7 @@ const FleetBar = ({
       {/* The counts as rows, figures on the right, like a short table under the bar. */}
       <ul className="space-y-1 text-xs text-muted-foreground">
         <Legend dot="bg-primary" label="Out" count={out} />
-        <Legend dot="bg-success/70" label="Free" count={available} />
+        <Legend dot="bg-success/70" label="Available" count={available} />
         {maintenance > 0 && <Legend dot="bg-warning/70" label="In maintenance" count={maintenance} />}
       </ul>
     </div>
