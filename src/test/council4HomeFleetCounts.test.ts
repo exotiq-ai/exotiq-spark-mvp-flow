@@ -55,7 +55,8 @@ describe('Home fleet figures use the Pulse definitions', () => {
     const issues = fleetBriefIssues(facts.lateReturns, facts.neverPickedUp, label);
     expect(issues.map((i) => i.id)).toEqual(['never-picked-up']);
     expect(issues[0].title).toBe('2 bookings never picked up');
-    expect(issues[0].module).toBe('book');
+    // Round 5: several open Bookings filtered to them (the "Needs closing" list).
+    expect(issues[0].module).toBe('bookings?view=never-picked-up');
     expect(issues[0].meta?.bookingId).toBe('stale2');
     expect(briefIssueTier(issues[0])).toBe('headsup');
     expect(fleetBriefIssues([], [bookings[0]], label)[0].title).toBe('1 booking never picked up');

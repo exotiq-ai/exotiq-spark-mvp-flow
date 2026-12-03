@@ -308,7 +308,7 @@ const MemberPicker = ({
                 className="w-full flex items-center gap-3 p-2 rounded hover:bg-muted text-left"
               >
                 <Avatar className="h-8 w-8">
-                  <AvatarImage src={m.avatar_url || undefined} />
+                  <AvatarImage src={m.avatar_url || undefined} alt="" />
                   <AvatarFallback className="text-xs">
                     {m.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                   </AvatarFallback>

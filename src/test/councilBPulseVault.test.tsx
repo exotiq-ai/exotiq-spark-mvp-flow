@@ -113,7 +113,8 @@ describe('Vault → Documents: one compliance score', () => {
     expect(within(block).getByText('25% compliant')).toBeInTheDocument();
     expect(within(block).getByText(/1 of 4 documents/)).toBeInTheDocument();
     // Insurance is expired, not "expiring".
-    expect(within(block).getByText('2 expired')).toBeInTheDocument();
+    // Round 5: the summary line is an InlineList, so its "2 expired" is a part of its own beside the row's.
+    expect(within(block).getAllByText('2 expired')).toHaveLength(2);
     expect(within(block).getByText('1 expiring')).toBeInTheDocument();
     expect(within(block).getByText('Critical')).toBeInTheDocument();
     expect(block.textContent?.match(/\d+% compliant/g)).toHaveLength(1);

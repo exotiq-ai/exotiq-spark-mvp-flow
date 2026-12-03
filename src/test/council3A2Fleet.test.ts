@@ -197,7 +197,8 @@ describe("fleet page", () => {
   it("shows no badge for a normal-priority work order", () => {
     const hub = read("components/fleet/MaintenanceHub.tsx");
     expect(hub).not.toMatch(/normal:\s*'/);
-    expect(hub).toContain("PRIORITY_COLORS[order.priority] && (");
+    // Round 5: only Urgent gets a badge at all.
+    expect(hub).toContain("isUrgent && (");
   });
 
   it("has one way to add a vehicle on the Photos tab", () => {

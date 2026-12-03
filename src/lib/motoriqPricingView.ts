@@ -78,7 +78,9 @@ export function groupEventQuotes<T, Q extends QuoteLike>(
       const premiums = group.items.map((i) => i.quote.premiumPct);
       const low = Math.min(...premiums);
       const high = Math.max(...premiums);
-      return { ...group, premiumLabel: low === high ? sign(low) : `${sign(low)} to ${sign(high)}` };
+      // The house range form, as in "+35–40%": one sign, an en dash, one percent sign.
+      const label = low === high ? sign(low) : low >= 0 ? `+${low}–${high}%` : `${sign(low)} to ${sign(high)}`;
+      return { ...group, premiumLabel: label };
     })
     .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.eventName.localeCompare(b.eventName));
 }

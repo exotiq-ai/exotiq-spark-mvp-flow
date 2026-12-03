@@ -159,10 +159,10 @@ export function ReviewTab() {
       <Card variant="flat" className="overflow-hidden">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              Review queue
+            <div className="flex items-center gap-2">
+              <CardTitle as="h2" className="text-base">Review queue</CardTitle>
               {rows.length > 0 && <Badge variant="neutral" className="tabular-nums">{rows.length}</Badge>}
-            </CardTitle>
+            </div>
             <CardDescription className="text-xs">
               Expenses awaiting your confirmation. Nothing here counts toward P&L until approved.
             </CardDescription>

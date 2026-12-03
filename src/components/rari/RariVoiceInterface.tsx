@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { PhoneOff, Mic } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useConversation } from '@11labs/react';
 import { supabase } from '@/integrations/supabase/client';
@@ -448,11 +447,11 @@ IMPORTANT CONTEXT FOR THIS SESSION:
 
   // Full variant - two-column layout (original)
   return (
-    <div className="flex flex-col lg:flex-row gap-4 h-full">
+    <div className="flex flex-col lg:flex-row gap-6 h-full">
       {/* Left: the voice panel. Idle, it is plain and left-aligned: what Rari is, the one action, then what
           to say at body size (round 3: the centred waveform / icon disc / subtitle / "Ready to connect" pill
           template put the useful words last and smallest). The waveform is drawn only on a live call. */}
-      <Card variant="flat" className="p-4 md:p-6 lg:w-96 flex-shrink-0">
+      <section aria-label="Talk to Rari" className="flex-shrink-0 lg:w-96">
         <div className="space-y-4">
           <div>
             <h2 className="text-base font-semibold">Talk to Rari</h2>
@@ -500,10 +499,11 @@ IMPORTANT CONTEXT FOR THIS SESSION:
             </Button>
           )}
         </div>
-      </Card>
+      </section>
 
-      {/* Right: Live Transcript - Full width on mobile, fills remaining space on desktop */}
-      <div className="flex-1 min-h-0">
+      {/* Right: the live transcript. One hairline divides the two sections (above it on a phone, beside it
+          from lg); neither is a box of its own (round 4, R4-5). */}
+      <div className="min-h-0 flex-1 border-t border-border/60 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <RariTranscript
           messages={messages}
           isConnected={isConnected}

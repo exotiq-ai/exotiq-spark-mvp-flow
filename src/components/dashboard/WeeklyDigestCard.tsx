@@ -19,12 +19,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
-import { cn, formatCurrencyCompact } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { describeFunctionError } from "@/lib/functionError";
 import { isDigestStale } from "@/lib/dashboardDigest";
 import { digestDateRange, digestHeading } from "@/lib/dashboardDigestHeading";
-import { digestCompletedLabel, digestTopActionText } from "@/lib/dashboardHome";
-import { KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
+import { digestCompletedLabel } from "@/lib/dashboardHome";
+import { digestAdviceText } from "@/lib/digestAdvice";
+import { KpiMoney, KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
 import { DeltaChip } from "./widgets/DeltaChip";
 
 /** What the figures are based on, in the operator's words (it used to print table names). */
@@ -189,7 +190,7 @@ export const WeeklyDigestCard = ({
               {digestDateRange(digest.week_start, summary.coverage?.week_end) ?? "Last digest"}
             </span>
             <span className="tabular-nums text-foreground font-medium whitespace-nowrap">
-              {formatCurrencyCompact(wir.revenue)}
+              {formatCurrency(wir.revenue)}
             </span>
             {/* No separator dots: the row wraps on a phone, and a dot then starts a line by itself. */}
             <span className="tabular-nums whitespace-nowrap">
@@ -251,11 +252,7 @@ export const WeeklyDigestCard = ({
   // Under a tab called "This week" an old digest must not pass for the current week: it is headed
   // "Last digest: <its dates>" and says so, and the way to a current one is the visible button.
   const heading = digestHeading(digest.week_start, digest.summary_json.coverage?.week_end, stale);
-  const topAction = digestTopActionText(
-    summary?.topAction,
-    stale,
-    digestDateRange(digest.week_start, digest.summary_json.coverage?.week_end),
-  );
+  const advice = digestAdviceText(summary?.topAction, stale);
   const generatedAgo = formatDistanceToNow(new Date(digest.created_at), {
     addSuffix: true,
   });
@@ -309,12 +306,9 @@ export const WeeklyDigestCard = ({
 
         <DigestFigures wir={wir} className="mt-4" />
 
-        {/* Top action — pull-quote, no panel. An old digest's sentence names its own dates. */}
-        {topAction && (
-          <p className="mt-4 text-sm leading-snug italic text-foreground/90 max-w-[68ch]">
-            {topAction}
-          </p>
-        )}
+        {/* The advice only: the generator's sentence also restated the week's revenue and dates, which
+            are printed just above it. */}
+        {advice && <p className="mt-4 text-sm leading-snug text-foreground max-w-[68ch]">{advice}</p>}
 
         {/* What the figures are based on, and the way into the full digest */}
         <div className="mt-3 pt-2 border-t border-border/40 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -355,7 +349,8 @@ const DigestFigures = ({ wir, className }: { wir: WeekInReview; className?: stri
     {
       key: "revenue",
       label: "Revenue",
-      value: formatCurrencyCompact(wir.revenue),
+      // Whole unless the cell is too narrow, like every summary figure on Home.
+      value: <KpiMoney amount={wir.revenue} />,
       hint:
         wir.revenueChange !== 0 ? (
           <span className="inline-flex items-center gap-1.5">
@@ -389,7 +384,7 @@ const DigestFigures = ({ wir, className }: { wir: WeekInReview; className?: stri
           <span className="font-medium">{wir.topVehicle.name}</span>
           <span className="whitespace-nowrap tabular-nums text-muted-foreground">
             {" "}
-            {formatCurrencyCompact(wir.topVehicle.revenue)}
+            {formatCurrency(wir.topVehicle.revenue)}
           </span>
         </p>
       )}
@@ -418,7 +413,7 @@ const FullDigestDialog = ({
   const weekEnd = summary.coverage?.week_end;
   const stale = isDigestStale(digest.week_start, weekEnd);
   const headerLine = digestHeading(digest.week_start, weekEnd, stale);
-  const topAction = digestTopActionText(summary.topAction, stale, digestDateRange(digest.week_start, weekEnd));
+  const advice = digestAdviceText(summary.topAction, stale);
 
   const impactLetter = (impact: string) =>
     impact === "high" ? "H" : impact === "medium" ? "M" : "L";
@@ -439,12 +434,8 @@ const FullDigestDialog = ({
           <div className="space-y-5 py-1">
             <DigestFigures wir={wir} />
 
-            {/* Top action — pull-quote; an old digest's sentence names its own dates. */}
-            {topAction && (
-              <p className="text-sm leading-snug italic text-foreground/90 max-w-[68ch]">
-                {topAction}
-              </p>
-            )}
+            {/* The advice only; the figure it restated is in the row above. */}
+            {advice && <p className="text-sm leading-snug text-foreground max-w-[68ch]">{advice}</p>}
 
             <Separator />
 

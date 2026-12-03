@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from "react";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TabsContent } from "@/components/ui/tabs";
@@ -201,13 +200,13 @@ export const CoreEnhanced = () => {
 
         <TabsContent value="insights" className="space-y-6">
           {/* Fleet numbers: the same split Pulse shows, as one rail */}
-          <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border/60 pb-4" />
+          <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border/60" />
 
           {/* items-start: an empty insights card is one line, not stretched to the alerts' height. */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-            {/* Insights from rari_insights: one surface, one flat row per insight */}
-            <Card variant="flat" className="overflow-hidden">
-              <h2 className="flex items-center gap-2 px-4 pt-4 text-lg font-semibold sm:px-6 sm:pt-5">
+            {/* Insights from rari_insights: a flat section, one row per insight */}
+            <section aria-labelledby="copilot-insights-heading">
+              <h2 id="copilot-insights-heading" className="flex items-center gap-2 text-lg font-semibold">
                 {/* The one orange mark: these are written by Rari. */}
                 <Sparkles className="h-4 w-4 text-accent-text" aria-hidden="true" />
                 AI insights
@@ -215,23 +214,23 @@ export const CoreEnhanced = () => {
 
               <div className="mt-3">
                 {insightsLoading ? (
-                  <div className="px-4 pb-4 sm:px-6"><SkeletonAIInsight /></div>
+                  <SkeletonAIInsight />
                 ) : insightsError ? (
                   <LoadError title="Insights could not be loaded" message={insightsError} onRetry={fetchData} />
                 ) : insights.length === 0 ? (
                   // A quiet day is one line, not the largest thing on the tab.
-                  <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6 sm:pb-5">
+                  <p className="text-sm text-muted-foreground">
                     {totalVehicles === 0
                       ? "No insights yet. Add vehicles and Rari starts writing them here."
                       : "No insights yet. Rari adds them here as it reads your fleet data."}
                   </p>
                 ) : (
-                  <ul className="divide-y divide-border/60 border-t border-border/60">
+                  <ul className="divide-y divide-border/60 border-y border-border/60">
                     {insights.slice(0, 5).map((insight) => (
-                      <li key={insight.id} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-6">
+                      <li key={insight.id} className="flex items-start justify-between gap-3 py-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <h3 className="font-semibold text-sm">{insight.title}</h3>
+                            <p className="row-title text-sm">{insight.title}</p>
                             <AskRariQuickAction
                               variant="icon"
                               prompt={`Explain this AI insight in detail: ${insight.title}. ${insight.description}. What should I do?`}
@@ -258,15 +257,15 @@ export const CoreEnhanced = () => {
                   </ul>
                 )}
               </div>
-            </Card>
+            </section>
 
             {/* System alerts from notifications. On a phone they come first while there are no insights. */}
-            <Card
-              variant="flat"
-              className={`overflow-hidden ${!insightsLoading && !insightsError && insights.length === 0 ? "order-first lg:order-none" : ""}`}
+            <section
+              aria-labelledby="copilot-alerts-heading"
+              className={!insightsLoading && !insightsError && insights.length === 0 ? "order-first lg:order-none" : undefined}
             >
-              <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
-                <h2 className="text-lg font-semibold">System alerts</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="copilot-alerts-heading" className="text-lg font-semibold">System alerts</h2>
                 {unreadListedAlerts > 0 && (
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {unreadListedAlerts} unread
@@ -276,17 +275,17 @@ export const CoreEnhanced = () => {
 
               <div className="mt-3">
                 {insightsLoading ? (
-                  <div className="px-4 pb-4 sm:px-6"><SkeletonAIInsight /></div>
+                  <SkeletonAIInsight />
                 ) : alertsError ? (
                   <LoadError title="Alerts could not be loaded" message={alertsError} onRetry={fetchData} />
                 ) : notifications.length === 0 ? (
-                  <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6 sm:pb-5">No alerts.</p>
+                  <p className="text-sm text-muted-foreground">No alerts.</p>
                 ) : (
-                  <ul className="divide-y divide-border/60 border-t border-border/60">
+                  <ul className="divide-y divide-border/60 border-y border-border/60">
                     {listedAlerts.map((notification) => {
                       const priority = getNotificationPriority(notification.type);
                       return (
-                        <li key={notification.id} className="flex items-start gap-3 px-4 py-3 sm:px-6">
+                        <li key={notification.id} className="flex items-start gap-3 py-3">
                           {getAlertIcon(notification.type)}
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium">{formatMoneyInText(notification.message || notification.title)}</div>
@@ -302,14 +301,14 @@ export const CoreEnhanced = () => {
                       );
                     })}
                     {moreAlerts > 0 && (
-                      <li className="px-4 py-3 text-xs text-muted-foreground sm:px-6">
+                      <li className="py-3 text-xs text-muted-foreground">
                         Showing the latest {listedAlerts.length}. Older alerts are under the bell in the header.
                       </li>
                     )}
                   </ul>
                 )}
               </div>
-            </Card>
+            </section>
           </div>
         </TabsContent>
       </ModuleTabs>

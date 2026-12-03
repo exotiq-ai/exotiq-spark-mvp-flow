@@ -49,10 +49,10 @@ export const TranscriptHeader = ({
       />
     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-3 border-b gap-3 sm:gap-0">
       <div className="flex-1 min-w-0">
-        <h3 className="font-semibold flex items-center gap-2 text-sm md:text-base">
+        <h2 className="font-semibold flex items-center gap-2 text-sm md:text-base">
           <MessageSquare className="h-3.5 w-3.5 md:h-4 md:w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
           <span className="truncate">Conversation transcript</span>
-        </h3>
+        </h2>
         <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1 flex-wrap tabular-nums">
           <span>{messageCount} message{messageCount !== 1 ? 's' : ''}</span>
           {duration && <span className="hidden sm:inline">• {duration}</span>}
@@ -87,31 +87,34 @@ export const TranscriptHeader = ({
           />
         )}
         
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button 
-              variant="ghost" 
-              size="sm"
-              disabled={messageCount === 0}
-              aria-label="Export the transcript"
-              className="h-10 min-w-10 lg:h-9 lg:min-w-0"
-            >
-              <Download className="h-3.5 w-3.5 md:mr-1" aria-hidden="true" />
-              <span className="hidden md:inline">Export</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onExportPDF}>
-              Export as PDF
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onExportTXT}>
-              Export as TXT
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onExportJSON}>
-              Export as JSON
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* Export appears once there is a transcript, like Search: a lone disabled icon on an empty
+            transcript offered nothing (round 4, R4-12). */}
+        {messageCount > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button 
+                variant="ghost" 
+                size="sm"
+                aria-label="Export the transcript"
+                className="h-10 min-w-10 lg:h-9 lg:min-w-0"
+              >
+                <Download className="h-3.5 w-3.5 md:mr-1" aria-hidden="true" />
+                <span className="hidden md:inline">Export</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onExportPDF}>
+                Export as PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onExportTXT}>
+                Export as TXT
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onExportJSON}>
+                Export as JSON
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
 
         {onClear && (
           <Button

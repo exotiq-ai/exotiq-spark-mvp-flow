@@ -8,6 +8,8 @@ import { formatCurrency } from "@/lib/marginCsv";
 import { useMarginFilters } from "./MarginFiltersContext";
 import { useIsDesktop } from "@/hooks/use-mobile";
 import { depositStatusBadge, formatDay, recordStatusBadge } from "@/lib/statusLabels";
+import { describeError } from "@/lib/describeError";
+import { MarginLoadError } from "./MarginLoadError";
 
 interface DepositRow {
   booking_id: string;
@@ -24,6 +26,9 @@ export function DepositLedgerTab() {
   const { start, end } = useMarginFilters();
   const [rows, setRows] = useState<DepositRow[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed read is an error with a retry, never "No deposits tracked" (round 4, R4-1).
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const isDesktop = useIsDesktop();
 
   useEffect(() => {
@@ -32,7 +37,7 @@ export function DepositLedgerTab() {
     setLoading(true);
     (async () => {
       // Overlap-based: any deposit whose booking window intersects the filter range
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("deposit_ledger" as any)
         .select("*")
         .eq("team_id", currentTeam.id)
@@ -40,11 +45,17 @@ export function DepositLedgerTab() {
         .gte("end_date", start.toISOString())
         .order("start_date", { ascending: false });
       if (cancelled) return;
-      setRows((data || []) as any);
+      if (error) {
+        setLoadError(describeError(error, "The deposit ledger could not be read."));
+        setRows([]);
+      } else {
+        setLoadError(null);
+        setRows((data ?? []) as unknown as DepositRow[]);
+      }
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [currentTeam?.id, start, end]);
+  }, [currentTeam?.id, start, end, attempt]);
 
   const period = (r: DepositRow) => `${formatDay(r.start_date)} – ${formatDay(r.end_date)}`;
   const bookingBadge = (r: DepositRow) => {
@@ -59,7 +70,7 @@ export function DepositLedgerTab() {
   return (
     <Card variant="flat" className="overflow-hidden">
       <CardHeader>
-        <CardTitle className="text-base">Deposit ledger</CardTitle>
+        <CardTitle as="h2" className="text-base">Deposit ledger</CardTitle>
         <p className="text-xs text-muted-foreground">Deposits are held funds, never counted as revenue. Returns to the customer do not affect margin. Withholdings flow to the operator only.</p>
       </CardHeader>
 
@@ -67,6 +78,10 @@ export function DepositLedgerTab() {
         {/* Loading and empty states sit outside the table, so they centre in the visible card. */}
         {loading ? (
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : loadError ? (
+          <div className="border-t border-border/60 px-4 pt-4">
+            <MarginLoadError title="Deposits could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+          </div>
         ) : rows.length === 0 ? (
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
             No deposits tracked in this period.

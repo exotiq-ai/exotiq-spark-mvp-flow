@@ -299,7 +299,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium truncate">
+                      <span className="row-title text-sm truncate">
                         {getVehicleDisplayName(inspection.vehicles)}
                       </span>
                       <Badge variant="outline" className="border-border text-foreground">
@@ -376,7 +376,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                     >
                       <VehicleThumbnail vehicleName={vehicle.name} imageUrl={vehicle.image_url} size="avatar" />
                       <span className="flex-1 min-w-0">
-                        <span className="block font-medium truncate">{vehicle.name}</span>
+                        <span className="row-title block text-sm truncate">{vehicle.name}</span>
                         {subtitle && <span className="block text-sm text-muted-foreground truncate">{subtitle}</span>}
                       </span>
                       <Badge

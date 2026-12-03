@@ -84,10 +84,10 @@ describe('Settings → Notifications', () => {
     expect(state.upserts[0]).toMatchObject({ slack_webhook_url: 'https://hooks.slack.com/services/T000/B000/XXXX' });
   });
 
-  it('widens the help link with padding, not by making its line 40 px tall', async () => {
+  it('widens the help link with the shared .link-hit area, not by making its line 40 px tall (round 4, Fable R4-8)', async () => {
     render(<NotificationSettingsSection />);
     const link = await screen.findByRole('link', { name: /Learn how/ });
-    expect(link.className).not.toMatch(/min-h-\[40px\]|inline-flex/);
-    expect(link.className).toContain('py-3');
+    expect(link.className).not.toMatch(/min-h-\[40px\]|inline-flex|py-3/);
+    expect(link.className).toContain('link-hit');
   });
 });

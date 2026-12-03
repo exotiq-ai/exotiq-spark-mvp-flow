@@ -38,7 +38,7 @@ export const MentionPicker = ({ items, activeIndex, onPick }: MentionPickerProps
             >
               {item.kind === "user" ? (
                 <Avatar className="h-6 w-6">
-                  <AvatarImage src={item.avatar_url || undefined} />
+                  <AvatarImage src={item.avatar_url || undefined} alt="" />
                   <AvatarFallback className="text-[11px]">
                     {item.label.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                   </AvatarFallback>

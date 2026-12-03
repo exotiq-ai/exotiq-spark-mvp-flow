@@ -160,7 +160,7 @@ export const NewConversationDialog = ({
                     )}
                   >
                     <Avatar className="h-8 w-8">
-                      <AvatarImage src={member.avatar_url || undefined} />
+                      <AvatarImage src={member.avatar_url || undefined} alt="" />
                       <AvatarFallback className="text-xs">
                         {getMemberInitials(member.name)}
                       </AvatarFallback>
@@ -224,7 +224,7 @@ export const NewConversationDialog = ({
                         className="flex items-center gap-1 pl-1 pr-2 text-foreground"
                       >
                         <Avatar className="h-5 w-5">
-                          <AvatarImage src={member.avatar_url || undefined} />
+                          <AvatarImage src={member.avatar_url || undefined} alt="" />
                           <AvatarFallback className="text-[11px]">
                             {getMemberInitials(member.name)}
                           </AvatarFallback>
@@ -257,7 +257,7 @@ export const NewConversationDialog = ({
                     )}
                   >
                     <Avatar className="h-8 w-8">
-                      <AvatarImage src={member.avatar_url || undefined} />
+                      <AvatarImage src={member.avatar_url || undefined} alt="" />
                       <AvatarFallback className="text-xs">
                         {getMemberInitials(member.name)}
                       </AvatarFallback>
@@ -341,7 +341,7 @@ export const NewConversationDialog = ({
                         )}
                       >
                         <Avatar className="h-8 w-8">
-                          <AvatarImage src={member.avatar_url || undefined} />
+                          <AvatarImage src={member.avatar_url || undefined} alt="" />
                           <AvatarFallback className="text-xs">
                             {getMemberInitials(member.name)}
                           </AvatarFallback>

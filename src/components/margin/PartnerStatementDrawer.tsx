@@ -11,6 +11,8 @@ import { buildPartnerStatement, type StatementPayout } from "@/lib/partnerStatem
 import { downloadStatementCsv, printPartnerStatement } from "@/lib/statementExport";
 import type { VehiclePartner } from "@/hooks/usePartners";
 import { formatDay, payoutStatusBadge } from "@/lib/statusLabels";
+import { describeError } from "@/lib/describeError";
+import { MarginLoadError } from "./MarginLoadError";
 
 interface FullPayout extends StatementPayout {
   vehicle_id: string;
@@ -31,21 +33,34 @@ export function PartnerStatementDrawer({
   const [vehicles, setVehicles] = useState<Record<string, string>>({});
   const [bookings, setBookings] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  // A failed read shows an error with a retry, never "No payouts yet" and $0.00 totals (round 4, R4-1).
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!open || !partner || !currentTeam?.id) return;
+    let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data: ps } = await supabase
+      setLoadError(null);
+      const { data: ps, error: payoutError } = await supabase
         .from("partner_payouts")
         .select("id, status, net_to_partner, gross_rental_base, platform_fee_amount, net_after_fee, paid_at, created_at, vehicle_id, booking_id")
         .eq("team_id", currentTeam.id)
         .eq("partner_id", partner.id)
         .order("created_at", { ascending: false });
-      const list = (ps || []) as any as FullPayout[];
+      if (cancelled) return;
+      if (payoutError) {
+        setRows([]);
+        setLoadError(describeError(payoutError, "The statement could not be read."));
+        setLoading(false);
+        return;
+      }
+      const list = (ps ?? []) as unknown as FullPayout[];
       setRows(list);
 
       const { data: vehs } = await supabase.from("vehicles").select("id, make, model, name").eq("team_id", currentTeam.id);
+      if (cancelled) return;
       const vm: Record<string, string> = {};
       (vehs || []).forEach((v: any) => (vm[v.id] = v.name || `${v.make} ${v.model}`));
       setVehicles(vm);
@@ -55,11 +70,13 @@ export function PartnerStatementDrawer({
         const { data: bks } = await supabase.from("bookings").select("id, booking_ref").in("id", bookingIds);
         const bm: Record<string, string> = {};
         (bks || []).forEach((b: any) => (bm[b.id] = b.booking_ref || b.id.slice(0, 8)));
+        if (cancelled) return;
         setBookings(bm);
       }
       setLoading(false);
     })();
-  }, [open, partner?.id, currentTeam?.id]);
+    return () => { cancelled = true; };
+  }, [open, partner?.id, currentTeam?.id, attempt]);
 
   const statement = useMemo(() => buildPartnerStatement(rows), [rows]);
   const ordered = useMemo(() => [...statement.pending, ...statement.paid, ...statement.voided], [statement]);
@@ -95,6 +112,12 @@ export function PartnerStatementDrawer({
           </SheetDescription>
         </SheetHeader>
 
+        {loadError ? (
+          <div className="mt-4">
+            <MarginLoadError title="The statement could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+          </div>
+        ) : (
+        <>
         <div className="grid grid-cols-1 gap-3 mt-4 sm:grid-cols-3">
           <Tile label="Lifetime paid" value={formatCurrency(statement.totals.lifetimePaid)} />
           <Tile label="Outstanding" value={formatCurrency(statement.totals.outstanding)} amber={statement.totals.outstanding > 0} />
@@ -140,6 +163,8 @@ export function PartnerStatementDrawer({
             </TableBody>
           </Table>
         </div>
+        </>
+        )}
       </SheetContent>
     </Sheet>
   );

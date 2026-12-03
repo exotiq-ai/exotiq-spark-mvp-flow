@@ -17,6 +17,7 @@ import {
   Maximize2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { setTeamChatDock } from '@/lib/teamChatDock';
 
 interface TeamMessagingProps {
   isOpen: boolean;
@@ -66,6 +67,36 @@ export const TeamMessaging = ({
       if (previous && document.contains(previous)) previous.focus();
     };
   }, [isOpen]);
+
+  // From md up the open panel floats over the page: say where, so the Settings save bar can stay clear of it.
+  const docked = isOpen && !isMinimized && !isMobile;
+  const publishDock = () => {
+    const el = panelRef.current;
+    if (!docked || !el) return;
+    const rect = el.getBoundingClientRect();
+    setTeamChatDock({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+  };
+  useEffect(() => {
+    if (!docked) {
+      setTeamChatDock(null);
+      return;
+    }
+    const el = panelRef.current;
+    const publish = () => {
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setTeamChatDock({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+    };
+    publish();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(publish) : null;
+    if (el) observer?.observe(el);
+    window.addEventListener('resize', publish);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', publish);
+      setTeamChatDock(null);
+    };
+  }, [docked]);
 
   const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // Something inside already used the key (a menu, the mention picker, cancelling an edit).
@@ -139,6 +170,8 @@ export const TeamMessaging = ({
             : { opacity: 1, y: 0, scale: 1, height: 'auto' }
           }
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
+          // The opening animation moves and scales the panel: measure it again once it has settled.
+          onAnimationComplete={publishDock}
           className={cn(
             // Phone: the panel fills the screen and the body takes what the header leaves (it was a fixed
             // 500 px, which left the composer mid-screen or clipped it). From md up: a 500 px floating panel.
@@ -229,14 +262,14 @@ export const TeamMessaging = ({
                     teamMembers={teamMembers}
                   />
                 ) : (
-                  // The panel's header already says "Team chat": the empty pane says only what to do.
-                  <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8">
-                    <p className="text-sm text-center mb-4">
-                      Select a conversation, or start a new one.
+                  // The panel's header already says "Team chat": the empty pane says only what to do. The one way to
+                  // start a chat is the list's "New conversation" (+) button, so there is no second button here.
+                  <div className="flex h-full flex-col items-center justify-center p-8 text-muted-foreground">
+                    <p className="text-center text-sm">
+                      {conversations.length > 0
+                        ? 'Select a conversation, or start a new one with the + button.'
+                        : 'Start your first conversation with the + button.'}
                     </p>
-                    <Button onClick={() => setShowNewConversation(true)}>
-                      Start a conversation
-                    </Button>
                   </div>
                 )}
               </div>

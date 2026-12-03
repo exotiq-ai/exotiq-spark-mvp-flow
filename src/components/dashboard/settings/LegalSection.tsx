@@ -262,18 +262,20 @@ export const LegalSection = () => {
                 currentVersion: doc.version,
               });
               return (
-                <li key={t} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
-                  <div className="min-w-0">
+                // The status sits at the right of every row, whatever the length of the title (the title wraps
+                // instead of pushing the badge onto a line of its own), so it reads as one column.
+                <li key={t} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
                     <a
                       href={doc.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-primary-text underline-offset-2 hover:underline lg:min-h-0"
+                      className="link-hit text-sm font-medium text-primary-text underline-offset-2 hover:underline"
                     >
                       {/* Looks like a link without a hover (touch): link colour and the same external-link mark
-                          as the accept dialog's "Open full document". */}
+                          as the accept dialog's "Open full document". Inline, so the mark follows the last word. */}
                       {doc.label}
-                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <ExternalLink className="ml-1 inline-block h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
                       <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                     <p className="text-xs text-muted-foreground tabular-nums">
@@ -439,10 +441,10 @@ export const LegalSection = () => {
                     href={activeDoc.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[40px] items-center gap-1 text-sm text-primary-text hover:underline lg:min-h-0"
+                    className="link-hit inline-flex items-center gap-1 text-sm text-primary-text hover:underline"
                   >
                     Open full document
-                    <ExternalLink className="h-3 w-3" />
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   </a>
 
                   <label className="flex items-start gap-2 text-sm">

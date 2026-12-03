@@ -230,13 +230,14 @@ export const ComplianceSection = () => {
                       {sp.transfer_mechanism ? ` · ${sp.transfer_mechanism}` : ""}
                     </p>
                   </div>
-                  <div className="flex flex-col items-end gap-1 shrink-0">
+                  {/* Side by side, so the two links' 40 px touch areas do not overlap. */}
+                  <div className="flex items-center gap-4 shrink-0">
                     {sp.dpa_url && (
                       <a
                         href={sp.dpa_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs underline text-muted-foreground hover:text-foreground"
+                        className="link-hit text-xs underline text-muted-foreground hover:text-foreground"
                       >
                         DPA
                       </a>
@@ -246,7 +247,7 @@ export const ComplianceSection = () => {
                         href={sp.privacy_policy_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs underline text-muted-foreground hover:text-foreground"
+                        className="link-hit text-xs underline text-muted-foreground hover:text-foreground"
                       >
                         Privacy
                       </a>

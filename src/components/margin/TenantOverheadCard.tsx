@@ -27,7 +27,7 @@ export function TenantOverheadCard() {
   return (
     <Card variant="flat">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base flex items-center gap-2">
+        <CardTitle as="h2" className="text-base flex items-center gap-2">
           <Building2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Tenant overhead
         </CardTitle>
         <p className="text-xs text-muted-foreground hidden md:block">Not allocated to vehicles — shown separately to keep per-vehicle P&L clean.</p>

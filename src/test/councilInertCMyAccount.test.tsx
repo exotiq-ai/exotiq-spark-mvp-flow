@@ -117,6 +117,8 @@ describe('My Account: business name', () => {
   it('saving the profile no longer writes a company name', async () => {
     account();
     await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
+    // Save is offered only once something changed (round 4, Opus R4-1).
+    fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '+1 555 010 2000' } });
     fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
     await waitFor(() => expect(state.profileUpdates).toHaveLength(1));
     expect(state.profileUpdates[0]).toMatchObject({ full_name: 'Alex Example' });
@@ -200,9 +202,35 @@ describe('My Account: profile form', () => {
     account();
     await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
     expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Save changes/ })).toBeNull();
     fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Alex Q. Example' } });
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    expect(screen.getAllByText('Unsaved changes').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: /Save changes/ }));
     await waitFor(() => expect(screen.queryByText('Unsaved changes')).toBeNull());
+    expect(screen.queryByRole('button', { name: /Save changes/ })).toBeNull();
+  });
+});
+
+// Unsaved Settings drafts are kept per tab (sessionStorage): each test starts without one.
+beforeEach(() => sessionStorage.clear());
+
+// Council round 4 (Sonnet R4-1, Opus R4-1): typed forms show their action only while there is something to do.
+describe('My Account: one save model', () => {
+  it('shows no Save and no Update password until something is typed', async () => {
+    account();
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
+    expect(screen.queryByRole('button', { name: /Save changes/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Update password' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'a-new-pass' } });
+    expect(screen.getByRole('button', { name: 'Update password' })).toBeInTheDocument();
+  });
+
+  it('Discard puts the profile back', async () => {
+    account();
+    await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example'));
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Alex Q. Example' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.getByLabelText('Full name')).toHaveValue('Alex Example');
+    expect(screen.queryByRole('button', { name: /Save changes/ })).toBeNull();
   });
 });

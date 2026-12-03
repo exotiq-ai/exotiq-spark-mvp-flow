@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
+import { lastBookingText as describeLastBooking } from "@/lib/customerBookingDates";
 import { Star, AlertTriangle } from "lucide-react";
 import { Database } from "@/integrations/supabase/types";
 import { formatCurrency, cn } from "@/lib/utils";
@@ -10,6 +11,8 @@ type Customer = Database['public']['Tables']['customers']['Row'];
 interface CustomerListRowProps {
   customer: Customer;
   lastBooking?: string;
+  /** The earliest booking still ahead, shown when there is no past one. */
+  nextBooking?: string;
   onClick: () => void;
 }
 
@@ -41,11 +44,16 @@ export const CustomerStatusBadge = ({ status, className }: { status: string | nu
 export const CustomerListRow = ({
   customer,
   lastBooking,
+  nextBooking,
   onClick,
 }: CustomerListRowProps) => {
-  const lastBookingText = lastBooking
-    ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true })
-    : 'Never';
+  const lastBookingText = describeLastBooking(
+    lastBooking,
+    nextBooking,
+    customer,
+    (iso) => formatDistanceToNow(new Date(iso), { addSuffix: true }),
+    (iso) => format(new Date(iso), 'MMM d, yyyy'),
+  );
   const value = formatCurrency(customer.lifetime_value || 0);
 
   // The name is the button (the keyboard and screen-reader way in); a click anywhere else on the row
@@ -59,7 +67,7 @@ export const CustomerListRow = ({
       }}
       aria-label={`Open ${customer.full_name} profile`}
       className={cn(
-        "min-w-0 text-left font-medium break-words hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm",
+        "row-title min-w-0 text-left text-sm break-words hover:text-primary-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm",
         className,
       )}
     >

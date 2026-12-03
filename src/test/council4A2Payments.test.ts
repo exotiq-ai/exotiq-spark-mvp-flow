@@ -53,9 +53,9 @@ describe("payments list source", () => {
     expect(src.match(/Payment window lapsed/g)?.length).toBe(1);
   });
 
-  it("puts the reference on its own line on a phone, with the dot from sm only", () => {
-    expect(src).toContain('className="hidden sm:inline" aria-hidden="true"> · </span>');
-    expect(src).toMatch(/block sm:inline[^"]*whitespace-nowrap/);
+  it("never leaves the reference behind a hanging dot (round 5: the shared InlineList)", () => {
+    expect(src).toContain("<InlineList");
+    expect(src).toMatch(/booking_ref && \(\s*<span className="[^"]*whitespace-nowrap/);
   });
 
   it("marks the chosen summary figure pressed and lets the rail size money by room", () => {

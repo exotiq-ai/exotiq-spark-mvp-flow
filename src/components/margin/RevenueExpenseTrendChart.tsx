@@ -41,7 +41,7 @@ export function RevenueExpenseTrendChart() {
   return (
     <Card variant="flat">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Revenue vs expenses</CardTitle>
+        <CardTitle as="h2" className="text-base">Revenue vs expenses</CardTitle>
       </CardHeader>
       <CardContent>
         {loading ? (

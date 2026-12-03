@@ -89,7 +89,7 @@ describe('Dynamic Pricing: event quotes grouped under their event', () => {
     expect(groups.map((g) => g.eventName)).toEqual(['Art Week', 'Boat Show']);
     expect(groups[0].items.map((i) => [i.row.id, i.quote.premiumPct])).toEqual([['z', 18], ['y', 22]]);
     // Premiums differ inside the group, so the header gives the range.
-    expect(groups[0].premiumLabel).toBe('+18% to +22%');
+    expect(groups[0].premiumLabel).toBe('+18–22%');
   });
 
   it('names an event with two sources by both', () => {

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
 import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -142,8 +141,8 @@ export const DamageClaimsSection = () => {
         </div>
 
         {/* Claims: one surface, one flat row per claim */}
-        <Card variant="flat" className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5 mb-4">
+        <section aria-label="Damage claims">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 className="text-lg font-semibold">Damage claims</h2>
             <Button onClick={() => setShowReportDialog(true)} className="min-h-10 w-full sm:w-auto">
               <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
@@ -151,7 +150,7 @@ export const DamageClaimsSection = () => {
             </Button>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 px-4 sm:px-6 mb-4">
+          <div className="flex flex-col sm:flex-row gap-3 mb-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
@@ -179,7 +178,7 @@ export const DamageClaimsSection = () => {
           </div>
 
           {/* Claims List */}
-          <div className="divide-y divide-border/60 border-t border-border/60">
+          <div className="divide-y divide-border/60 border-y border-border/60">
             {filteredClaims.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <AlertTriangle className="w-12 h-12 mx-auto mb-3 opacity-50" aria-hidden="true" />
@@ -191,7 +190,7 @@ export const DamageClaimsSection = () => {
                 return (
                   <div
                     key={claim.id}
-                    className="px-4 py-4 sm:px-6"
+                    className="py-4"
                   >
                     {/* The thumbnail sits beside the name at every width (on a phone it took a row of its own). */}
                     <div className="mb-3 flex items-start gap-3">
@@ -203,24 +202,33 @@ export const DamageClaimsSection = () => {
                         className="flex-shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
-                          <h3 className="min-w-0 font-semibold">
-                            {/* A stand-alone text link that is an action: 40 px tall on touch widths. */}
-                            <button
-                              type="button"
-                              className="inline-flex min-h-10 max-w-full items-center text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm lg:min-h-0"
-                              onClick={() => handleVehicleClick(claim.vehicle_id)}
-                            >
-                              <span className="truncate">{vehicle?.name || 'Unknown vehicle'}</span>
-                            </button>
-                          </h3>
+                        {/* A row title, not a heading (one face for row titles across Vault). The name wraps
+                            rather than being cut beside the status. */}
+                        <p className="row-title text-sm">
+                          {/* A stand-alone text link that is an action: 40 px tall on touch widths. */}
+                          <button
+                            type="button"
+                            className="inline-flex min-h-10 max-w-full items-center text-left [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm lg:min-h-0"
+                            onClick={() => handleVehicleClick(claim.vehicle_id)}
+                          >
+                            {vehicle?.name || 'Unknown vehicle'}
+                          </button>
+                        </p>
+                        {/* Below sm the status joins the severity line, so the name and description get the width. */}
+                        <div className="mb-1 flex flex-wrap items-center gap-2">
                           <Badge variant={claimSeverityBadge(claim.severity).variant}>
                             {claimSeverityBadge(claim.severity).label}
                           </Badge>
+                          <Badge variant={claimStatusBadge(claim.claim_status).variant} className="whitespace-nowrap sm:hidden">
+                            <span className="flex items-center gap-1">
+                              {getStatusIcon(claim.claim_status || 'open')}
+                              {claimStatusBadge(claim.claim_status).label}
+                            </span>
+                          </Badge>
                         </div>
-                        <p className="text-sm text-muted-foreground line-clamp-2">{claim.description}</p>
+                        <p className="text-sm text-muted-foreground">{claim.description}</p>
                       </div>
-                      <Badge variant={claimStatusBadge(claim.claim_status).variant} className="flex-shrink-0 self-start whitespace-nowrap">
+                      <Badge variant={claimStatusBadge(claim.claim_status).variant} className="hidden flex-shrink-0 self-start whitespace-nowrap sm:inline-flex">
                         <span className="flex items-center gap-1">
                           {getStatusIcon(claim.claim_status || 'open')}
                           {claimStatusBadge(claim.claim_status).label}
@@ -298,7 +306,7 @@ export const DamageClaimsSection = () => {
               })
             )}
           </div>
-        </Card>
+        </section>
       </div>
     </>
   );

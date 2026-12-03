@@ -33,7 +33,11 @@ import { UpcomingBookingsCard } from "@/components/dashboard/UpcomingBookingsCar
 import { PreviousBookingsCard } from "@/components/dashboard/PreviousBookingsCard";
 import { useMoney } from "@/hooks/useMoney";
 import { isPaidOrCaptured } from "@/lib/bookingPaymentState";
-import { bookingsForToday, countActiveRentals } from "@/lib/todaysBookings";
+import { bookingsForToday, isLateReturn, NEVER_PICKED_UP_VIEW } from "@/lib/todaysBookings";
+import { fleetStatusCounts, neverPickedUpAt } from "@/lib/fleetMetrics";
+import { InlineList } from "@/components/common/InlineList";
+import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
+import { showMoreSlice, SHOW_MORE_STEP } from "@/lib/showMore";
 import { getBookingStatusBadgeClass, getBookingStatusLabel } from "@/lib/bookingStatus";
 import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
@@ -101,26 +105,32 @@ const PendingApprovalsBar = ({
               {pendingBookings.slice(0, 5).map((booking) => {
                 const awaitingId = booking.status === 'pending_documents';
                 return (
+                // Phone: the renter and the car each get the full width, and the three actions their own
+                // line below, so nobody approves a booking they cannot read. From sm they share a line.
                 <li
                   key={booking.id}
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3"
+                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-x-3"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 sm:flex-1">
                     {booking.customer_id ? (
                       <button
                         type="button"
-                        className="block max-w-full text-left font-medium text-sm truncate hover:text-primary transition-colors py-2.5 -my-2.5 lg:py-0 lg:my-0"
+                        className="link-hit row-title block max-w-full text-left text-sm break-words sm:truncate hover:text-primary-text transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         onClick={() => booking.customer_id && goToCustomerProfile(booking.customer_id)}
                       >{booking.customer_name}</button>
                     ) : (
-                      <p className="font-medium text-sm truncate">{booking.customer_name}</p>
+                      <p className="row-title text-sm break-words sm:truncate">{booking.customer_name}</p>
                     )}
-                    <p className="text-xs text-muted-foreground truncate">
-                      {getVehicleDisplay(booking)} · {formatDate(booking.start_date)}
-                      {awaitingId && <span className="ml-2 text-warning-text">· Awaiting renter ID</span>}
-                    </p>
+                    <InlineList
+                      className="mt-0.5 text-xs text-muted-foreground"
+                      items={[
+                        getVehicleDisplay(booking),
+                        <span className="whitespace-nowrap tabular-nums">{formatDate(booking.start_date)}</span>,
+                        awaitingId && <span className="text-warning-text">Awaiting renter ID</span>,
+                      ]}
+                    />
                   </div>
-                  <div className="flex gap-2 flex-shrink-0">
+                  <div className="flex gap-2 sm:flex-shrink-0">
                     <Button size="sm" variant="ghost" className="h-10 lg:h-9" onClick={() => onView(booking)}>View</Button>
                     <Button size="sm" variant="outline" className="h-10 lg:h-9" onClick={() => onDecline(booking.id)}>Decline</Button>
                     <Button
@@ -149,6 +159,16 @@ const PendingApprovalsBar = ({
     </Collapsible>
   );
 };
+
+/** Today's schedule status: a car past its return time reads "Late return", not "Active". */
+const ScheduleBadge = ({ booking, className }: { booking: Booking; className?: string }) =>
+  isLateReturn(booking) ? (
+    <Badge variant="destructive" className={`flex-shrink-0 ${className ?? ""}`}>Late return</Badge>
+  ) : (
+    <Badge variant="outline" className={`flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)} ${className ?? ""}`}>
+      {getBookingStatusLabel(booking.status)}
+    </Badge>
+  );
 
 export const BookEnhanced = () => {
   const { money } = useMoney();
@@ -321,10 +341,29 @@ export const BookEnhanced = () => {
   const allTodayBookings = useMemo(() => bookingsForToday(bookings), [bookings]);
   const todayBookings = useMemo(() => allTodayBookings.slice(0, 5), [allTodayBookings]);
 
-  const todayStats = useMemo(() => ({
-    activeRentals: countActiveRentals(bookings),
-    todayBookingCount: allTodayBookings.length,
-  }), [bookings, allTodayBookings]);
+  // Cars out: on rent plus late returns, the same split as Home and Pulse (src/lib/fleetMetrics).
+  const todayStats = useMemo(() => {
+    const counts = fleetStatusCounts(vehicles, bookings, new Date());
+    return { activeRentals: counts.out, late: counts.late, todayBookingCount: allTodayBookings.length };
+  }, [vehicles, bookings, allTodayBookings]);
+
+  // Home's "N bookings never picked up" opens this page with ?view=never-picked-up: the bookings to
+  // close or cancel (confirmed, dates passed, no check-out), by the same rule as Home and Pulse.
+  const showNeedsClosing = searchParams.get('view') === NEVER_PICKED_UP_VIEW;
+  const needsClosing = useMemo(
+    () => (showNeedsClosing ? neverPickedUpAt(bookings, new Date()) : []),
+    [showNeedsClosing, bookings],
+  );
+  const [needsClosingCount, setNeedsClosingCount] = useState(SHOW_MORE_STEP);
+  const needsClosingPage = showMoreSlice(needsClosing, needsClosingCount);
+  const closeNeedsClosing = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('view');
+    setSearchParams(next, { replace: true });
+  };
+  useEffect(() => {
+    if (showNeedsClosing) setActiveTab('overview');
+  }, [showNeedsClosing]);
 
   const handleViewDetails = (booking: Booking) => {
     goToBookingDetails(booking.id);
@@ -347,7 +386,13 @@ export const BookEnhanced = () => {
 
   // The summary rail: three figures, the third being the next pickup (it opens that booking).
   const overviewKpis: KpiRailItem[] = [
-    { key: "active-rentals", label: "Active rentals", value: todayStats.activeRentals },
+    {
+      key: "active-rentals",
+      label: "Active rentals",
+      value: todayStats.activeRentals,
+      hint: todayStats.late > 0 ? `${todayStats.late} late` : undefined,
+      tone: todayStats.late > 0 ? "danger" : "default",
+    },
     { key: "today-bookings", label: "Today's bookings", value: todayStats.todayBookingCount },
     nextBooking
       ? {
@@ -475,6 +520,65 @@ export const BookEnhanced = () => {
         data-tour="book-tabs"
       >
         <TabsContent value="overview" className="space-y-4 sm:space-y-6">
+        {showNeedsClosing && (
+          <Card variant="flat" className="overflow-hidden" aria-labelledby="needs-closing-heading">
+            <div className="flex items-start justify-between gap-3 p-4 pb-2">
+              <div className="min-w-0">
+                <h2 id="needs-closing-heading" className="text-sm font-semibold">
+                  Needs closing{' '}
+                  <span className="font-normal text-muted-foreground tabular-nums">{needsClosing.length}</span>
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Confirmed bookings whose dates have passed with no pickup recorded. Open one to close or cancel it.
+                </p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" className="h-10 lg:h-9 flex-shrink-0" onClick={closeNeedsClosing}>
+                Done
+              </Button>
+            </div>
+            {needsClosing.length === 0 ? (
+              <p className="px-4 pb-4 text-sm text-muted-foreground">No bookings need closing.</p>
+            ) : (
+              <>
+                <ul className="divide-y divide-border/60 border-t border-border/60">
+                  {needsClosingPage.shown.map((booking) => (
+                    <li key={booking.id}>
+                      <button
+                        type="button"
+                        className="flex w-full min-h-10 items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                        onClick={() => { setSelectedBooking(booking); setShowBookingDetails(true); }}
+                      >
+                        <span className="min-w-0">
+                          <span className="row-title block text-sm break-words">{getVehicleDisplay(booking)}</span>
+                          <InlineList
+                            className="mt-0.5 text-xs text-muted-foreground"
+                            items={[
+                              booking.customer_name,
+                              booking.booking_ref,
+                              <span className="whitespace-nowrap tabular-nums">
+                                {formatDate(booking.start_date)} – {formatDate(booking.end_date)}
+                              </span>,
+                            ]}
+                          />
+                        </span>
+                        <Badge variant="warning" className="flex-shrink-0">Never picked up</Badge>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <ShowMoreRow
+                  className="border-t border-border/60"
+                  nextStep={needsClosingPage.nextStep}
+                  shown={needsClosingPage.shown.length}
+                  total={needsClosing.length}
+                  noun="bookings"
+                  onShowMore={() => setNeedsClosingCount((c) => c + SHOW_MORE_STEP)}
+                />
+              </>
+            )}
+          </Card>
+        )}
+
         {/* Pending Approvals — compact collapsible bar, hidden when 0 */}
         {pendingBookings.length > 0 && (
           <PendingApprovalsBar
@@ -536,11 +640,9 @@ export const BookEnhanced = () => {
                         <DataHealthBadge hasCustomer={!!booking.customer_id} hasVehicle={!!booking.vehicle_id} size="sm" />
                       )}
                       {/* The picture beside it already opens the car; the name is plain text. */}
-                      <p className="min-w-0 font-semibold leading-tight">{getVehicleDisplay(booking)}</p>
+                      <p className="row-title min-w-0 text-sm leading-tight">{getVehicleDisplay(booking)}</p>
                     </div>
-                    <Badge variant="outline" className={`sm:hidden flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>
-                      {getBookingStatusLabel(booking.status)}
-                    </Badge>
+                    <ScheduleBadge booking={booking} className="sm:hidden" />
                   </div>
                   <button
                     type="button"
@@ -563,9 +665,7 @@ export const BookEnhanced = () => {
                   </div>
                   <div className="font-semibold">{money(booking.total_value)}</div>
                 </div>
-                <Badge variant="outline" className={`hidden sm:flex flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>
-                  {getBookingStatusLabel(booking.status)}
-                </Badge>
+                <ScheduleBadge booking={booking} className="hidden sm:flex" />
               </li>
               ))}
             </ul>

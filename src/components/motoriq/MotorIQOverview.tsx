@@ -23,6 +23,8 @@ interface Props {
   onOpenTab: (tab: "pricing" | "forecast" | "calendar") => void;
 }
 
+/** "all locations" opens a line: capital first letter, the rest (a place name) as written. */
+const capitalFirst = (text: string) => (text ? text.charAt(0).toUpperCase() + text.slice(1) : text);
 const pc = (x: number | null | undefined) => (x == null ? "n/a" : `${Math.round(x * 100)}%`);
 
 export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, onOpenTab }: Props) => {
@@ -63,6 +65,9 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
   };
 
   const shownCars = showAllCars ? cars : cars.slice(0, 8);
+  const leftOut = f.vehicles.length - cars.length;
+  // The sort note only when the sort means something: at least one car has a change to decide on.
+  const needsDecision = cars.some((v) => { const r = recById.get(v.id); return !!r && r.action !== "hold"; });
 
   return (
     <div className="space-y-5">
@@ -70,7 +75,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       <section className="rounded-xl border bg-card p-4" aria-label="MotorIQ summary">
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" role="img" aria-label="Written by MotorIQ" />
-          <span>{snapshot.scope} · as of {formatDay(snapshot.asOf)} ({placeName(snapshot.timeZone)} time)</span>
+          <span>{capitalFirst(snapshot.scope)} · as of {formatDay(snapshot.asOf)} ({placeName(snapshot.timeZone)} time)</span>
         </p>
         <p className="mt-1.5 text-base font-semibold leading-snug sm:text-lg">{snapshot.summary}</p>
         {(!state.eventsReady || state.blockedUnavailable) && (
@@ -144,19 +149,33 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       {/* What the tenant's own rate changes did (only once there is something to report) */}
       {snapshot.outcomes && <OutcomesCard outcomes={snapshot.outcomes} />}
 
-      {/* Cars */}
-      <section aria-label="Your cars" className="rounded-xl border">
-        <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
-          <h2 className="text-lg font-semibold">Your cars <span className="text-sm font-normal text-muted-foreground">· {cars.length}</span></h2>
-          <span className="text-xs text-muted-foreground">needs a decision first</span>
+      {/* Cars: a flat section like the insights above it (no box), with the column names once. */}
+      <section aria-labelledby="motoriq-your-cars">
+        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <div className="flex items-baseline gap-2">
+            <h2 id="motoriq-your-cars" className="text-lg font-semibold">Your cars</h2>
+            {/* The count beside the heading, not in it; cars in maintenance are not priced, so say so. */}
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {leftOut > 0 ? `${cars.length} of ${cars.length + leftOut}` : cars.length}
+            </span>
+          </div>
+          {needsDecision && <span className="text-xs text-muted-foreground">Sorted: needs a decision first</span>}
         </div>
-        <ul className="divide-y divide-border/60">
+        {/* From lg the figures are columns: their names once, here, not on every row. */}
+        <div aria-hidden="true" className={cn("hidden border-b border-border/60 py-2 text-xs text-muted-foreground lg:grid lg:gap-3", CAR_COLUMNS)}>
+          <span>Car</span>
+          <span>Next 7 days</span>
+          <span>Last 30 days</span>
+          <span>Listed rate</span>
+          <span>Suggestion</span>
+        </div>
+        <ul className="divide-y divide-border/60 border-y border-border/60 lg:border-t-0">
           {shownCars.map((v) => (
             <CarRow key={v.id} v={v} rec={recById.get(v.id)} money={money} onOpen={() => onOpenVehicle(v.id)} />
           ))}
         </ul>
         {cars.length > 8 && (
-          <Button variant="ghost" className="h-10 w-full gap-1 rounded-t-none text-xs" onClick={() => setShowAllCars((s) => !s)}>
+          <Button variant="ghost" className="h-10 w-full gap-1 text-xs" onClick={() => setShowAllCars((s) => !s)}>
             {showAllCars ? "Show fewer" : `Show all ${cars.length} cars`}
             <ChevronDown className={cn("h-3 w-3 transition-transform", showAllCars && "rotate-180")} aria-hidden="true" />
           </Button>
@@ -182,28 +201,31 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
   );
 };
 
+/** The five columns from lg: the header row and every car row share them. */
+const CAR_COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.4fr)] lg:px-2";
+
 const CarRow = ({ v, rec, money, onOpen }: { v: VehicleFacts; rec?: PriceRecommendation; money: (n: number) => string; onOpen: () => void }) => {
-  // Five columns only from lg: at 768 they cut the car's name. Below lg the name and group take the first
-  // line and the figures sit two by two under it. The "Next 7 days" figure is a number, not a bar: an empty
-  // grey track on every row said nothing the percentage did not.
+  // Five columns only from lg, under one header row; their names are not repeated per row there. Below lg the
+  // name and group take the first line and the figures sit two by two under it, each with its short label.
+  const label = "block text-xs text-muted-foreground lg:sr-only";
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex min-h-14 w-full flex-col gap-2 px-4 py-3 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-center lg:gap-3" aria-label={`${v.name}: open rate editor`}>
+      <button type="button" onClick={onOpen} className={cn("flex min-h-14 w-full flex-col gap-2 py-3 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid lg:items-center lg:gap-3", CAR_COLUMNS)} aria-label={`${v.name}: open rate editor`}>
         <span className="min-w-0">
-          <span className="block text-sm font-medium lg:truncate">{v.name}</span>
+          <span className="row-title block text-sm lg:truncate">{v.name}</span>
           <span className="block text-xs text-muted-foreground">{SEGMENT_LABELS[v.segment]}</span>
         </span>
         <span className="grid grid-cols-2 gap-x-4 gap-y-2 lg:contents">
           <span>
-            <span className="block text-xs text-muted-foreground">Next 7 days</span>
+            <span className={label}>Next 7 days</span>
             <span className="text-sm tabular-nums">{pc(v.forward7.share)}</span>
           </span>
           <span>
-            <span className="block text-xs text-muted-foreground">Last 30 days</span>
+            <span className={label}>Last 30 days</span>
             <span className="text-sm tabular-nums">{pc(v.trailing30.share)}</span>
           </span>
           <span>
-            <span className="block text-xs text-muted-foreground">Listed rate</span>
+            <span className={label}>Listed rate</span>
             <span className="text-sm tabular-nums">{money(v.currentRate)}</span>
           </span>
           <span className="min-w-0"><Suggestion rec={rec} money={money} /></span>

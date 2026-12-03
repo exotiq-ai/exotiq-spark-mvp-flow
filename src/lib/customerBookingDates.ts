@@ -58,3 +58,25 @@ export const CUSTOMER_VIEW_STORAGE_KEY = 'exotiq-customers-view';
 export function initialCustomerView(stored: string | null | undefined): CustomerViewMode {
   return stored === 'cards' ? 'cards' : 'list';
 }
+
+/**
+ * The "Last booking" figure. The dates come from the bookings on record, while lifetime value and the
+ * booking count are the customer's stored totals (they include history imported without its bookings),
+ * so the line says which case it is instead of "Never" beside a lifetime value:
+ *  - a past booking on record: "3 days ago";
+ *  - only a future one: "Next Dec 9, 2026";
+ *  - none on record but stored history: "Not on record";
+ *  - no history at all: "Never".
+ */
+export function lastBookingText(
+  last: string | undefined,
+  next: string | undefined,
+  stored: { total_bookings?: number | null; lifetime_value?: number | null },
+  formatRelative: (iso: string) => string,
+  formatDay: (iso: string) => string,
+): string {
+  if (last) return formatRelative(last);
+  if (next) return `Next ${formatDay(next)}`;
+  if ((stored.total_bookings ?? 0) > 0 || (stored.lifetime_value ?? 0) > 0) return 'Not on record';
+  return 'Never';
+}

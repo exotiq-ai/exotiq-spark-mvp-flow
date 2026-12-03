@@ -106,22 +106,28 @@ The brand is "exotiq" or "Exotiq".
   - The open tab is in the address as `?tab=<id>`: read on arrival, written with `replace` on change,
     an unknown value falls back to the first tab (`src/lib/moduleTabParam.ts`). Do not keep a page's
     tab in component state only.
-  - Below `lg` the tabs are equal columns; the short label (`shortLabel`) is for the phone only
-    (below `md`), from 768 px the full label shows. From `lg` they are content-width and left-aligned,
-    never stretched across the page.
+  - Below `lg` the tabs are equal columns. The short label (`shortLabel`) shows on a phone (below
+    `md`); from 768 px the full label shows unless one of the bar's labels would be cut in its column,
+    and then every tab with a short label uses it until `lg` (measured, never a mix of cut and whole
+    words). From `lg` they are content-width and left-aligned, never stretched across the page.
   - `variant="scroll"` for long lists (Team Hub, Settings, Margin): one sideways-scrolling row with a
-    chevron cue on any edge that has more, and the active tab brought into view.
+    chevron cue on any edge that has more (a solid 40 px ground with at most a 4 px fade, so no
+    half-faded piece of a tab sits beside the chevron), and the active tab brought into view.
 - **Phone bottom bar** (`src/components/mobile/phoneTabStyle.ts`): the active tab is Gulf Blue words
   under a small orange marker. Targets stay at least 44 px.
-- **Phone "+"**: starts a new booking, nothing else. It is not drawn on Home or on a page whose header
-  already has its own primary action (Bookings, Fleet, Customers, FleetCopilot, Settings, Team Hub;
-  `src/lib/phoneNav.ts`).
+- **Phone "+"**: starts a new booking, nothing else. It is not drawn on Home or on a page that already
+  has its own primary action (Bookings, Fleet, Customers, FleetCopilot, Settings, Team Hub, Vault,
+  Margin; `src/lib/phoneNav.ts`). It stays on Pulse and MotorIQ.
 - **Tablet sidebar** (768–1023 px): a 72 px icon rail in the page flow; opened, it lies over the page
   with a scrim and never pushes the content (`src/lib/sidebarLayout.ts`). Opened, it is a dialog: Tab
   stays inside it, the page behind does not scroll, Escape or the scrim closes it. In the rail every
   group is drawn whole, with no height animation.
 - **Home** has no AI summary sentence; its Jump-to tiles show on the phone only (from 768 px the
-  sidebar lists the same places).
+  sidebar lists the same places). Its three tiles are one column on a phone, two (Next 4 hours across
+  the row beneath) from 640 px, three only from `lg`. Recent activity is a flat hairline list like the
+  alert list, a run of the same event is one line, and icons are drawn only when the events differ.
+- **Rail icons** are all different: with no labels in the 72 px rail, two items with one icon cannot
+  be told apart.
 - **Header:** solid background with a hairline underneath.
 - **Count badges:** red for unread alerts, amber for high priority, Gulf Blue otherwise.
 
@@ -157,7 +163,8 @@ A 768 px tablet is a touch device, so the compact pointer sizes start at `lg:`, 
 ## Badges
 
 - A state uses `success`, `warning`, `destructive` or `neutral`, with a sentence-case label from a
-  label map; never the stored key ("pending_review").
+  label map; never the stored key ("pending_review"). The four are one family: a 10 % tint of the state
+  colour with its `-text` colour for the words. No state badge is a solid fill.
 - `secondary` is a quiet muted pill with the page's text colour, for counts and tags. It is not a
   status colour, and it is never louder than a state badge.
 - `default` (filled Gulf Blue) is rare: one per view at most.
@@ -180,21 +187,33 @@ it must not be the loudest thing on the page.
   put it on its own line under the rail.
   - A figure that filters the list below is a filter cell: pass `pressed` (true for the one that is on).
     It carries `aria-pressed`, a dotted underline under its label at rest and a Gulf Blue underlined
-    label when on.
-  - Money in a rail is `<KpiMoney amount={…} />`: the full figure, shortened ("$2.31M") only when it
-    does not fit its cell. Never shorten by viewport.
+    label when on. No tinted block: the cells have no inner padding, so a tint sat against the figure.
+  - Money in a rail is `<KpiMoney amount={…} />`: the full figure in the team's currency, shortened
+    ("$2.31M") only when it does not fit its cell. Never shorten by viewport, and never build money
+    with a literal "$" (`useMoney()` / `formatCurrency()` elsewhere). Home's rail and digest use it too.
   - While loading, `SkeletonStatsRow` / `SkeletonModuleBody` (`src/components/ui/skeleton-specialized.tsx`)
     draw the same hairline shape; no stat-card skeletons.
 - "a · b · c" detail lines use `<InlineList>` (`src/components/common/InlineList.tsx`) or `joinPresent()`
   for plain text: empty parts are dropped and no dot is left at a line's start or end.
 - Headings are sentence case. No uppercase tracked "eyebrow" line above a heading; uppercase
   micro-labels only for column or field labels.
-- Money and counts use `tabular-nums` (or the `.num` utility).
+- Money and counts use `tabular-nums`.
+- `<CardTitle>` is an `h3` by default; a card straight under the page's `h1` passes `as="h2"` so the
+  outline does not skip a level.
 
 ## Cookie banner
 
 "Reject all" and "Accept all" are the same variant and size (two equal outline buttons); "Customize"
-is the quieter third. 40 px below `lg`.
+is the quieter third. 40 px below `lg`. On a phone the two answers share the first row at equal width
+and Customize sits beneath. The banner is a named region ("Cookie preferences").
+
+## Settings
+
+- Leaving a section with unsaved edits asks first, whichever way the section changes: the section
+  list, the phone tab bar, or the address (`?tab=`, which a link inside a form changes). "Keep
+  editing" puts the address back.
+- The desktop section list follows a long section down the page so it stays in view; it is moved by
+  `src/lib/followScroll.ts`, because CSS `sticky` cannot stick inside the page's `<main>`.
 
 ## Dos and don'ts
 

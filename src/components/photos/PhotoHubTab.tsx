@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -8,7 +8,6 @@ import { uploadMetrics, formatBytes } from '@/lib/uploadMetrics';
 import {
   Upload,
   ListChecks,
-  Car,
   AlertTriangle,
   Camera,
   ChevronDown,
@@ -28,6 +27,8 @@ import { describeFunctionError } from '@/lib/functionError';
 import { KpiRail } from '@/components/common/KpiRail';
 import { missingPhotosLine, photoCoverage, photoKpis } from '@/lib/fleetTabKpis';
 import { vehicleSubtitle } from '@/lib/fleetCardStatus';
+import { showMoreSlice, SHOW_MORE_STEP } from '@/lib/showMore';
+import { ShowMoreRow } from '@/components/dashboard/ShowMoreRow';
 
 /** Cars listed under "Vehicles missing photos" before "Show all". */
 const MISSING_PREVIEW = 3;
@@ -58,6 +59,8 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
   const previousQueueCountRef = useRef<number>(queueCount);
 
   const [showAllMissing, setShowAllMissing] = useState(false);
+  const [vehicleCount, setVehicleCount] = useState(SHOW_MORE_STEP);
+  const vehiclePage = showMoreSlice(vehicles, vehicleCount, { keep: (v) => v.id === expandedVehicle });
   // One source for the line, the list, its button and the summary figure: the vehicles on screen.
   // (The stats query also counts archived cars, which is why the line once said 31 above "Show all 30".)
   const { missing: vehiclesMissingPhotos, withPhotos: vehiclesWithPhotos } = photoCoverage(vehicles, photoCountByVehicle);
@@ -163,12 +166,13 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
       {/* Actions. The tab bar already names the page, so there is no second title here.
           Bulk Upload leads and takes the full row on phones; the rest wrap under it. */}
       <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-        <Button onClick={() => setUploadModalOpen(true)} className="w-full sm:w-auto sm:order-last">
+        {/* Phone: the actions share the row at equal widths, so they read as one set. */}
+        <Button onClick={() => setUploadModalOpen(true)} className="flex-1 sm:flex-none sm:order-last">
           <Upload className="h-4 w-4 mr-2" />
           Bulk upload
         </Button>
         {queueCount > 0 && (
-          <Button variant="outline" onClick={() => setShowReviewQueue(true)}>
+          <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setShowReviewQueue(true)}>
             <ListChecks className="h-4 w-4 mr-2" />
             Review queue
             <Badge variant="destructive" className="ml-2 h-5 min-w-[20px] px-1 tabular-nums">
@@ -236,102 +240,86 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
         />
       ) : (
         vehiclesMissingPhotos.length > 0 && (
-          <Card variant="flat">
-            <CardHeader className="pb-2">
-              {/* A section title is an h2 on every Fleet tab (CardTitle would make it an h3). */}
-              <h2 className="text-base font-semibold leading-none tracking-tight flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden />
-                Vehicles missing photos
-              </h2>
-              <CardDescription>
-                {missingPhotosLine(vehiclesMissingPhotos.length)}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="divide-y divide-border/60">
-                {(showAllMissing ? vehiclesMissingPhotos : vehiclesMissingPhotos.slice(0, MISSING_PREVIEW))
-                  .map(vehicle => (
-                    <div 
-                      key={vehicle.id}
-                      className="flex items-center justify-between gap-2 py-1.5"
+          // A section on the page, not a box: a title, a line, and hairline rows (as on the other tabs).
+          <section aria-labelledby="missing-photos-heading">
+            {/* A section title is an h2 on every Fleet tab. */}
+            <h2 id="missing-photos-heading" className="text-base font-semibold flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden />
+              Vehicles missing photos
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{missingPhotosLine(vehiclesMissingPhotos.length)}</p>
+            <ul className="mt-2 divide-y divide-border/60 border-y border-border/60">
+              {(showAllMissing ? vehiclesMissingPhotos : vehiclesMissingPhotos.slice(0, MISSING_PREVIEW))
+                .map(vehicle => (
+                  <li
+                    key={vehicle.id}
+                    className="flex items-center justify-between gap-2 py-1.5"
+                  >
+                    <span className="row-title text-sm min-w-0 break-words">{vehicle.name}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-10 lg:h-9 flex-shrink-0"
+                      aria-label={`Add photos for ${vehicle.name}`}
+                      onClick={() => {
+                        setUploadForVehicle(vehicle.id);
+                        setUploadModalOpen(true);
+                      }}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Car className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                        <span className="text-sm font-medium truncate">{vehicle.name}</span>
-                      </div>
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        className="h-10 lg:h-9 flex-shrink-0"
-                        aria-label={`Add photos for ${vehicle.name}`}
-                        onClick={() => {
-                          setUploadForVehicle(vehicle.id);
-                          setUploadModalOpen(true);
-                        }}
-                      >
-                        <Upload className="h-3 w-3 mr-1" />
-                        Add
-                      </Button>
-                    </div>
-                  ))}
-              </div>
-              {vehiclesMissingPhotos.length > MISSING_PREVIEW && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="w-full h-10 lg:h-9 mt-2"
-                  aria-expanded={showAllMissing}
-                  onClick={() => setShowAllMissing((v) => !v)}
-                >
-                  {showAllMissing ? 'Show fewer' : `Show all ${vehiclesMissingPhotos.length}`}
-                </Button>
-              )}
-            </CardContent>
-          </Card>
+                      <Upload className="h-3 w-3 mr-1" />
+                      Add
+                    </Button>
+                  </li>
+                ))}
+            </ul>
+            {vehiclesMissingPhotos.length > MISSING_PREVIEW && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-10 lg:h-9 mt-1 px-0 text-primary-text hover:text-primary-text hover:bg-transparent"
+                aria-expanded={showAllMissing}
+                onClick={() => setShowAllMissing((v) => !v)}
+              >
+                {showAllMissing ? 'Show fewer' : `Show all ${vehiclesMissingPhotos.length}`}
+              </Button>
+            )}
+          </section>
         )
       )}
 
       {/* Vehicle Photo Browser */}
       {stats.totalPhotos > 0 && (
-        <Card variant="flat">
-          <CardHeader className="pb-3">
-            <h2 className="text-base font-semibold leading-none tracking-tight">
-              Photos by vehicle
-            </h2>
-            <CardDescription>
-              Select a vehicle to manage its photos. A complete listing has 11.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y divide-border/60">
-            {vehicles.map(vehicle => {
+        <section aria-labelledby="photos-by-vehicle-heading">
+          <h2 id="photos-by-vehicle-heading" className="text-base font-semibold">Photos by vehicle</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Select a vehicle to manage its photos. A complete listing has 11.</p>
+          {/* Paged like the other lists: 24 rows, then "Show 24 more". An open vehicle stays mounted. */}
+          <div className="mt-2 divide-y divide-border/60 border-y border-border/60">
+            {vehiclePage.shown.map(vehicle => {
               const count = photoCountByVehicle[vehicle.id] || 0;
               const isExpanded = expandedVehicle === vehicle.id;
               const subtitle = vehicleSubtitle(vehicle.name, vehicle);
-              
+
               return (
-                <Collapsible 
-                  key={vehicle.id} 
-                  open={isExpanded} 
+                <Collapsible
+                  key={vehicle.id}
+                  open={isExpanded}
                   onOpenChange={(open) => setExpandedVehicle(open ? vehicle.id : null)}
                 >
                   <CollapsibleTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="w-full justify-between gap-3 rounded-none hover:bg-muted/50 h-auto py-3 whitespace-normal"
+                      className="w-full justify-between gap-3 rounded-none hover:bg-muted/50 h-auto min-h-10 py-3 px-0 sm:px-2 whitespace-normal"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Car className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                        <div className="text-left min-w-0">
-                          {/* One full line: the name wraps on a phone, and the second line only shows
-                              what the name does not already say. */}
-                          <p className="font-medium line-clamp-2 sm:line-clamp-1 break-words">{vehicle.name}</p>
-                          {subtitle && <p className="text-xs text-muted-foreground truncate">{subtitle}</p>}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <Badge 
-                          variant="outline" 
+                      <span className="text-left min-w-0">
+                        {/* The name wraps rather than being cut; the second line only shows what the
+                            name does not already say. */}
+                        <span className="row-title block text-sm break-words">{vehicle.name}</span>
+                        {subtitle && <span className="block text-xs text-muted-foreground truncate">{subtitle}</span>}
+                      </span>
+                      <span className="flex items-center gap-2 flex-shrink-0">
+                        <Badge
+                          variant="outline"
                           className={cn(
                             'text-xs tabular-nums',
                             count >= 8 && 'border-success/50 text-success-text',
@@ -339,18 +327,18 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                             count < 4 && 'border-muted-foreground/30 text-muted-foreground'
                           )}
                         >
-                          <Camera className="h-3 w-3 mr-1" />
+                          <Camera className="h-3 w-3 mr-1" aria-hidden="true" />
                           <span aria-label={`${count} of 11 photos`}>{count}/11</span>
                         </Badge>
                         {isExpanded ? (
-                          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                          <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         ) : (
-                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         )}
-                      </div>
+                      </span>
                     </Button>
                   </CollapsibleTrigger>
-                  <CollapsibleContent className="pt-2 pb-4 px-2">
+                  <CollapsibleContent className="pt-2 pb-4">
                     <VehiclePhotoManager
                       vehicleId={vehicle.id}
                       vehicleName={vehicle.name}
@@ -364,8 +352,15 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                 </Collapsible>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+          <ShowMoreRow
+            nextStep={vehiclePage.nextStep}
+            shown={vehiclePage.shown.length}
+            total={vehicles.length}
+            noun="vehicles"
+            onShowMore={() => setVehicleCount((c) => c + SHOW_MORE_STEP)}
+          />
+        </section>
       )}
 
       {/* Bulk Upload Modal */}

@@ -13,6 +13,7 @@ import { describeError } from "@/lib/describeError";
 import { useConfirmDialog } from "./useConfirmDialog";
 import { useIsDesktop } from "@/hooks/use-mobile";
 import { formatDay, sentenceCase } from "@/lib/statusLabels";
+import { MarginLoadError } from "./MarginLoadError";
 
 type Template = {
   id: string;
@@ -34,13 +35,15 @@ export function RecurringTemplatesTab() {
   const [rows, setRows] = useState<Template[]>([]);
   const [vehicleMap, setVehicleMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  // A failed read is an error with a retry, never "No recurring templates yet", which invites a duplicate.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Template | null>(null);
 
   const refresh = useCallback(async () => {
     if (!currentTeam?.id) return;
     setLoading(true);
-    const [{ data: tpls }, { data: vehs }] = await Promise.all([
+    const [{ data: tpls, error: tplError }, { data: vehs, error: vehError }] = await Promise.all([
       supabase
         .from("recurring_expense_templates")
         .select("*")
@@ -48,7 +51,15 @@ export function RecurringTemplatesTab() {
         .order("created_at", { ascending: false }),
       supabase.from("vehicles").select("id, make, model").eq("team_id", currentTeam.id),
     ]);
-    setRows((tpls || []) as any);
+    const failure = tplError ?? vehError;
+    if (failure) {
+      setLoadError(describeError(failure, "The recurring templates could not be read."));
+      setRows([]);
+      setLoading(false);
+      return;
+    }
+    setLoadError(null);
+    setRows((tpls ?? []) as Template[]);
     const m: Record<string, string> = {};
     (vehs || []).forEach((v: any) => (m[v.id] = `${v.make} ${v.model}`));
     setVehicleMap(m);
@@ -106,7 +117,7 @@ export function RecurringTemplatesTab() {
     <Card variant="flat" className="overflow-hidden">
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div className="min-w-0">
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle as="h2" className="text-base flex items-center gap-2">
             <Repeat className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Recurring expenses
           </CardTitle>
           <CardDescription className="text-xs">
@@ -121,6 +132,10 @@ export function RecurringTemplatesTab() {
         {/* Loading and empty states sit outside the table, so they centre in the visible card. */}
         {loading ? (
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : loadError ? (
+          <div className="border-t border-border/60 px-4 pt-4">
+            <MarginLoadError title="Recurring expenses could not load" message={loadError} onRetry={refresh} />
+          </div>
         ) : rows.length === 0 ? (
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
             No recurring templates yet. Create one for insurance, storage or subscriptions.

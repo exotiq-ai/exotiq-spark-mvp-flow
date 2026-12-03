@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MarginOverview } from '@/components/margin/MarginOverview';
 import { MarginPeriodSummary } from '@/components/margin/MarginPeriodSummary';
 import { TranscriptHeader } from '@/components/rari/TranscriptHeader';
-import { MetaLine } from '@/components/dashboard/MetaLine';
 import { marginSummary } from '@/lib/marginSummary';
 
 // Council round 3, area B, rendered: Margin's phone summary, its failed-load state, Rari's empty transcript,
@@ -27,10 +26,10 @@ const busy = marginSummary({
 } as unknown as Parameters<typeof marginSummary>[0]);
 
 describe('Margin summary on a phone', () => {
-  it('an empty period shows the headline and one line, not six zero figures', () => {
+  it('an empty period shows the headline only, not six zero figures (round 5: and not a second empty line)', () => {
     render(<MarginOverview loading={false} summary={empty} empty />);
     expect(screen.getByText('No activity')).toBeInTheDocument();
-    expect(screen.getByText(/^No bookings, payments or expenses in this period/)).toBeInTheDocument();
+    expect(screen.queryByText(/No bookings, payments or expenses in this period/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('What the net is made of')).not.toBeInTheDocument();
   });
 
@@ -76,14 +75,5 @@ describe('Rari transcript header', () => {
     expect(screen.queryByRole('button', { name: 'Search the transcript' })).not.toBeInTheDocument();
     rerender(<TranscriptHeader messageCount={2} {...props} />);
     expect(screen.getByRole('button', { name: 'Search the transcript' })).toBeInTheDocument();
-  });
-});
-
-describe('separator dots', () => {
-  it('keeps each dot with the fact after it and skips empty facts', () => {
-    const { container } = render(<MetaLine parts={['EXQ-1', '', null, 'Other', 'May 30, 2026']} />);
-    expect(container.textContent).toBe('EXQ-1 · Other · May 30, 2026');
-    const spans = container.querySelectorAll('span.whitespace-nowrap');
-    expect([...spans].map((s) => s.textContent)).toEqual(['· Other', '· May 30, 2026']);
   });
 });

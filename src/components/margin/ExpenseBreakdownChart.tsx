@@ -28,7 +28,7 @@ export function ExpenseBreakdownChart() {
   return (
     <Card variant="flat">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Expense breakdown</CardTitle>
+        <CardTitle as="h2" className="text-base">Expense breakdown</CardTitle>
       </CardHeader>
       <CardContent>
         {loading ? (

@@ -104,13 +104,13 @@ describe("Team Hub", () => {
       "Directory",
       "Groups",
       "Invitations",
-      "Audit Log",
+      "Audit log",
     ]);
   });
 
   it("keeps the open tab in the address, so Invitations and the Audit Log can be linked to", () => {
     at("/dashboard/team-hub?tab=audit", <TeamHub />);
-    expect(selected()).toBe("Audit Log");
+    expect(selected()).toBe("Audit log");
     expect(screen.getByText("body:audit")).toBeInTheDocument();
 
     openTab("Invitations");

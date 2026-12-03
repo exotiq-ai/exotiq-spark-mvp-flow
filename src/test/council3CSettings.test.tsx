@@ -173,3 +173,6 @@ describe('Settings → Data: the danger zone is the owner\'s (Opus N8)', () => {
     }
   });
 });
+
+// Unsaved Settings drafts are kept per tab (sessionStorage): each test starts without one.
+beforeEach(() => sessionStorage.clear());

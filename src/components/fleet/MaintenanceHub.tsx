@@ -5,35 +5,28 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { VehicleThumbnail } from '@/components/common/VehicleThumbnail';
 import { EmptyState } from '@/components/common/EmptyState';
-import { SkeletonVehicleCard } from '@/components/ui/skeleton-specialized';
 import { useWorkOrders, WorkOrder, type CreateWorkOrderInput } from '@/hooks/useWorkOrders';
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
 import { useSearchParams } from 'react-router-dom';
 import { WorkOrderDetailSheet } from './WorkOrderDetailSheet';
 import { CreateWorkOrderDialog } from './CreateWorkOrderDialog';
 import {
-  Plus, Search, Wrench, Clock, Ban, ChevronRight,
+  Plus, Search, Wrench, Clock, ChevronRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isPast } from 'date-fns';
 import { workOrderDueLabel, workOrderPriorityLabel, workOrderStatusLabel } from '@/lib/workOrderLabels';
+import { InlineList } from '@/components/common/InlineList';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useMoney } from '@/hooks/useMoney';
 
-const STATUS_COLORS: Record<string, string> = {
-  new: 'bg-primary/10 text-primary border-primary/30',
-  triaged: 'bg-warning/10 text-warning-text border-warning/30',
-  scheduled: 'bg-primary/10 text-primary border-primary/30',
-  in_progress: 'bg-primary/10 text-primary border-primary/30',
-  blocked_parts: 'bg-destructive/10 text-destructive-text border-destructive/30',
-  blocked_vendor: 'bg-destructive/10 text-destructive-text border-destructive/30',
-  qa_review: 'bg-warning/10 text-warning-text border-warning/30',
-  completed: 'bg-success/10 text-success-text border-success/30',
-  cancelled: 'bg-muted text-muted-foreground border-border',
-};
-
-// Normal is the default and gets no badge: a badge is for a priority that stands out.
-const PRIORITY_COLORS: Record<string, string> = {
-  low: 'bg-muted text-muted-foreground',
-  urgent: 'bg-destructive/10 text-destructive-text',
+// One emphasis per row (the red "N overdue" when a job is late): the status is plain text, coloured only
+// when the job is stuck (blocked) or done; priority shows only when it is Urgent; "Out of service" is
+// a muted fact in the meta line (the Fleet card already carries it as the car's status).
+const STATUS_TEXT: Record<string, string> = {
+  blocked_parts: 'text-warning-text',
+  blocked_vendor: 'text-warning-text',
+  completed: 'text-success-text',
 };
 
 type StatusFilter = 'active' | 'blocked' | 'completed' | 'all';
@@ -41,6 +34,7 @@ type StatusFilter = 'active' | 'blocked' | 'completed' | 'all';
 export const MaintenanceHub = () => {
   const { workOrders, activeOrders, blockedOrders, loading } = useWorkOrders();
   const { vehicles } = useLocationFilteredFleet();
+  const { money } = useMoney();
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
@@ -126,8 +120,18 @@ export const MaintenanceHub = () => {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        {[1, 2, 3].map(i => <SkeletonVehicleCard key={i} />)}
+      // Flat rows on hairlines, the shape of the list that replaces them (the page header and tab bar
+      // are already on screen above this tab).
+      <div aria-hidden="true" className="divide-y divide-border/60 border-y border-border/60">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className="flex items-center gap-4 py-4">
+            <Skeleton className="h-14 w-14 sm:h-16 sm:w-24 rounded-md" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-48 max-w-full" />
+              <Skeleton className="h-3 w-32 max-w-full" />
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
@@ -196,17 +200,15 @@ export const MaintenanceHub = () => {
               const vehicle = vehicleMap[order.vehicle_id];
               const isOverdue = !!order.due_at && isPast(new Date(order.due_at)) && !['completed', 'cancelled'].includes(order.status);
               const statusLabel = workOrderStatusLabel(order.status);
-              const isBlocked = order.status === 'blocked_parts' || order.status === 'blocked_vendor';
 
-              const badges = (
+              const isUrgent = order.priority === 'urgent';
+              const tags = (
                 <>
-                  <Badge variant="outline" className={cn('text-xs', STATUS_COLORS[order.status] || '')}>
+                  <span className={cn('text-xs whitespace-nowrap', STATUS_TEXT[order.status] ?? 'text-muted-foreground')}>
                     {statusLabel}
-                  </Badge>
-                  {PRIORITY_COLORS[order.priority] && (
-                    <Badge variant="outline" className={cn('text-xs border-transparent', PRIORITY_COLORS[order.priority])}>
-                      {workOrderPriorityLabel(order.priority)}
-                    </Badge>
+                  </span>
+                  {isUrgent && (
+                    <Badge variant="destructive" className="text-xs">{workOrderPriorityLabel(order.priority)}</Badge>
                   )}
                 </>
               );
@@ -214,11 +216,7 @@ export const MaintenanceHub = () => {
               return (
                 <div
                   key={order.id}
-                  className={cn(
-                    'p-4 cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
-                    isOverdue && 'bg-destructive/5 hover:bg-destructive/10',
-                    isBlocked && !isOverdue && 'bg-warning/5 hover:bg-warning/10'
-                  )}
+                  className="p-4 cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                   onClick={() => setSelectedOrder(order)}
                   role="button"
                   tabIndex={0}
@@ -239,38 +237,29 @@ export const MaintenanceHub = () => {
                     />
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {/* A row title in the body face, like every other list's row title; not a heading. */}
-                        <p className="font-medium text-foreground line-clamp-2 sm:line-clamp-1 min-w-0">{order.title}</p>
-                        {order.out_of_rotation && (
-                          <Badge variant="outline" className="text-xs border-warning/50 text-warning-text flex-shrink-0">
-                            <Ban className="h-3 w-3 mr-1" />
-                            Out of service
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground mt-1">
-                        <span className="min-w-0 break-words">{vehicle?.name || 'Unknown vehicle'}</span>
-                        {order.due_at && (
-                          <span className={cn('flex items-center gap-1 whitespace-nowrap', isOverdue && 'text-destructive-text font-medium')}>
-                            <Clock className="h-3 w-3" />
-                            {workOrderDueLabel(order.due_at, isOverdue)}
-                          </span>
-                        )}
-                      </div>
+                      {/* A row title in the body face, like every other list's row title; not a heading. */}
+                      <p className="row-title text-sm text-foreground line-clamp-2 sm:line-clamp-1">{order.title}</p>
+                      <InlineList
+                        className="mt-1 text-xs text-muted-foreground"
+                        items={[
+                          <span className="break-words">{vehicle?.name || 'Unknown vehicle'}</span>,
+                          order.due_at && (
+                            <span className={cn('inline-flex items-center gap-1 whitespace-nowrap', isOverdue && 'text-destructive-text font-medium')}>
+                              <Clock className="h-3 w-3" aria-hidden="true" />
+                              {workOrderDueLabel(order.due_at, isOverdue)}
+                            </span>
+                          ),
+                          order.out_of_rotation && <span className="whitespace-nowrap">Out of service</span>,
+                          order.estimate_cost && <span className="whitespace-nowrap tabular-nums">Est. {money(order.estimate_cost)}</span>,
+                          order.actual_cost && <span className="whitespace-nowrap tabular-nums">Actual {money(order.actual_cost)}</span>,
+                        ]}
+                      />
 
-                      {(order.estimate_cost || order.actual_cost) && (
-                        <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1 text-xs text-muted-foreground tabular-nums">
-                          {order.estimate_cost && <span>Est: ${Number(order.estimate_cost).toLocaleString()}</span>}
-                          {order.actual_cost && <span>Actual: ${Number(order.actual_cost).toLocaleString()}</span>}
-                        </div>
-                      )}
-
-                      {/* Phone: status and priority wrap under the text instead of squeezing the title out. */}
-                      <div className="flex flex-wrap gap-1.5 mt-2 sm:hidden">{badges}</div>
+                      {/* Phone: status (and Urgent) under the text instead of squeezing the title out. */}
+                      <div className="flex flex-wrap items-center gap-2 mt-2 sm:hidden">{tags}</div>
                     </div>
 
-                    <div className="hidden sm:flex flex-col items-end gap-1.5 flex-shrink-0">{badges}</div>
+                    <div className="hidden sm:flex flex-col items-end gap-1.5 flex-shrink-0">{tags}</div>
 
                     <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 hidden sm:block" />
                   </div>

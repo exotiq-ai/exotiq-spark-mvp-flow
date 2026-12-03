@@ -5,15 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
-import { 
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
@@ -46,7 +42,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Send,
   Paperclip,
-  Smile,
   Image as ImageIcon,
   Reply,
   MoreHorizontal,
@@ -179,7 +174,6 @@ const MessageBubble = ({
   readers,
   currentUserId
 }: MessageBubbleProps) => {
-  const [showActions, setShowActions] = useState(false);
   const initials = message.sender_name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || '??';
 
   const renderAttachment = (attachment: Attachment, index: number) => {
@@ -229,14 +223,12 @@ const MessageBubble = ({
         "group flex gap-2",
         isOwn ? "flex-row-reverse" : "flex-row"
       )}
-      onMouseEnter={() => setShowActions(true)}
-      onMouseLeave={() => setShowActions(false)}
     >
       {/* Avatar */}
       <div className={cn("w-8 flex-shrink-0", !showAvatar && "invisible")}>
         {showAvatar && (
           <Avatar className="h-8 w-8">
-            <AvatarImage src={message.sender_avatar || undefined} />
+            <AvatarImage src={message.sender_avatar || undefined} alt="" />
             <AvatarFallback className="text-xs">{initials}</AvatarFallback>
           </Avatar>
         )}
@@ -315,7 +307,7 @@ const MessageBubble = ({
                   key={emoji}
                   variant="outline"
                   size="sm"
-                  className="h-5 px-1.5 text-xs tabular-nums"
+                  className="h-10 px-2.5 text-xs tabular-nums lg:h-6 lg:px-1.5"
                   onClick={() => onReaction(emoji)}
                 >
                   {emoji} {userIds.length}
@@ -324,80 +316,70 @@ const MessageBubble = ({
             </div>
           )}
         </div>
-
-        {/* Actions */}
-        <AnimatePresence>
-          {showActions && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className={cn(
-                "flex items-center gap-0.5 mt-1 bg-background border border-border rounded-lg p-0.5 shadow-sm",
-                isOwn && "flex-row-reverse"
-              )}
-            >
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Add reaction">
-                    <Smile className="h-3 w-3" aria-hidden="true" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-2" side="top">
-                  <div className="flex gap-1">
-                    {EMOJI_LIST.map(emoji => (
-                      <button
-                        key={emoji}
-                        onClick={() => onReaction(emoji)}
-                        aria-label={`React with ${emoji}`}
-                        className="rounded p-1 text-lg transition-colors hover:bg-muted"
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                </PopoverContent>
-              </Popover>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onReply} aria-label="Reply">
-                <Reply className="h-3 w-3" aria-hidden="true" />
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="More message actions">
-                    <MoreHorizontal className="h-3 w-3" aria-hidden="true" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align={isOwn ? "end" : "start"} className="w-40">
-                  {isPinned ? (
-                    <DropdownMenuItem onClick={onUnpin}>
-                      <PinOff className="h-3 w-3 mr-2" />
-                      Unpin message
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem onClick={onPin}>
-                      <Pin className="h-3 w-3 mr-2" />
-                      Pin message
-                    </DropdownMenuItem>
-                  )}
-                  {isOwn && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={onEdit}>
-                        <Edit className="h-3 w-3 mr-2" />
-                        Edit message
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={onDelete} className="text-destructive-text focus:text-destructive-text">
-                        <Trash2 className="h-3 w-3 mr-2" />
-                        Delete message
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
+
+      {/* Actions: one "Message actions" button beside every message, always in place, so nothing in the thread
+          moves and Tab reaches it. 40 px on touch widths; from lg (a pointer) it fades in on hover or focus. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "h-10 w-10 shrink-0 self-center text-muted-foreground lg:h-7 lg:w-7",
+              "lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:focus-visible:opacity-100",
+              "data-[state=open]:opacity-100",
+            )}
+            aria-label={`Message actions${message.sender_name ? `, message from ${message.sender_name}` : ''}`}
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align={isOwn ? "end" : "start"} className="w-56">
+          <DropdownMenuItem onSelect={onReply}>
+            <Reply className="h-4 w-4 mr-2" aria-hidden="true" />
+            Reply
+          </DropdownMenuItem>
+          {isPinned ? (
+            <DropdownMenuItem onSelect={onUnpin}>
+              <PinOff className="h-4 w-4 mr-2" aria-hidden="true" />
+              Unpin message
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={onPin}>
+              <Pin className="h-4 w-4 mr-2" aria-hidden="true" />
+              Pin message
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="py-1 text-xs font-normal text-muted-foreground">React</DropdownMenuLabel>
+          <div className="flex flex-wrap gap-1 px-1 pb-1">
+            {EMOJI_LIST.map((emoji) => (
+              <DropdownMenuItem
+                key={emoji}
+                onSelect={() => onReaction(emoji)}
+                aria-label={`React with ${emoji}`}
+                className="h-10 w-10 justify-center p-0 text-lg lg:h-8 lg:w-8"
+              >
+                {emoji}
+              </DropdownMenuItem>
+            ))}
+          </div>
+          {isOwn && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onEdit}>
+                <Edit className="h-4 w-4 mr-2" aria-hidden="true" />
+                Edit message
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onDelete} className="text-destructive-text focus:text-destructive-text">
+                <Trash2 className="h-4 w-4 mr-2" aria-hidden="true" />
+                Delete message
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 };
@@ -727,7 +709,7 @@ export const MessageThread = ({
         <div className="flex items-center gap-3">
           <div className="relative">
             <Avatar className="h-9 w-9">
-              <AvatarImage src={conversation.type === 'direct' ? conversation.other_user?.avatar_url || undefined : conversation.avatar_url || undefined} />
+              <AvatarImage src={conversation.type === 'direct' ? conversation.other_user?.avatar_url || undefined : conversation.avatar_url || undefined} alt="" />
               <AvatarFallback>
                 {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : chatInitials(directConversationName(conversation)).charAt(0) || 'C'}
               </AvatarFallback>
@@ -894,7 +876,7 @@ export const MessageThread = ({
                 <span className="text-muted-foreground">Replying to</span>
                 <span className="font-medium">{replyTo.sender_name}</span>
               </div>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
+              <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-6 lg:w-6" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
                 <X className="h-3 w-3" aria-hidden="true" />
               </Button>
             </div>
@@ -917,7 +899,7 @@ export const MessageThread = ({
                 <Edit className="h-4 w-4 text-primary" aria-hidden="true" />
                 <span className="text-primary-text font-medium">Editing message</span>
               </div>
-              <Button variant="ghost" size="icon" className="h-6 w-6" aria-label="Cancel editing" onClick={() => {
+              <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-6 lg:w-6" aria-label="Cancel editing" onClick={() => {
                 setEditingMessage(null);
                 setNewMessage('');
               }}>
@@ -953,11 +935,12 @@ export const MessageThread = ({
                   <Button
                     variant="destructive"
                     size="icon"
-                    className="h-5 w-5 absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                    // Always shown on touch widths (no hover there); `.link-hit` gives it a 40 px touch area.
+                    className="link-hit h-6 w-6 absolute -top-1 -right-1 transition-opacity lg:h-5 lg:w-5 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
                     onClick={() => removeAttachment(index)}
                     aria-label={`Remove ${att.name}`}
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3 w-3" aria-hidden="true" />
                   </Button>
                 </div>
               ))}

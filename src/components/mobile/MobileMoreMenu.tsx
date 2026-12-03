@@ -8,6 +8,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import {
   MoreHorizontal,
   Shield,
+  Wrench,
   Settings,
   User,
   HelpCircle,
@@ -41,7 +42,7 @@ const ITEM_DETAILS: Record<string, { description: string; icon: LucideIcon }> = 
   margin: { description: "Profit, expenses and payouts", icon: DollarSign },
   "team-hub": { description: "Members, invitations and activity", icon: Activity },
   settings: { description: "Account and business settings", icon: Settings },
-  "super-admin": { description: "Platform controls", icon: Shield },
+  "super-admin": { description: "Platform controls", icon: Wrench },
 };
 
 /** Where the app's support mail goes; the same address the dashboard's "Contact Support" uses. */

@@ -17,8 +17,8 @@ import {
 } from '@/lib/teamHubLabels';
 import { feedTime } from '@/lib/teamDateTime';
 import { moduleIdToPath } from '@/lib/moduleRoutes';
-import { Globe, RefreshCw } from 'lucide-react';
-import { cn, formatCurrency } from '@/lib/utils';
+import { Globe } from 'lucide-react';
+import { formatCurrency } from '@/lib/utils';
 
 // Rows shown at first, and added by each "Show more" (the list grows with the page; it used to sit in
 // a fixed 400 px scroll box that cut the last row in half).
@@ -61,6 +61,7 @@ const ActivityItem = ({ activity }: ActivityItemProps) => {
     <li className={ROW}>
       {isSystem ? (
         <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-muted" aria-hidden="true">
+          {/* The same mark as Home's activity list for a booking-site request. */}
           <Globe className="h-4 w-4 text-muted-foreground" />
         </span>
       ) : (
@@ -86,10 +87,10 @@ const ActivityItem = ({ activity }: ActivityItemProps) => {
         <p className="mt-0.5 text-sm text-muted-foreground break-words">
           {detail.booking &&
             (bookingId ? (
-              // Inline link: the vertical padding widens the tap area to 40 px without moving the line.
+              // Inline link: `.link-hit` widens the tap area to 40 px on touch widths without moving the line.
               <Link
                 to={moduleIdToPath('book', { bookingId })}
-                className="py-3 text-primary-text underline-offset-2 hover:underline lg:py-0"
+                className="link-hit text-primary-text underline-offset-2 hover:underline"
               >
                 {detail.booking}
               </Link>
@@ -151,12 +152,16 @@ export const TeamActivityDashboard = () => {
   const [filter, setFilter] = useState<TabKey>('all');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const { activities, loading, error, refresh } = useTeamActivity({ limit: LOAD_LIMIT });
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    await refresh();
-    setTimeout(() => setIsRefreshing(false), 500);
+  // The feed is live (useTeamActivity subscribes to new events), so there is no Refresh beside it: retrying is
+  // offered only when the load failed.
+  const [isRetrying, setIsRetrying] = useState(false);
+  const handleRetry = async () => {
+    setIsRetrying(true);
+    try {
+      await refresh();
+    } finally {
+      setIsRetrying(false);
+    }
   };
 
   // Every filter uses one rule (activityCategory).
@@ -174,18 +179,6 @@ export const TeamActivityDashboard = () => {
     <SettingsSection
       title="Team activity"
       description="What your team did, and requests from your booking site, newest first. Updates as it happens."
-      action={
-        <Button
-          variant="outline"
-          size="sm"
-          className="min-h-[40px] lg:min-h-0"
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-        >
-          <RefreshCw className={cn("h-4 w-4 mr-2", isRefreshing && "animate-spin")} aria-hidden="true" />
-          Refresh
-        </Button>
-      }
     >
       {/* The same chips as Directory and Marketplace; they wrap on a phone, so no filter is off-screen. */}
       <FilterChips
@@ -210,7 +203,7 @@ export const TeamActivityDashboard = () => {
           <p className="text-sm">
             Couldn't load team activity. <span className="text-muted-foreground">{error}</span>
           </p>
-          <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isRefreshing}>
+          <Button variant="outline" size="sm" className="min-h-10 lg:min-h-0" onClick={handleRetry} disabled={isRetrying}>
             Retry
           </Button>
         </div>

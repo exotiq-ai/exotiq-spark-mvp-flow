@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useBreakpoint } from "@/hooks/use-mobile";
@@ -6,6 +6,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { cn } from "@/lib/utils";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { resolveTab } from "@/lib/moduleTabParam";
+import { followScrollOffset } from "@/lib/followScroll";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { ModuleTabs, TabsContent } from "@/components/common/ModuleTabs";
 import {
@@ -120,12 +121,31 @@ const SettingsPage = () => {
   const { isMobile, isTablet } = useBreakpoint();
   const { isAdmin } = useUserRole();
 
-  // Sync activeTab when URL ?tab= changes (e.g. Stripe Connect onboarding return, deep links).
+  // Sync activeTab when URL ?tab= changes (a link inside a form such as "Change in Settings → Business",
+  // Back / Forward, the Stripe Connect return). It goes through the same question as the section list:
+  // with unsaved edits the operator is asked first, and "Keep editing" puts the address back.
   useEffect(() => {
     const urlTab = searchParams.get('tab');
-    if (urlTab && urlTab !== activeTab) {
-      setActiveTab(urlTab);
-    }
+    if (!urlTab || urlTab === activeTab) return;
+    let current = true;
+    void confirmLeave().then((leave) => {
+      if (!current) return;
+      if (leave) {
+        setActiveTab(urlTab);
+        return;
+      }
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('tab', activeTab);
+          return next;
+        },
+        { replace: true },
+      );
+    });
+    return () => {
+      current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -212,13 +232,12 @@ const SettingsPage = () => {
           </TabsContent>
         </ModuleTabs>
       ) : (
-        // Desktop: section list beside the content. The list is not sticky: a sticky list inside the
-        // page's scroll box sat 16 px higher on short sections than on long ones, so it jumped when
-        // switching between them.
-        <div className="flex items-start gap-8">
-          <div className="w-56 shrink-0">
+        // Desktop: section list beside the content. On a long section (Business, Marketplace) the list
+        // follows the page down so it stays in view (FollowingNav; CSS sticky cannot work inside <main>).
+        <div className="flex items-stretch gap-8">
+          <FollowingNav>
             <SettingsNav tabs={settingsTabs} activeTab={shownTab} onSelect={(next) => void selectSection(next)} />
-          </div>
+          </FollowingNav>
 
           {/* Main content: a readable measure, so a row's control is never a screen away from its label */}
           <div className="flex-1 min-w-0 max-w-4xl">
@@ -226,6 +245,54 @@ const SettingsPage = () => {
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+/** Rests 24 px under the 64 px sticky header. */
+const FOLLOW_GAP = 88;
+
+/**
+ * The desktop section list, kept in view on a long section: it moves down with the page, never past the
+ * bottom of the row, and sits at its own place when the page is at the top (so switching between a short
+ * and a long section does not move it).
+ */
+const FollowingNav = ({ children }: { children: React.ReactNode }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [offset, setOffset] = useState(0);
+
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const box = boxRef.current;
+      const list = listRef.current;
+      if (!box || !list) return;
+      const next = followScrollOffset(box.getBoundingClientRect().top, FOLLOW_GAP, box.clientHeight, list.offsetHeight);
+      setOffset((prev) => (prev === next ? prev : next));
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    if (boxRef.current) observer?.observe(boxRef.current);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      observer?.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return (
+    <div ref={boxRef} className="w-56 shrink-0">
+      <div ref={listRef} style={offset ? { transform: `translateY(${offset}px)` } : undefined}>
+        {children}
+      </div>
     </div>
   );
 };

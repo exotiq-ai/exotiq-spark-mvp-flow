@@ -249,7 +249,7 @@ export const DsrRequestsPanel = () => {
                       href={r.export_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs underline text-muted-foreground hover:text-foreground"
+                      className="link-hit text-xs underline text-muted-foreground hover:text-foreground"
                     >
                       Download
                     </a>

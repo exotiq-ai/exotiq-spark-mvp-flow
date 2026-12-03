@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { Card } from "@/components/ui/card";
 import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,10 +32,18 @@ import { useMoney } from "@/hooks/useMoney";
 import { useModuleNavigation } from "@/hooks/useModuleNavigation";
 import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
-import { paymentStatusBadge, paymentTypeLabel, readStripeBalance, type StripeBalanceResponse } from "@/lib/vaultPayments";
+import {
+  filterPaymentHistory,
+  paymentHistoryFilterFromUrl,
+  paymentStatusBadge,
+  paymentTypeLabel,
+  readStripeBalance,
+  type PaymentHistoryFilter,
+  type StripeBalanceResponse,
+} from "@/lib/vaultPayments";
 import { cn } from "@/lib/utils";
 import { formatDayRange } from "@/lib/statusLabels";
-import { MetaLine } from "@/components/dashboard/MetaLine";
+import { InlineList } from "@/components/common/InlineList";
 
 interface StripePayment {
   id: string;
@@ -119,13 +126,17 @@ export const PaymentsSection = () => {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  // Pulse's "Unpaid payment requests" row links here with ?filter=requests, so the list opens on those rows.
+  // Read once from the address on arrival (the section is also rendered outside a router, in tests).
+  const [statusFilter, setStatusFilter] = useState<PaymentHistoryFilter>(() =>
+    paymentHistoryFilterFromUrl(typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("filter")),
+  );
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const [sendingLinkId, setSendingLinkId] = useState<string | null>(null);
   const { currentTeam } = useTeam();
   const { money } = useMoney();
   const { goToPayments, goToBookingDetails } = useModuleNavigation();
-  const outstandingRef = useRef<HTMLDivElement | null>(null);
+  const outstandingRef = useRef<HTMLElement | null>(null);
 
   const outstanding = balanceData?.summary.outstanding ?? [];
 
@@ -254,9 +265,7 @@ export const PaymentsSection = () => {
 
   // Search runs server-side across the whole team history; only the status
   // filter stays local since it applies to the already-returned page.
-  const filteredLocalPayments = localPayments.filter(
-    (payment) => statusFilter === "all" || payment.payment_status === statusFilter,
-  );
+  const filteredLocalPayments = filterPaymentHistory(localPayments, statusFilter);
 
   const hasMore = localPayments.length < localTotal;
 
@@ -353,9 +362,9 @@ export const PaymentsSection = () => {
       </div>
 
       {/* Awaiting payment — who still owes money, straight from the figure above */}
-      <Card variant="flat" ref={outstandingRef} className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
-          <h2 className="text-lg font-semibold">Awaiting payment</h2>
+      <section ref={outstandingRef} aria-labelledby="vault-awaiting-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="vault-awaiting-heading" className="text-lg font-semibold">Awaiting payment</h2>
           {outstanding.length > 0 && (
             <Button variant="ghost" size="sm" className="min-h-10 lg:min-h-9" onClick={() => goToPayments()}>
               View all {outstanding.length > VISIBLE_OUTSTANDING ? `(${outstanding.length})` : ""}
@@ -374,26 +383,29 @@ export const PaymentsSection = () => {
             <p className="text-sm">Every open booking is paid up.</p>
           </div>
         ) : (
-          <ul className="mt-3 divide-y divide-border/60 border-t border-border/60">
+          <ul className="mt-3 divide-y divide-border/60 border-y border-border/60">
             {outstanding.slice(0, VISIBLE_OUTSTANDING).map((b) => {
               const isMarketplace = b.booking_source === "marketplace";
               return (
                 <li
                   key={b.id}
-                  className="flex flex-col gap-3 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between"
+                  className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between"
                 >
                   <button
                     type="button"
                     onClick={() => goToBookingDetails(b.id)}
                     className="text-left min-w-0 flex-1 rounded-md hover:text-primary-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <p className="font-medium truncate">
-                      {b.customer_name || "Renter"}
-                      {b.booking_ref ? <span className="text-muted-foreground font-normal"> · {b.booking_ref}</span> : null}
-                    </p>
-                    <MetaLine
+                    <InlineList
+                      className="row-title text-sm"
+                      items={[
+                        b.customer_name || "Renter",
+                        b.booking_ref && <span className="font-normal text-muted-foreground">{b.booking_ref}</span>,
+                      ]}
+                    />
+                    <InlineList
                       className="text-sm text-muted-foreground"
-                      parts={[b.vehicle_name || "Vehicle", b.start_date && formatDayRange(b.start_date, b.end_date)]}
+                      items={[b.vehicle_name || "Vehicle", b.start_date && formatDayRange(b.start_date, b.end_date)]}
                     />
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {isMarketplace ? "Collected automatically from the renter's card" : "You collect this (not charged by card)"}
@@ -425,15 +437,15 @@ export const PaymentsSection = () => {
             })}
           </ul>
         )}
-      </Card>
+      </section>
 
       {/* Upcoming payouts */}
       {balanceData?.payouts && balanceData.payouts.length > 0 && (
-        <Card variant="flat" className="overflow-hidden">
-          <h2 className="px-4 pt-4 text-lg font-semibold sm:px-6 sm:pt-5">Upcoming payouts</h2>
-          <ul className="mt-3 divide-y divide-border/60 border-t border-border/60">
+        <section aria-labelledby="vault-payouts-heading">
+          <h2 id="vault-payouts-heading" className="text-lg font-semibold">Upcoming payouts</h2>
+          <ul className="mt-3 divide-y divide-border/60 border-y border-border/60">
             {balanceData.payouts.slice(0, 3).map((payout) => (
-              <li key={payout.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
+              <li key={payout.id} className="flex items-center justify-between gap-3 py-3">
                 <div>
                   <p className="font-medium tabular-nums">{money(payout.amount)}</p>
                   <p className="text-sm text-muted-foreground tabular-nums">
@@ -444,15 +456,15 @@ export const PaymentsSection = () => {
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
       )}
 
 
       {/* Payment history */}
-      <Card variant="flat" className="overflow-hidden">
+      <section aria-labelledby="vault-history-heading">
         {/* The heading sits beside the controls only from lg: at 768 it wrapped to "Payment / history". */}
-        <div className="flex flex-col justify-between gap-4 px-4 pt-4 sm:px-6 sm:pt-5 lg:flex-row lg:items-center">
-          <h2 className="whitespace-nowrap text-lg font-semibold">Payment history</h2>
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <h2 id="vault-history-heading" className="whitespace-nowrap text-lg font-semibold">Payment history</h2>
           <div className="flex flex-wrap gap-2">
             {/* Full width on a phone: beside the filter and two buttons the placeholder was cut to "Search na". */}
             <div className="relative basis-full sm:w-64 sm:flex-1 sm:basis-auto">
@@ -465,13 +477,14 @@ export const PaymentsSection = () => {
                 className="pl-9"
               />
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-32" aria-label="Filter by payment status">
+            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(paymentHistoryFilterFromUrl(v))}>
+              <SelectTrigger className="w-44" aria-label="Filter by payment status">
                 <Filter className="h-4 w-4 mr-2" aria-hidden="true" />
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All</SelectItem>
+                <SelectItem value="requests">Unpaid requests</SelectItem>
                 <SelectItem value="completed">Completed</SelectItem>
                 <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="failed">Failed</SelectItem>
@@ -515,7 +528,7 @@ export const PaymentsSection = () => {
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border/60 border-t border-border/60">
+            <ul className="divide-y divide-border/60 border-y border-border/60">
               {filteredLocalPayments.map((payment) => {
                 // The Exotiq charge of a marketplace booking is listed so the booking adds up to what the
                 // renter paid, but it is Exotiq's revenue, not the operator's: named and muted.
@@ -527,7 +540,7 @@ export const PaymentsSection = () => {
                   <li
                     key={payment.id}
                     className={cn(
-                      "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3 sm:px-6",
+                      "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-3",
                       type.exotiqFee && "bg-muted/40 text-muted-foreground",
                     )}
                   >
@@ -538,7 +551,7 @@ export const PaymentsSection = () => {
                       <p className={cn("[overflow-wrap:anywhere] sm:truncate", type.exotiqFee ? "font-normal" : "font-medium")}>
                         {payment.bookings?.customer_name || "Unknown customer"}
                       </p>
-                      <MetaLine className="text-sm text-muted-foreground" parts={[vehicle, type.label]} />
+                      <InlineList className="text-sm text-muted-foreground" items={[vehicle, type.label]} />
                     </div>
                     <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-4">
                       <div className="flex items-baseline gap-2 sm:block sm:text-right">
@@ -564,7 +577,7 @@ export const PaymentsSection = () => {
             </div>
           )}
         </div>
-      </Card>
+      </section>
 
       <PaymentExportDialog
         open={exportDialogOpen}

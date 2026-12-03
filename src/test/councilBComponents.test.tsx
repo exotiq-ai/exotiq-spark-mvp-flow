@@ -1,7 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { marginSummary } from '@/lib/marginSummary';
-import { MarginHeroOverview } from '@/components/margin/MarginHeroOverview';
 import { MarginOverview } from '@/components/margin/MarginOverview';
 import { InsightCard } from '@/components/motoriq/InsightCard';
 import type { Insight } from '@/lib/motoriq/types';
@@ -98,8 +97,8 @@ describe('Vault → Payments', () => {
     mockBackend({ available: 0, pending: 0 });
     await renderPayments();
     await waitFor(() => expect(screen.getByText(/Exotiq charge, not your revenue/)).toBeInTheDocument());
-    // Round 4: the facts are joined by " · " with each dot kept beside the fact after it.
-    expect(screen.getAllByText('Audi S8').some((el) => el.closest('p')?.textContent === 'Audi S8 · Rental')).toBe(true);
+    // Round 5: the facts are the shared InlineList (its dots are drawn by CSS, so none opens a wrapped line).
+    expect(screen.getAllByText('Audi S8').some((el) => el.closest('[data-inline-list]')?.textContent === 'Audi S8Rental')).toBe(true);
     expect(screen.getByText('$7')).toBeInTheDocument();
   });
 
@@ -121,8 +120,8 @@ describe('Margin summary tiles', () => {
     pendingPayouts: [{ status: 'pending', net_to_partner: 26072.8 }],
   });
 
-  it('the phone hero badges a loss as a loss, in red, never as a green 0.0%', () => {
-    const { container } = render(<MarginHeroOverview loading={false} summary={loss} />);
+  it('the summary badges a loss as a loss, in red, never as a green 0.0%', () => {
+    const { container } = render(<MarginOverview loading={false} summary={loss} />);
     expect(screen.getByText('Loss')).toBeInTheDocument();
     expect(screen.queryByText('0.0%')).not.toBeInTheDocument();
     expect(container.querySelector('.text-destructive-text.tabular-nums')?.textContent).toContain('120');
@@ -135,7 +134,8 @@ describe('Margin summary tiles', () => {
   it('the desktop tiles agree with the phone hero', () => {
     render(<MarginOverview loading={false} summary={loss} />);
     expect(screen.getByText('Loss')).toBeInTheDocument();
-    expect(screen.getByText('Nothing booked in this period')).toBeInTheDocument();
+    // Round 5: with no bookings the Margin hint is the formula; the empty period is said by "No activity".
+    expect(screen.getByText('Operator net ÷ gross booked')).toBeInTheDocument();
   });
 
   it('an empty period is "No activity", not a loss', () => {
@@ -146,7 +146,7 @@ describe('Margin summary tiles', () => {
       payouts: [],
       pendingPayouts: [{ status: 'pending', net_to_partner: 500 }],
     });
-    render(<MarginHeroOverview loading={false} summary={empty} />);
+    render(<MarginOverview loading={false} summary={empty} />);
     expect(screen.getByText('No activity')).toBeInTheDocument();
     expect(screen.queryByText('Loss')).not.toBeInTheDocument();
   });

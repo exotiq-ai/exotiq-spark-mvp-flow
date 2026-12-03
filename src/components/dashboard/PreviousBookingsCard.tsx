@@ -83,7 +83,7 @@ export const PreviousBookingsCard = ({ bookings, vehicles, onBookingClick }: Pre
                       className="flex-shrink-0"
                     />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium truncate">{getVehicleDisplay(booking)}</span>
+                      <span className="row-title block text-sm truncate">{getVehicleDisplay(booking)}</span>
                       <span className="block text-xs text-muted-foreground truncate">{booking.customer_name}</span>
                       <span className="block text-xs text-muted-foreground tabular-nums sm:hidden">{when}</span>
                     </span>

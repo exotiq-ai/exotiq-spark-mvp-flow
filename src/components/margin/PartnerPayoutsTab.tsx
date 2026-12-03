@@ -23,7 +23,7 @@ import { useConfirmDialog } from "./useConfirmDialog";
 import { useIsDesktop } from "@/hooks/use-mobile";
 import { PAYOUT_PAGE_SIZE, defaultPayoutStatusFilter } from "@/lib/marginSummary";
 import { formatDay, formatDayRange, payoutMethodLabel, payoutStatusBadge } from "@/lib/statusLabels";
-import { MetaLine } from "@/components/dashboard/MetaLine";
+import { InlineList } from "@/components/common/InlineList";
 import { MarginLoadError } from "./MarginLoadError";
 
 const PAYOUT_METHODS = ["ACH", "Check", "Wire", "Stripe", "Cash", "Other"];
@@ -407,14 +407,14 @@ export function PartnerPayoutsTab() {
 
       <Card variant="flat" className="overflow-hidden">
         <CardHeader className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <CardTitle className="text-base">
-            Partner payouts
+          <div className="flex min-w-0 items-baseline gap-2">
+            <CardTitle as="h2" className="text-base">Partner payouts</CardTitle>
             {!loading && filtered.length > 0 && (
-              <span className="font-normal text-muted-foreground tabular-nums">
-                {" "}· {visible.length === filtered.length ? filtered.length : `${visible.length} of ${filtered.length}`}
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {visible.length === filtered.length ? filtered.length : `${visible.length} of ${filtered.length}`}
               </span>
             )}
-          </CardTitle>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={filterPartner} onValueChange={setFilterPartner}>
               <SelectTrigger className="h-10 w-full sm:w-[180px] lg:h-9" aria-label="Filter by partner"><SelectValue /></SelectTrigger>
@@ -487,8 +487,9 @@ export function PartnerPayoutsTab() {
                         <TableCell className="px-1">{selectBox(r)}</TableCell>
                         <TableCell className="px-1">{detailToggle(r, isOpen)}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm tabular-nums">{formatDay(r.created_at)}</TableCell>
-                        <TableCell className="min-w-[12rem]">{partners[r.partner_id] || "—"}</TableCell>
-                        <TableCell className="text-sm">{vehicles[r.vehicle_id] || "—"}</TableCell>
+                        {/* Names stay on one line at desktop width; the table scrolls sideways if it must. */}
+                        <TableCell className="whitespace-nowrap">{partners[r.partner_id] || "—"}</TableCell>
+                        <TableCell className="whitespace-nowrap text-sm">{vehicles[r.vehicle_id] || "—"}</TableCell>
                         <TableCell className="whitespace-nowrap font-mono text-sm">{bookingRef(r)}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatCurrency(r.net_after_fee)}</TableCell>
                         <TableCell className="text-right font-semibold tabular-nums">{formatCurrency(r.net_to_partner)}</TableCell>
@@ -533,9 +534,9 @@ export function PartnerPayoutsTab() {
                         {r.status === "pending" && <div className="-ml-2 -mt-2 shrink-0">{selectBox(r)}</div>}
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium [overflow-wrap:anywhere]">{partners[r.partner_id] || "—"}</p>
-                          <MetaLine
+                          <InlineList
                             className="mt-0.5 text-xs text-muted-foreground"
-                            parts={[vehicles[r.vehicle_id] || "—", <span className="font-mono">{bookingRef(r)}</span>]}
+                            items={[vehicles[r.vehicle_id] || "—", <span className="font-mono">{bookingRef(r)}</span>]}
                           />
                           <p className="text-xs text-muted-foreground tabular-nums">Created {formatDay(r.created_at)}</p>
                         </div>

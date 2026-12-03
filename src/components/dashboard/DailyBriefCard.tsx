@@ -11,7 +11,6 @@ import {
 import {
   useDailyBrief,
   type DailyBriefIssue,
-  type IssueSeverity,
 } from "@/hooks/useDailyBrief";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { WeeklyDigestCard } from "./WeeklyDigestCard";
@@ -21,6 +20,8 @@ import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { HeroKpiRail } from "./widgets/HeroKpiRail";
 import { MODULE_TITLE_CLASS } from "./ModuleHeader";
 import { briefIssueTier, orderBriefIssues } from "@/lib/dashboardHome";
+import { briefIssueTarget, rankBriefIssues } from "@/lib/briefIssueRouting";
+import { joinPresent } from "@/components/common/InlineList";
 
 interface DailyBriefCardProps {
   onModuleClick: (moduleId: string) => void;
@@ -36,20 +37,6 @@ const greetingFor = (hour: number) => {
 };
 
 
-// Role-aware re-rank: nudge the most relevant categories to the top
-// without changing the underlying severity contract.
-const roleBoost = (role: string | null) => (issue: DailyBriefIssue): number => {
-  const base = issue.severity === "high" ? 30 : issue.severity === "medium" ? 20 : 10;
-  if (role === "owner" || role === "admin") {
-    if (issue.category === "payment" || issue.category === "pricing") return base + 5;
-  } else if (role === "manager") {
-    if (issue.category === "booking" || issue.category === "task") return base + 5;
-  } else if (role === "operator") {
-    if (issue.category === "task" || issue.category === "maintenance") return base + 5;
-  }
-  return base;
-};
-
 export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
   const facts = useDailyBrief();
   const fleet = useLocationFilteredFleet();
@@ -60,51 +47,34 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
 
   const greeting = useMemo(() => greetingFor(new Date().getHours()), []);
 
+  // Where each row leads lives in src/lib/briefIssueRouting.ts: a row that counts several things
+  // opens a page that lists them.
   const handleIssueClick = (issue: DailyBriefIssue) => {
-    const meta = issue.meta ?? {};
-    const bookingId = meta.bookingId ? String(meta.bookingId) : undefined;
-    const taskId = meta.taskId ? String(meta.taskId) : undefined;
-    const damageClaimId = meta.damageClaimId ? String(meta.damageClaimId) : undefined;
-    const vehicleId = meta.vehicleId ? String(meta.vehicleId) : undefined;
-
-    switch (issue.id) {
-      case "overdue-returns":
-      case "pending-confirmations":
-        if (bookingId) return nav.goToBookingDetails(bookingId);
-        break;
-      case "never-picked-up":
-        // One booking opens it; several go to Bookings, as Pulse's "Never picked up" row does.
-        if (bookingId && meta.count === 1) return nav.goToBookingDetails(bookingId);
-        break;
-      case "outstanding-balance":
-        return nav.goToPayments(bookingId);
-      case "overdue-tasks":
-      case "urgent-tasks":
-        if (taskId) return nav.goToTask(taskId);
-        break;
-      case "open-damage":
-        if (damageClaimId) return nav.goToDamageReport(damageClaimId);
-        break;
+    const target = briefIssueTarget(issue);
+    switch (target.kind) {
+      case "booking":
+        return nav.goToBookingDetails(target.bookingId);
+      case "payments":
+        return nav.goToPayments();
+      case "task":
+        return nav.goToTask(target.taskId);
+      case "damage":
+        return nav.goToDamageReport(target.damageClaimId);
       case "maintenance":
         return nav.goToMaintenance();
-      case "pricing-opportunity":
-        if (vehicleId) {
-          return navigate(moduleIdToPath("motoriq", { vehicleId }));
-        }
-        break;
+      case "path":
+        return navigate(moduleIdToPath(target.moduleId, target.query));
+      case "module":
+        return onModuleClick(target.moduleId);
     }
-    if (issue.module) onModuleClick(issue.module);
   };
 
 
   // Operator role hides the "This Week" toggle — they live in the now.
   const showWeekToggle = facts.role !== "operator";
 
-  // Role-aware re-rank on top of severity sort
-  const rankedIssues = useMemo(() => {
-    const boost = roleBoost(facts.role);
-    return [...facts.issues].sort((a, b) => boost(b) - boost(a));
-  }, [facts.issues, facts.role]);
+  // Role-aware rank on top of the tier, so an urgent row is never under "See N more".
+  const rankedIssues = useMemo(() => rankBriefIssues(facts.issues, facts.role), [facts.issues, facts.role]);
 
   const visibleIssues = showAllIssues ? rankedIssues : rankedIssues.slice(0, 5);
 
@@ -337,8 +307,7 @@ const BriefHeader = ({
         {greeting}, {name}.
       </h1>
       <p className="mt-0.5 text-xs text-muted-foreground truncate">
-        {dateLabel}
-        {company ? ` · ${company}` : ""}
+        {joinPresent([dateLabel, company])}
       </p>
     </div>
     {showWeekToggle && <ModeToggle mode={mode} onChange={onModeChange} />}

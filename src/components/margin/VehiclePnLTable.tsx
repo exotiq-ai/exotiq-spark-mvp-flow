@@ -187,7 +187,7 @@ export function VehiclePnLTable() {
     <Card variant="flat" className="overflow-hidden">
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div className="min-w-0">
-          <CardTitle className="text-base">Per-vehicle P&L</CardTitle>
+          <CardTitle as="h2" className="text-base">Per-vehicle P&L</CardTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
             Ranked by operator net. Open a vehicle to see the bookings, expenses and payouts behind the number.
           </p>

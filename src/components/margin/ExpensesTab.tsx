@@ -102,12 +102,12 @@ export function ExpensesTab() {
       <TabsContent value="expenses" className="mt-3">
         <Card variant="flat" className="overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <CardTitle className="text-base">
-              Logged in this period
+            <div className="flex min-w-0 items-baseline gap-2">
+              <CardTitle as="h2" className="text-base">Logged in this period</CardTitle>
               {!loading && rows.length > 0 && (
-                <span className="font-normal text-muted-foreground tabular-nums"> · {rows.length}</span>
+                <span className="text-sm text-muted-foreground tabular-nums">{rows.length}</span>
               )}
-            </CardTitle>
+            </div>
             <Button size="sm" className="min-h-10 shrink-0 lg:min-h-9" onClick={() => setOpen(true)}>
               <Plus className="h-4 w-4 mr-2" aria-hidden="true" /> Add expense
             </Button>

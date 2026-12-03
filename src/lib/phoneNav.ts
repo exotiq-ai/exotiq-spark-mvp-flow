@@ -111,8 +111,11 @@ export function phoneMoreGroups(show: { margin: boolean; teamHub: boolean; super
  * - Home: the brief's alerts and links are the page's actions (owner decision, council round 4).
  * - Team Hub: its own action is "Invite member"; a booking "+" there was a second filled button for
  *   an unrelated task, over the last row of the activity feed.
+ * - Vault and Margin: each has its own create action ("Upload", "New claim", "Add expense"); the
+ *   booking "+" was a second filled button that crossed their amounts and row actions (round 5).
+ * It stays on Pulse and MotorIQ, which have no primary action of their own.
  */
-const NO_FAB = new Set(['dashboard', 'book', 'fleet', 'customers', 'core', 'settings', 'team-hub']);
+const NO_FAB = new Set(['dashboard', 'book', 'fleet', 'customers', 'core', 'settings', 'team-hub', 'vault', 'margin']);
 
 export function showPhoneFab(moduleId: string): boolean {
   return !NO_FAB.has(moduleId);

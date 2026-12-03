@@ -74,6 +74,8 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
     quotes: rows.filter((x) => x.r.eventRates.length > 0).length,
     holds: rows.filter((x) => x.r.action === "hold").length,
   };
+  // Cars in maintenance are not priced; say so, so "All cars 52" beside "54 vehicles" in Pulse adds up.
+  const inMaintenance = snapshot.facts.vehicles.filter((v) => v.outOfService).length;
   const filter: Filter = pickedFilter ?? defaultPricingFilter(counts);
   const matching = rows.filter((x) =>
     filter === "all" ? true : filter === "changes" ? x.r.action !== "hold" : filter === "quotes" ? x.r.eventRates.length > 0 : x.r.action === "hold",
@@ -113,6 +115,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           Every suggestion below shows what it rests on. Base-rate changes come from how fast the week is filling compared with your usual pace; event premiums are quotes for specific dates. Apply one and it prices only those dates; your base rate never changes.
+          {inMaintenance > 0 && ` ${inMaintenance} ${inMaintenance === 1 ? "car in maintenance is" : "cars in maintenance are"} not priced.`}
         </p>
         {/* Rate tiers are set per car in Fleet; MotorIQ's own tab for them only said they had moved. */}
         <p className="mt-1 text-sm">

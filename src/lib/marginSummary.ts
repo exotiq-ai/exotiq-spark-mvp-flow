@@ -1,4 +1,4 @@
-// Margin money rules, shared by the desktop tiles (MarginOverview), the phone hero (MarginHeroOverview) and the
+// Margin money rules, shared by the summary (MarginOverview) and the
 // attention strip, so they cannot drift apart. Tested in src/test/councilBMargin.test.ts.
 
 // Bookings that count toward margin/P&L. Pending = still a quote → excluded.

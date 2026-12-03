@@ -48,7 +48,7 @@ import { DateRange } from "react-day-picker";
 import { DEMAND_CITIES, DEFAULT_DEMAND_CITY } from "@/lib/demandCities";
 import { EventImpactOverview } from "@/components/dashboard/EventImpactOverview";
 import { useEventHistory } from "@/hooks/useEventHistory";
-import { AUDIENCE_GROUPS, type ImpactEvent, type SegmentMap } from "@/lib/eventImpact";
+import { AUDIENCE_GROUPS, agreeOnAttendance, type ImpactEvent, type SegmentMap } from "@/lib/eventImpact";
 
 
 const safeFormat = (value: unknown, fmt: string, fallback = '—') => {
@@ -206,7 +206,8 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
       if (response.error) throw response.error;
       if (response.data?.error) throw new Error(response.data.error);
 
-      setEvents(Array.isArray(response.data?.events) ? response.data.events : []);
+      // One crowd figure per event across MotorIQ's tabs (the Calendar fetches the month separately).
+      setEvents(Array.isArray(response.data?.events) ? agreeOnAttendance(response.data.events as EventData[]) : []);
       setDemandMultiplier(Number(response.data?.demandMultiplier) || 1.0);
       setSegmentMultipliers(response.data?.segmentMultipliers ?? null);
       setPeakDate(response.data?.summary?.peakDate || null);

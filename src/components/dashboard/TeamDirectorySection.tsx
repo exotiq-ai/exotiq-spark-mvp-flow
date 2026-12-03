@@ -164,7 +164,7 @@ export const TeamDirectorySection = () => {
 
   if (loading) {
     return (
-      <SettingsSurface className="divide-y divide-border">
+      <SettingsSurface underTabs className="divide-y divide-border">
         <div className={cn(ROW, "py-3")}>
           <Skeleton className="h-10 w-full sm:max-w-xs" />
         </div>
@@ -183,7 +183,7 @@ export const TeamDirectorySection = () => {
 
   return (
     <>
-      <SettingsSurface className="divide-y divide-border">
+      <SettingsSurface underTabs className="divide-y divide-border">
         {/* Search and the active / inactive switch */}
         <div className={cn(ROW, "flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between")}>
           <div className="relative w-full sm:max-w-xs">

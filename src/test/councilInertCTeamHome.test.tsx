@@ -57,7 +57,7 @@ describe('Team Hub', () => {
 
   it('has no Settings tab: nothing on it was read by anything', () => {
     render(<TeamHub />);
-    expect(tabLabels()).toEqual(['Activity', 'Directory', 'Groups', 'Invitations', 'Audit Log']);
+    expect(tabLabels()).toEqual(['Activity', 'Directory', 'Groups', 'Invitations', 'Audit log']);
     expect(screen.queryByText('Company Information')).toBeNull();
     expect(screen.queryByText('Require two-factor authentication')).toBeNull();
     expect(screen.queryByText('Team Notifications')).toBeNull();
@@ -119,10 +119,11 @@ describe('Settings → Team', () => {
     expect(screen.queryByRole('link', { name: 'Open Team Hub' })).toBeNull();
   });
 
-  it('the business-name link in My Account opens Settings → Business', () => {
+  it('the business-name link in My Account opens Settings → Business', async () => {
     settingsAt('?tab=account');
+    // The link asks the unsaved-changes question first (round 4, Fable R4-1), so it goes on the next tick.
     fireEvent.click(screen.getByRole('link', { name: 'Change in Settings → Business' }));
-    expect(screen.getByText('body:business')).toBeInTheDocument();
+    expect(await screen.findByText('body:business')).toBeInTheDocument();
     expect(screen.queryByText(/body:account/)).toBeNull();
   });
 });

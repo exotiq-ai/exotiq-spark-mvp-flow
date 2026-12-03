@@ -132,7 +132,7 @@ export function PartnersTab() {
     <>
       <Card variant="flat" className="overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between gap-3">
-          <CardTitle className="text-base">Vehicle partners</CardTitle>
+          <CardTitle as="h2" className="text-base">Vehicle partners</CardTitle>
           <Button size="sm" className="min-h-10 lg:min-h-9" onClick={() => { setEditing(null); setDialogOpen(true); }}>
             <Plus className="h-4 w-4 mr-2" aria-hidden="true" /> New partner
           </Button>
@@ -165,7 +165,7 @@ export function PartnersTab() {
                     const s = statsFor(p);
                     return (
                       <TableRow key={p.id} className="cursor-pointer hover:bg-muted/40" onClick={() => openStatement(p)}>
-                        <TableCell className="font-medium">
+                        <TableCell className="whitespace-nowrap font-medium">
                           {/* The row click is a mouse shortcut; this button is the keyboard and screen-reader way in. */}
                           <button
                             type="button"

@@ -6,6 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { SettingSwitchRow } from "./SettingSwitchRow";
 import { SettingsBlock, SettingsNotice, SettingsSaveBar, SettingsSection } from "./SettingsSection";
+import { onSubmitKey } from "@/lib/submitOnEnter";
+import { GuardedLink } from "./GuardedLink";
 import { useReportUnsavedChanges } from "./UnsavedChangesContext";
 import {
   Select,
@@ -23,7 +25,6 @@ import {
   getCountryDefaults,
 } from "@/lib/countryDefaults";
 import { formatMoney } from "@/lib/format";
-import { Link } from "react-router-dom";
 import { describeError } from '@/lib/describeError';
 import { CompanyLogoUpload } from "@/components/shared/CompanyLogoUpload";
 import { currencyOptions, localeOptions } from "@/lib/businessRegionOptions";
@@ -106,7 +107,7 @@ export const BusinessProfileSection = () => {
     resetForm();
   }, [resetForm]);
 
-  const unsaved = hasUnsavedChanges(savedForm, {
+  const currentForm = {
     businessName,
     country,
     currency,
@@ -121,7 +122,27 @@ export const BusinessProfileSection = () => {
     pickupAddress,
     pickupInstructions,
     marketplaceListed,
-  });
+  };
+  type BusinessForm = typeof currentForm;
+  const unsaved = hasUnsavedChanges(savedForm, currentForm);
+
+  // A draft left behind by the sidebar or the phone bar (which cannot ask first) is put back on return.
+  const restoreForm = (draft: BusinessForm) => {
+    setBusinessName(draft.businessName);
+    setCountry(draft.country);
+    setCurrency(draft.currency);
+    setLocale(draft.locale);
+    setTaxLabel(draft.taxLabel);
+    setTaxRate(draft.taxRate);
+    setTaxInclusive(draft.taxInclusive);
+    setVatNumber(draft.vatNumber);
+    setAddress(draft.address ?? {});
+    setSupportEmail(draft.supportEmail);
+    setSupportPhone(draft.supportPhone);
+    setPickupAddress(draft.pickupAddress);
+    setPickupInstructions(draft.pickupInstructions);
+    setMarketplaceListed(draft.marketplaceListed);
+  };
 
 
   const countryDef = useMemo(() => getCountryDefaults(country), [country]);
@@ -240,8 +261,19 @@ export const BusinessProfileSection = () => {
     }
   };
 
-  // Switching section or leaving with edits on the form asks first (Save / Discard / Keep editing).
-  useReportUnsavedChanges(unsaved, { label: "Business", save: handleSave });
+  // Switching section or leaving with edits on the form asks first (Save / Discard / Keep editing); a way out
+  // that cannot ask keeps the edits as a draft for this tab.
+  useReportUnsavedChanges<BusinessForm>(unsaved, {
+    label: "Business",
+    save: handleSave,
+    draft: {
+      key: canEdit && currentTeam ? `business:${currentTeam.id}` : null,
+      value: currentForm,
+      ready: savedForm !== null,
+      restore: restoreForm,
+      differs: (draft) => hasUnsavedChanges(savedForm, draft),
+    },
+  });
 
 
   const previewAmount = useMemo(
@@ -261,8 +293,11 @@ export const BusinessProfileSection = () => {
 
   return (
     // While the form is dirty the save bar is fixed over the bottom of the screen: the padding keeps the last
-    // field clear of it.
-    <div className={unsaved ? "space-y-8 pb-40 md:pb-24" : "space-y-8"}>
+    // field clear of it. Enter in a one-line field saves, as in any form.
+    <div className={unsaved ? "space-y-8 pb-40 md:pb-24" : "space-y-8"} onKeyDown={onSubmitKey(() => {
+        if (unsaved && !saving) void handleSave();
+      })}
+    >
       {/* Name and logo: what customers see. The section is not titled with the name of its own field. */}
       <SettingsSection
         title="Name and logo"
@@ -534,12 +569,9 @@ export const BusinessProfileSection = () => {
       {/* The default deposit lives in Fleet → Pricing: one quiet line, not a section with a title of its own. */}
       <p className="text-sm text-muted-foreground">
         Deposits are set in{" "}
-        <Link
-          to="/dashboard/fleet?tab=pricing"
-          className="py-3 text-primary-text underline underline-offset-2 lg:py-0"
-        >
+        <GuardedLink to="/dashboard/fleet?tab=pricing" className="link-hit text-primary-text underline underline-offset-2">
           Fleet → Pricing
-        </Link>
+        </GuardedLink>
         .
       </p>
 

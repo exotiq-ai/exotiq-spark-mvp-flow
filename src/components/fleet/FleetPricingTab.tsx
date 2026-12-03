@@ -1,5 +1,4 @@
 import { useSearchParams } from "react-router-dom";
-import { Card } from "@/components/ui/card";
 import { Gauge, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMoney } from "@/hooks/useMoney";
@@ -56,20 +55,22 @@ export const FleetPricingTab = () => {
         </div>
       </div>
 
+      {/* Sections on the page, not boxes: a title and its rows, separated by one hairline (as on the
+          other Fleet tabs). */}
       {view === "rates" ? (
-        <>
-          <Card variant="flat" className="p-4 sm:p-6">
+        <div className="divide-y divide-border/60 border-t border-border/60">
+          <div className="py-6">
             <TeamPricingDefaults currencySymbol={currencySymbol(currency)} />
-          </Card>
-          <Card variant="flat" className="p-4 sm:p-6">
-            <h2 className="text-sm font-semibold mb-3">Each car</h2>
+          </div>
+          <section className="py-6" aria-labelledby="each-car-heading">
+            <h2 id="each-car-heading" className="text-sm font-semibold mb-3">Each car</h2>
             <RateRulesTable currencySymbol={currencySymbol(currency)} />
-          </Card>
-        </>
+          </section>
+        </div>
       ) : (
-        <Card variant="flat" className="p-4 sm:p-6">
+        <div className="border-t border-border/60 pt-6">
           <MileageSettings />
-        </Card>
+        </div>
       )}
     </div>
   );

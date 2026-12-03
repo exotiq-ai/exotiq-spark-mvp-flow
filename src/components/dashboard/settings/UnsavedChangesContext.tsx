@@ -11,6 +11,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { leaveAfterChoice, leavePrompt, needsLeaveConfirm, unsavedEntries, type LeaveChoice } from "@/lib/unsavedLeave";
+import {
+  DRAFT_RESTORED_NOTICE,
+  clearDraft,
+  draftKeptNotice,
+  draftStep,
+  keepDraftOnUnmount,
+  readDraft,
+  sessionDraftStore,
+  writeDraft,
+} from "@/lib/settingsDraft";
 
 // Settings forms written only by Save (Business, My Account's profile, the Slack webhook) keep their edits in
 // the section's own state, so switching section or leaving the page dropped them without a word. Each such
@@ -21,8 +31,10 @@ import { leaveAfterChoice, leavePrompt, needsLeaveConfirm, unsavedEntries, type 
 //     useReportUnsavedChanges(dirty, { label: "Business", save: handleSave })   in each form
 //
 // Closing the tab or reloading is covered by `beforeunload` while a form is dirty, with or without a provider.
-// A form that is unmounted while dirty without having been asked (a sidebar link, the phone bar) says so in a
-// toast, so a dropped edit is never silent.
+// A link inside a form goes through `useConfirmLeave()` too (GuardedLink). The routes nothing can stop (the
+// sidebar, the phone bar, browser Back: the app has no route blocker) lose nothing either: a form that passes
+// `draft` keeps its unsaved values for this tab and gets them back, with a note, when the operator returns
+// (src/lib/settingsDraft.ts). Saving or choosing Discard clears the draft.
 
 interface Registration {
   label: string;
@@ -154,9 +166,22 @@ const confirmLeaveWithoutProvider = () => Promise.resolve(true);
  * A form reports whether it differs from what is stored. `label` names the form in the question
  * ("Business"); `save` lets the question save it (resolve true on success).
  */
-export function useReportUnsavedChanges(
+export interface SettingsDraftOptions<T> {
+  /** One key per form and record ("business:<team id>"); null until the record is known. */
+  key: string | null;
+  /** The form's current values. */
+  value: T;
+  /** True once the saved values are on the form: a waiting draft is restored after that, never before. */
+  ready: boolean;
+  /** Puts a kept draft back on the form. */
+  restore: (value: T) => void;
+  /** Whether a kept draft differs from what is stored (no "restored" note for a draft that changes nothing). */
+  differs: (value: T) => boolean;
+}
+
+export function useReportUnsavedChanges<T = unknown>(
   dirty: boolean,
-  options: { label: string; save?: () => Promise<boolean> },
+  options: { label: string; save?: () => Promise<boolean>; draft?: SettingsDraftOptions<T> },
 ): void {
   const api = useContext(UnsavedChangesContext);
   const id = useId();
@@ -176,12 +201,58 @@ export function useReportUnsavedChanges(
     });
   }, [api, id, dirty, options.label, hasSave]);
 
-  // Unmounted: stop reporting, and say so when edits were dropped without the question being asked.
+  // The draft kept for this tab (see settingsDraft.ts).
+  const draft = options.draft;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const draftKey = draft?.key ?? null;
+  const draftKeyRef = useRef(draftKey);
+  draftKeyRef.current = draftKey;
+  // A draft found when the form (or its record) first appears, waiting for the saved values to load.
+  const pendingRestore = useRef<{ key: string; value: T } | null>(null);
+  const readFor = useRef<string | null>(null);
+  if (draftKey && readFor.current !== draftKey) {
+    readFor.current = draftKey;
+    const stored = readDraft<T>(sessionDraftStore(), draftKey);
+    pendingRestore.current = stored === null ? null : { key: draftKey, value: stored };
+  }
+  const draftJson = draft ? JSON.stringify(draft.value) : "";
+  const draftReady = Boolean(draft?.ready);
+
+  useEffect(() => {
+    const current = draftRef.current;
+    if (!current?.key) return;
+    const pending = pendingRestore.current?.key === current.key ? pendingRestore.current : null;
+    const step = draftStep({ restorePending: pending !== null, ready: draftReady, dirty });
+    if (step === "wait") return;
+    if (step === "restore" && pending) {
+      pendingRestore.current = null;
+      if (current.differs(pending.value)) {
+        current.restore(pending.value);
+        toast(DRAFT_RESTORED_NOTICE, {
+          description: `You left ${labelRef.current} before saving. Save or discard the changes below.`,
+        });
+      } else {
+        clearDraft(sessionDraftStore(), current.key);
+      }
+      return;
+    }
+    if (step === "write") writeDraft(sessionDraftStore(), current.key, current.value);
+    else clearDraft(sessionDraftStore(), current.key);
+  }, [draftKey, draftJson, draftReady, dirty]);
+
+  // Unmounted: stop reporting. When edits are left behind without the question being asked, the draft is kept
+  // (if the form keeps one) and a toast says so; after Save or Discard in the question, the form goes quietly.
   useEffect(() => {
     return () => {
       api?.report(id, null);
-      if (dirtyRef.current && !api?.isLeaving()) {
-        toast(`Your changes to ${labelRef.current} weren't saved`);
+      const leaving = api?.isLeaving() ?? false;
+      const key = draftKeyRef.current;
+      const kept = key !== null && keepDraftOnUnmount({ dirty: dirtyRef.current, leaving });
+      // A draft still waiting to be restored (the form left before its saved values loaded) stays.
+      if (key !== null && !kept && !pendingRestore.current) clearDraft(sessionDraftStore(), key);
+      if (dirtyRef.current && !leaving) {
+        toast(draftKeptNotice(labelRef.current, kept));
       }
     };
   }, [api, id]);

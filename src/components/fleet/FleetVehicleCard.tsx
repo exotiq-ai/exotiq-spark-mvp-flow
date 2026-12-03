@@ -416,7 +416,8 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
         {/* Name + sub */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <p className="font-semibold text-foreground truncate leading-tight" title={vehicle.name}>
+            {/* The whole name, on up to two lines: the end of a model name is what tells cars apart. */}
+            <p className="row-title text-foreground line-clamp-2 break-words leading-tight">
               {vehicle.name}
             </p>
             <Badge
@@ -740,19 +741,20 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
 
         {/* Info section */}
         <div className="flex-1 p-4 space-y-2">
-          {/* Name + price row */}
+          {/* The name has the card's full width and up to two lines (the end of a model name is what
+              tells cars apart); the year and the price share the line below it. */}
+          <p className="row-title text-base text-foreground leading-snug">
+            <button
+              type="button"
+              className="block max-w-full line-clamp-2 break-words text-left hover:text-primary-text transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              onClick={() => onViewDetails(vehicle)}
+            >
+              {vehicle.name}
+            </button>
+          </p>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <p className="font-semibold text-foreground leading-tight" title={vehicle.name}>
-                <button
-                  type="button"
-                  className="block max-w-full truncate text-left hover:text-primary transition-colors"
-                  onClick={() => onViewDetails(vehicle)}
-                >
-                  {vehicle.name}
-                </button>
-              </p>
-              {subtitle && <p className="text-sm text-muted-foreground truncate mt-0.5">{subtitle}</p>}
+              {subtitle && <p className="text-sm text-muted-foreground truncate">{subtitle}</p>}
             </div>
 
             {!isRetired && (

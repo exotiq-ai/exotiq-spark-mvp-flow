@@ -23,7 +23,8 @@ import {
   MessageSquare,
   Car,
   DollarSign,
-  Users
+  Users,
+  Wrench
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -279,7 +280,8 @@ export const DashboardSidebarEnhanced = ({
       name: "Management",
       items: [
         { id: "settings", name: "Settings", icon: Settings, minRole: 'manager' },
-        ...(isSuperAdmin ? [{ id: "super-admin", name: "Super Admin", icon: Shield }] : []),
+        // Its own mark: in the 72 px rail, with no labels, two shields could not be told apart (Vault).
+        ...(isSuperAdmin ? [{ id: "super-admin", name: "Super Admin", icon: Wrench }] : []),
       ]
     }
   ];

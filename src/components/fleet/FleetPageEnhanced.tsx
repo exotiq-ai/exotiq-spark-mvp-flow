@@ -43,7 +43,8 @@ import { EditVehicleDialog } from '@/components/dialogs/EditVehicleDialog';
 import { ImportWizard } from '@/components/import/ImportWizard';
 import { BulkUploadModal } from '@/components/photos/BulkUploadModal';
 import { EmptyState } from '@/components/common/EmptyState';
-import { SkeletonVehicleCard } from '@/components/ui/skeleton-specialized';
+import { Skeleton } from '@/components/ui/skeleton';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ModuleTabs, TabsContent } from '@/components/common/ModuleTabs';
 import { ModuleHeader } from '@/components/dashboard/ModuleHeader';
 import { ShowMoreRow } from '@/components/dashboard/ShowMoreRow';
@@ -63,6 +64,7 @@ import {
   Wrench,
   ClipboardCheck,
   Tag,
+  MoreHorizontal,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSearchParams } from 'react-router-dom';
@@ -588,22 +590,12 @@ export const FleetPageEnhanced = () => {
     { id: 'photos', label: 'Photos', icon: Camera },
   ];
 
-  if (loading) {
-    return (
-      <div className="space-y-6 p-4 md:p-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <SkeletonVehicleCard key={i} />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
       {/* The shared page header: the sidebar name as the title, the module's controls beside it. */}
-      <ModuleHeader title="Fleet" description="Vehicle availability, status and pricing.">
+      {/* No subtitle: no other page has one, and on a phone it pushed the cars further down. The header
+          and the tab bar are drawn at once, also while the cars load. */}
+      <ModuleHeader title="Fleet">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* View switch - only on the Fleet tab. Two labelled options at every width (the old
               icon-only switch had no words on phones). */}
@@ -645,13 +637,32 @@ export const FleetPageEnhanced = () => {
           </Button>
           {activeTab === 'fleet' && (
             <>
-              <Button variant="outline" onClick={() => setShowImportWizard(true)}>
+              {/* Desk jobs: buttons from md; on a phone they wait in one menu beside Add vehicle, so
+                  the cars are not pushed below the fold. */}
+              <Button variant="outline" className="hidden md:inline-flex" onClick={() => setShowImportWizard(true)}>
                 <Upload className="h-4 w-4 mr-2" />
                 Import
               </Button>
-              <Button variant="outline" size="icon" onClick={() => refreshData()} aria-label="Refresh fleet">
+              <Button variant="outline" size="icon" className="hidden md:inline-flex" onClick={() => refreshData()} aria-label="Refresh fleet">
                 <RefreshCw className="h-4 w-4" />
               </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" className="h-10 w-10 md:hidden" aria-label="More fleet actions">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48 bg-popover">
+                  <DropdownMenuItem className="min-h-10" onClick={() => setShowImportWizard(true)}>
+                    <Upload className="h-4 w-4 mr-2" />
+                    Import vehicles
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="min-h-10" onClick={() => refreshData()}>
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Refresh
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </>
           )}
         </div>
@@ -668,6 +679,21 @@ export const FleetPageEnhanced = () => {
       >
         {/* Fleet Tab Content */}
         <TabsContent value="fleet" className="space-y-6 mt-0">
+          {loading ? (
+            // Cards in the shape that replaces them: a photo on top, the name and price below.
+            <div aria-hidden="true" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {[0, 1, 2, 3, 4, 5].map(i => (
+                <div key={i} className="overflow-hidden rounded-lg border border-border/50">
+                  <Skeleton className="aspect-[16/10] w-full rounded-none" />
+                  <div className="space-y-2 p-4">
+                    <Skeleton className="h-5 w-40 max-w-full" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+          <>
           {/* The booking-site notice is an admin matter; ops mode is the lot view and opens on the cars. */}
           {!isOpsMode && <FleetListingBanner onPublished={() => refreshData?.()} />}
 
@@ -804,6 +830,8 @@ export const FleetPageEnhanced = () => {
                 emptyMessage="All tasks are assigned"
               />
             </>
+          )}
+          </>
           )}
         </TabsContent>
 

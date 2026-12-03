@@ -1,6 +1,14 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { SettingsActions, SettingsBlock, SettingsRow, SettingsSection } from "./SettingsSection";
+import { useNavigate } from "react-router-dom";
+import {
+  SettingsActions,
+  SettingsBlock,
+  SettingsRow,
+  SettingsSection,
+  UnsavedAnnouncer,
+} from "./SettingsSection";
+import { onSubmitKey } from "@/lib/submitOnEnter";
+import { GuardedLink } from "./GuardedLink";
 import { useReportUnsavedChanges } from "./UnsavedChangesContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -177,8 +185,30 @@ export const MyAccountSection = () => {
     }
   };
 
-  // Switching section or leaving with an unsaved profile asks first.
-  useReportUnsavedChanges(profileUnsaved, { label: "your profile", save: handleSaveProfile });
+  // Switching section or leaving with an unsaved profile asks first; a way out that cannot ask keeps the edits
+  // as a draft for this tab, put back on return.
+  type ProfileDraft = { fullName: string; phone: string; handle: string };
+  useReportUnsavedChanges<ProfileDraft>(profileUnsaved, {
+    label: "your profile",
+    save: handleSaveProfile,
+    draft: {
+      key: user?.id ? `profile:${user.id}` : null,
+      value: { fullName: formData.fullName, phone: formData.phone, handle: formData.handle },
+      ready: savedForm !== null,
+      restore: (draft) => setFormData((prev) => ({ ...prev, ...draft })),
+      differs: (draft) => hasUnsavedChanges(savedForm, { ...draft, handle: draft.handle.trim().toLowerCase() }),
+    },
+  });
+
+  const discardProfile = () => {
+    if (!savedForm) return;
+    setFormData((prev) => ({ ...prev, ...savedForm }));
+  };
+
+  // The password block has its action only once something is typed in it: no dead second footer.
+  const passwordStarted = Boolean(
+    passwordData.currentPassword || passwordData.newPassword || passwordData.confirmPassword,
+  );
 
   const handlePasswordChange = async () => {
     if (passwordData.newPassword !== passwordData.confirmPassword) {
@@ -250,7 +280,12 @@ export const MyAccountSection = () => {
             column of its own that left empty space under it at desktop width and squeezed the inputs on a tablet.
             The fields pair up so each row's hints line up: name and phone, handle and email (each with a hint),
             then the business name across the row. */}
-        <SettingsBlock className="flex flex-col gap-6">
+        <SettingsBlock
+          className="flex flex-col gap-6"
+          onKeyDown={onSubmitKey(() => {
+            if (profileUnsaved && !isLoading) void handleSaveProfile();
+          })}
+        >
           <AvatarUpload
             layout="row"
             currentAvatarUrl={profile?.avatar_url || null}
@@ -340,27 +375,39 @@ export const MyAccountSection = () => {
                 />
                 {business.changePath && (
                   <p id="account-business-name-hint" className="text-xs text-muted-foreground">
-                    <Link
+                    <GuardedLink
                       to={business.changePath}
-                      className="inline-flex min-h-[40px] items-center text-primary-text underline underline-offset-2 lg:min-h-0"
+                      className="link-hit text-primary-text underline underline-offset-2"
                     >
                       Change in Settings → Business
-                    </Link>
+                    </GuardedLink>
                   </p>
                 )}
               </div>
             </div>
           </div>
         </SettingsBlock>
-        {/* Save: the last block of the surface, as in every Settings form. */}
-        <SettingsBlock className="py-4">
-          <SettingsActions unsaved={profileUnsaved}>
-            <Button onClick={handleSaveProfile} disabled={isLoading} className="w-full sm:w-auto">
-              <Save className="w-4 h-4 mr-2" aria-hidden="true" />
-              Save changes
-            </Button>
-          </SettingsActions>
-        </SettingsBlock>
+        {/* Save: the last block of the surface, as in every Settings form, and only while something differs
+            from what is stored (a filled Save that does nothing was the loudest thing on the page). */}
+        <UnsavedAnnouncer unsaved={profileUnsaved} />
+        {profileUnsaved && (
+          <SettingsBlock className="py-4">
+            <SettingsActions className="sm:justify-between">
+              <p className="text-sm text-muted-foreground" aria-hidden="true">
+                Unsaved changes
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
+                <Button variant="outline" onClick={discardProfile} disabled={isLoading} className="w-full sm:w-auto">
+                  Discard
+                </Button>
+                <Button onClick={handleSaveProfile} disabled={isLoading} className="w-full sm:w-auto">
+                  <Save className="w-4 h-4 mr-2" aria-hidden="true" />
+                  Save changes
+                </Button>
+              </div>
+            </SettingsActions>
+          </SettingsBlock>
+        )}
       </SettingsSection>
 
       {/* The company logo is the team's, not the person's: it is set in Settings → Business. */}
@@ -406,18 +453,20 @@ export const MyAccountSection = () => {
           </div>
         </div>
         </SettingsBlock>
-        <SettingsBlock className="py-4">
-          <SettingsActions>
-            <Button
-              onClick={handlePasswordChange}
-              disabled={isLoading || !passwordData.newPassword}
-              variant="outline"
-              className="w-full sm:w-auto"
-            >
-              Update password
-            </Button>
-          </SettingsActions>
-        </SettingsBlock>
+        {passwordStarted && (
+          <SettingsBlock className="py-4">
+            <SettingsActions>
+              <Button
+                onClick={handlePasswordChange}
+                disabled={isLoading || !passwordData.newPassword}
+                variant="outline"
+                className="w-full sm:w-auto"
+              >
+                Update password
+              </Button>
+            </SettingsActions>
+          </SettingsBlock>
+        )}
       </SettingsSection>
 
       {/* Session timeout is read per signed-in person (useSessionHealth), so it is set here, not for the team.

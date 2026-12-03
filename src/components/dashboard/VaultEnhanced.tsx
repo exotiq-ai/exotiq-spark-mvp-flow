@@ -40,7 +40,7 @@ import {
 
 import { EXPIRING_SOON_DAYS, documentRowStatus } from "@/lib/vaultCompliance";
 import { formatDay, sentenceCase } from "@/lib/statusLabels";
-import { MetaLine } from "@/components/dashboard/MetaLine";
+import { InlineList } from "@/components/common/InlineList";
 
 /** Documents mounted per step; "Show more" adds the next step. */
 const DOCUMENT_PAGE_SIZE = 20;
@@ -291,16 +291,17 @@ export const VaultEnhanced = () => {
       </div>
 
       {/* Documents: one surface, one flat row per document */}
-      <Card variant="flat" className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
-          <h2 className="text-lg font-semibold">
-            Documents
+      <section aria-labelledby="vault-documents-heading">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* The count beside the heading, not inside it. */}
+          <div className="flex items-baseline gap-2">
+            <h2 id="vault-documents-heading" className="text-lg font-semibold">Documents</h2>
             {filteredDocuments.length > 0 && (
-              <span className="text-sm font-normal text-muted-foreground tabular-nums">
-                {" "}· {documentsLeft > 0 ? `${shownDocuments.length} of ${filteredDocuments.length}` : filteredDocuments.length}
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {documentsLeft > 0 ? `${shownDocuments.length} of ${filteredDocuments.length}` : filteredDocuments.length}
               </span>
             )}
-          </h2>
+          </div>
           <Button
             variant={signaturePending ? "outline" : "default"}
             className="min-h-10 lg:min-h-9"
@@ -312,7 +313,7 @@ export const VaultEnhanced = () => {
         </div>
 
         {/* Search */}
-        <div className="relative mx-4 my-4 sm:mx-6">
+        <div className="relative my-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <Input
             aria-label="Search documents"
@@ -324,7 +325,7 @@ export const VaultEnhanced = () => {
         </div>
 
         {filteredDocuments.length === 0 ? (
-          <div className="px-4 pb-4 sm:px-6 sm:pb-6">
+          <div>
             <EmptyState
               icon={<FileText className="h-12 w-12 sm:h-16 sm:w-16" aria-hidden="true" />}
               title={searchQuery ? "No documents match your search" : "No documents yet"}
@@ -337,7 +338,7 @@ export const VaultEnhanced = () => {
           </div>
         ) : (
           <>
-          <ul className="divide-y divide-border/60 border-t border-border/60">
+          <ul className="divide-y divide-border/60 border-y border-border/60">
             {shownDocuments.map((row) => {
               // Signing fields are on the row but not yet in the generated document type.
               const doc = row as typeof row & {
@@ -351,18 +352,18 @@ export const VaultEnhanced = () => {
               return (
                 // Phone: the name gets the full width and two lines; the status and the two actions sit on
                 // their own row underneath. From sm they move back beside the name.
-                <li key={doc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 sm:flex-nowrap sm:px-6">
+                <li key={doc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 sm:flex-nowrap">
                   <FileText className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                     <div className="flex items-start gap-2">
-                      <h3 className="line-clamp-2 min-w-0 text-sm font-medium [overflow-wrap:anywhere] sm:line-clamp-1">{doc.name}</h3>
+                      <p className="row-title line-clamp-2 min-w-0 text-sm [overflow-wrap:anywhere] sm:line-clamp-1">{doc.name}</p>
                       {doc.is_default && (
                         <Badge variant="neutral" className="text-xs px-1.5 py-0 flex-shrink-0">Default</Badge>
                       )}
                     </div>
-                    <MetaLine
+                    <InlineList
                       className="text-xs text-muted-foreground"
-                      parts={[
+                      items={[
                         doc.doc_ref && <span className="font-mono">{doc.doc_ref}</span>,
                         doc.type && sentenceCase(doc.type),
                         <span className="tabular-nums">{formatDay(doc.created_at, "No date")}</span>,
@@ -412,7 +413,7 @@ export const VaultEnhanced = () => {
           )}
           </>
         )}
-      </Card>
+      </section>
         </TabsContent>
 
         <TabsContent value="payments">

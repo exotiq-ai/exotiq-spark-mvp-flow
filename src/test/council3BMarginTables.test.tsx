@@ -109,7 +109,9 @@ describe('Margin → Payouts', () => {
     await waitFor(() => expect(selectBoxes()).toHaveLength(25));
 
     expect(screen.getByRole('combobox', { name: 'Filter by payout status' })).toHaveTextContent('Pending');
-    expect(screen.getByText('· 25 of 30')).toBeInTheDocument();
+    // Round 5: the count sits beside the heading, not inside it.
+    expect(screen.getByText('25 of 30')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Partner payouts' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Show 5 more/ }));
     expect(selectBoxes()).toHaveLength(30);
     expect(screen.queryByRole('button', { name: /Show \d+ more/ })).not.toBeInTheDocument();

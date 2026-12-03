@@ -4,6 +4,14 @@ import { useFleetTasks, type VehicleTask } from '@/hooks/useFleetTasks';
 import { useFleetAIInsight } from '@/hooks/useFleetAIInsight';
 import { useUserRole, type AppRole } from '@/hooks/useUserRole';
 import { useProfile } from '@/hooks/useProfile';
+import { useMoney } from '@/hooks/useMoney';
+import { moduleIdToPath } from '@/lib/moduleRoutes';
+import { NEVER_PICKED_UP_VIEW } from '@/lib/todaysBookings';
+import {
+  outstandingBalances,
+  type BalanceBookingInput,
+  type BalancePaymentInput,
+} from '@/lib/outstandingBalances';
 import {
   fleetStatusCounts,
   lateReturnsAt,
@@ -137,9 +145,37 @@ const isSameDay = (a: Date, b: Date) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
 
-const num = (v: unknown): number => {
-  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '0'));
-  return Number.isFinite(n) ? n : 0;
+export { NEVER_PICKED_UP_VIEW };
+
+/**
+ * Where the "N bookings never picked up" row leads when there are several: Bookings filtered to them.
+ * The brief's `module` goes to the dashboard's module switch, which resolves it with `moduleIdToPath`;
+ * a path segment with its query ("bookings?view=…") resolves there as well as a bare module id.
+ */
+export const NEVER_PICKED_UP_LINK = moduleIdToPath('book', { view: NEVER_PICKED_UP_VIEW }).slice('/dashboard/'.length);
+
+/**
+ * The brief's "N balances outstanding · amount" row, from the same rule as Bookings → Payments
+ * (src/lib/outstandingBalances.ts), so its count and sum match that page's summary row. The booking it
+ * opens is the first one in that page's list.
+ */
+export const outstandingBriefIssue = (
+  bookings: readonly BalanceBookingInput[],
+  payments: readonly BalancePaymentInput[],
+  now: Date,
+  money: (value: number) => string,
+): DailyBriefIssue | null => {
+  const { owed, total } = outstandingBalances(bookings, payments, now);
+  if (owed.length === 0) return null;
+  const n = owed.length;
+  return {
+    id: 'outstanding-balance',
+    severity: 'high',
+    category: 'payment',
+    title: `${n} ${n === 1 ? 'balance' : 'balances'} outstanding · ${money(Math.round(total))}`,
+    module: 'book',
+    meta: { bookingId: owed[0]?.id, amount: Math.round(total), count: n },
+  };
 };
 
 interface FleetBriefBooking {
@@ -205,7 +241,8 @@ export const fleetBriefIssues = <B extends FleetBriefBooking>(
       category: 'booking',
       title: `${n} ${n === 1 ? 'booking' : 'bookings'} never picked up`,
       detail: names(neverPickedUp),
-      module: 'book',
+      // One booking opens it; several open Bookings filtered to them ("Needs closing").
+      module: NEVER_PICKED_UP_LINK,
       meta: { bookingId: neverPickedUp[0]?.id, count: n },
     });
   }
@@ -218,10 +255,13 @@ export const useDailyBrief = (): DailyBriefFacts => {
   const { role } = useUserRole();
   const { profile } = useProfile();
   const aiInsight = useFleetAIInsight();
+  const { money } = useMoney();
 
   const bookings = fleet.bookings as unknown as BriefBooking[];
   const vehicles = fleet.vehicles as unknown as BriefVehicle[];
-  const payments = (fleet as unknown as { payments?: Array<{ transaction_date?: string | null; amount?: number | null }> }).payments || [];
+  const payments = (fleet as unknown as {
+    payments?: Array<BalancePaymentInput & { transaction_date?: string | null }>;
+  }).payments || [];
   const damageClaims = fleet.damageClaims as unknown as BriefDamageClaim[];
   const maintenance = fleet.maintenance as unknown as BriefMaintenance[];
   const openTasksList: VehicleTask[] = tasks;
@@ -257,10 +297,14 @@ export const useDailyBrief = (): DailyBriefFacts => {
       (b) => b.status === 'pending' || b.status === 'pending_documents' || b.status === 'pending_payment',
     );
 
-    const outstandingList = bookings.filter(
-      (b) => b.status !== 'cancelled' && num(b.balance_due) > 0,
+    // What the operator is still owed: the same rule (and the same figures) as Bookings → Payments.
+    const outstandingIssue = outstandingBriefIssue(
+      bookings as unknown as BalanceBookingInput[],
+      payments,
+      now,
+      money,
     );
-    const outstandingBalance = outstandingList.reduce((sum, b) => sum + num(b.balance_due), 0);
+    const outstandingBalance = Number(outstandingIssue?.meta?.amount ?? 0);
 
     const bookedToday = sumBookedForPickupsOn(bookings, today);
     const collectedToday = sumCollectedOnDay(payments, today);
@@ -312,17 +356,7 @@ export const useDailyBrief = (): DailyBriefFacts => {
       });
     }
 
-    if (outstandingList.length > 0) {
-      const n = outstandingList.length;
-      issues.push({
-        id: 'outstanding-balance',
-        severity: 'high',
-        category: 'payment',
-        title: `${n} ${n === 1 ? 'balance' : 'balances'} outstanding · $${Math.round(outstandingBalance).toLocaleString()}`,
-        module: 'book',
-        meta: { bookingId: outstandingList[0]?.id, amount: Math.round(outstandingBalance) },
-      });
-    }
+    if (outstandingIssue) issues.push(outstandingIssue);
 
     if (pendingConfirmationList.length > 0) {
       const n = pendingConfirmationList.length;
@@ -344,7 +378,8 @@ export const useDailyBrief = (): DailyBriefFacts => {
       const n = urgentOpenTasks.length;
       issues.push({
         id: 'urgent-tasks',
-        severity: 'medium',
+        // Urgent is urgent: the same mark as overdue tasks, not the "heads-up" dot.
+        severity: 'high',
         category: 'task',
         title: `${n} urgent ${n === 1 ? 'task' : 'tasks'}`,
         detail: urgentOpenTasks.slice(0, 3).map((t) => t.title).join(', '),
@@ -381,7 +416,7 @@ export const useDailyBrief = (): DailyBriefFacts => {
         id: 'pricing-opportunity',
         severity: 'low',
         category: 'pricing',
-        title: `Raise ${aiInsight.vehicleName} rate ${aiInsight.suggestedIncreasePercent}% · about $${aiInsight.estimatedExtraRevenue.toLocaleString()} over ${aiInsight.openDays} open ${aiInsight.openDays === 1 ? 'day' : 'days'}`,
+        title: `Raise ${aiInsight.vehicleName} rate ${aiInsight.suggestedIncreasePercent}% · about ${money(aiInsight.estimatedExtraRevenue)} over ${aiInsight.openDays} open ${aiInsight.openDays === 1 ? 'day' : 'days'}`,
         module: 'motoriq',
         meta: { vehicleId: aiInsight.vehicleId },
       });
@@ -436,6 +471,8 @@ export const useDailyBrief = (): DailyBriefFacts => {
   }, [
     bookings,
     vehicles,
+    payments,
+    money,
     damageClaims,
     maintenance,
     openTasksList,

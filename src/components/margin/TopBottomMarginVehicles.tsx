@@ -85,7 +85,7 @@ export function TopBottomMarginVehicles() {
       <Card variant="flat">
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between gap-2">
-            <CardTitle className="text-base">{allTied ? "By gross revenue" : "By margin"}</CardTitle>
+            <CardTitle as="h2" className="text-base">{allTied ? "By gross revenue" : "By margin"}</CardTitle>
             <div className="inline-flex rounded-lg bg-muted p-0.5">
               <button
                 type="button"
@@ -128,7 +128,7 @@ export function TopBottomMarginVehicles() {
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       <Card variant="flat">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle as="h2" className="text-base flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Top 5 {rankLabel}
           </CardTitle>
           {helperText && <p className="text-xs text-muted-foreground">{helperText}</p>}
@@ -143,7 +143,7 @@ export function TopBottomMarginVehicles() {
       </Card>
       <Card variant="flat">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle as="h2" className="text-base flex items-center gap-2">
             <TrendingDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Bottom 5 {rankLabel}
           </CardTitle>
           {helperText

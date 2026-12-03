@@ -207,6 +207,14 @@ export interface Headline {
 }
 
 /** Plain-language read of the window, built from the server's numbers (no extra AI call). */
+/**
+ * True when the four car groups do not all land in the same range. Only then do the per-group figures say
+ * something the headline does not.
+ */
+export function segmentRangesDiffer(segments: SegmentMap | null): boolean {
+  return new Set(SEGMENT_KEYS.map((k) => pctRange(pct(segments?.[k])))).size > 1;
+}
+
 export function buildHeadline(segments: SegmentMap | null, events: ImpactEvent[], peakLabel: string | null): Headline {
   const ranked = SEGMENT_KEYS
     .map((k) => ({ k, p: pct(segments?.[k]) }))
@@ -220,12 +228,34 @@ export function buildHeadline(segments: SegmentMap | null, events: ImpactEvent[]
     };
   }
   const [a, b] = ranked;
-  const second = b.p >= 3 && b.k !== a.k ? ` and +${pctRange(b.p)} for ${SEGMENT_PHRASE[b.k]}` : '';
+  // The range is said once: "for every car group" when all four share it, "for exotics and sports cars"
+  // when the top two do. It read "+35–40% for exotics and +35–40% for sports cars" over four meters that
+  // repeated "+35–40%" again (round 4, R4-8).
+  const top = pctRange(a.p);
+  const text = !segmentRangesDiffer(segments)
+    ? `Events can support roughly +${top} for every car group.`
+    : b.p >= 3 && b.k !== a.k && pctRange(b.p) === top
+      ? `Events can support roughly +${top} for ${SEGMENT_PHRASE[a.k]} and ${SEGMENT_PHRASE[b.k]}.`
+      : `Events can support roughly +${top} for ${SEGMENT_PHRASE[a.k]}${b.p >= 3 && b.k !== a.k ? ` and +${pctRange(b.p)} for ${SEGMENT_PHRASE[b.k]}` : ''}.`;
   return {
     tone: 'lift',
-    text: `Events can support roughly +${pctRange(a.p)} for ${SEGMENT_PHRASE[a.k]}${second}.`,
+    text,
     detail: `${peakLabel ? `Strongest day ${peakLabel}. ` : ''}${priced} ${priced === 1 ? 'event counts' : 'events count'} toward pricing.`,
   };
+}
+
+/**
+ * The impact score an event needs before the Calendar gives its day the one orange mark. The score is the
+ * event's strongest class multiplier × 60 (60 = no effect, 81 = the +35% cap), so 69 is a lift of about 15%.
+ */
+export const NOTABLE_IMPACT_SCORE = 69;
+
+/**
+ * A day worth the Calendar's orange mark: at least one event on it moves demand noticeably. With every event
+ * day marked, 24 to 27 days of a 31-day month were orange and the mark pointed at nothing (round 4, R4-7).
+ */
+export function isNotableEventDay(events: readonly { impactScore?: number | null }[]): boolean {
+  return events.some((e) => (e.impactScore ?? 0) >= NOTABLE_IMPACT_SCORE);
 }
 
 /** 1,234 -> "1.2K", 299,600 -> "300K", 1,200,000 -> "1.2M". */
@@ -235,6 +265,45 @@ export function compactNumber(n: number): string {
   if (n >= 10_000) return `${Math.round(n / 1_000)}K`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   return String(Math.round(n));
+}
+
+/**
+ * An event's crowd in one wording everywhere (Calendar chips, Demand forecast rows, "Biggest draw"):
+ * "180K expected", or "up to 19.6K" when the number is the venue's capacity.
+ */
+export function formatAttendance(e: { attendance: number; attendanceBasis?: ImpactEvent['attendanceBasis'] }): string {
+  const n = e.attendance;
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return e.attendanceBasis === 'capacity' ? `up to ${compactNumber(n)}` : `${compactNumber(n)} expected`;
+}
+
+type AttendanceFacts = { attendance: number; attendanceBasis?: ImpactEvent['attendanceBasis'] };
+/** Session memory of each event's crowd figure, shared by every MotorIQ tab. */
+const attendanceSeen = new Map<string, AttendanceFacts>();
+
+/** One key per real event, whatever window it was fetched in: the clean name and the first day. */
+export const eventIdentity = (e: { name: string; date: string }) =>
+  `${plainEventName(e.name).toLowerCase()}|${String(e.date).slice(0, 10)}`;
+
+/**
+ * The Calendar asks for the month and the Demand forecast for its own window; each window can be estimated
+ * separately, so one event came back as "200K" on one tab and "180K expected" on the next. The first figure
+ * this session saw for an event is the one every tab shows from then on, so two tabs never disagree.
+ */
+export function agreeOnAttendance<T extends { name: string; date: string } & AttendanceFacts>(
+  events: readonly T[],
+  seen: Map<string, AttendanceFacts> = attendanceSeen,
+): T[] {
+  return events.map((e) => {
+    const key = eventIdentity(e);
+    const known = seen.get(key);
+    if (!known) {
+      if (e.attendance > 0) seen.set(key, { attendance: e.attendance, attendanceBasis: e.attendanceBasis });
+      return e;
+    }
+    if (known.attendance === e.attendance && known.attendanceBasis === e.attendanceBasis) return e;
+    return { ...e, attendance: known.attendance, attendanceBasis: known.attendanceBasis };
+  });
 }
 
 const DAY_MS = 86_400_000;

@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertTriangle, ChevronRight, Clock, ReceiptText, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, ReceiptText, RefreshCw, Users, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { describeError } from "@/lib/describeError";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/marginCsv";
 import { useMarginData, sumPendingPayouts } from "./useMarginData";
@@ -24,11 +26,16 @@ export function MarginActionStrip({ onNavigate, activeTab }: Props) {
   const { pendingPayouts } = useMarginData();
   const [reviewCount, setReviewCount] = useState(0);
   const [staleDeposits, setStaleDeposits] = useState(0);
+  // A count that could not be read is not zero: the strip says what it could not check, with a retry
+  // (round 4, R4-1), instead of silently dropping "N expenses awaiting review".
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!currentTeam?.id) {
       setReviewCount(0);
       setStaleDeposits(0);
+      setCheckError(null);
       return;
     }
     let cancelled = false;
@@ -48,11 +55,13 @@ export function MarginActionStrip({ onNavigate, activeTab }: Props) {
           .lte("transaction_date", new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString()),
       ]);
       if (cancelled) return;
-      setReviewCount(reviewRes.count || 0);
-      setStaleDeposits(depRes.count || 0);
+      const failure = reviewRes.error ?? depRes.error;
+      setCheckError(failure ? describeError(failure, "The checks could not run.") : null);
+      setReviewCount(reviewRes.error ? 0 : reviewRes.count || 0);
+      setStaleDeposits(depRes.error ? 0 : depRes.count || 0);
     })();
     return () => { cancelled = true; };
-  }, [currentTeam?.id]);
+  }, [currentTeam?.id, attempt]);
 
   const pendingPayoutTotal = sumPendingPayouts(pendingPayouts);
   const pendingPayoutCount = pendingPayouts.filter(
@@ -100,7 +109,7 @@ export function MarginActionStrip({ onNavigate, activeTab }: Props) {
   }
 
   const shown = items.filter((it) => it.tab !== activeTab);
-  if (shown.length === 0) return null;
+  if (shown.length === 0 && !checkError) return null;
 
   return (
     <Card variant="flat" className="border-warning/40">
@@ -132,6 +141,18 @@ export function MarginActionStrip({ onNavigate, activeTab }: Props) {
             </button>
           ))}
         </div>
+        {checkError && (
+          <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 text-sm">
+            <p className="min-w-0 flex-1">
+              <span className="font-medium">Expenses awaiting review and held deposits could not be checked.</span>{" "}
+              <span className="text-muted-foreground">{checkError}</span>
+            </p>
+            <Button variant="outline" className="min-h-10 shrink-0 lg:min-h-9" onClick={() => setAttempt((n) => n + 1)}>
+              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+              Try again
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

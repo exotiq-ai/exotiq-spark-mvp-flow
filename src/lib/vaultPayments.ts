@@ -108,3 +108,21 @@ export function unpaidPaymentRequests<T extends PaymentRequestLike>(payments: re
       !isExotiqFeePayment({ payment_type: p.payment_type ?? null }),
   );
 }
+
+/**
+ * The Payment history filter. "requests" is the list Pulse's "Unpaid payment requests" row counts (the same
+ * unpaidPaymentRequests rule), so following that row lands on those rows, not on every payment.
+ */
+export const PAYMENT_HISTORY_FILTERS = ['all', 'requests', 'completed', 'pending', 'failed'] as const;
+export type PaymentHistoryFilter = (typeof PAYMENT_HISTORY_FILTERS)[number];
+
+/** The filter named in the address (`?filter=requests`), or "all". */
+export function paymentHistoryFilterFromUrl(value: string | null | undefined): PaymentHistoryFilter {
+  return (PAYMENT_HISTORY_FILTERS as readonly string[]).includes(String(value ?? '')) ? (value as PaymentHistoryFilter) : 'all';
+}
+
+export function filterPaymentHistory<T extends PaymentRequestLike>(rows: readonly T[], filter: PaymentHistoryFilter): T[] {
+  if (filter === 'all') return [...rows];
+  if (filter === 'requests') return unpaidPaymentRequests(rows);
+  return rows.filter((p) => String(p.payment_status ?? '').trim().toLowerCase() === filter);
+}

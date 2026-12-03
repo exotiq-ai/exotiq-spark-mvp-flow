@@ -56,7 +56,7 @@ export const MentionConfirmDialog = ({
                 className="flex items-center gap-1.5 bg-muted rounded-full pl-0.5 pr-2 py-0.5"
               >
                 <Avatar className="h-5 w-5">
-                  <AvatarImage src={r.avatar_url || undefined} />
+                  <AvatarImage src={r.avatar_url || undefined} alt="" />
                   <AvatarFallback className="text-[9px]">
                     {r.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                   </AvatarFallback>

@@ -34,7 +34,8 @@ export interface KpiRailItem {
    * For a cell that is a filter (it narrows the list below): true when it is the filter that is on,
    * false when it is off. Leave it out for a cell that only opens something. A filter cell carries
    * `aria-pressed`, a dotted underline on its label at rest (so it reads as pressable without
-   * hover, on touch too) and, when on, a Gulf Blue label with a solid underline and a light tint.
+   * hover, on touch too) and, when on, a Gulf Blue label with a solid underline. No tinted block: the
+   * cells have no inner padding, so a tint sat flush against the figure and the hint (round 5).
    */
   pressed?: boolean;
 }
@@ -233,7 +234,7 @@ export function KpiRail({ items, label, size = "md", className }: KpiRailProps) 
             className={cn(
               "flex flex-col items-start",
               kpiCellLayout(index, items.length),
-              item.onClick && "relative min-h-[44px]",
+              item.onClick && "group relative min-h-[44px]",
             )}
           >
             <dt
@@ -243,8 +244,8 @@ export function KpiRail({ items, label, size = "md", className }: KpiRailProps) 
                 isFilter
                   ? item.pressed
                     ? "text-primary-text underline decoration-primary decoration-2 underline-offset-4"
-                    : "text-muted-foreground underline decoration-dotted decoration-muted-foreground/70 underline-offset-4"
-                  : "text-muted-foreground",
+                    : "text-muted-foreground underline decoration-dotted decoration-muted-foreground/70 underline-offset-4 group-hover:text-foreground"
+                  : cn("text-muted-foreground", item.onClick && "group-hover:text-foreground"),
               )}
             >
               {item.label}
@@ -268,8 +269,8 @@ export function KpiRail({ items, label, size = "md", className }: KpiRailProps) 
                     ? { "aria-label": item.actionLabel }
                     : { "aria-labelledby": [termId, figureId, item.actionLabel ? actionId : null].filter(Boolean).join(" ") })}
                   className={cn(
-                    "text-left after:absolute after:inset-0 after:rounded-md after:content-[''] after:transition-colors hover:after:bg-foreground/5 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring",
-                    isFilter && item.pressed && "after:bg-primary/5",
+                    // Hover darkens the label; no tinted block, which would sit flush against the figure.
+                    "text-left after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring",
                   )}
                 >
                   <span id={figureId}>{item.value}</span>

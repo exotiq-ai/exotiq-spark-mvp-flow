@@ -41,7 +41,7 @@ const STATUS_FLOW: Record<string, WorkOrderStatus[]> = {
 export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap }: WorkOrderDetailSheetProps) => {
   const { updateWorkOrderStatus, toggleOutOfRotation, fetchEvents, updateWorkOrder } = useWorkOrders();
   const { bookings } = useLocationFilteredFleet();
-  const { currency } = useMoney();
+  const { currency, money } = useMoney();
   const [events, setEvents] = useState<WorkOrderEvent[]>([]);
   const [showComplete, setShowComplete] = useState(false);
   const [resolutionSummary, setResolutionSummary] = useState('');
@@ -162,11 +162,11 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3 rounded-lg bg-muted/30">
                 <p className="text-xs text-muted-foreground">Estimated</p>
-                <p className="text-lg font-semibold">{workOrder.estimate_cost ? `$${Number(workOrder.estimate_cost).toLocaleString()}` : '—'}</p>
+                <p className="text-lg font-semibold">{workOrder.estimate_cost ? money(workOrder.estimate_cost) : '—'}</p>
               </div>
               <div className="p-3 rounded-lg bg-muted/30">
                 <p className="text-xs text-muted-foreground">Actual</p>
-                <p className="text-lg font-semibold">{workOrder.actual_cost ? `$${Number(workOrder.actual_cost).toLocaleString()}` : '—'}</p>
+                <p className="text-lg font-semibold">{workOrder.actual_cost ? money(workOrder.actual_cost) : '—'}</p>
               </div>
             </div>
           </div>

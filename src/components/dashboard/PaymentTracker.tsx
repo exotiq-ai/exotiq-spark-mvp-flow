@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { KpiMoney, KpiRail } from "@/components/common/KpiRail";
 import { EmptyState } from "@/components/common/EmptyState";
+import { InlineList } from "@/components/common/InlineList";
 import { VehicleImageDialog } from "@/components/dialogs/VehicleImageDialog";
 import { 
   DollarSign, 
@@ -17,9 +18,7 @@ import {
   Shield,
   ShieldCheck,
   ShieldX,
-  Undo2,
   Mail,
-  ExternalLink,
   SearchX,
 } from "lucide-react";
 import { RecordPaymentDialog } from "@/components/dialogs/RecordPaymentDialog";
@@ -34,7 +33,6 @@ import {
   groupLapsedPayments,
   isPaymentOverdue,
   isPaymentWindowLapsed,
-  sortOutstandingPayments,
   PAYMENT_FILTER_ACTION,
   PAYMENT_FILTER_HEADING,
   type PaymentDueFilter,
@@ -42,7 +40,7 @@ import {
 import { showMoreCountFor, showMoreSlice, SHOW_MORE_STEP } from "@/lib/showMore";
 import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
 import { format } from "date-fns";
-import { isPaidOrCaptured } from "@/lib/bookingPaymentState";
+import { outstandingBalances } from "@/lib/outstandingBalances";
 import {
   Dialog,
   DialogContent,
@@ -52,13 +50,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 type Booking = Database['public']['Tables']['bookings']['Row'];
 
@@ -70,6 +61,12 @@ const formatDay = (value: string | Date) => format(new Date(value), "MMM d, yyyy
 const formatDayTime = (value: string | Date) => format(new Date(value), "MMM d, yyyy · h:mm a");
 /** Row buttons are 40 px until lg: a 768 px tablet is a touch device. */
 const ROW_BUTTON = "h-10 lg:h-9";
+/**
+ * From xl the payments list is a table: one column template for the header and every row (rows are
+ * subgrids, so a column is as wide as its widest cell in any row).
+ */
+const PAYMENT_TABLE = "xl:grid xl:grid-cols-[minmax(12rem,1fr)_repeat(3,minmax(6rem,auto))_minmax(7rem,auto)_auto_auto]";
+const PAYMENT_ROW_GRID = "xl:col-span-full xl:grid xl:grid-cols-subgrid xl:items-center xl:gap-x-6";
 
 interface PaymentTrackerProps {
   /** Booking to scroll to + highlight when arriving from a booking card. */
@@ -96,9 +93,6 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [highlightedBookingId, setHighlightedBookingId] = useState<string | null>(null);
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const [refundDialog, setRefundDialog] = useState<{ paymentIntentId: string; maxAmount: number } | null>(null);
-  const [refundAmount, setRefundAmount] = useState(0);
-  const [refundReason, setRefundReason] = useState("requested_by_customer");
   // Re-sending the renter's existing secure payment link. No new charge is
   // created — the same session and the same deadline are re-mailed.
   const [sendingLinkId, setSendingLinkId] = useState<string | null>(null);
@@ -135,56 +129,20 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
     }
   };
 
-  const bookingsWithPaymentStatus = bookings.map(booking => {
-    const bookingPayments = payments.filter(p => p.booking_id === booking.id);
-    const totalPaid = bookingPayments
-      .filter(p => p.payment_status === 'completed')
-      .reduce((sum, p) => sum + Number(p.amount), 0);
-    const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
-    const activeHold = bookingPayments.find(p =>
-      p.hold_status === 'authorized' && p.stripe_payment_intent_id
-    );
-
-    // Marketplace bookings owe: rental total + Exotiq fee + protection.
-    // Security deposit (M6-D3) is a hold placed at pickup, never billed as due.
-    const isMarketplace = booking.booking_source === 'marketplace';
-    const marketplaceTotalDue = isMarketplace
-      ? Number(booking.total_value || 0)
-        + (Number(booking.platform_fee_cents || 0) + Number(booking.protection_total_cents || 0)) / 100
-      : Number(booking.total_value || 0);
-    
-    // Cluster A: for marketplace bookings, PI presence is authoritative
-    // over the ledger. A late webhook mirror shouldn't make a paid booking
-    // look unpaid — and manual "record payment" is forbidden on marketplace
-    // anyway.
-    const marketplaceCaptured = isMarketplace && isPaidOrCaptured(booking);
-    const depositPaid = bookingPayments.some(p => p.payment_type === 'deposit' && p.payment_status === 'completed');
-    const balancePaid = marketplaceCaptured || totalPaid >= marketplaceTotalDue - 0.01;
-
-    return {
-      ...booking,
-      vehicle,
-      totalPaid,
-      totalDue: marketplaceTotalDue,
-      amountDue: marketplaceCaptured ? 0 : Math.max(0, marketplaceTotalDue - totalPaid),
-      depositPaid,
-      balancePaid,
-      activeHold,
-      hasActiveHold: !!activeHold,
-      isMarketplace,
-    };
-  });
-
-  // Overdue first (longest overdue on top), then by what falls due soonest, so the list can be
-  // worked from the top. "Overdue" is one rule (src/lib/paymentDueStatus) shared by the totals,
-  // the filter and the badge on each row.
+  // What is owed: one rule shared with Home's "N balances outstanding" row (src/lib/outstandingBalances),
+  // so the two screens give the same count and sum. Overdue first (longest overdue on top), then by
+  // what falls due soonest, so the list can be worked from the top.
   const now = new Date();
-  const pendingPayments = sortOutstandingPayments(
-    bookingsWithPaymentStatus.filter(
-      b => (b.status === 'pending' || b.status === 'pending_payment' || b.status === 'confirmed' || b.status === 'payment_expired') && !b.balancePaid
-    ),
-    now,
-  );
+  const withVehicle = <T extends { vehicle_id: string | null }>(b: T) => ({
+    ...b,
+    vehicle: vehicles.find(v => v.id === b.vehicle_id),
+  });
+  const outstanding = outstandingBalances(bookings, payments, now);
+  const pendingPayments = outstanding.owed.map(withVehicle);
+  // Lapsed payment windows are not owed (the renter can no longer pay); they are listed after the
+  // others, under one heading, so the operator can re-approve one.
+  const lapsedPayments = outstanding.lapsed.map(withVehicle);
+  type PaymentRow = (typeof pendingPayments)[number];
   const overduePayments = pendingPayments.filter(b => isPaymentOverdue(b, now));
   const notDueCount = pendingPayments.length - overduePayments.length;
 
@@ -192,7 +150,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
     ? overduePayments
     : dueFilter === 'not_due'
       ? pendingPayments.filter(b => !isPaymentOverdue(b, now))
-      : pendingPayments;
+      : [...pendingPayments, ...lapsedPayments];
 
   // Busy tenants can have long outstanding lists — let them find one fast.
   const matchingPendingPayments = pendingSearch.trim()
@@ -223,7 +181,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
   // Deep-link from a booking card: scroll to the row and flag it briefly.
   useEffect(() => {
     if (!focusBookingId || bookings.length === 0) return;
-    const targetIndex = groupLapsedPayments(pendingPayments).ordered.findIndex((b) => b.id === focusBookingId);
+    const targetIndex = [...pendingPayments, ...lapsedPayments].findIndex((b) => b.id === focusBookingId);
     if (targetIndex >= 0) {
       setHighlightedBookingId(focusBookingId);
       setPendingSearch("");
@@ -250,7 +208,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
   }, [focusBookingId, bookings.length]);
 
 
-  const totalPending = pendingPayments.reduce((sum, b) => sum + b.amountDue, 0);
+  const totalPending = outstanding.total;
   const totalOverdue = overduePayments.reduce((sum, b) => sum + b.amountDue, 0);
   
   const bookingCount = (n: number) => `${n} ${n === 1 ? 'booking' : 'bookings'}`;
@@ -267,7 +225,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
         body: { payment_intent_id: paymentIntentId, capture_amount: amount },
       });
       if (error) throw new Error(await describeFunctionError(error, "The hold could not be captured."));
-      toast.success(`Hold captured: $${data.amount_captured.toFixed(2)}`);
+      toast.success(`Hold captured: ${formatCurrency(data.amount_captured, 2)}`);
       setCaptureDialog(null);
     } catch (err) {
       toast.error(describeError(err, "The hold could not be captured."));
@@ -291,23 +249,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
     }
   };
 
-  const handleRefund = async (paymentIntentId: string, amount?: number, reason?: string) => {
-    setHoldActionLoading(paymentIntentId);
-    try {
-      const { data, error } = await supabase.functions.invoke('stripe-create-refund', {
-        body: { payment_intent_id: paymentIntentId, amount, reason },
-      });
-      if (error) throw new Error(await describeFunctionError(error, "The refund did not go through."));
-      toast.success(`Refund processed: $${data.amount_refunded.toFixed(2)}`);
-      setRefundDialog(null);
-    } catch (err) {
-      toast.error(describeError(err, "The refund did not go through."));
-    } finally {
-      setHoldActionLoading(null);
-    }
-  };
-
-  const getPaymentStatusBadge = (booking: typeof bookingsWithPaymentStatus[0]) => {
+  const getPaymentStatusBadge = (booking: PaymentRow) => {
     switch (getPaymentDueStatus(booking, now)) {
       case 'hold_active':
         return <Badge className="bg-primary/10 text-primary-text border-primary/30 whitespace-nowrap"><Shield className="w-3 h-3 mr-1" />Hold active</Badge>;
@@ -347,7 +289,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
           </DialogHeader>
           <div className="space-y-3 py-4">
             <div className="space-y-1">
-              <Label>Capture amount (max ${captureDialog?.maxAmount.toFixed(2)})</Label>
+              <Label>Capture amount (max {formatCurrency(captureDialog?.maxAmount ?? 0, 2)})</Label>
               <div className="relative">
                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -369,63 +311,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
               disabled={!!holdActionLoading}
             >
               {holdActionLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Capture ${captureAmount > 0 ? captureAmount.toFixed(2) : captureDialog?.maxAmount.toFixed(2)}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Refund Dialog */}
-      <Dialog open={!!refundDialog} onOpenChange={() => setRefundDialog(null)}>
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Undo2 className="h-5 w-5 text-warning-text" />
-              Issue refund
-            </DialogTitle>
-            <DialogDescription>
-              Refund all or part of a completed payment back to the customer.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3 py-4">
-            <div className="space-y-1">
-              <Label>Refund amount (max ${refundDialog?.maxAmount.toFixed(2)})</Label>
-              <div className="relative">
-                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  type="number"
-                  min="0.01"
-                  max={refundDialog?.maxAmount}
-                  step="0.01"
-                  value={refundAmount || ""}
-                  onChange={(e) => setRefundAmount(parseFloat(e.target.value) || 0)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label>Reason</Label>
-              <Select value={refundReason} onValueChange={setRefundReason}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="requested_by_customer">Customer request</SelectItem>
-                  <SelectItem value="duplicate">Duplicate charge</SelectItem>
-                  <SelectItem value="damage_deduction">Damage deduction adjustment</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRefundDialog(null)}>Cancel</Button>
-            <Button
-              variant="destructive"
-              onClick={() => refundDialog && handleRefund(refundDialog.paymentIntentId, refundAmount || undefined, refundReason)}
-              disabled={!!holdActionLoading}
-            >
-              {holdActionLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Refund ${refundAmount > 0 ? refundAmount.toFixed(2) : refundDialog?.maxAmount.toFixed(2)}
+              Capture {formatCurrency(captureAmount > 0 ? captureAmount : captureDialog?.maxAmount ?? 0, 2)}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -527,93 +413,101 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
               }
             />
           ) : (
-            <div>
-              {visiblePendingPayments.map((booking, index) => (
-                <div key={booking.id}>
+            // Phone and tablet: one block per booking with its figures labelled. From xl the list is a
+            // table: the column names once, in the header row, and one line per booking (the labels
+            // stay for screen readers).
+            <div className={PAYMENT_TABLE}>
+              <div className={`hidden xl:grid ${PAYMENT_ROW_GRID} px-6 py-2 border-t border-border/60 text-xs text-muted-foreground`} aria-hidden="true">
+                <span className="xl:col-start-1">Booking</span>
+                <span className="xl:col-start-2 text-right">Total</span>
+                <span className="xl:col-start-3 text-right">Paid</span>
+                <span className="xl:col-start-4 text-right">Balance</span>
+                <span className="xl:col-start-5">Due</span>
+                <span className="xl:col-start-6">Status</span>
+                <span className="xl:col-start-7 sr-only">Actions</span>
+              </div>
+              {visiblePendingPayments.map((booking, index) => {
+                const carName = booking.vehicle?.name || booking.vehicle_name;
+                const payBy = booking.isMarketplace && booking.payment_due_at && booking.status === 'pending_payment';
+                return (
+                <div key={booking.id} className="xl:contents">
                 {index === firstLapsedIndex && (
                   // Said once for the whole group, not under every booking in it.
-                  <div className="px-4 sm:px-6 pt-5 pb-3 border-t border-border/60 bg-muted/30">
+                  <div className="xl:col-span-full px-4 sm:px-6 pt-5 pb-3 border-t border-border/60 bg-muted/30">
                     <h3 className="text-sm font-semibold">
                       Payment window lapsed{' '}
                       <span className="font-normal text-muted-foreground tabular-nums">{lapsedCount}</span>
                     </h3>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      The renter can no longer pay these. Re-approve one to set a new deadline and email a new link.
+                      Not counted as outstanding: the renter can no longer pay these. Re-approve one to set a new deadline and email a new link.
                     </p>
                   </div>
                 )}
                 <div
                   ref={(el) => { rowRefs.current[booking.id] = el; }}
-                  className={`px-4 sm:px-6 py-4 border-t border-border/60 transition-colors ${
+                  className={`${PAYMENT_ROW_GRID} px-4 sm:px-6 py-4 xl:py-3 border-t border-border/60 transition-colors ${
                     highlightedBookingId === booking.id
                       ? "ring-2 ring-inset ring-primary/40 bg-primary/5"
                       : ""
                   }`}
                 >
-                  <div className="flex items-start justify-between mb-3 gap-3">
-                    <div className="min-w-0">
-                      {/* Plain text: "View booking" below is the one way into the booking. The reference
-                          never breaks mid-token; it drops to the next line whole. */}
-                      <p className="font-semibold">
-                        {booking.vehicle?.name || booking.vehicle_name || booking.booking_ref}
-                        {booking.booking_ref && (booking.vehicle?.name || booking.vehicle_name) && (
-                          <>
-                            {/* Phone: the reference is its own line by design, with no dot to open it. */}
-                            <span className="hidden sm:inline" aria-hidden="true"> · </span>
-                            <span className="block sm:inline text-muted-foreground font-normal text-sm sm:text-base whitespace-nowrap">{booking.booking_ref}</span>
-                          </>
-                        )}
-                      </p>
+                  <div className="flex items-start justify-between mb-3 gap-3 xl:contents">
+                    <div className="min-w-0 xl:col-start-1 xl:row-start-1">
+                      {/* The car and reference open the booking; the parts wrap whole, never behind a "·". */}
+                      <button
+                        type="button"
+                        className="link-hit block max-w-full text-left rounded-sm hover:text-primary-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        aria-label={`Open booking ${[carName, booking.booking_ref].filter(Boolean).join(' ')}`}
+                        onClick={() => goToBookingDetails(booking.id)}
+                      >
+                        <InlineList
+                          className="row-title text-sm"
+                          items={[carName, booking.booking_ref && (
+                            <span className="text-muted-foreground font-normal whitespace-nowrap">{booking.booking_ref}</span>
+                          )]}
+                        />
+                      </button>
                       {booking.customer_id ? (
-                        // A text link with a 40 px hit area on touch widths (the padding is given back as
-                        // negative margin so the row keeps its height).
                         <button
                           type="button"
-                          className="block max-w-full text-left text-sm text-muted-foreground hover:text-primary transition-colors py-2.5 -my-1.5 lg:py-0 lg:my-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          className="link-hit block max-w-full truncate text-left text-sm text-muted-foreground hover:text-primary-text transition-colors mt-1 xl:mt-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           aria-label={`Open ${booking.customer_name}'s profile`}
                           onClick={() => booking.customer_id && goToCustomerProfile(booking.customer_id)}
                         >{booking.customer_name}</button>
                       ) : (
-                        <p className="text-sm text-muted-foreground">{booking.customer_name}</p>
+                        <p className="mt-1 xl:mt-0 text-sm text-muted-foreground truncate">{booking.customer_name}</p>
                       )}
                     </div>
-                    {getPaymentStatusBadge(booking)}
+                    <div className="flex-shrink-0 xl:col-start-6 xl:row-start-1">{getPaymentStatusBadge(booking)}</div>
                   </div>
 
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 mb-3 text-sm">
-                    <div>
-                      <div className="text-xs text-muted-foreground">Total amount</div>
-                      <div className="font-medium tabular-nums">{formatCurrency(booking.totalDue)}</div>
+                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 mb-3 text-sm xl:contents">
+                    <div className="xl:col-start-2 xl:row-start-1 xl:text-right">
+                      <dt className="text-xs text-muted-foreground xl:sr-only">Total</dt>
+                      <dd className="font-medium tabular-nums">{formatCurrency(booking.totalDue)}</dd>
                     </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground">Paid</div>
-                      {/* Green only when money has actually come in; $0 paid is not good news. */}
-                      <div className={`font-medium tabular-nums ${booking.totalPaid > 0 ? 'text-success-text' : 'text-muted-foreground'}`}>{formatCurrency(booking.totalPaid)}</div>
+                    <div className="xl:col-start-3 xl:row-start-1 xl:text-right">
+                      <dt className="text-xs text-muted-foreground xl:sr-only">Paid</dt>
+                      {/* Green only when money has actually come in; nothing paid is not good news. */}
+                      <dd className={`font-medium tabular-nums ${booking.totalPaid > 0 ? 'text-success-text' : 'text-muted-foreground'}`}>{formatCurrency(booking.totalPaid)}</dd>
                     </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground">Balance due</div>
-                      <div className={`font-medium tabular-nums ${isPaymentOverdue(booking, now) ? 'text-destructive-text' : ''}`}>
+                    <div className="xl:col-start-4 xl:row-start-1 xl:text-right">
+                      <dt className="text-xs text-muted-foreground xl:sr-only">Balance</dt>
+                      <dd className={`font-medium tabular-nums ${isPaymentOverdue(booking, now) ? 'text-destructive-text' : ''}`}>
                         {formatCurrency(booking.amountDue)}
-                      </div>
+                      </dd>
                     </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground">
-                        {booking.isMarketplace && booking.payment_due_at && booking.status === 'pending_payment'
-                          ? 'Payment due by'
-                          : 'Pickup date'}
-                      </div>
-                      <div className="font-medium tabular-nums">
-                        {booking.isMarketplace && booking.payment_due_at && booking.status === 'pending_payment'
-                          ? formatDayTime(booking.payment_due_at)
-                          : formatDay(booking.start_date)}
-                      </div>
+                    <div className="xl:col-start-5 xl:row-start-1">
+                      <dt className="text-xs text-muted-foreground xl:sr-only">{payBy ? 'Payment due by' : 'Pickup'}</dt>
+                      <dd className="font-medium tabular-nums">
+                        {payBy && booking.payment_due_at ? formatDayTime(booking.payment_due_at) : formatDay(booking.start_date)}
+                      </dd>
                     </div>
-                  </div>
+                  </dl>
 
                   {/* Hold info */}
                   {booking.activeHold && (
-                    <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                    <p className="mb-3 xl:mb-0 xl:mt-1 xl:col-start-1 xl:col-span-5 xl:row-start-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
                       <Shield className="w-4 h-4 text-primary flex-shrink-0" aria-hidden />
                       <span className="font-medium text-primary-text">Authorization hold active</span>
                       <span className="text-xs text-muted-foreground tabular-nums">
@@ -625,18 +519,8 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                     </p>
                   )}
 
-                  {/* Same order on every row: "View booking" on the left, the row's own action on the right. */}
-                  <div className="flex gap-2 flex-wrap items-center">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className={ROW_BUTTON}
-                      onClick={() => goToBookingDetails(booking.id)}
-                    >
-                      <ExternalLink className="w-4 h-4 mr-2" />
-                      View booking
-                    </Button>
-                    <div className="flex gap-2 flex-wrap flex-1 justify-end">
+                  {/* The row's own action, on the right; the car name above opens the booking. */}
+                  <div className="flex gap-2 flex-wrap justify-end xl:col-start-7 xl:row-start-1">
                     {/* Hold actions */}
                     {booking.activeHold && booking.activeHold.stripe_payment_intent_id && (
                       <>
@@ -697,7 +581,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                         Marketplace deposits use the setup-session → off-session hold
                         flow (DepositPanel), never manual Record Payment which would
                         bypass the exotiq fee leg and platform routing. */}
-                    {!booking.isMarketplace && !booking.activeHold && !booking.depositPaid && (
+                    {!booking.isMarketplace && !booking.activeHold && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -705,55 +589,13 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                         className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
                       >
                         <DollarSign className="w-4 h-4 mr-2" />
-                        Record payment
+                        {booking.depositPaid ? 'Collect balance' : 'Record payment'}
                       </Button>
                     )}
-                    {!booking.isMarketplace && !booking.activeHold && booking.depositPaid && !booking.balancePaid && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleRecordPayment(booking)}
-                        className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
-                      >
-                        <DollarSign className="w-4 h-4 mr-2" />
-                        Collect balance
-                      </Button>
-                    )}
-
-                    {/* Refund action for completed Stripe payments */}
-                    {booking.balancePaid && payments.find(p => 
-                      p.booking_id === booking.id && 
-                      p.payment_status === 'completed' && 
-                      p.stripe_payment_intent_id
-                    ) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          const stripePayment = payments.find(p => 
-                            p.booking_id === booking.id && 
-                            p.payment_status === 'completed' && 
-                            p.stripe_payment_intent_id
-                          );
-                          if (stripePayment) {
-                            setRefundAmount(Number(stripePayment.amount));
-                            setRefundDialog({
-                              paymentIntentId: stripePayment.stripe_payment_intent_id!,
-                              maxAmount: Number(stripePayment.amount),
-                            });
-                          }
-                        }}
-                        className={`flex-1 sm:flex-none ${ROW_BUTTON}`}
-                      >
-                        <Undo2 className="w-4 h-4 mr-2" />
-                        Issue refund
-                      </Button>
-                    )}
-                    </div>
                   </div>
                   {/* A lapsed window is explained once, in the group heading above. */}
-                  {booking.isMarketplace && !booking.balancePaid && !isPaymentWindowLapsed(booking) && (
-                    <p className="mt-2 text-xs text-muted-foreground">
+                  {booking.isMarketplace && !isPaymentWindowLapsed(booking) && (
+                    <p className="mt-2 xl:mt-1 xl:col-start-1 xl:col-span-5 text-xs text-muted-foreground">
                       {booking.status === 'pending_payment'
                         ? `Renter has the payment link${booking.payment_due_at ? ` · due ${formatDayTime(booking.payment_due_at)}` : ''}`
                         : 'Awaiting your approval — approving emails the renter their payment link.'}
@@ -761,10 +603,10 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                   )}
                 </div>
                 </div>
-
-              ))}
+                );
+              })}
               <ShowMoreRow
-                className="border-t border-border/60"
+                className="xl:col-span-full border-t border-border/60"
                 nextStep={nextStep}
                 shown={visiblePendingPayments.length}
                 total={orderedPendingPayments.length}

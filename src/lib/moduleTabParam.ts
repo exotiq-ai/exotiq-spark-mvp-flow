@@ -68,3 +68,9 @@ export function scrollEdges(
   if (overflow <= slack) return { start: false, end: false };
   return { start: scrollLeft > slack, end: scrollLeft < overflow - slack };
 }
+
+/** Whether a label is cut by its column (`truncate`): its full width is wider than the box it has. */
+export function tabLabelIsCut(scrollWidth: number, clientWidth: number): boolean {
+  if (scrollWidth <= 0 || clientWidth <= 0) return false;
+  return scrollWidth > clientWidth + 0.5;
+}

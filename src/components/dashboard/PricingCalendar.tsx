@@ -40,7 +40,7 @@ import { useRateOverrides } from "@/hooks/useRateOverrides";
 import { addDays as addDaysKey } from "@/lib/motoriq/facts";
 import type { RateOverride } from "@/lib/motoriq/dateRates";
 import { matchDemandCity } from "@/lib/demandCities";
-import { evidenceOf, EVIDENCE_LABELS, type ImpactEvent } from "@/lib/eventImpact";
+import { agreeOnAttendance, evidenceOf, EVIDENCE_LABELS, formatAttendance, isNotableEventDay, type ImpactEvent } from "@/lib/eventImpact";
 import { COUNTED_STATUSES, occupiedDays } from "@/lib/motoriq/facts";
 import { useTenantTimeZone } from "@/hooks/useTenantTimeZone";
 
@@ -76,6 +76,7 @@ interface EventData {
   endDate?: string;
   category: string;
   attendance: number;
+  attendanceBasis?: ImpactEvent['attendanceBasis'];
   impactScore: number;
   description?: string;
   source?: string;
@@ -155,7 +156,8 @@ export const PricingCalendar = () => {
         if (!alive) return;
         // Only events worth a mark on a calendar: not routine games, not unconfirmed guesses
         const seen = new Set<string>();
-        setEvents(results.flat().filter((e) => {
+        // One crowd figure per event across MotorIQ's tabs (the forecast fetches its own window).
+        setEvents(agreeOnAttendance(results.flat()).filter((e) => {
           if (seen.has(e.id)) return false;
           seen.add(e.id);
           return e.tier !== 'routine' && evidenceOf(e as unknown as ImpactEvent) !== 'unconfirmed';
@@ -352,7 +354,7 @@ export const PricingCalendar = () => {
                 {/* Neutral dot: orange is kept for the one event mark on the day cells below. */}
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground/50" aria-hidden="true" />
                 <span className="text-xs font-medium">{e.name}</span>
-                {e.attendance > 0 && <Badge variant="outline" className="bg-background text-muted-foreground text-xs tabular-nums px-1.5 py-0">{e.attendance >= 1000 ? `${Math.round(e.attendance / 1000)}K` : e.attendance}</Badge>}
+                {e.attendance > 0 && <Badge variant="outline" className="bg-background text-muted-foreground text-xs font-normal tabular-nums px-1.5 py-0 whitespace-nowrap">{formatAttendance(e)}</Badge>}
               </div>
             ))}
           </div>
@@ -424,7 +426,11 @@ export const PricingCalendar = () => {
           </div>
           <div className="flex items-center gap-1.5">
             <div className="h-1 w-4 rounded-full bg-accent" aria-hidden="true" />
-            <span>Events</span>
+            <span>Big event (about +15% or more)</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" aria-hidden="true" />
+            <span>Other events</span>
           </div>
           <div className="flex items-center gap-1.5">
             <Tag className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
@@ -457,11 +463,12 @@ export const PricingCalendar = () => {
             const dayEvents = eventsByDate.get(dateKey) || [];
             const isSelected = selectedDate && isSameDay(day, selectedDate);
             const hasEvents = dayEvents.length > 0;
+            const notableDay = hasEvents && isNotableEventDay(dayEvents);
             const hasSpecialRate = (dateRatesByDay.get(dateKey)?.length ?? 0) > 0;
             // The cell's marks are small or hidden on a phone, so the button says what the day holds.
             const dayLabel = [
               format(day, 'EEEE, MMMM d'),
-              hasEvents ? `${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}` : null,
+              hasEvents ? `${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}${notableDay ? ', a big one among them' : ''}` : null,
               dayData && dayData.bookingCount > 0
                 ? `${dayData.bookingCount} ${dayData.bookingCount === 1 ? 'booking' : 'bookings'}`
                 : null,
@@ -537,10 +544,15 @@ export const PricingCalendar = () => {
 
                       {hasEvents && (
                         <>
-                          {/* The calendar's one orange mark: a thin stripe on a day with an event. The count
+                          {/* The calendar's one orange mark: a thin stripe, only on a day whose events move demand
+                              noticeably (isNotableEventDay); any other event day gets a neutral dot. The count
                               is neutral, and below sm it is not drawn at all: on a 40 px cell it sat on the
                               date's second digit ("21" read as "2 1"). The day panel lists the events. */}
-                          <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent" aria-hidden="true" />
+                          {notableDay ? (
+                            <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent" aria-hidden="true" />
+                          ) : (
+                            <div className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-muted-foreground/50" aria-hidden="true" />
+                          )}
                           <span
                             aria-hidden="true"
                             className="absolute right-0.5 top-0.5 z-10 hidden min-w-[1.125rem] rounded-full bg-muted px-1 text-center text-xs font-medium leading-tight tabular-nums text-foreground sm:block"
@@ -603,10 +615,13 @@ export const PricingCalendar = () => {
             {/* Date-specific rates */}
             {(dateRatesByDay.get(format(selectedDate, 'yyyy-MM-dd'))?.length ?? 0) > 0 && (
               <div className="mb-6">
-                <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
-                  <Tag className="h-4 w-4 text-primary" aria-hidden="true" />
-                  Special rates ({dateRatesByDay.get(format(selectedDate, 'yyyy-MM-dd'))!.length})
-                </h3>
+                <div className="mb-2 flex items-center gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    <Tag className="h-4 w-4 text-primary" aria-hidden="true" />
+                    Special rates
+                  </h3>
+                  <span className="text-sm text-muted-foreground tabular-nums">{dateRatesByDay.get(format(selectedDate, 'yyyy-MM-dd'))!.length}</span>
+                </div>
                 <div className="divide-y divide-border/60 border-t border-border/60">
                   {dateRatesByDay.get(format(selectedDate, 'yyyy-MM-dd'))!.map((o) => {
                     const car = vehicles.find((v) => v.id === o.vehicle_id);
@@ -629,10 +644,10 @@ export const PricingCalendar = () => {
             {/* Events Section */}
             {selectedDayEvents.length > 0 && (
               <div className="mb-6">
-                <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
-                  <span className="h-1 w-4 rounded-full bg-accent" aria-hidden="true" />
-                  Events ({selectedDayEvents.length})
-                </h3>
+                <div className="mb-2 flex items-center gap-2">
+                  <h3 className="text-sm font-semibold">Events</h3>
+                  <span className="text-sm text-muted-foreground tabular-nums">{selectedDayEvents.length}</span>
+                </div>
                 <div className="divide-y divide-border/60 border-t border-border/60">
                   {selectedDayEvents.map(event => {
                     const cat = getCategoryConfig(event.category);
@@ -670,10 +685,13 @@ export const PricingCalendar = () => {
 
             {/* Bookings */}
             <div className="mb-6">
-              <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
-                <CalendarIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                Bookings ({selectedDayData.bookingCount})
-              </h3>
+              <div className="mb-2 flex items-center gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <CalendarIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  Bookings
+                </h3>
+                <span className="text-sm text-muted-foreground tabular-nums">{selectedDayData.bookingCount}</span>
+              </div>
               {selectedDayData.bookings.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No bookings on this date</p>
               ) : (
@@ -696,10 +714,13 @@ export const PricingCalendar = () => {
 
             {/* Maintenance */}
             <div className="mb-6">
-              <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
-                <Wrench className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                Maintenance ({selectedDayData.maintenanceCount})
-              </h3>
+              <div className="mb-2 flex items-center gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <Wrench className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  Maintenance
+                </h3>
+                <span className="text-sm text-muted-foreground tabular-nums">{selectedDayData.maintenanceCount}</span>
+              </div>
               {selectedDayData.maintenance.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No maintenance scheduled</p>
               ) : (
@@ -721,10 +742,13 @@ export const PricingCalendar = () => {
 
             {/* Damage Claims */}
             <div>
-              <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
-                <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden="true" />
-                Damage claims ({selectedDayData.damageCount})
-              </h3>
+              <div className="mb-2 flex items-center gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden="true" />
+                  Damage claims
+                </h3>
+                <span className="text-sm text-muted-foreground tabular-nums">{selectedDayData.damageCount}</span>
+              </div>
               {selectedDayData.damages.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No damage claims on this date</p>
               ) : (

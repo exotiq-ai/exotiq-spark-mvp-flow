@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { describeFunctionError } from "@/lib/functionError";
-import { Card } from "@/components/ui/card";
 import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -337,8 +336,8 @@ export const VerificationSection = () => {
       </div>
 
       {/* Customer verification list: one surface, one flat row per customer */}
-      <Card variant="flat" className="overflow-hidden">
-        <div className="space-y-3 px-4 pt-4 sm:px-6 sm:pt-5">
+      <section aria-label="Customer verification">
+        <div className="space-y-3">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <h2 className="text-lg font-semibold">Customers</h2>
             <div className="flex gap-2">
@@ -398,7 +397,7 @@ export const VerificationSection = () => {
               )}
             </div>
           ) : (
-            <ul className="divide-y divide-border/60 border-t border-border/60">
+            <ul className="divide-y divide-border/60 border-y border-border/60">
               {visibleCustomers.map((customer) => {
                 const status = getVerificationStatus(customer);
                 const StatusIcon = status.icon;
@@ -411,7 +410,7 @@ export const VerificationSection = () => {
                   // same x in every row (round 3). Below xl the name sits over its actions.
                   <li
                     key={customer.id}
-                    className="flex flex-col gap-3 px-4 py-3 sm:px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem_16rem_2.5rem] xl:items-center xl:gap-4"
+                    className="flex flex-col gap-3 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem_16rem_2.5rem] xl:items-center xl:gap-4"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
@@ -432,7 +431,9 @@ export const VerificationSection = () => {
                       </div>
                     </div>
 
-                    <div className="flex min-w-0 flex-wrap items-center gap-2 lg:gap-4 xl:contents">
+                    {/* From sm to xl the two groups are two equal columns, so "Upload insurance" starts at the same
+                        x in every row (it followed wherever the ID group ended; round 4, R4-11). */}
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] sm:gap-4 xl:contents">
                       {/* ID Status */}
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <IdCard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -568,7 +569,7 @@ export const VerificationSection = () => {
             </ul>
           )}
         </div>
-      </Card>
+      </section>
 
       {/* Dialogs */}
       <InsuranceUploadDialog

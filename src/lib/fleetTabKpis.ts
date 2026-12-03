@@ -72,10 +72,17 @@ export interface PhotoStatsInput {
   averageQualityScore: number;
 }
 
-/** One line of advice under the average quality score. */
-export function photoQualityHint(score: number): string {
-  if (score >= 80) return "Excellent across the fleet";
-  if (score >= 50) return "Good; some could be better";
+/**
+ * One line under the average quality score. The score is the average of the photos that exist, so
+ * the line speaks of those photos, never of the fleet (round 4: "Excellent across the fleet" above
+ * "30 vehicles have no photos").
+ */
+export function photoQualityHint(score: number, photoCount?: number): string {
+  const across = photoCount && photoCount > 0
+    ? ` across ${photoCount.toLocaleString("en-US")} ${photoCount === 1 ? "photo" : "photos"}`
+    : "";
+  if (score >= 80) return `Excellent${across}`;
+  if (score >= 50) return `Good${across}; some could be better`;
   return "Some photos are worth retaking";
 }
 
@@ -104,7 +111,7 @@ export function photoKpis(stats: PhotoStatsInput, vehicleCount: number): FleetKp
       key: "photo-quality",
       label: "Average photo quality",
       value: `${stats.averageQualityScore}%`,
-      hint: photoQualityHint(stats.averageQualityScore),
+      hint: photoQualityHint(stats.averageQualityScore, stats.totalPhotos),
       tone: stats.averageQualityScore < 50 ? "danger" : "default",
     });
   }

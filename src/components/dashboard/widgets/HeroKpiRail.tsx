@@ -1,5 +1,7 @@
 import { useMemo } from "react";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
+import { KpiMoney } from "@/components/common/KpiRail";
+import { joinPresent } from "@/components/common/InlineList";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import {
@@ -32,11 +34,6 @@ interface HeroKpiRailProps {
   utilization: number;
 }
 
-const formatMoney = (n: number) => {
-  if (n >= 1000) return `$${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
-  return `$${Math.round(n).toLocaleString()}`;
-};
-
 const identity = (n: number) => n.toLocaleString();
 
 interface RailCell {
@@ -45,6 +42,8 @@ interface RailCell {
   value: number;
   delta: number;
   format: (n: number) => string;
+  /** A money figure: drawn with the shared KpiMoney (the team's currency, whole unless the cell is too narrow). */
+  money?: boolean;
   /** 7-day collections, drawn faintly behind the "Collected" cell. */
   spark?: number[];
   /** Small second line under the label. */
@@ -108,7 +107,8 @@ export const HeroKpiRail = ({
           label: "Collected",
           value: collectedToday,
           delta: collectedToday - yCollected,
-          format: formatMoney,
+          format: (n: number) => formatCurrency(n),
+          money: true,
           spark: collectedSeries,
         }
       : {
@@ -138,6 +138,7 @@ export const HeroKpiRail = ({
           value={cell.value}
           delta={cell.delta}
           format={cell.format}
+          money={cell.money}
           subline={cell.subline}
           spark={cell.spark}
           className={cn(
@@ -152,7 +153,7 @@ export const HeroKpiRail = ({
     </dl>
       {!fourthIsUtilization && (
         <p className="text-xs text-muted-foreground tabular-nums">
-          Utilization today {utilization}% · 7-day avg {utilization7dAvg}%
+          {joinPresent([`Utilization today ${utilization}%`, `7-day avg ${utilization7dAvg}%`])}
         </p>
       )}
     </div>
@@ -164,6 +165,7 @@ interface KpiCellProps {
   value: number;
   delta: number;
   format: (n: number) => string;
+  money?: boolean;
   subline?: string;
   spark?: number[];
   className?: string;
@@ -173,7 +175,7 @@ interface KpiCellProps {
  * One group of the description list: `div > dt, dd, dd`. The label comes first in the DOM (so it is
  * read before its figure); CSS `order` draws the figure on top, as in the shared KpiRail.
  */
-const KpiCell = ({ label, value, delta, format, subline, spark, className }: KpiCellProps) => {
+const KpiCell = ({ label, value, delta, format, money, subline, spark, className }: KpiCellProps) => {
   const { value: animated } = useCountUp({
     end: value,
     duration: 700,
@@ -181,10 +183,11 @@ const KpiCell = ({ label, value, delta, format, subline, spark, className }: Kpi
     decimals: 0,
   });
   const animatedNum = Number(animated.replace(/,/g, ""));
-  const display = format(Number.isFinite(animatedNum) ? animatedNum : value);
+  const shown = Number.isFinite(animatedNum) ? animatedNum : value;
 
   return (
-    <div className={cn("flex flex-col", className)}>
+    // data-kpi-cell: the room KpiMoney measures before it shortens a figure.
+    <div className={cn("flex flex-col", className)} data-kpi-cell="">
       <dt className="order-2 mt-1.5 text-xs font-medium text-muted-foreground">{label}</dt>
       <dd className="order-1 m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         {/* Positioned against the cell (which is `relative`), faintly behind the figure. */}
@@ -193,9 +196,9 @@ const KpiCell = ({ label, value, delta, format, subline, spark, className }: Kpi
         )}
         {/* Steps up at lg, not sm: four columns beside the sidebar on a tablet are about 120 px each. */}
         <span className="relative text-[1.75rem] lg:text-[2.125rem] leading-none font-semibold tracking-tight tabular-nums text-foreground">
-          {display}
+          {money ? <KpiMoney amount={shown} /> : format(shown)}
         </span>
-        {delta !== 0 && <DeltaChip delta={delta} title="vs yesterday" />}
+        {delta !== 0 && <DeltaChip delta={delta} format={money ? format : undefined} title="vs yesterday" />}
       </dd>
       {subline && (
         <dd className="order-3 m-0 mt-1 text-xs text-muted-foreground tabular-nums">{subline}</dd>

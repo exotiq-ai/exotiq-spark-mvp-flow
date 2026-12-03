@@ -189,7 +189,7 @@ export function RoleAuditLogSection() {
 
   if (isLoading) {
     return (
-      <SettingsSurface className="divide-y divide-border">
+      <SettingsSurface underTabs className="divide-y divide-border">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className={`${ROW} py-3`}>
             <Skeleton className="h-10 w-full" />
@@ -200,7 +200,7 @@ export function RoleAuditLogSection() {
   }
 
   return (
-    <SettingsSurface className="divide-y divide-border">
+    <SettingsSurface underTabs className="divide-y divide-border">
       {/* Filters */}
       <div className={`${ROW} flex flex-col gap-3 py-3 sm:flex-row`}>
         <div className="relative flex-1 min-w-0">

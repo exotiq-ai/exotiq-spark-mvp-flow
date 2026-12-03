@@ -21,7 +21,7 @@ const TEAM_TABS: ModuleTab[] = [
 ];
 const ADMIN_TABS: ModuleTab[] = [
   { id: "invitations", label: "Invitations", icon: UserPlus },
-  { id: "audit", label: "Audit Log", icon: History },
+  { id: "audit", label: "Audit log", icon: History },
 ];
 
 // Team Hub is a page of its own and the one home for the team's tools: Settings → Team links here instead of

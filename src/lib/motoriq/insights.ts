@@ -3,9 +3,10 @@
  * came from, how sure we are, and what to do. Built only from facts and recommendations (see facts.ts, pricingEngine.ts).
  * If nothing deserves attention the list says so instead of padding.
  */
-import { SEGMENT_PHRASE, evidenceOf, pctRange, pct as impactPct, type ImpactEvent, type SegmentKey } from "../eventImpact";
+import { SEGMENT_PHRASE, agreeOnAttendance, compactNumber, evidenceOf, formatAttendance, pctRange, pct as impactPct, type ImpactEvent, type SegmentKey } from "../eventImpact";
 import { addDays } from "./facts";
 import { niceRange } from "./format";
+import { formatDayRange } from "@/lib/statusLabels";
 import type { CohortPace, FleetFacts, Insight, MotorIQSnapshot, OutcomeReport, PriceRecommendation, Provenance } from "./types";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -96,7 +97,8 @@ export function buildInsights(input: {
   const seen = new Set<string>();
   const upcoming: Array<{ e: ImpactEvent; market: string }> = [];
   for (const [market, evs] of Object.entries(eventsByMarket)) {
-    for (const e of evs) {
+    // The same crowd figure the Calendar and the Demand forecast show for this event.
+    for (const e of agreeOnAttendance(evs)) {
       const ev = evidenceOf(e);
       if (ev !== "curated" && ev !== "verified") continue;
       if ((e.endDate ?? e.date) < today || e.date > horizonEnd) continue;
@@ -123,10 +125,12 @@ export function buildInsights(input: {
       id: `event-${market}-${e.id}`,
       kind: "event",
       priority: 60 + peak(e) * 100,
-      headline: `${e.name} in ${where}: ${evidenceOf(e) === "verified" ? "confirmed" : "on the calendar"} (${when})`,
-      body: `${attendance ? `${attendance[0].toUpperCase()}${attendance.slice(1)} expected. ` : ""}Modeled to lift ${list(segs.slice(0, 3).map((s) => `${SEGMENT_PHRASE[s.k]} +${pctRange(s.p)}`), 3)}. These are modeled ranges, not yet measured on your results.${quoteLine}`,
+      // On screen the house range ("Dec 1 – 8, 2026"); the spoken line keeps "Dec 1 to 8".
+      headline: `${e.name} in ${where}: ${evidenceOf(e) === "verified" ? "confirmed" : "on the calendar"} (${formatDayRange(e.date, e.endDate ?? e.date)})`,
+      // On screen the shared wording ("180K expected", "Up to 9.6K"); the spoken line keeps the full number.
+      body: `${e.attendance > 0 ? `${formatAttendance(e).charAt(0).toUpperCase()}${formatAttendance(e).slice(1)}. ` : ""}Modeled to lift ${list(segs.slice(0, 3).map((s) => `${SEGMENT_PHRASE[s.k]} +${pctRange(s.p)}`), 3)}. These are modeled ranges, not yet measured on your results.${quoteLine}`,
       metrics: [
-        ...(attendance ? [{ label: "People", value: e.attendance.toLocaleString("en-US") }] : []),
+        ...(attendance ? [{ label: "People", value: compactNumber(e.attendance) }] : []),
         { label: "Strongest effect", value: `${SEGMENT_PHRASE[segs[0].k]} +${pctRange(segs[0].p)}` },
         ...(quoted.length ? [{ label: "Suggested quote", value: `+${quoteAvg}% on ${quoted.length} cars` }] : []),
       ],
@@ -371,9 +375,12 @@ function dedupe(p: Provenance[]): Provenance[] {
 
 export function buildSummary(facts: FleetFacts, recommendations: PriceRecommendation[], scope: string): string {
   const live = facts.fleet.vehicles;
+  // Pulse and Insights count every car in the fleet; MotorIQ prices only the ones that can be rented. Say
+  // what is left out, so "52 cars" beside "54 vehicles" elsewhere does not read as two cars missing.
+  const leftOut = facts.vehicles.filter((v) => v.outOfService).length;
   const changes = recommendations.filter((r) => r.action !== "hold" && r.confidence !== "low").length;
   const parts = [
-    `${plural(live, "car")} ${scope === "all locations" ? "across all locations" : `in ${scope}`}.`,
+    `${plural(live, "car")} ${scope === "all locations" ? "across all locations" : `in ${scope}`}${leftOut > 0 ? ` (${leftOut} in maintenance ${leftOut === 1 ? "is" : "are"} left out)` : ""}.`,
     // The exact share is the first figure of the summary row; an empty week is said in words, once.
     Math.round((facts.fleet.forward7.share ?? 0) * 100) === 0 && facts.fleet.forward7.share != null
       ? `Nothing is booked for the next 7 days; the last 30 days were ${pc(facts.fleet.trailing30.share)} utilized.`

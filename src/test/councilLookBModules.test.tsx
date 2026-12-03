@@ -6,7 +6,6 @@ import { PulseEnhanced } from '@/components/dashboard/PulseEnhanced';
 import { CoreEnhanced } from '@/components/dashboard/CoreEnhanced';
 import { TodaySnapshot } from '@/components/dashboard/pulse/TodaySnapshot';
 import { MarginOverview } from '@/components/margin/MarginOverview';
-import { MarginHeroOverview } from '@/components/margin/MarginHeroOverview';
 import { marginSummary } from '@/lib/marginSummary';
 
 // Look pass, area B: one page header for every module, one summary pattern (the KPI rail) in place of rows of
@@ -173,12 +172,8 @@ describe('Margin summary', () => {
     pendingPayouts: [],
   });
 
-  it('is the same on a phone as on a desktop: one layout, the same labels and figures', () => {
-    const desktop = render(<MarginOverview loading={false} summary={summary} />);
-    const desktopText = desktop.container.textContent;
-    desktop.unmount();
-    const phone = render(<MarginHeroOverview loading={false} summary={summary} />);
-    expect(phone.container.textContent).toBe(desktopText);
+  it('is one layout at every width: the same labels and figures (the phone-only hero is gone)', () => {
+    render(<MarginOverview loading={false} summary={summary} />);
     expect(screen.getByText('Operator net')).toBeInTheDocument();
     expect(within(screen.getByLabelText('What the net is made of')).getAllByRole('term')).toHaveLength(6);
   });

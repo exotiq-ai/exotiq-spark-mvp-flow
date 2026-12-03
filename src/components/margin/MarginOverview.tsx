@@ -61,12 +61,19 @@ export function MarginOverview({ loading, summary, empty = false }: MarginSummar
       label: "Margin",
       value: loading ? "…" : marginPct == null ? "—" : formatPercent(marginPct),
       tone: HEALTH_TONE[health.tone],
-      hint: (
-        <span className="inline-flex items-center gap-1">
-          {marginPct == null ? "Nothing booked in this period" : `${health.label} margin`}
-          <InfoPopover label="How Margin is calculated">Operator net ÷ gross booked.</InfoPopover>
-        </span>
-      ),
+      // With no bookings the hint is the formula itself (the empty period is already said by "No activity"
+      // and the tab below). Otherwise the health word, with the info button inline after its last word, so
+      // a wrapped hint keeps the icon beside its text instead of pushing it to the cell's far edge.
+      hint:
+        marginPct == null ? (
+          "Operator net ÷ gross booked"
+        ) : (
+          <span>
+            {`${health.label} margin`}
+            {"\u00a0"}
+            <InfoPopover label="How Margin is calculated">Operator net ÷ gross booked.</InfoPopover>
+          </span>
+        ),
     },
     {
       key: "gross",
@@ -138,13 +145,9 @@ export function MarginOverview({ loading, summary, empty = false }: MarginSummar
       </div>
 
       {/* What the net is made of: the shared rail. Six columns only from lg; three per row on a tablet.
-          An empty period says so in one line instead of six zeros. */}
-      {!loading && empty ? (
-        <p className="border-b border-border/60 pb-4 text-sm text-muted-foreground">
-          No bookings, payments or expenses in this period. Change the period or the filters to see what the
-          net is made of.
-        </p>
-      ) : (
+          An empty period draws nothing here: "No activity" above and the open tab's own empty line already
+          say it (it was said three times; round 4, R4-3). */}
+      {!loading && empty ? null : (
         <div className="border-b border-border/60 pb-4">
           <button
             type="button"

@@ -120,8 +120,13 @@ describe('showPhoneFab (where the floating "+" is drawn)', () => {
     expect(showPhoneFab('team-hub')).toBe(false);
   });
 
-  it('stays on the other pages', () => {
-    for (const id of ['pulse', 'motoriq', 'vault', 'margin']) {
+  it('is hidden on Vault and Margin, which have their own create actions (council round 5)', () => {
+    expect(showPhoneFab('vault')).toBe(false); // "Upload", "New claim"
+    expect(showPhoneFab('margin')).toBe(false); // "Add expense"
+  });
+
+  it('stays on the pages with no primary action of their own', () => {
+    for (const id of ['pulse', 'motoriq']) {
       expect(showPhoneFab(id)).toBe(true);
     }
   });

@@ -1,9 +1,9 @@
-import { ComponentType, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { ComponentType, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useInRouterContext, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { resolveTab, scrollEdges, tabFromSearch, withTabParam, TAB_PARAM } from "@/lib/moduleTabParam";
+import { resolveTab, scrollEdges, tabFromSearch, tabLabelIsCut, withTabParam, TAB_PARAM } from "@/lib/moduleTabParam";
 
 /**
  * The one tab bar for a module page.
@@ -11,7 +11,8 @@ import { resolveTab, scrollEdges, tabFromSearch, withTabParam, TAB_PARAM } from 
  * - The open tab is kept in the address as `?tab=<id>` (read on arrival, written with `replace` when
  *   the tab changes, an unknown value falls back to the first tab), so a refresh, Back and a shared
  *   link land on the same tab. The rule lives in src/lib/moduleTabParam.ts.
- * - `variant="equal"` (default): equal columns; short labels on a phone only (below `md`).
+ * - `variant="equal"` (default): equal columns; short labels on a phone (below `md`), and on a tablet
+ *   (below `lg`) only when a full label does not fit its column ("Demand forecast" → "Forecast").
  *   `variant="scroll"`: one sideways-scrolling row for long lists (Team Hub, Settings, Margin), with a
  *   cue at each edge that has more, and the active tab brought into view.
  *   From `lg` both are content-width and left-aligned, never stretched across the page.
@@ -20,7 +21,10 @@ import { resolveTab, scrollEdges, tabFromSearch, withTabParam, TAB_PARAM } from 
 export interface ModuleTab {
   id: string;
   label: string;
-  /** Used by the equal-column variant on a phone (below `md`), where a column can be 70 px wide. */
+  /**
+   * Used by the equal-column variant on a phone (below `md`), where a column can be 70 px wide, and on a
+   * tablet (below `lg`) when any full label would be cut in its column.
+   */
   shortLabel?: string;
   icon?: ComponentType<{ className?: string }>;
 }
@@ -170,6 +174,41 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
     return () => observer.disconnect();
   }, [variant, centreActive]);
 
+  // Equal columns on a tablet: when any full label is cut in its column, every tab that has a short
+  // label shows it until `lg` (one rule for the whole bar, never a mix of cut and whole words). The
+  // width at which it went short is remembered; when the bar grows past it, the full labels are tried
+  // again.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const compactWidth = useRef(0);
+  const hasShortLabels = tabs.some((t) => t.shortLabel && t.shortLabel !== t.label);
+
+  const measureLabels = useCallback(() => {
+    const list = listRef.current;
+    if (!list || !hasShortLabels) return;
+    if (compact) {
+      if (list.clientWidth > compactWidth.current) setCompact(false);
+      return;
+    }
+    const full = Array.from(list.querySelectorAll<HTMLElement>("[data-tab-label='full']"));
+    if (full.some((el) => tabLabelIsCut(el.scrollWidth, el.clientWidth))) {
+      compactWidth.current = list.clientWidth;
+      setCompact(true);
+    }
+  }, [compact, hasShortLabels]);
+
+  useLayoutEffect(() => {
+    if (variant !== "scroll") measureLabels();
+  }, [variant, measureLabels, tabs]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (variant === "scroll" || !list || !hasShortLabels || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureLabels());
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [variant, hasShortLabels, measureLabels]);
+
   const nudge = (direction: 1 | -1) => {
     const el = scrollerRef.current;
     if (!el || typeof el.scrollBy !== "function") return;
@@ -226,15 +265,15 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                 </TabsList>
               </div>
 
-              {/* "More this way": a chevron on a solid ground, then a fade, shown only on an edge that
-                  has more. The ground is opaque under the whole 40 px button and fades only past it,
-                  so no half-faded letters of the tab beneath sit beside the chevron ("‹ng").
+              {/* "More this way": a chevron on a solid 40 px ground with a 4 px fade past it, shown only
+                  on an edge that has more. A longer fade left a half-faded piece of the tab beneath
+                  beside the chevron, which read as a second arrow (round 5).
                   The chevrons are a pointer and touch convenience, so they are named but kept out of
                   the Tab order: keyboard users reach every tab through the tab list itself. */}
               {edges.start && (
                 <div
                   data-testid="module-tabs-edge-start"
-                  className="pointer-events-none absolute inset-y-0 left-0 bottom-px flex w-14 items-center justify-start bg-[linear-gradient(to_right,hsl(var(--background))_40px,transparent)]"
+                  className="pointer-events-none absolute inset-y-0 left-0 bottom-px flex w-11 items-center justify-start bg-[linear-gradient(to_right,hsl(var(--background))_40px,transparent)]"
                 >
                   <button
                     type="button"
@@ -250,7 +289,7 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
               {edges.end && (
                 <div
                   data-testid="module-tabs-edge-end"
-                  className="pointer-events-none absolute inset-y-0 right-0 bottom-px flex w-14 items-center justify-end bg-[linear-gradient(to_left,hsl(var(--background))_40px,transparent)]"
+                  className="pointer-events-none absolute inset-y-0 right-0 bottom-px flex w-11 items-center justify-end bg-[linear-gradient(to_left,hsl(var(--background))_40px,transparent)]"
                 >
                   <button
                     type="button"
@@ -270,7 +309,9 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
             // From lg the list is a content-width row at the left: two tabs no longer stretch into two
             // half-page buttons with a half-page underline.
             <TabsList
+              ref={listRef}
               aria-label={ariaLabel}
+              data-compact={compact ? "" : undefined}
               className="flex-1 min-w-0 grid h-auto p-0 bg-transparent rounded-none gap-0 lg:flex lg:flex-none lg:justify-start"
               style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
             >
@@ -291,13 +332,15 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                     )}
                   >
                     {Icon && <Icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />}
-                    {/* Short label on a phone only. From 768 px the tablet sidebar is a 72 px rail, so
-                        five tabs get about 125 px each, room for "Maintenance" with its icon.
-                        Either label truncates rather than spilling into the next tab. */}
-                    <span className="md:hidden min-w-0 max-w-full truncate leading-tight">
+                    {/* Short label on a phone; on a tablet only when a full label is cut (see
+                        measureLabels). From lg the row is content-width, so the full label always fits. */}
+                    <span className={cn("min-w-0 max-w-full truncate leading-tight", compact ? "lg:hidden" : "md:hidden")}>
                       {tab.shortLabel || tab.label}
                     </span>
-                    <span className="hidden md:inline min-w-0 max-w-full truncate">
+                    <span
+                      data-tab-label="full"
+                      className={cn("hidden min-w-0 max-w-full truncate", compact ? "lg:inline" : "md:inline")}
+                    >
                       {tab.label}
                     </span>
                   </TabsTrigger>

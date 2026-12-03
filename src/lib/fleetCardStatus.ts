@@ -106,10 +106,12 @@ export function vehicleSubtitle(
   const model = String(parts.model ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
   const year = String(parts.year ?? '').trim().toLowerCase();
   if (model && n.includes(model) && (!year || n.includes(year))) return null;
+  // Only a name that ends the line is cut from it ("2023" under "Porsche 911 Turbo S"). A name in the
+  // middle ("Audi S8" in "2017 Audi S8 Plus") would leave "2017 Plus", which reads as a trim name, so
+  // the whole line is kept.
   const at = s.indexOf(n);
-  if (at >= 0) {
-    const rest = `${subtitle.slice(0, at)} ${subtitle.slice(at + cleanName.length)}`.replace(/\s+/g, ' ').trim();
-    return rest || null;
+  if (at >= 0 && at + n.length === s.length) {
+    return subtitle.slice(0, at).replace(/\s+/g, ' ').trim() || null;
   }
   return subtitle;
 }

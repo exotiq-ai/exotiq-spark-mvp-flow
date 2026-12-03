@@ -85,7 +85,9 @@ describe('chat panel', () => {
     render(<TeamMessaging isOpen onClose={() => {}} />);
     expect(screen.getAllByText(/^team chat$/i)).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Team chat' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Start a conversation' }).length).toBeGreaterThan(0);
+    // One way to start a chat (round 4, Sonnet R4-2): the list's "New conversation" (+) button, named in words.
+    expect(screen.queryByRole('button', { name: 'Start a conversation' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'New conversation' })).toHaveLength(1);
   });
 
   it('renders nothing while closed', () => {

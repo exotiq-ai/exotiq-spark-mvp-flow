@@ -97,7 +97,8 @@ describe('Settings → Business: the form', () => {
     fireEvent.change(screen.getByLabelText('Support phone'), { target: { value: '+1 555 010 1234' } });
     const bar = screen.getByRole('region', { name: 'Unsaved changes' });
     expect(bar.className).toContain('fixed');
-    expect(screen.getAllByText('Unsaved changes')).toHaveLength(1);
+    // One visible "Unsaved changes" (in the bar); the other copy is the always-mounted screen-reader announcement.
+    expect(screen.getAllByText('Unsaved changes').filter((el) => !el.classList.contains('sr-only'))).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
@@ -134,3 +135,6 @@ describe('Settings → Business: the form', () => {
     expect(screen.getByRole('link', { name: 'Fleet → Pricing' })).toHaveAttribute('href', '/dashboard/fleet?tab=pricing');
   });
 });
+
+// Unsaved Settings drafts are kept per tab (sessionStorage): each test starts without one.
+beforeEach(() => sessionStorage.clear());

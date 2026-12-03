@@ -15,8 +15,9 @@ const badgeVariants = cva(
         // It is still not a status colour: use success / warning / neutral / destructive for a state.
         secondary:
           "border-transparent bg-muted text-foreground hover:bg-muted/80",
-        destructive:
-          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
+        // A tint like the other state badges (round 5): as the stock solid fill, "Expired" was the one
+        // filled state in a list of tinted ones, and a second red beside the tinted "Critical".
+        destructive: "border-transparent bg-destructive/10 text-destructive-text",
         outline: "text-foreground border-border dark:text-foreground dark:border-border",
         // Quiet state badges: good / needs attention / neutral.
         success: "border-transparent bg-success/10 text-success-text",

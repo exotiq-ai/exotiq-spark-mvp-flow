@@ -109,7 +109,7 @@ const BookingPreviewCard = ({
           <img src={vehicleImage} alt={vehicle?.name} className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           <div className="absolute bottom-2 left-3 right-3">
-            <h4 className="text-white font-bold text-sm truncate">{vehicle?.name}</h4>
+            <p className="row-title text-white text-sm truncate">{vehicle?.name}</p>
             <p className="text-white/80 text-xs">{formatCurrency(Number(vehicle?.current_rate || 0))}/day</p>
           </div>
         </div>
@@ -236,10 +236,10 @@ const DayDetailContent = ({
                         </div>
                       )}
                       <div>
-                        <h5 className={`font-semibold text-sm group-hover:text-primary transition-colors leading-tight ${isCancelled ? CANCELLED_TEXT : ''}`}>
+                        <p className={`row-title text-sm group-hover:text-primary-text transition-colors leading-tight ${isCancelled ? CANCELLED_TEXT : ''}`}>
                           <span className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle" style={{ backgroundColor: isCancelled ? 'hsl(var(--muted-foreground))' : vehicleColor || '#888' }} aria-hidden="true" />
                           {vehicle?.name || booking.vehicle_name || 'Unknown'}
-                        </h5>
+                        </p>
                         {booking.customer_id ? (
                           <button
                             type="button"
@@ -1015,10 +1015,10 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                         </div>
                                       )}
                                       <div className="min-w-0">
-                                        <h5 className={`font-semibold text-sm group-hover:text-primary transition-colors truncate ${isCancelled ? CANCELLED_TEXT : ''}`}>
+                                        <p className={`row-title text-sm group-hover:text-primary-text transition-colors truncate ${isCancelled ? CANCELLED_TEXT : ''}`}>
                                           <span className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle" style={{ backgroundColor: vehicleColor || '#888' }} aria-hidden="true" />
                                           {vehicle?.name || booking.vehicle_name || 'Unknown'}
-                                        </h5>
+                                        </p>
                                         <p className="text-xs text-muted-foreground truncate">{booking.customer_name}</p>
                                       </div>
                                     </div>
@@ -1065,7 +1065,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
               <Card variant="flat" className="p-4 sm:p-5 h-full">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <h4 className="text-base sm:text-lg font-bold">{format(selectedDate, 'EEEE')}</h4>
+                    <h3 className="text-base sm:text-lg font-bold">{format(selectedDate, 'EEEE')}</h3>
                     <p className="text-xs text-muted-foreground">{format(selectedDate, 'MMMM d, yyyy')}</p>
                   </div>
                   <Button variant="ghost" size="icon" onClick={clearSelection} className={ICON_BUTTON} aria-label="Close day details">

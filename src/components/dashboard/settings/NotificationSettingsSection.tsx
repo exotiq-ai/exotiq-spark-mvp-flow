@@ -260,14 +260,14 @@ export const NotificationSettingsSection = () => {
               {testingSlack ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Sending test" /> : "Test"}
             </Button>
           </div>
-          {/* The link's vertical padding widens its tap area on touch widths without stretching the line. */}
+          {/* `.link-hit` widens the link's tap area to 40 px on touch widths without stretching the line. */}
           <p className="text-xs text-muted-foreground">
             Create an incoming webhook in your Slack workspace settings.{" "}
             <a
               href="https://api.slack.com/messaging/webhooks"
               target="_blank"
               rel="noopener noreferrer"
-              className="py-3 text-primary-text underline-offset-2 hover:underline lg:py-0"
+              className="link-hit text-primary-text underline-offset-2 hover:underline"
             >
               Learn how →
             </a>

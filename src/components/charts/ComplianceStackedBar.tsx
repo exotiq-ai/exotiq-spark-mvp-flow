@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Card } from "@/components/ui/card";
+import { InlineList } from "@/components/common/InlineList";
 import { Badge } from "@/components/ui/badge";
 import { Shield, Upload } from "lucide-react";
 import { complianceSummary, EXPIRING_SOON_DAYS } from "@/lib/vaultCompliance";
@@ -31,12 +31,7 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
   // Empty state when no documents
   if (totalItems === 0) {
     return (
-      <Card
-        variant="flat"
-        className="p-4 sm:p-6 border-dashed"
-        role="region"
-        aria-label="Compliance overview"
-      >
+      <section aria-label="Compliance overview" className="border-y border-border/60">
         <div className="flex flex-col items-center justify-center py-8 text-center">
           <Shield className="w-10 h-10 text-muted-foreground mb-4" aria-hidden="true" />
           <h2 className="text-lg font-semibold mb-2">No compliance documents yet</h2>
@@ -50,34 +45,30 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
             </Button>
           )}
         </div>
-      </Card>
+      </section>
     );
   }
 
   const needsAttention = summary.expiringSoon + summary.expired;
 
   return (
-    <Card
-      variant="flat"
-      className="p-4 sm:p-6"
-      role="region"
-      aria-label="Compliance overview"
-    >
+    // A flat section like the Documents list under it (no box of its own; round 4, R4-5).
+    <section aria-label="Compliance overview">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-4">
         <div>
           <h2 className="text-lg font-semibold mb-1">Compliance overview</h2>
-          <p className="text-sm text-muted-foreground">
-            <span className="font-semibold text-foreground tabular-nums">{compliancePercentage}% compliant</span>
-            {' · '}
-            {summary.compliant} of {totalItems} documents
-            {summary.expired > 0 && (
-              <span className="text-destructive-text"> · {summary.expired} expired</span>
-            )}
-            {summary.expiringSoon > 0 && (
-              <span className="text-warning-text"> · {summary.expiringSoon} expiring within {EXPIRING_SOON_DAYS} days</span>
-            )}
-            {needsAttention === 0 && ' · nothing needs attention'}
-          </p>
+          <InlineList
+            className="text-sm text-muted-foreground tabular-nums"
+            items={[
+              <span className="font-semibold text-foreground">{compliancePercentage}% compliant</span>,
+              `${summary.compliant} of ${totalItems} documents`,
+              summary.expired > 0 && <span className="text-destructive-text">{summary.expired} expired</span>,
+              summary.expiringSoon > 0 && (
+                <span className="text-warning-text">{summary.expiringSoon} expiring within {EXPIRING_SOON_DAYS} days</span>
+              ),
+              needsAttention === 0 && "Nothing needs attention",
+            ]}
+          />
         </div>
         {summary.status !== 'empty' && (
           <Badge className={`self-start whitespace-nowrap text-xs ${STATUS_CHIP[summary.status].className}`}>
@@ -103,7 +94,7 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
                 {c.total > 0 ? (
                   <>
                     <span className="font-semibold">{c.percentage}%</span>
-                    <span className="text-muted-foreground"> · {c.compliant} of {c.total}</span>
+                    <span className="text-muted-foreground">{" "}({c.compliant} of {c.total})</span>
                   </>
                 ) : (
                   <span className="text-muted-foreground">No documents</span>
@@ -146,6 +137,6 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
           </li>
         ))}
       </ul>
-    </Card>
+    </section>
   );
 };

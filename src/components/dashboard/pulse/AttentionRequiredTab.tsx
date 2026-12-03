@@ -160,8 +160,9 @@ export const AttentionRequiredTab = () => {
       icon: CreditCard, 
       count: unpaidPayments.length, 
       color: 'text-warning-text',
-      // Vault reads `view`; a single payment opens on its booking's payment record.
-      action: () => navigate(moduleIdToPath("vault", { view: "payments" })),
+      // Vault reads `view`, and its Payment history reads `filter`: the link opens on these same requests
+      // (one rule, unpaidPaymentRequests), not on every open booking. A single payment opens on its booking.
+      action: () => navigate(moduleIdToPath("vault", { view: "payments", filter: "requests" })),
       destination: 'Vault payments',
       items: unpaidPayments.slice(0, 5).map(p => {
         const booking = bookings.find(b => b.id === p.booking_id);
@@ -311,7 +312,8 @@ export const AttentionRequiredTab = () => {
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <Icon className={`h-5 w-5 shrink-0 ${category.color}`} aria-hidden="true" />
-                  <span className="truncate font-medium">{category.label}</span>
+                  {/* The label wraps rather than being cut ("Unpaid payment reques…" on a phone). */}
+                  <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{category.label}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-3">
                   <span className={`text-base font-semibold tabular-nums ${category.color}`}>{category.count}</span>
@@ -338,7 +340,7 @@ export const AttentionRequiredTab = () => {
                       className="w-full flex min-h-11 items-center justify-between rounded-md py-2 pr-2 text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium truncate">{item.label}</p>
+                        <p className="row-title text-sm truncate">{item.label}</p>
                         {item.sublabel && (
                           <p className="text-xs text-muted-foreground truncate tabular-nums">{item.sublabel}</p>
                         )}

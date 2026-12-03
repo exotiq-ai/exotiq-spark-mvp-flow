@@ -40,6 +40,7 @@ import { NewBookingDialog } from "@/components/dialogs/NewBookingDialog";
 import { formatCurrency } from "@/lib/utils";
 import {
   splitCustomerBookingDates,
+  lastBookingText,
   initialCustomerView,
   CUSTOMER_VIEW_STORAGE_KEY,
   type CustomerViewMode,
@@ -47,7 +48,7 @@ import {
 import { SHOW_MORE_STEP, showMoreSlice } from "@/lib/showMore";
 import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
 import { Database } from "@/integrations/supabase/types";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 
@@ -350,9 +351,15 @@ export const CRMSection = () => {
                   <div className="col-span-2 sm:col-span-1">
                     <div className="text-muted-foreground text-xs">Last booking</div>
                     <div className="font-medium">
-                      {lastBooking ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true }) : 'Never'}
+                      {lastBookingText(
+                        lastBooking,
+                        nextBooking,
+                        customer,
+                        (iso) => formatDistanceToNow(new Date(iso), { addSuffix: true }),
+                        (iso) => format(new Date(iso), 'MMM d, yyyy'),
+                      )}
                     </div>
-                    {nextBooking && (
+                    {nextBooking && lastBooking && (
                       <div className="text-xs text-muted-foreground mt-0.5">
                         Next {formatDistanceToNow(new Date(nextBooking), { addSuffix: true })}
                       </div>
@@ -442,6 +449,7 @@ export const CRMSection = () => {
                     key={customer.id}
                     customer={customer}
                     lastBooking={lastBookingMap[customer.id]}
+                    nextBooking={nextBookingMap[customer.id]}
                     onClick={() => handleCustomerClick(customer.id)}
                   />
                 ))}

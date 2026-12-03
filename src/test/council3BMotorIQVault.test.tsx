@@ -127,8 +127,10 @@ describe('MotorIQ → Demand Forecast', () => {
   const facts = { yoyChange: null, momChange: null, avgBookingDuration: '3 days' };
 
   it('gives the four segment figures inline, with no meter bars and no hero attendance figure', () => {
+    // Round 5: the four figures are drawn only when they differ (see council5B tests for the equal case).
+    const mixed = { ...event, segmentImpact: { exotic: 1.35, sports: 1.2, luxury: 1.1, suv: 1.05 } };
     const { container } = render(
-      <EventImpactOverview events={[event]} segmentMultipliers={null} days={days} loading={false} facts={facts} />,
+      <EventImpactOverview events={[mixed]} segmentMultipliers={null} days={days} loading={false} facts={facts} />,
     );
     expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual(
       expect.arrayContaining(['Exotics', 'Sports cars', 'Luxury', 'SUVs']),
@@ -194,11 +196,13 @@ describe('Vault → Documents', () => {
 
   it('says how many documents there are and offers the rest', () => {
     renderVault();
-    expect(screen.getByRole('heading', { name: /^Documents/ })).toHaveTextContent('Documents · 20 of 25');
+    // Round 5: the count sits beside the heading, not inside it.
+    const heading = screen.getByRole('heading', { name: 'Documents' });
+    expect(heading.parentElement).toHaveTextContent('Documents20 of 25');
     expect(screen.getAllByRole('button', { name: /^View Signed rental agreement/ })).toHaveLength(20);
     fireEvent.click(screen.getByRole('button', { name: /Show 5 more/ }));
     expect(screen.getAllByRole('button', { name: /^View Signed rental agreement/ })).toHaveLength(25);
-    expect(screen.getByRole('heading', { name: /^Documents/ })).toHaveTextContent('Documents · 25');
+    expect(screen.getByRole('heading', { name: 'Documents' }).parentElement).toHaveTextContent(/^Documents25$/);
     expect(screen.queryByRole('button', { name: /Show \d+ more/ })).not.toBeInTheDocument();
   });
 
@@ -223,15 +227,19 @@ describe('Vault → Documents', () => {
     expect(screen.getByText('Signed')).toBeInTheDocument();
     expect(screen.queryByText('active')).not.toBeInTheDocument();
     // The type is sentence case ("Rental agreement", not "Rental Agreement"), beside the house date.
-    const metaLines = screen.getAllByText(
-      (_, element) => element?.tagName === 'P' && /^Rental agreement · Nov 3, 2026/.test(element.textContent ?? ''),
+    // Round 5: the shared InlineList draws the dots (CSS), so no line starts with one when it wraps.
+    const metaLines = [...document.querySelectorAll('[data-inline-list]')].filter((el) =>
+      /^Rental agreementNov 3, 2026/.test(el.textContent ?? ''),
     );
     expect(metaLines).toHaveLength(3);
   });
 
   it('gives the name two lines on a phone and puts the status and actions on their own row', () => {
     renderVault();
-    const name = screen.getAllByRole('heading', { level: 3 })[0];
+    // Round 5: a row title, not a heading, in the row-title face.
+    const name = screen.getAllByText(/^Signed rental agreement number/)[0];
+    expect(name.tagName).toBe('P');
+    expect(name.className).toContain('row-title');
     expect(name.className).toContain('line-clamp-2');
     expect(name.className).not.toMatch(/(^| )truncate( |$)/);
     const row = name.closest('li') as HTMLElement;
@@ -266,8 +274,9 @@ describe('Vault → Claims', () => {
     };
     render(<DamageClaimsSection />);
     const badges = screen.getAllByText('Pending review');
-    // The filter button and the claim's badge share one label map.
-    expect(badges.length).toBe(3);
+    // The filter button and the claim's badge share one label map. Round 5: the badge is drawn twice, on the
+    // severity line below sm and in its own column from sm (one of the two is hidden by CSS).
+    expect(badges.length).toBe(4);
     expect(screen.getByText('Minor')).toBeInTheDocument();
     expect(screen.queryByText('minor')).not.toBeInTheDocument();
     expect(screen.getByText('Body damage')).toBeInTheDocument();

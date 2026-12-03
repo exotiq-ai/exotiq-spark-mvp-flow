@@ -39,7 +39,7 @@ export const ReadReceipts = ({ readers, teamMembers, isOwn, isSent = true }: Rea
                 <div className="flex -space-x-1">
                   {readerProfiles.slice(0, 3).map((profile, i) => (
                     <Avatar key={profile!.id} className="h-3 w-3 border border-background">
-                      <AvatarImage src={profile!.avatar_url || undefined} />
+                      <AvatarImage src={profile!.avatar_url || undefined} alt="" />
                       <AvatarFallback className="text-[6px]">
                         {profile!.name.charAt(0)}
                       </AvatarFallback>

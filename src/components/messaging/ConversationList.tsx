@@ -120,7 +120,7 @@ export const ConversationList = ({
             placeholder="Search conversations..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 h-9"
+            className="pl-8 h-10 lg:h-9"
           />
         </div>
       </div>
@@ -129,16 +129,16 @@ export const ConversationList = ({
       <ScrollArea className="flex-1">
         <div className="p-2 space-y-0.5">
             {filteredConversations.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
-                <p className="text-sm">No conversations yet</p>
-                <Button
-                  variant="link"
-                  size="sm"
-                  onClick={onNewConversation}
-                  className="mt-1"
-                >
-                  Start a conversation
-                </Button>
+              // One way to start a chat: the "New conversation" (+) button above. The empty list says so in words.
+              <div className="flex flex-col items-center justify-center px-4 py-8 text-center text-muted-foreground">
+                {conversations.length > 0 ? (
+                  <p className="text-sm">No conversations match your search</p>
+                ) : (
+                  <>
+                    <p className="text-sm">No conversations yet</p>
+                    <p className="mt-1 text-xs">Start one with the + button above.</p>
+                  </>
+                )}
               </div>
             ) : (
               filteredConversations.map((conv) => {

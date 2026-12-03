@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { joinPresent } from "@/components/common/InlineList";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
@@ -66,7 +67,7 @@ export const UpcomingBookingsCard = ({ bookings, vehicles, onBookingClick }: Upc
         <>
           <ul className="divide-y divide-border/60 border-t border-border/60">
             {displayed.map(booking => {
-              const when = `${format(new Date(booking.start_date), 'MMM d, yyyy')} · ${rentalLengthLabel(booking.start_date, booking.end_date)}`;
+              const when = joinPresent([format(new Date(booking.start_date), 'MMM d, yyyy'), rentalLengthLabel(booking.start_date, booking.end_date)]);
               return (
                 <li key={booking.id}>
                   <button
@@ -82,7 +83,7 @@ export const UpcomingBookingsCard = ({ bookings, vehicles, onBookingClick }: Upc
                       className="flex-shrink-0"
                     />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium truncate">{getVehicleDisplay(booking)}</span>
+                      <span className="row-title block text-sm truncate">{getVehicleDisplay(booking)}</span>
                       <span className="block text-xs text-muted-foreground truncate">{booking.customer_name}</span>
                       <span className="block text-xs text-muted-foreground tabular-nums sm:hidden">{when}</span>
                     </span>
