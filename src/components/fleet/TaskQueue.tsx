@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -19,8 +19,10 @@ import {
   Sparkles,
   AlertCircle,
   ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { VehicleTask, TaskType, TaskPriority } from '@/hooks/useFleetTasks';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -34,6 +36,14 @@ interface TaskQueueProps {
   title?: string;
   emptyMessage?: string;
   compact?: boolean;
+  /**
+   * The heading folds the list away: one line with the count (and how many are urgent), so the cars
+   * below are in view at once. The choice is remembered on this device under `storageKey`.
+   */
+  collapsible?: boolean;
+  storageKey?: string;
+  /** Open or folded the first time, before the person has chosen. */
+  defaultOpen?: boolean;
 }
 
 const TASK_TYPE_CONFIG: Record<TaskType, { icon: React.ComponentType<{ className?: string }>; color: string }> = {
@@ -70,8 +80,14 @@ export const TaskQueue = ({
   title = 'Tasks',
   emptyMessage = 'No tasks',
   compact = false,
+  collapsible = false,
+  storageKey,
+  defaultOpen = true,
 }: TaskQueueProps) => {
   const [visibleCount, setVisibleCount] = useState(TASK_QUEUE_STEP);
+  const [storedOpen, setStoredOpen] = useLocalStorage<boolean>(storageKey ?? `exotiq.taskQueue.${title}.open`, defaultOpen);
+  const open = !collapsible || storedOpen;
+  const listId = useId();
 
   if (tasks.length === 0) {
     return (
@@ -91,6 +107,7 @@ export const TaskQueue = ({
     ...tasks.filter(t => t.priority === 'low'),
   ];
   const { shown, nextStep } = showMoreSlice(ordered, visibleCount, { step: TASK_QUEUE_STEP });
+  const urgentCount = tasks.filter(t => t.priority === 'urgent').length;
 
   const renderTask = (task: VehicleTask) => {
     const typeConfig = TASK_TYPE_CONFIG[task.task_type] || TASK_TYPE_CONFIG.other;
@@ -209,8 +226,35 @@ export const TaskQueue = ({
   };
 
   return (
-    <section className="space-y-3">
-      {title && (
+    <section className={cn(open && 'space-y-3')}>
+      {title && collapsible ? (
+        // The whole heading line is the switch: chevron, title, count and any urgent ones, 40 px tall.
+        <h2 className="section-title text-foreground">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setStoredOpen(!open)}
+            className="-ml-1 flex min-h-10 items-center gap-2 rounded-md px-1 text-left hover:text-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronDown
+              className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', !open && '-rotate-90')}
+              aria-hidden="true"
+            />
+            <span>{title}</span>
+            <span className="text-sm font-normal text-muted-foreground tabular-nums">
+              {tasks.length}
+              <span className="sr-only"> {tasks.length === 1 ? 'task' : 'tasks'}</span>
+            </span>
+            {urgentCount > 0 && (
+              <span className="text-xs font-medium text-destructive-text">
+                <span aria-hidden="true">· </span>
+                {urgentCount} urgent
+              </span>
+            )}
+          </button>
+        </h2>
+      ) : title ? (
         // The count sits beside the heading, as on Recent inspections.
         <div className="flex items-baseline gap-2">
           <h2 className="section-title text-foreground">{title}</h2>
@@ -221,9 +265,10 @@ export const TaskQueue = ({
             {tasks.length}
           </span>
         </div>
-      )}
+      ) : null}
 
-      <div className="overflow-hidden rounded-lg border border-border/60 bg-card">
+      {open && (
+      <div id={listId} className="overflow-hidden rounded-lg border bg-card shadow-card">
         <div className="divide-y divide-border/60">
           <AnimatePresence mode="popLayout">
             {shown.map(renderTask)}
@@ -238,6 +283,7 @@ export const TaskQueue = ({
           onShowMore={() => setVisibleCount(c => c + TASK_QUEUE_STEP)}
         />
       </div>
+      )}
     </section>
   );
 };

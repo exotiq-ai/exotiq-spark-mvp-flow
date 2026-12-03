@@ -53,7 +53,7 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0, on
   return (
     <>
     {/* Solid, with a hairline underneath: no translucency, no blur. */}
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-background">
+    <header className="sticky top-0 z-50 w-full border-b border-border bg-card dark:bg-background">
       {/* Same gutters and max width as the page below, so the header and the content share an edge. */}
       <div className="mobile-padding">
       <div className="max-w-7xl mx-auto flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-4">

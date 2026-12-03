@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Store, ExternalLink, Copy, Check, Loader2 } from 'lucide-react';
+import { Store, ExternalLink, Copy, Check, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useTeam } from '@/contexts/TeamContext';
@@ -10,17 +10,22 @@ import { useMarketplaceReadiness, useMarketplaceFeeStatus } from '@/hooks/useMar
 import { renterStorefrontUrl, renterStorefrontDisplayUrl } from '@/lib/renterApp';
 import { PermissionGuard } from '@/components/common/PermissionGuard';
 import { describeError } from '@/lib/describeError';
+import { listingBannerVisible } from '@/lib/fleetListingBanner';
 
 interface FleetListingBannerProps {
   /** Called after vehicles are published so the fleet list refreshes. */
   onPublished?: () => void;
+  /** Ready-but-unpublished cars when the person hid this summary; undefined if they never did. */
+  hiddenAtPublishable?: number;
+  /** Hides the summary, recording how many ready cars were waiting (see listingBannerVisible). */
+  onHide?: (publishable: number) => void;
 }
 
 /**
  * Shows the live truth about how many cars renters can actually see, with the
  * storefront address and a one-click way to publish everything that's ready.
  */
-export const FleetListingBanner = ({ onPublished }: FleetListingBannerProps) => {
+export const FleetListingBanner = ({ onPublished, hiddenAtPublishable, onHide }: FleetListingBannerProps) => {
   const { currentTeam } = useTeam();
   const { data: readiness, refetch } = useMarketplaceReadiness(currentTeam?.id);
   const { data: feeRow } = useMarketplaceFeeStatus(currentTeam?.id);
@@ -35,6 +40,7 @@ export const FleetListingBanner = ({ onPublished }: FleetListingBannerProps) => 
   const eligible = vehicles.filter((v) => v.ready).length;
   const total = vehicles.length;
   const publishable = eligible - published;
+  if (!listingBannerVisible(hiddenAtPublishable, publishable)) return null;
 
   const slug = feeRow?.slug ?? null;
   const url = renterStorefrontUrl(slug);
@@ -115,6 +121,19 @@ export const FleetListingBanner = ({ onPublished }: FleetListingBannerProps) => 
                 Publish all ready
               </Button>
             </PermissionGuard>
+          )}
+          {onHide && (
+            // Hidden until more ready cars are waiting; the site stays one click away in Fleet's ⋯ menu.
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 lg:h-9 lg:w-9 text-muted-foreground"
+              aria-label="Hide the booking site summary"
+              title="Hide. It comes back when more cars are ready to publish."
+              onClick={() => onHide(publishable)}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </Button>
           )}
         </div>
       </div>

@@ -398,7 +398,7 @@ export const DashboardSidebarEnhanced = ({
       aria-modal={overlay ? true : undefined}
       aria-label={overlay ? "Main menu" : undefined}
       className={cn(
-        "hidden md:flex flex-col h-screen bg-background border-r border-sidebar-border top-0",
+        "hidden md:flex flex-col h-screen bg-card dark:bg-background border-r border-sidebar-border top-0",
         overlay ? "fixed left-0 z-[60] w-[240px] shadow-xl" : "sticky",
         !overlay && (collapsed ? "w-[72px]" : "w-[240px]"),
         animateWidth && "transition-[width] duration-300"

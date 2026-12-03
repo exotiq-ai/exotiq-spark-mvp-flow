@@ -1,6 +1,10 @@
 import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
+import { extendTailwindMerge } from "tailwind-merge"
 import { formatMoney, formatCompactMoney } from "@/lib/format"
+
+// `shadow-card` is a shadow size (tailwind.config.ts), not a shadow colour, so a later `shadow-none` or
+// `shadow-md` replaces it instead of both landing on the element.
+const twMerge = extendTailwindMerge({ extend: { classGroups: { shadow: [{ shadow: ["card"] }] } } })
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

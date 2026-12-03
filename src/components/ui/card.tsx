@@ -3,10 +3,11 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-// One elevation device per surface: a card is a hairline border, no shadow. The old `glass`,
-// `elevated` and `premium` names are kept for callers and no longer blur, lift or glow.
+// A card is a white surface with a visible edge and a soft shadow on the toned page (light theme);
+// in the dark theme its lighter tone does the lifting and the shadow is off (`--shadow-card`).
+// The old `glass`, `elevated` and `premium` names are kept for callers and no longer blur or glow.
 const cardVariants = cva(
-  "rounded-xl border bg-card text-card-foreground",
+  "rounded-xl border bg-card text-card-foreground shadow-card",
   {
     variants: {
       variant: {
@@ -14,11 +15,11 @@ const cardVariants = cva(
         // card that can be pressed.
         default: "",
         interactive: "cursor-pointer transition-colors hover:border-foreground/25 hover:bg-muted/40",
-        // The one variant that uses a shadow instead of the border (dark theme keeps the border,
-        // where a shadow does not show).
+        // A bigger lift, for a card that floats over others (dark theme keeps the border instead).
         elevated: "border-transparent shadow-md dark:border-border dark:shadow-none",
         glass: "",
-        flat: "border-border/50",
+        // Flush with the page: an edge but no lift.
+        flat: "border-border/50 shadow-none",
         premium: "",
       },
     },

@@ -169,7 +169,7 @@ describe("fleet page", () => {
   });
 
   it("keeps the booking-site banner out of ops mode", () => {
-    expect(page).toMatch(/\{!isOpsMode && <FleetListingBanner/);
+    expect(page).toMatch(/\{!isOpsMode && \(?\s*<FleetListingBanner/);
   });
 
   it("has no untyped vehicles or bookings", () => {

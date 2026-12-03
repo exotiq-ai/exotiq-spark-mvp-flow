@@ -144,6 +144,10 @@ export default {
 				sans: ['Montserrat', 'system-ui', '-apple-system', 'sans-serif'],
 				inter: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
 			},
+			// The soft lift under a card in the light theme (none in the dark theme): src/index.css --shadow-card.
+			boxShadow: {
+				card: 'var(--shadow-card)',
+			},
 			borderRadius: {
 				lg: 'var(--radius)',
 				md: 'calc(var(--radius) - 2px)',

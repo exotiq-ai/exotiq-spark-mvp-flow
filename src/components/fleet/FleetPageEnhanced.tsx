@@ -28,6 +28,9 @@ import { PermissionGuard } from '@/components/common/PermissionGuard';
 import { trashVehiclesInBatch, batchTrashSummary } from '@/lib/fleetBatchTrash';
 import { describeError } from '@/lib/describeError';
 import { FleetListingBanner } from './FleetListingBanner';
+import { LISTING_BANNER_HIDDEN_KEY } from '@/lib/fleetListingBanner';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { renterStorefrontUrl } from '@/lib/renterApp';
 import { useMarketplaceReadiness, useMarketplaceFeeStatus } from '@/hooks/useMarketplaceReadiness';
 import { FleetFilters, FleetFiltersState, ViewMode, FleetFacets, DEFAULT_FLEET_FILTERS } from './FleetFilters';
 import { FleetSelectionSlot } from './FleetSelectionSlot';
@@ -56,6 +59,8 @@ import {
   Smartphone,
   Monitor,
   RefreshCw,
+  ExternalLink,
+  Store,
   Camera,
   Plus,
   Upload,
@@ -107,6 +112,10 @@ export const FleetPageEnhanced = () => {
   const { currentTeam } = useTeam();
   const { data: readiness, refetch: refetchReadiness } = useMarketplaceReadiness(currentTeam?.id);
   const { data: marketplaceFeeRow } = useMarketplaceFeeStatus(currentTeam?.id);
+  // Per team: how many ready cars were waiting when the booking-site summary was hidden.
+  const [listingBannerHidden, setListingBannerHidden] = useLocalStorage<Record<string, number>>(LISTING_BANNER_HIDDEN_KEY, {});
+  const bookingSiteLive = marketplaceFeeRow?.marketplace_visible === true;
+  const listingBannerHiddenAt = currentTeam?.id ? listingBannerHidden[currentTeam.id] : undefined;
   const marketplaceLive = marketplaceFeeRow?.marketplace_visible === true;
 
   /** Plain-English reason a car can't be published yet, keyed by vehicle id. */
@@ -649,6 +658,30 @@ export const FleetPageEnhanced = () => {
               <RefreshCw className="h-4 w-4 mr-2" />
               Refresh
             </DropdownMenuItem>
+            {bookingSiteLive && (
+              <DropdownMenuItem
+                className="min-h-10"
+                onClick={() => window.open(renterStorefrontUrl(marketplaceFeeRow?.slug ?? null), '_blank')}
+              >
+                <ExternalLink className="h-4 w-4 mr-2" />
+                View booking site
+              </DropdownMenuItem>
+            )}
+            {bookingSiteLive && !isOpsMode && listingBannerHiddenAt !== undefined && (
+              <DropdownMenuItem
+                className="min-h-10"
+                onClick={() =>
+                  setListingBannerHidden((prev) => {
+                    const next = { ...prev };
+                    if (currentTeam?.id) delete next[currentTeam.id];
+                    return next;
+                  })
+                }
+              >
+                <Store className="h-4 w-4 mr-2" />
+                Show booking site summary
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -702,7 +735,15 @@ export const FleetPageEnhanced = () => {
           ) : (
           <>
           {/* The booking-site notice is an admin matter; ops mode is the lot view and opens on the cars. */}
-          {!isOpsMode && <FleetListingBanner onPublished={() => refreshData?.()} />}
+          {!isOpsMode && (
+            <FleetListingBanner
+              onPublished={() => refreshData?.()}
+              hiddenAtPublishable={listingBannerHiddenAt}
+              onHide={(publishable) => {
+                if (currentTeam?.id) setListingBannerHidden((prev) => ({ ...prev, [currentTeam.id]: publishable }));
+              }}
+            />
+          )}
 
           {/* Ops mode: my tasks */}
           {isOpsMode && myTasks.length > 0 && (
@@ -715,6 +756,10 @@ export const FleetPageEnhanced = () => {
               title="My tasks"
               emptyMessage="No tasks assigned to you"
               compact
+              // Ops mode is a lot worker's to-do list: open until they fold it.
+              collapsible
+              storageKey="exotiq.fleet.myTasks.open"
+              defaultOpen
             />
           )}
 
@@ -730,6 +775,10 @@ export const FleetPageEnhanced = () => {
               showClaimButton
               title="Unassigned tasks"
               emptyMessage="All tasks are assigned"
+              // Folded to one line with the count (and any urgent) until opened, so the cars are in view first.
+              collapsible
+              storageKey="exotiq.fleet.unassignedTasks.open"
+              defaultOpen={false}
             />
           )}
 

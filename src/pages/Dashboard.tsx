@@ -498,7 +498,7 @@ const DashboardInner = () => {
 
 
         {/* Top Navigation - Mobile */}
-        <nav className="bg-background border-b border-border sticky top-0 z-40 md:hidden">
+        <nav className="bg-card dark:bg-background border-b border-border sticky top-0 z-40 md:hidden">
         <div className="mobile-padding py-3 sm:py-4">
           <div className="flex items-center justify-between">
             {/* The mark only. The module-name chip that sat beside it is gone: every page now opens
