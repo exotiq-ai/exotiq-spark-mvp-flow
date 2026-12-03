@@ -1,5 +1,16 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import {
+  exportTeam,
+  operatorRows,
+  paymentsCsv,
+  paymentsIif,
+  queryBounds,
+  type ExportPayment,
+} from "../_shared/paymentExport.ts";
+
+// Vault → Export payments (CSV and QuickBooks IIF) for the team the dialog names. What counts as the operator's
+// rental income, and so what QuickBooks receives, is decided in _shared/paymentExport.ts.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,6 +22,13 @@ const logStep = (step: string, details?: Record<string, unknown>) => {
   console.log(`[EXPORT-PAYMENTS] ${step}${detailsStr}`);
 };
 
+const json = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status });
+
+// Supabase returns at most 1,000 rows a request: read the export a page at a time.
+const PAGE_SIZE = 1000;
+const MAX_ROWS = 50_000;
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -19,165 +37,114 @@ serve(async (req) => {
   try {
     logStep("Function started");
 
-    const supabaseClient = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      { auth: { persistSession: false } }
-    );
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    if (!supabaseUrl || !anonKey) throw new Error("The export is not configured (SUPABASE_URL / SUPABASE_ANON_KEY).");
+    const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
+      auth: { persistSession: false },
+    });
 
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) throw new Error("No authorization header provided");
-
-    const token = authHeader.replace("Bearer ", "");
-    const { data: userData, error: userError } = await supabaseClient.auth.getUser(token);
-    if (userError) throw new Error(`Authentication error: ${userError.message}`);
-    
-    const user = userData.user;
-    if (!user?.email) throw new Error("User not authenticated");
+    if (!authHeader) return json({ error: "Please sign in to export payments." }, 401);
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const { data: userData, error: userError } = await admin.auth.getUser(token);
+    const user = userData?.user;
+    if (userError || !user?.id) return json({ error: "Please sign in to export payments." }, 401);
     logStep("User authenticated", { userId: user.id });
 
-    const { format = "csv", start_date, end_date } = await req.json().catch(() => ({}));
+    const body = await req.json().catch(() => ({}));
+    const format = typeof body?.format === "string" ? body.format : "csv";
+    const timeZone = typeof body?.time_zone === "string" ? body.time_zone : null;
+    const bounds = queryBounds(body?.start_date, body?.end_date);
+    if (!bounds.ok) return json({ error: bounds.error }, 400);
 
-    // Build query
-    let query = supabaseClient
-      .from("payments")
-      .select(`
-        id,
-        amount,
-        payment_type,
-        payment_method,
-        payment_status,
-        transaction_date,
-        notes,
-        created_at,
-        booking_id,
-        bookings (
-          customer_name,
-          customer_email,
-          start_date,
-          end_date,
-          vehicle_id,
-          vehicles (name, make, model, license_plate)
-        )
-      `)
+    // The team's payments, as the rest of Vault reads them: the caller must be an active member of the team.
+    const { data: memberships, error: memberError } = await admin
+      .from("team_members")
+      .select("team_id")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
+      .eq("is_active", true);
+    if (memberError) throw new Error(`Database error: ${memberError.message}`);
+    const team = exportTeam(
+      (memberships ?? []).map((m: { team_id: string }) => m.team_id),
+      body?.team_id,
+    );
+    if (!team.ok) return json({ error: team.error }, 403);
 
-    if (start_date) {
-      query = query.gte("created_at", start_date);
+    // Read as the signed-in person, so the payments table's own row rules (RLS) apply as well as the team filter.
+    const asCaller = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false },
+    });
+
+    const payments: ExportPayment[] = [];
+    while (payments.length < MAX_ROWS) {
+      let query = asCaller
+        .from("payments")
+        .select(`
+          id,
+          amount,
+          payment_type,
+          payment_method,
+          payment_status,
+          refund_amount,
+          transaction_date,
+          notes,
+          created_at,
+          booking_id,
+          bookings (
+            customer_name,
+            customer_email,
+            start_date,
+            end_date,
+            vehicle_id,
+            vehicles (name, make, model, license_plate)
+          )
+        `)
+        .eq("team_id", team.teamId);
+      if (bounds.gte) query = query.gte("created_at", bounds.gte);
+      if (bounds.lte) query = query.lte("created_at", bounds.lte);
+      const from = payments.length;
+      const { data, error: dbError } = await query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, from + PAGE_SIZE - 1);
+      if (dbError) throw new Error(`Database error: ${dbError.message}`);
+      const page = (data ?? []) as unknown as ExportPayment[];
+      payments.push(...page);
+      if (page.length < PAGE_SIZE) break;
     }
-    if (end_date) {
-      query = query.lte("created_at", end_date);
-    }
 
-    const { data: payments, error: dbError } = await query;
-    if (dbError) throw new Error(`Database error: ${dbError.message}`);
-
-    logStep("Fetched payments", { count: payments?.length || 0 });
+    logStep("Fetched payments", { count: payments.length, teamId: team.teamId, format });
+    const day = new Date().toISOString().split("T")[0];
 
     if (format === "csv") {
-      // Generate CSV
-      const headers = [
-        "Date",
-        "Transaction ID",
-        "Customer Name",
-        "Customer Email",
-        "Vehicle",
-        "Payment Type",
-        "Payment Method",
-        "Amount",
-        "Status",
-        "Booking Start",
-        "Booking End",
-        "Notes"
-      ];
-
-      const rows = (payments || []).map((p) => {
-        // Normalize bookings - can be array or object depending on query structure
-        const bookingsRaw = p.bookings as unknown;
-        const booking = Array.isArray(bookingsRaw) ? bookingsRaw[0] : bookingsRaw;
-        const bookingObj = booking as Record<string, unknown> | null;
-        // Normalize vehicles - can also be array or object
-        const vehiclesRaw = bookingObj?.vehicles as unknown;
-        const vehicle = Array.isArray(vehiclesRaw) ? vehiclesRaw[0] : vehiclesRaw;
-        const vehicleObj = vehicle as Record<string, unknown> | null;
-        return [
-          new Date(p.created_at || "").toLocaleDateString(),
-          p.id,
-          bookingObj?.customer_name || "",
-          bookingObj?.customer_email || "",
-          vehicleObj ? `${vehicleObj.make} ${vehicleObj.model}` : "",
-          p.payment_type || "",
-          p.payment_method || "",
-          p.amount?.toFixed(2) || "0.00",
-          p.payment_status || "",
-          bookingObj?.start_date || "",
-          bookingObj?.end_date || "",
-          (p.notes || "").replace(/,/g, ";").replace(/\n/g, " ")
-        ];
-      });
-
-      const csvContent = [
-        headers.join(","),
-        ...rows.map(row => row.map(cell => `"${cell}"`).join(","))
-      ].join("\n");
-
-      return new Response(csvContent, {
+      return new Response(paymentsCsv(payments, timeZone), {
         headers: {
           ...corsHeaders,
           "Content-Type": "text/csv",
-          "Content-Disposition": `attachment; filename="payments-export-${new Date().toISOString().split('T')[0]}.csv"`,
+          "Content-Disposition": `attachment; filename="payments-export-${day}.csv"`,
         },
         status: 200,
       });
     }
 
     if (format === "quickbooks") {
-      // Generate QuickBooks IIF format
-      const iifRows = [
-        "!TRNS\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tMEMO",
-        "!SPL\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tMEMO",
-        "!ENDTRNS"
-      ];
-
-      (payments || []).forEach((p) => {
-        // Normalize bookings - can be array or object depending on query structure
-        const bookingsRaw = p.bookings as unknown;
-        const booking = Array.isArray(bookingsRaw) ? bookingsRaw[0] : bookingsRaw;
-        const bookingObj = booking as Record<string, unknown> | null;
-        const date = new Date(p.created_at || "").toLocaleDateString("en-US");
-        const customerName = (bookingObj?.customer_name as string || "Customer").replace(/\t/g, " ");
-        const amount = p.amount?.toFixed(2) || "0.00";
-        const memo = (p.notes || p.payment_type || "").replace(/\t/g, " ");
-
-        iifRows.push(`TRNS\tPAYMENT\t${date}\tUndeposited Funds\t${customerName}\t${amount}\t${memo}`);
-        iifRows.push(`SPL\tPAYMENT\t${date}\tRental Income\t${customerName}\t-${amount}\t${memo}`);
-        iifRows.push("ENDTRNS");
-      });
-
-      const iifContent = iifRows.join("\n");
-
-      return new Response(iifContent, {
+      return new Response(paymentsIif(payments, timeZone), {
         headers: {
           ...corsHeaders,
           "Content-Type": "text/plain",
-          "Content-Disposition": `attachment; filename="payments-quickbooks-${new Date().toISOString().split('T')[0]}.iif"`,
+          "Content-Disposition": `attachment; filename="payments-quickbooks-${day}.iif"`,
         },
         status: 200,
       });
     }
 
-    // Default: return JSON
-    return new Response(JSON.stringify({ payments }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
+    // Default: JSON — the operator's own payment rows (never the Exotiq charge).
+    return json({ payments: operatorRows(payments) }, 200);
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     logStep("ERROR", { message: errorMessage });
-    return new Response(JSON.stringify({ error: errorMessage }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
-    });
+    return json({ error: errorMessage }, 500);
   }
 });

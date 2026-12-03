@@ -14,8 +14,34 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Download, FileSpreadsheet, FileText, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { format } from "date-fns";
-import { operatorPayments } from "@/lib/paymentLegs";
+import { format, parseISO } from "date-fns";
+import { useTeam } from "@/contexts/TeamContext";
+import { useMoney } from "@/hooks/useMoney";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
+import { fetchAllPages } from "@/lib/fetchAllPages";
+import {
+  bookingOf,
+  exportRange,
+  notCountedLabel,
+  operatorRows,
+  paymentMethodLabel,
+  paymentStatusLabel,
+  paymentTypeLabel,
+  rentalIncome,
+  totalRentalIncome,
+  vehicleOf,
+  type ExportPayment,
+} from "../../../supabase/functions/_shared/paymentExport.ts";
+
+/** The browser's time zone, so the export files date each payment by the operator's day. */
+const localTimeZone = (): string | undefined => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 interface PaymentExportDialogProps {
   open: boolean;
@@ -30,8 +56,21 @@ export const PaymentExportDialog = ({
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(false);
+  const { currentTeam } = useTeam();
+  const { money } = useMoney();
 
   const handleExport = async () => {
+    // Whole days in local time: To runs to the end of its day (a bare day was that day's midnight).
+    const range = exportRange(startDate, endDate);
+    if (range.error) {
+      toast.error(range.error);
+      return;
+    }
+    const teamId = currentTeam?.id;
+    if (!teamId) {
+      toast.error("Choose a team to export its payments.");
+      return;
+    }
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -42,18 +81,20 @@ export const PaymentExportDialog = ({
 
       if (format_ === "pdf") {
         // For PDF, we'll generate client-side
-        await generatePDF();
+        await generatePDF(teamId, range);
       } else {
         // For CSV and QuickBooks, use the edge function
         const { data, error } = await supabase.functions.invoke("export-payments", {
           body: {
             format: format_,
-            start_date: startDate || undefined,
-            end_date: endDate || undefined,
+            team_id: teamId,
+            start_date: range.start_date,
+            end_date: range.end_date,
+            time_zone: localTimeZone(),
           },
         });
 
-        if (error) throw error;
+        if (error) throw new Error(await describeFunctionError(error, "Could not export payments."));
 
         // Create blob and download
         const blob = new Blob([data], { 
@@ -74,44 +115,46 @@ export const PaymentExportDialog = ({
       onOpenChange(false);
     } catch (error) {
       console.error("Export error:", error);
-      toast.error("Failed to export payments");
+      toast.error(describeError(error, "Could not export payments."));
     } finally {
       setLoading(false);
     }
   };
 
-  const generatePDF = async () => {
-    // Fetch payment data
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    let query = supabase
-      .from("payments")
-      .select(`
-        id,
-        amount,
-        payment_type,
-        payment_method,
-        payment_status,
-        transaction_date,
-        notes,
-        created_at,
-        bookings (
-          customer_name,
-          customer_email,
-          vehicles (name, make, model)
-        )
-      `)
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
-
-    if (startDate) query = query.gte("created_at", startDate);
-    if (endDate) query = query.lte("created_at", endDate);
-
-    const { data: paymentRows, error } = await query;
+  const generatePDF = async (teamId: string, range: { start_date?: string; end_date?: string }) => {
+    // The team's payments (as the rest of Vault reads them; the payments table's own rules still apply), every
+    // page of them: Supabase returns at most 1,000 rows a request.
+    const { data: paymentRows, error } = await fetchAllPages<ExportPayment>((from, to) => {
+      let query = supabase
+        .from("payments")
+        .select(`
+          id,
+          amount,
+          payment_type,
+          payment_method,
+          payment_status,
+          refund_amount,
+          notes,
+          created_at,
+          bookings (
+            customer_name,
+            customer_email,
+            vehicles (name, make, model)
+          )
+        `)
+        .eq("team_id", teamId);
+      if (range.start_date) query = query.gte("created_at", range.start_date);
+      if (range.end_date) query = query.lte("created_at", range.end_date);
+      return query
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to) as unknown as PromiseLike<{ data: ExportPayment[] | null; error: unknown }>;
+    });
     if (error) throw error;
     // The operator's own payments only: the Exotiq charge of marketplace bookings is Exotiq's revenue.
-    const payments = operatorPayments(paymentRows);
+    const payments = operatorRows(paymentRows);
+    const moneyCell = (value: number | string | null | undefined) => money(value, { decimals: 2 });
+    const dayOf = (day: string) => format(parseISO(day), "MMM d, yyyy");
 
     // HTML-escape all interpolated values to prevent stored XSS in the print window
     const escapeHtml = (value: unknown): string =>
@@ -125,6 +168,9 @@ export const PaymentExportDialog = ({
     // Allowlist status -> CSS class to prevent class-name injection
     const STATUS_CLASS: Record<string, string> = {
       completed: "status-completed",
+      paid: "status-completed",
+      succeeded: "status-completed",
+      captured: "status-completed",
       pending: "status-pending",
       failed: "status-failed",
     };
@@ -144,6 +190,8 @@ export const PaymentExportDialog = ({
             th { background-color: #1a1a2e; color: white; }
             tr:nth-child(even) { background-color: #f9f9f9; }
             .total { font-weight: bold; font-size: 18px; margin-top: 20px; }
+            .note { color: #555; font-size: 13px; }
+            .not-counted { color: #777; }
             .status-completed { color: #10b981; }
             .status-pending { color: #f59e0b; }
             .status-failed { color: #ef4444; }
@@ -152,7 +200,7 @@ export const PaymentExportDialog = ({
         <body>
           <h1>Payment Report</h1>
           <p>Generated: ${escapeHtml(format(new Date(), "MMMM d, yyyy 'at' h:mm a"))}</p>
-          ${startDate || endDate ? `<p>Period: ${escapeHtml(startDate || "Start")} to ${escapeHtml(endDate || "Present")}</p>` : ""}
+          ${startDate || endDate ? `<p>Period: ${escapeHtml(startDate ? dayOf(startDate) : "Start")} to ${escapeHtml(endDate ? dayOf(endDate) : "Present")}</p>` : ""}
           
           <table>
             <thead>
@@ -164,21 +212,26 @@ export const PaymentExportDialog = ({
                 <th>Method</th>
                 <th>Amount</th>
                 <th>Status</th>
+                <th>Rental income</th>
               </tr>
             </thead>
             <tbody>
-              ${(payments || []).map(p => {
-                const booking = p.bookings as { customer_name: string; vehicles: { make: string; model: string } | null } | null;
-                const vehicle = booking?.vehicles ? `${booking.vehicles.make} ${booking.vehicles.model}` : "N/A";
+              ${payments.map(p => {
+                const booking = bookingOf(p);
+                const vehicle = vehicleOf(p) || "N/A";
+                const income = rentalIncome(p);
                 return `
                   <tr>
                     <td>${escapeHtml(p.created_at ? format(new Date(p.created_at), "MMM d, yyyy") : "N/A")}</td>
                     <td>${escapeHtml(booking?.customer_name || "Unknown")}</td>
                     <td>${escapeHtml(vehicle)}</td>
-                    <td>${escapeHtml(p.payment_type || "N/A")}</td>
-                    <td>${escapeHtml(p.payment_method || "N/A")}</td>
-                    <td>${escapeHtml(`$${p.amount?.toLocaleString() || "0"}`)}</td>
-                    <td class="${statusClass(p.payment_status)}">${escapeHtml(p.payment_status || "N/A")}</td>
+                    <td>${escapeHtml(paymentTypeLabel(p.payment_type))}</td>
+                    <td>${escapeHtml(paymentMethodLabel(p.payment_method))}</td>
+                    <td>${escapeHtml(moneyCell(p.amount))}</td>
+                    <td class="${statusClass(p.payment_status)}">${escapeHtml(paymentStatusLabel(p.payment_status))}</td>
+                    ${income.counted
+                      ? `<td>${escapeHtml(moneyCell(income.income))}</td>`
+                      : `<td class="not-counted">${escapeHtml(notCountedLabel(income))}</td>`}
                   </tr>
                 `;
               }).join("")}
@@ -186,7 +239,12 @@ export const PaymentExportDialog = ({
           </table>
           
           <p class="total">
-            Total: ${escapeHtml(`$${(payments || []).reduce((sum, p) => sum + (p.amount || 0), 0).toLocaleString()}`)}
+            Rental income received: ${escapeHtml(moneyCell(totalRentalIncome(payments)))}
+          </p>
+          <p class="note">
+            The same rental income as the QuickBooks export: payments received, less refunds. Security deposits,
+            refunds and payments not yet received are listed but not counted. Exotiq's own charges on marketplace
+            bookings are Exotiq's revenue and are not listed.
           </p>
         </body>
       </html>
