@@ -16,9 +16,11 @@ declare
   c_remove constant text[] := array['vehicle_expenses', 'payments', 'partner_payouts', 'vehicle_tasks', 'maintenance_schedules',
                                     'customer_notes', 'identity_verifications', 'bookings', 'customers', 'documents',
                                     'damage_claims', 'work_orders', 'vehicles'];
+  -- (rows that pointed at a deleted booking or customer are only ever changed, never added or removed)
   c_restore constant text[] := array['vehicles', 'customers', 'bookings', 'payments', 'partner_payouts', 'customer_notes',
                                      'identity_verifications', 'vehicle_tasks', 'maintenance_schedules', 'work_orders',
-                                     'documents', 'damage_claims', 'vehicle_expenses'];
+                                     'documents', 'damage_claims', 'vehicle_expenses', 'vehicle_inspections', 'messages',
+                                     'automated_messages', 'tenant_invoices'];
   t text;
   c text;
   cols text;

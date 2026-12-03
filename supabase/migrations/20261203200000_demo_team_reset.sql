@@ -21,7 +21,9 @@
 -- every row it adds is logged, so supabase/snippets/undo_demo_team_reset.sql can put a run back):
 --   1. Drops rows a previous reset added that have not happened yet (ending today or later, and a planted late
 --      return or overdue balance still open), so today and the weeks ahead are planned again from scratch.
---   2. Removes QA / test records: test customers (names with qa, e2e, smoke, redteam, test, verify, dummy, or a
+--   2. Takes the cars listed in settings.archive_vehicle_ids out of the demo (archived and retired, like a car the
+--      operator sold) with all their bookings and payments. Removes QA / test records that are over (a test still in
+--      progress, on the team's $2 test cars say, is left alone): test customers (names with qa, e2e, smoke, redteam, test, verify, dummy, or a
 --      placeholder name; placeholder.com or exotiq.ai addresses), their bookings and payments; test charges (a
 --      booking under 50); marketplace bookings that never went ahead (cancelled / declined / expired / refunded) and
 --      were not made by a reset; payments noted "test". A booking with a legal assent is cancelled instead
@@ -54,7 +56,9 @@
 --      triggers created removed.
 --
 -- Settings (demo_reset_teams.settings, all optional): target_utilization (0.62), history_days (90), horizon_days
--- (45), pickups_today (3), returns_today (3), marketplace_share (0.10).
+-- (45), pickups_today (3), returns_today (3), marketplace_share (0.10), archive_vehicle_ids (cars to take out of the
+-- demo; row ids, set at run time, never in code). Cars rented under 100 a day are the team's test cars: they stay,
+-- are never planned on and are not counted in the fleet.
 --
 -- Who can run it: a direct database session (the migration session, pg_cron), the service role, or a signed-in super
 -- admin (for a "Refresh demo data" button). A signed-in user who is not a super admin never; never a team that is not
@@ -133,7 +137,7 @@ begin
   end if;
   if p_table not in ('bookings', 'payments', 'partner_payouts', 'vehicle_tasks', 'work_orders', 'maintenance_schedules',
                      'customers', 'documents', 'damage_claims', 'vehicles', 'customer_notes', 'identity_verifications',
-                     'vehicle_expenses') then
+                     'vehicle_expenses', 'vehicle_inspections', 'messages', 'automated_messages', 'tenant_invoices') then
     raise exception 'demo_reset_log_rows: unexpected table %', p_table;
   end if;
   if p_inserted then
@@ -330,6 +334,7 @@ declare
   v_busy_now integer;
   v_expenses_before uuid[];
   v_payouts_before uuid[];
+  v_archive uuid[];
   v_f integer;
   v_out integer;
   v_i integer;
@@ -435,25 +440,40 @@ begin
   end loop;
 
   ---------------------------------------------------------------------------------------------------------------
-  -- 2. QA / test records
+  -- 2. Cars taken out of the demo, and QA / test records
   ---------------------------------------------------------------------------------------------------------------
+  -- Cars listed in the settings (archive_vehicle_ids) leave the fleet: archived and retired, like a car the operator
+  -- sold, and their bookings go with them so they show nowhere (history, revenue, utilization). Logged for undo.
+  v_archive := array(select x::uuid from jsonb_array_elements_text(
+                       case when jsonb_typeof(v_cfg.settings -> 'archive_vehicle_ids') = 'array'
+                            then v_cfg.settings -> 'archive_vehicle_ids' else '[]'::jsonb end) x);
+  ids := array(select id from vehicles where team_id = p_team and id = any(v_archive)
+                  and (archived_at is null or coalesce(status, '') <> 'retired'));
+  perform demo_reset_log_rows(v_run, 'vehicles', ids, 'vehicle_archived');
+  update vehicles set archived_at = coalesce(archived_at, p_now), status = 'retired' where id = any(ids);
+  summary := summary || jsonb_build_object('cars_archived', cardinality(ids));
+
   drop table if exists demo_qa_customers;
   create temp table demo_qa_customers on commit drop as
   select id from customers
    where team_id = p_team and (coalesce(full_name, '') ~* c_qa_name or coalesce(email, '') ~* c_qa_email);
 
+  -- the bookings to remove: every booking on a car taken out of the demo, and QA / test bookings that are over
+  -- (a test still in progress, on the team's test cars say, is left alone)
   drop table if exists demo_qa_bookings;
   create temp table demo_qa_bookings on commit drop as
   select b.id from bookings b
    where b.team_id = p_team
-     and (b.customer_id in (select id from demo_qa_customers)
-          or coalesce(b.customer_name, '') ~* c_qa_name or coalesce(b.customer_email, '') ~* c_qa_email
-          -- a test charge
-          or coalesce(b.total_value, 0) < 50
-          -- marketplace bookings on a demo team that never went ahead are staff tests of the booking flow
-          or (b.booking_source = 'marketplace' and b.status in ('cancelled', 'declined', 'payment_expired', 'refunded')
-              and not exists (select 1 from demo_refresh_log l where l.table_name = 'bookings' and l.row_id = b.id
-                                and l.action like 'generated:%')));
+     and (b.vehicle_id = any(v_archive)
+          or ((b.end_date < p_now or b.status in ('cancelled', 'declined', 'payment_expired', 'refunded'))
+              and (b.customer_id in (select id from demo_qa_customers)
+                   or coalesce(b.customer_name, '') ~* c_qa_name or coalesce(b.customer_email, '') ~* c_qa_email
+                   -- a test charge
+                   or coalesce(b.total_value, 0) < 50
+                   -- marketplace bookings on a demo team that never went ahead are staff tests of the booking flow
+                   or (b.booking_source = 'marketplace' and b.status in ('cancelled', 'declined', 'payment_expired', 'refunded')
+                       and not exists (select 1 from demo_refresh_log l where l.table_name = 'bookings' and l.row_id = b.id
+                                         and l.action like 'generated:%')))));
 
   -- legal assents are append-only: a QA booking that has one is cancelled, not deleted
   ids := array(select q.id from demo_qa_bookings q where exists (select 1 from legal_assents a where a.booking_id = q.id));
@@ -486,12 +506,24 @@ begin
   delete from partner_payouts where id = any(ids);
 
   ids := array(select id from demo_qa_bookings);
+  select count(*) into n from bookings where id = any(ids) and vehicle_id = any(v_archive);
+  -- rows that point at these bookings lose the link when they go (on delete set null): kept for the undo
+  perform demo_reset_log_rows(v_run, 'documents', array(select id from documents where booking_id = any(ids)), 'booking_link_cleared');
+  perform demo_reset_log_rows(v_run, 'damage_claims', array(select id from damage_claims where booking_id = any(ids)), 'booking_link_cleared');
+  perform demo_reset_log_rows(v_run, 'vehicle_inspections', array(select id from vehicle_inspections where booking_id = any(ids)), 'booking_link_cleared');
+  perform demo_reset_log_rows(v_run, 'messages', array(select id from messages where booking_id = any(ids)), 'booking_link_cleared');
+  perform demo_reset_log_rows(v_run, 'automated_messages', array(select id from automated_messages where booking_id = any(ids)), 'booking_link_cleared');
+  perform demo_reset_log_rows(v_run, 'tenant_invoices', array(select id from tenant_invoices where booking_id = any(ids)), 'booking_link_cleared');
   perform demo_reset_log_rows(v_run, 'bookings', ids, 'deleted:qa');
   delete from bookings where id = any(ids);
-  summary := summary || jsonb_build_object('qa_bookings_removed', cardinality(ids));
+  summary := summary || jsonb_build_object('bookings_removed', cardinality(ids), 'bookings_removed_with_cars', n);
 
   ids := array(select q.id from demo_qa_customers q
                 where not exists (select 1 from bookings b where b.customer_id = q.id));
+  perform demo_reset_log_rows(v_run, 'documents', array(select id from documents where customer_id = any(ids)), 'customer_link_cleared');
+  perform demo_reset_log_rows(v_run, 'damage_claims', array(select id from damage_claims where customer_id = any(ids)), 'customer_link_cleared');
+  perform demo_reset_log_rows(v_run, 'automated_messages', array(select id from automated_messages where customer_id = any(ids)), 'customer_link_cleared');
+  perform demo_reset_log_rows(v_run, 'payments', array(select id from payments where customer_id = any(ids)), 'customer_link_cleared');
   perform demo_reset_log_rows(v_run, 'customers', ids, 'deleted:qa');
   delete from customers where id = any(ids);
   summary := summary || jsonb_build_object('qa_customers_removed', cardinality(ids));
