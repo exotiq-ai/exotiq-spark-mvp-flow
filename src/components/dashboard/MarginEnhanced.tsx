@@ -75,6 +75,20 @@ export default function MarginEnhanced() {
     });
   };
 
+  // Partners and Payouts are all-time ledgers: the period, location, vehicle and source filters change
+  // nothing there, so the filter controls give way to one line that says so (round 6, fable-B R6-5).
+  const periodFiltered = showsPeriodSummary(tab);
+  const allPeriodsNote = (
+    <p className="flex min-h-10 items-center text-sm text-muted-foreground" data-testid="margin-all-periods">
+      Partners and payouts cover all periods.
+    </p>
+  );
+
+  // The period's figures sit at the top of the tabs they describe (P&L, Expenses, Review, Deposits), under
+  // the tab bar. Above the bar, with the attention strip, they made it jump between three heights as tabs
+  // changed (round 6, fable-B R6-3, opus-B R6-2); now the bar comes straight after the header on every tab.
+  const periodLead = <MarginPeriodSummary />;
+
   return (
     <MarginFiltersProvider>
       {/* One read of the period's figures for the whole page, whichever components show them. */}
@@ -87,17 +101,12 @@ export default function MarginEnhanced() {
           title="Margin"
           description="Where the money went this period. Filter by date, location, vehicle or source."
         >
-          {!isMobile && <MarginFilterBar />}
+          {!isMobile && (periodFiltered ? <MarginFilterBar /> : allPeriodsNote)}
         </ModuleHeader>
 
-        {isMobile && <MarginMobileFilterSheet />}
+        {isMobile && (periodFiltered ? <MarginMobileFilterSheet /> : allPeriodsNote)}
 
-        <MarginActionStrip onNavigate={goToTab} activeTab={tab} />
-
-        {/* The period's figures sit over the tabs they describe. Partners and Payouts are all-time ledgers with
-            their own summary, so the period headline is not drawn over them (round 5, sonnet-B R5-3). */}
-        {showsPeriodSummary(tab) && <MarginPeriodSummary />}
-
+        {/* The tab bar comes straight after the header and filters on every tab. */}
         <ModuleTabs
           id="margin-tabs"
           tabs={MARGIN_TABS}
@@ -105,14 +114,21 @@ export default function MarginEnhanced() {
           value={tab}
           onValueChange={(v) => setTab(v as MarginTab)}
         >
+          {/* Mounted once for every tab (its counts are read on mount), under the bar so it never moves it. */}
+          <div className="mb-4 empty:hidden" data-testid="margin-attention">
+            <MarginActionStrip onNavigate={goToTab} activeTab={tab} />
+          </div>
           <TabsContent value="vehicles" className="mt-0 space-y-4">
+            {periodLead}
             <VehiclePnLTable />
             <MarginCharts />
           </TabsContent>
           <TabsContent value="expenses" className="mt-0">
+            <div className="mb-4">{periodLead}</div>
             <ExpensesTab />
           </TabsContent>
           <TabsContent value="review" className="mt-0">
+            <div className="mb-4">{periodLead}</div>
             <ReviewTab />
           </TabsContent>
           <TabsContent value="partners" className="mt-0">
@@ -122,6 +138,7 @@ export default function MarginEnhanced() {
             <PartnerPayoutsTab />
           </TabsContent>
           <TabsContent value="deposits" className="mt-0">
+            <div className="mb-4">{periodLead}</div>
             <DepositLedgerTab />
           </TabsContent>
         </ModuleTabs>

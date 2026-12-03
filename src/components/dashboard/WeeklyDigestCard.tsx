@@ -9,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -224,7 +223,7 @@ export const WeeklyDigestCard = ({
       <Card className="p-4 border-border/60">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold">No weekly digest yet</h2>
+            <h2 className="section-title">No weekly digest yet</h2>
             <p className="text-xs text-muted-foreground">
               Revenue, bookings and utilization for the week, written up by Rari.
             </p>
@@ -266,7 +265,7 @@ export const WeeklyDigestCard = ({
             every width; as one wrapping row, the separator dot was left alone on a line on a phone. */}
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="min-w-0">
-            <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-foreground">
+            <h2 className="section-title flex flex-wrap items-center gap-x-2 gap-y-1 text-foreground">
               {heading}
               {isNew && (
                 <Badge variant="success" className="px-1.5 py-0 h-5">
@@ -430,7 +429,9 @@ const FullDigestDialog = ({
           </p>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[60vh] pr-4">
+        {/* No inner scroll box: the dialog itself scrolls (max-h + overflow-y-auto in ui/dialog), so a
+            long digest grows and scrolls with it, never clipped. */}
+        <div>
           <div className="space-y-5 py-1">
             <DigestFigures wir={wir} />
 
@@ -512,7 +513,7 @@ const FullDigestDialog = ({
               </Button>
             </div>
           </div>
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   );

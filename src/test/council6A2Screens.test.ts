@@ -28,10 +28,13 @@ describe("section titles are one size (opus R5-8)", () => {
     }
   });
 
-  it("the overview's collapsible lists raise their titles to the same size", () => {
+  it("the overview's collapsible lists title themselves at the same size", () => {
+    // Round 7 replaced the selector into the shared section with a `.section-title` h2
+    // (src/components/dashboard/CollapsibleListSection.tsx; see council7A2Screens.test.tsx).
     for (const f of ["UpcomingBookingsCard", "PreviousBookingsCard"]) {
-      expect(read(`components/dashboard/${f}.tsx`)).toContain('headerClassName="[&>div>span:first-child]:text-base"');
+      expect(read(`components/dashboard/${f}.tsx`)).toContain("<CollapsibleListSection");
     }
+    expect(read("components/dashboard/CollapsibleListSection.tsx")).toContain('<h2 className="section-title">');
   });
 });
 

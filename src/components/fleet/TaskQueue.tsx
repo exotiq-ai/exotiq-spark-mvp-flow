@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { ShowMoreRow } from '@/components/dashboard/ShowMoreRow';
+import { showMoreSlice } from '@/lib/showMore';
 import {
   CheckCircle2,
   Clock,
@@ -46,6 +48,9 @@ const TASK_TYPE_CONFIG: Record<TaskType, { icon: React.ComponentType<{ className
   other: { icon: AlertCircle, color: 'text-muted-foreground' },
 };
 
+/** Rows listed at first and added per "Show N more": five keep the first row of cars on a desktop's first screen. */
+export const TASK_QUEUE_STEP = 5;
+
 const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string; bg: string }> = {
   low: { label: 'Low', color: 'text-muted-foreground', bg: 'bg-muted' },
   normal: { label: 'Normal', color: 'text-foreground', bg: 'bg-secondary' },
@@ -63,6 +68,8 @@ export const TaskQueue = ({
   emptyMessage = 'No tasks',
   compact = false,
 }: TaskQueueProps) => {
+  const [visibleCount, setVisibleCount] = useState(TASK_QUEUE_STEP);
+
   if (tasks.length === 0) {
     return (
       <Card className="p-6 text-center">
@@ -74,10 +81,13 @@ export const TaskQueue = ({
     );
   }
 
-  // Group tasks by priority
-  const urgentTasks = tasks.filter(t => t.priority === 'urgent');
-  const normalTasks = tasks.filter(t => t.priority === 'normal');
-  const lowTasks = tasks.filter(t => t.priority === 'low');
+  // Urgent first, then normal, then low; the page grows with the list (no inner scroll box).
+  const ordered = [
+    ...tasks.filter(t => t.priority === 'urgent'),
+    ...tasks.filter(t => t.priority === 'normal'),
+    ...tasks.filter(t => t.priority === 'low'),
+  ];
+  const { shown, nextStep } = showMoreSlice(ordered, visibleCount, { step: TASK_QUEUE_STEP });
 
   const renderTask = (task: VehicleTask) => {
     const typeConfig = TASK_TYPE_CONFIG[task.task_type] || TASK_TYPE_CONFIG.other;
@@ -100,9 +110,9 @@ export const TaskQueue = ({
           role="button"
           tabIndex={0}
           aria-label={`Open task: ${task.title}, ${vehicleName}`}
+          // One emphasis per row: an urgent task carries the "Urgent" pill, not a red wash as well.
           className={cn(
             'p-3 cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
-            task.priority === 'urgent' && 'bg-destructive/5 hover:bg-destructive/10',
             compact && 'p-2'
           )}
           onClick={() => onViewTask(task)}
@@ -195,28 +205,35 @@ export const TaskQueue = ({
   };
 
   return (
-    <div className="space-y-4">
+    <section className="space-y-3">
       {title && (
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-foreground">{title}</h2>
-          <span className="text-sm text-muted-foreground tabular-nums">{tasks.length}</span>
+        // The count sits beside the heading, as on Recent inspections.
+        <div className="flex items-baseline gap-2">
+          <h2 className="section-title text-foreground">{title}</h2>
+          <span
+            className="text-sm text-muted-foreground tabular-nums"
+            aria-label={`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`}
+          >
+            {tasks.length}
+          </span>
         </div>
       )}
 
-      <ScrollArea className="max-h-[400px]">
-        <div className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60 bg-card">
+      <div className="overflow-hidden rounded-lg border border-border/60 bg-card">
+        <div className="divide-y divide-border/60">
           <AnimatePresence mode="popLayout">
-            {/* Urgent first */}
-            {urgentTasks.map(renderTask)}
-            
-            {/* Then normal */}
-            {normalTasks.map(renderTask)}
-            
-            {/* Then low */}
-            {lowTasks.map(renderTask)}
+            {shown.map(renderTask)}
           </AnimatePresence>
         </div>
-      </ScrollArea>
-    </div>
+        <ShowMoreRow
+          className="border-t border-border/60"
+          nextStep={nextStep}
+          shown={shown.length}
+          total={ordered.length}
+          noun="tasks"
+          onShowMore={() => setVisibleCount(c => c + TASK_QUEUE_STEP)}
+        />
+      </div>
+    </section>
   );
 };

@@ -10,6 +10,15 @@ import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { bookingsForToday } from "@/lib/todaysBookings";
 import { useMemo } from "react";
 
+/**
+ * What the Bookings tile counts, said in the words the Bookings page uses: the rows of Today's schedule
+ * (today's pickups and returns, late returns, and cars out). Home's summary row counts only pickups and
+ * returns due today, so a bare "1 today" beside "0 Pickups · 0 Returns" read as a contradiction.
+ */
+export function bookingsTileMeta(count: number): string {
+  return count === 0 ? "Nothing scheduled today" : `${count} on today's schedule`;
+}
+
 interface QuickJumpTilesProps {
   onModuleClick: (moduleId: string) => void;
 }
@@ -39,7 +48,7 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
     {
       id: "book",
       label: "Bookings",
-      meta: `${todayBookings} today`,
+      meta: bookingsTileMeta(todayBookings),
       icon: Calendar,
       badge: pendingCount > 0 ? `${pendingCount} pending` : null,
     },
@@ -68,9 +77,7 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
 
   return (
     <section className="space-y-3" aria-label="Quick jump">
-      <h2 className="text-sm font-semibold text-foreground">
-        Jump to
-      </h2>
+      <h2 className="section-title text-foreground">Jump to</h2>
       <div className="grid grid-cols-2 gap-3">
         {tiles.map((tile) => (
           <button

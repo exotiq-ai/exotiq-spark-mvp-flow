@@ -33,7 +33,9 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      if (this.props.fallback) {
+      // `fallback={null}` means "draw nothing" (a side panel that may fail quietly), so test for
+      // "given", not for truthy: null used to fall through to the full-page error card.
+      if (this.props.fallback !== undefined) {
         return this.props.fallback;
       }
 

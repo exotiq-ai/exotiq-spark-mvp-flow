@@ -360,7 +360,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {/* The heading names the active filter; the counts live in the summary row above. */}
-              <h2 className="text-base font-semibold" aria-live="polite">{PAYMENT_FILTER_HEADING[dueFilter]}</h2>
+              <h2 className="section-title" aria-live="polite">{PAYMENT_FILTER_HEADING[dueFilter]}</h2>
               {dueFilter !== 'all' && (
                 <Button
                   type="button"
@@ -374,7 +374,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
               )}
             </div>
             <Input
-              placeholder="Search customer, booking ref, vehicle..."
+              placeholder="Search payments"
               aria-label="Search outstanding payments"
               value={pendingSearch}
               onChange={(e) => { setPendingSearch(e.target.value); setVisibleCount(PAGE_SIZE); }}

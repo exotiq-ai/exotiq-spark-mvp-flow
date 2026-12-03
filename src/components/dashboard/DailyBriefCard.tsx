@@ -149,14 +149,18 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
         />
       )}
 
-      {/* Week-in-review glance — tap to expand the full digest */}
+      {/* Week-in-review glance — tap to expand the full digest. Set off from the list above by the
+          page's band gap (32 px, 40 px from sm: 20 px of space-y-5 plus this padding), the same gap
+          that follows it, so the row sits evenly between the list and the next band. */}
       {showWeekToggle && (
-        <WeeklyDigestCard
-          bookings={fleet.bookings}
-          vehicles={fleet.vehicles}
-          variant="strip"
-          onExpand={() => setMode("week")}
-        />
+        <div className="pt-3 sm:pt-5" data-testid="brief-digest-strip">
+          <WeeklyDigestCard
+            bookings={fleet.bookings}
+            vehicles={fleet.vehicles}
+            variant="strip"
+            onExpand={() => setMode("week")}
+          />
+        </div>
       )}
     </section>
   );
@@ -182,7 +186,7 @@ const TieredPunchList = ({
   const ordered = orderBriefIssues(visibleIssues);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {ordered.length > 0 && (
         <ul className="divide-y divide-border/40" data-testid="brief-issues">
           {ordered.map((issue, i) => (
@@ -202,7 +206,9 @@ const TieredPunchList = ({
           type="button"
           onClick={onToggleShowAll}
           aria-expanded={showAllIssues}
-          className="inline-flex items-center min-h-[40px] px-2 text-xs text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          // On the content edge, like the headings above and below; a text link with a 40 px touch
+          // area from .link-hit instead of a 40 px-tall box that added air under the list.
+          className="link-hit block w-fit text-xs text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {showAllIssues ? "Show top 5" : `See ${issues.length - 5} more`}
         </button>

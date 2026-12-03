@@ -18,7 +18,9 @@ import {
   Megaphone,
   Image as ImageIcon,
   Paperclip,
+  AlertCircle,
 } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { cn } from '@/lib/utils';
 import {
   chatInitials,
@@ -34,6 +36,9 @@ interface ConversationListProps {
   onSelect: (conversation: Conversation) => void;
   onNewConversation: () => void;
   loading?: boolean;
+  /** A list that failed to load, in words. Shown with Retry instead of "No conversations yet". */
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 export const ConversationList = ({
@@ -41,7 +46,9 @@ export const ConversationList = ({
   activeConversation,
   onSelect,
   onNewConversation,
-  loading
+  loading,
+  error = null,
+  onRetry,
 }: ConversationListProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const { onlineUsers } = usePresence();
@@ -128,7 +135,17 @@ export const ConversationList = ({
       {/* Conversation List */}
       <ScrollArea className="flex-1">
         <div className="p-2 space-y-0.5">
-            {filteredConversations.length === 0 ? (
+            {error && conversations.length === 0 ? (
+              <div role="alert">
+                <EmptyState
+                  icon={AlertCircle}
+                  title="Couldn't load conversations"
+                  description={error}
+                  action={onRetry ? { label: 'Retry', onClick: onRetry, variant: 'outline' } : undefined}
+                  variant="inline"
+                />
+              </div>
+            ) : filteredConversations.length === 0 ? (
               // One way to start a chat: the "New conversation" (+) button above. The empty list says so in words.
               <div className="flex flex-col items-center justify-center px-4 py-8 text-center text-muted-foreground">
                 {conversations.length > 0 ? (

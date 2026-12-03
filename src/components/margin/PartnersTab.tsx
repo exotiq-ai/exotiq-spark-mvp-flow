@@ -17,6 +17,7 @@ import { useIsDesktop } from "@/hooks/use-mobile";
 import { payoutMethodLabel } from "@/lib/statusLabels";
 import { cn } from "@/lib/utils";
 import { MarginLoadError } from "./MarginLoadError";
+import { InlineList } from "@/components/common/InlineList";
 
 interface PartnerStats {
   activeVehicles: number;
@@ -211,17 +212,26 @@ export function PartnersTab() {
                         <span className="text-sm font-medium [overflow-wrap:anywhere]">{p.name}</span>
                         {statusBadge(p)}
                       </span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                        {[p.email || p.phone, p.payout_method ? payoutMethodLabel(p.payout_method) : null]
-                          .filter(Boolean)
-                          .join(" · ") || "No contact details"}
-                      </span>
-                      <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-                        {s.activeVehicles} {s.activeVehicles === 1 ? "vehicle" : "vehicles"} · {formatCurrency(s.lifetimePaid)} paid ·{" "}
-                        <span className={cn(s.outstanding > 0 && "font-semibold text-warning-text")}>
-                          {formatCurrency(s.outstanding)} outstanding
-                        </span>
-                      </span>
+                      {/* "a · b" lines through the shared list, so a wrapped line never ends on a dot
+                          (round 6, fable-B R6-6). */}
+                      {p.email || p.phone || p.payout_method ? (
+                        <InlineList
+                          className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                          items={[p.email || p.phone, p.payout_method ? payoutMethodLabel(p.payout_method) : null]}
+                        />
+                      ) : (
+                        <span className="mt-0.5 block text-xs text-muted-foreground">No contact details</span>
+                      )}
+                      <InlineList
+                        className="mt-1 text-xs text-muted-foreground tabular-nums"
+                        items={[
+                          `${s.activeVehicles} ${s.activeVehicles === 1 ? "vehicle" : "vehicles"}`,
+                          `${formatCurrency(s.lifetimePaid)} paid`,
+                          <span className={cn(s.outstanding > 0 && "font-semibold text-warning-text")}>
+                            {formatCurrency(s.outstanding)} outstanding
+                          </span>,
+                        ]}
+                      />
                     </button>
                     <div className="flex shrink-0">{rowActions(p)}</div>
                   </li>

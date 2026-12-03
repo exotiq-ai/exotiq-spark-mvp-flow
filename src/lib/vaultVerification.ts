@@ -28,16 +28,56 @@ export function needsVerificationAction(c: VerificationCustomer, now: Date = new
   return expiresWithin(c.license_expiry, now) || expiresWithin(c.insurance_expiry, now);
 }
 
-export type VerificationFilter = 'needs_action' | 'all';
+/** The four states the Verification summary row counts; each of its cells is also the list's filter. */
+export type VerificationState = 'verified' | 'partial' | 'unverified' | 'expiring';
 
-/** The rows to render: filtered, then cut to the pages shown so far (never the whole customer base at once). */
+/**
+ * One rule for the summary counts and the filter they apply (round 6, opus-B R6-4): ID verified and insurance
+ * on file; one of the two; neither; a licence or insurance date passed or within 30 days.
+ */
+export function verificationState(c: VerificationCustomer, state: VerificationState, now: Date = new Date()): boolean {
+  const id = c.identity_status === 'verified';
+  const insurance = !!c.insurance_verified;
+  switch (state) {
+    case 'verified':
+      return id && insurance;
+    case 'partial':
+      return id !== insurance;
+    case 'unverified':
+      return !id && !insurance;
+    case 'expiring':
+      return expiresWithin(c.license_expiry, now) || expiresWithin(c.insurance_expiry, now);
+  }
+}
+
+export type VerificationFilter = 'needs_action' | 'all' | VerificationState;
+
+/**
+ * Whether a summary cell is offered as a filter: not when it would list nobody, and not when it would list
+ * everyone (a filter equal to "All customers" filters nothing; round 6, opus-B R6-4).
+ */
+export function offersVerificationFilter(count: number, total: number): boolean {
+  return count > 0 && count < total;
+}
+
+/**
+ * The rows to render: filtered, then cut to the pages shown so far (never the whole customer base at once).
+ * "All" lists the customers who need action first, so the list still opens on the work.
+ */
 export function verificationRows<T extends VerificationCustomer>(
   customers: readonly T[],
   opts: { filter: VerificationFilter; pagesShown: number; now?: Date },
 ): { rows: T[]; matching: number; remaining: number } {
   const now = opts.now ?? new Date();
-  const matching =
-    opts.filter === 'needs_action' ? customers.filter((c) => needsVerificationAction(c, now)) : [...customers];
+  const filter = opts.filter;
+  let matching: T[];
+  if (filter === 'needs_action') matching = customers.filter((c) => needsVerificationAction(c, now));
+  else if (filter === 'all')
+    matching = [
+      ...customers.filter((c) => needsVerificationAction(c, now)),
+      ...customers.filter((c) => !needsVerificationAction(c, now)),
+    ];
+  else matching = customers.filter((c) => verificationState(c, filter, now));
   const limit = Math.max(1, opts.pagesShown) * VERIFICATION_PAGE_SIZE;
   const rows = matching.slice(0, limit);
   return { rows, matching: matching.length, remaining: matching.length - rows.length };

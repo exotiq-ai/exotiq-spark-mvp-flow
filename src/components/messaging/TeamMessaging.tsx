@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTeamMessaging } from '@/hooks/useTeamMessaging';
@@ -39,9 +38,14 @@ export const TeamMessaging = ({
     setActiveConversation,
     messages,
     loading,
+    conversationsError,
+    retryConversations,
     messagesLoading,
     messagesError,
     retryMessages,
+    hasOlderMessages,
+    loadingOlderMessages,
+    loadOlderMessages,
     teamMembers,
     sendMessage,
     createConversation,
@@ -57,6 +61,15 @@ export const TeamMessaging = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
   const isFullScreen = isMobile && !isMinimized;
+
+  // Closing the panel closes the conversation too. The hook stays mounted while the panel is closed, and an open
+  // conversation is marked read as messages arrive: a closed panel must not read them for the operator (the
+  // header badge has to show them).
+  useEffect(() => {
+    if (isOpen) return;
+    setActiveConversation(null);
+    setShowMobileThread(false);
+  }, [isOpen, setActiveConversation]);
 
   // Focus moves into the panel when it opens (to the panel itself: focusing the search box would raise the
   // phone keyboard over the list), and back to where it was when the panel closes.
@@ -245,6 +258,8 @@ export const TeamMessaging = ({
                   onSelect={handleSelectConversation}
                   onNewConversation={() => setShowNewConversation(true)}
                   loading={loading}
+                  error={conversationsError}
+                  onRetry={() => void retryConversations()}
                 />
               </div>
 
@@ -255,11 +270,17 @@ export const TeamMessaging = ({
               )}>
                 {activeConversation ? (
                   <MessageThread
+                    // One thread per conversation: a draft, a reply target, an edit or a search never follows the
+                    // operator into the next conversation.
+                    key={activeConversation.id}
                     conversation={activeConversation}
                     messages={messages}
                     loading={messagesLoading}
                     error={messagesError}
                     onRetry={() => void retryMessages()}
+                    hasOlder={hasOlderMessages}
+                    loadingOlder={loadingOlderMessages}
+                    onLoadOlder={() => void loadOlderMessages()}
                     onSendMessage={sendMessage}
                     onReaction={addReaction}
                     onUploadAttachment={uploadAttachment}

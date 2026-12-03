@@ -165,7 +165,7 @@ export const DamageClaimsSection = () => {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
                 aria-label="Search claims"
-                placeholder="Search claims..."
+                placeholder="Search claims"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"

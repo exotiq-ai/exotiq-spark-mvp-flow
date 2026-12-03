@@ -50,20 +50,15 @@ export const useReadReceipts = (conversationId?: string | null) => {
   const markAsRead = useCallback(async (messageId: string) => {
     if (!user) return;
 
-    try {
-      await supabase
-        .from('message_read_receipts')
-        .upsert({
-          message_id: messageId,
-          user_id: user.id,
-          read_at: new Date().toISOString(),
-        }, { onConflict: 'message_id,user_id' });
-    } catch (error) {
-      // Ignore duplicate key errors
-      if (!String(error).includes('duplicate')) {
-        console.error('Error marking as read:', error);
-      }
-    }
+    // An upsert returns its error rather than throwing; a receipt that is already there is not an error.
+    const { error } = await supabase
+      .from('message_read_receipts')
+      .upsert({
+        message_id: messageId,
+        user_id: user.id,
+        read_at: new Date().toISOString(),
+      }, { onConflict: 'message_id,user_id' });
+    if (error && error.code !== '23505') console.error('Error marking as read:', error);
   }, [user]);
 
   // Mark multiple messages as read

@@ -33,11 +33,15 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { toast } from "sonner";
-import { differenceInDays } from "date-fns";
 import { InsuranceUploadDialog } from "@/components/dialogs/InsuranceUploadDialog";
-import { verificationRows, type VerificationFilter } from "@/lib/vaultVerification";
+import {
+  offersVerificationFilter,
+  verificationRows,
+  verificationState,
+  type VerificationFilter,
+  type VerificationState,
+} from "@/lib/vaultVerification";
 import { expiryBadge, identityStatusBadge } from "@/lib/statusLabels";
-import { FilterChips } from "@/components/dashboard/settings/FilterChips";
 import { EmptyState } from "@/components/common/EmptyState";
 import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 import { cn } from "@/lib/utils";
@@ -80,7 +84,8 @@ export const VerificationSection = () => {
   const [searchQuery, setSearchQuery] = useState("");
   // The list opens on the customers who need action, a page at a time: rendering every customer at once
   // made a 27,000 px page on a phone with the few actionable rows lost in it.
-  const [listFilter, setListFilter] = useState<VerificationFilter>("needs_action");
+  // The list opens on everyone, those who need action first; the summary cells narrow it.
+  const [listFilter, setListFilter] = useState<VerificationFilter>("all");
   const [pagesShown, setPagesShown] = useState(1);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerVerification | null>(null);
   const [insuranceUploadOpen, setInsuranceUploadOpen] = useState(false);
@@ -120,16 +125,12 @@ export const VerificationSection = () => {
   }, [fleetLoading, customerList.length]);
 
   // Calculate verification stats
-  const isIdVerified = (c: CustomerVerification) => c.identity_status === "verified";
-  const verifiedCount = customerList.filter(c => isIdVerified(c) && c.insurance_verified).length;
-  const partialCount = customerList.filter(c => isIdVerified(c) !== c.insurance_verified).length;
-  const unverifiedCount = customerList.filter(c => !isIdVerified(c) && !c.insurance_verified).length;
-  const expiringCount = customerList.filter(c => {
-    if (!c.license_expiry && !c.insurance_expiry) return false;
-    const licenseExpiring = c.license_expiry && differenceInDays(new Date(c.license_expiry), new Date()) <= 30;
-    const insuranceExpiring = c.insurance_expiry && differenceInDays(new Date(c.insurance_expiry), new Date()) <= 30;
-    return licenseExpiring || insuranceExpiring;
-  }).length;
+  // One rule for the counts and the filter they apply (src/lib/vaultVerification.ts).
+  const countOf = (state: VerificationState) => customerList.filter((c) => verificationState(c, state)).length;
+  const verifiedCount = countOf("verified");
+  const partialCount = countOf("partial");
+  const unverifiedCount = countOf("unverified");
+  const expiringCount = countOf("expiring");
 
   const verificationRate = customerList.length > 0 
     ? Math.round((verifiedCount / customerList.length) * 100) 
@@ -145,7 +146,13 @@ export const VerificationSection = () => {
     filteredCustomers,
     { filter: listFilter, pagesShown },
   );
-  const needsActionTotal = verificationRows(filteredCustomers, { filter: "needs_action", pagesShown: 1 }).matching;
+
+  // A summary cell is the filter for its state (as on Claims), unless it would list nobody or everyone.
+  const chooseFilter = (f: VerificationFilter) => { setListFilter(f); setPagesShown(1); };
+  const filterCell = (state: VerificationState, count: number, what: string) =>
+    offersVerificationFilter(count, customerList.length)
+      ? { pressed: listFilter === state, onClick: () => chooseFilter(state), actionLabel: `Show ${what}` }
+      : {};
 
   const getVerificationStatus = (customer: CustomerVerification) => {
     const idOk = customer.identity_status === "verified";
@@ -240,8 +247,9 @@ export const VerificationSection = () => {
 
   return (
     <div className="space-y-6">
-      {/* Summary: one rail. A state colour only on the two counts that mean "act". The share of customers
-          fully verified sits under the first figure (it used to be a second card repeating the same count). */}
+      {/* Summary: one rail, and it is also the filter (the pressed cells), as on Claims: a second chip row under
+          it offered the same choice again, and its "Needs action" often equalled "All" (round 6, opus-B R6-4).
+          A state colour only on the two counts that mean "act". */}
       <div className="border-b border-border/60 pb-4">
         <KpiRail
           label="Customer verification"
@@ -251,14 +259,22 @@ export const VerificationSection = () => {
               label: "ID verified · doc on file",
               value: verifiedCount,
               hint: `${verificationRate}% of ${customerList.length} customers`,
+              ...filterCell("verified", verifiedCount, "verified customers"),
             },
-            { key: "partial", label: "Partly verified", value: partialCount, hint: "ID or insurance missing" },
+            {
+              key: "partial",
+              label: "Partly verified",
+              value: partialCount,
+              hint: "ID or insurance missing",
+              ...filterCell("partial", partialCount, "partly verified customers"),
+            },
             {
               key: "unverified",
               label: "Unverified",
               value: unverifiedCount,
               hint: "No documents on file",
               tone: unverifiedCount > 0 ? "danger" : "default",
+              ...filterCell("unverified", unverifiedCount, "unverified customers"),
             },
             {
               key: "expiring",
@@ -266,6 +282,15 @@ export const VerificationSection = () => {
               value: expiringCount,
               hint: "Within 30 days",
               tone: expiringCount > 0 ? "warning" : "default",
+              ...filterCell("expiring", expiringCount, "customers with documents expiring soon"),
+            },
+            {
+              key: "all",
+              label: "All customers",
+              value: customerList.length,
+              ...(customerList.length > 0
+                ? { pressed: listFilter === "all", onClick: () => chooseFilter("all"), actionLabel: "Show every customer" }
+                : {}),
             },
           ]}
         />
@@ -281,7 +306,7 @@ export const VerificationSection = () => {
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 <Input
                   aria-label="Search customers"
-                  placeholder="Search customers..."
+                  placeholder="Search customers"
                   value={searchQuery}
                   onChange={(e) => { setSearchQuery(e.target.value); setPagesShown(1); }}
                   className="pl-9"
@@ -292,16 +317,6 @@ export const VerificationSection = () => {
               </Button>
             </div>
           </div>
-          {/* The shared filter chips (as Pricing and Team Hub's Directory), not a third hand-built set. */}
-          <FilterChips
-            label="Which customers to list"
-            options={[
-              { value: "needs_action" as VerificationFilter, label: "Needs action", count: needsActionTotal },
-              { value: "all" as VerificationFilter, label: "All customers", count: filteredCustomers.length },
-            ]}
-            value={listFilter}
-            onChange={(id) => { setListFilter(id); setPagesShown(1); }}
-          />
         </div>
         <div className="mt-4">
           {matchingCount === 0 ? (
@@ -309,7 +324,7 @@ export const VerificationSection = () => {
               variant="inline"
               icon={Users}
               {...(filteredCustomers.length > 0
-                ? { title: "No one needs action", description: 'Everyone listed is verified with valid documents. Choose "All customers" to see them.' }
+                ? { title: "No customers in this group", description: 'Choose "All customers" in the summary to see everyone.' }
                 : searchQuery.trim()
                   ? { title: "No customers match your search", description: "Try a different name, email or licence number." }
                   : { title: "No customers yet", description: "Customers appear here once they book, ready to verify." })}

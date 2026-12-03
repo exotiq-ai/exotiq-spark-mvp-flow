@@ -89,6 +89,8 @@ const PendingApprovalsBar = ({
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
       <Card variant="flat" className="overflow-hidden border-warning/40">
+        {/* A section title like the others on the tab: the h2 holds the button that opens the list. */}
+        <h2 className="section-title">
         <CollapsibleTrigger asChild>
           <button
             type="button"
@@ -96,12 +98,13 @@ const PendingApprovalsBar = ({
           >
             <span className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-warning-text" />
-              <span className="text-base font-semibold">Pending approval</span>
-              <Badge className="bg-warning/20 text-warning-text border-warning/30 text-xs tabular-nums">{pendingBookings.length}</Badge>
+              <span>Pending approval</span>
+              <Badge className="bg-warning/20 text-warning-text border-warning/30 font-sans text-xs tabular-nums">{pendingBookings.length}</Badge>
             </span>
             {isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
           </button>
         </CollapsibleTrigger>
+        </h2>
         <CollapsibleContent>
           <div className="px-4 pb-3">
             <ul className="divide-y divide-border/60 border-t border-border/60">
@@ -520,7 +523,7 @@ export const BookEnhanced = () => {
           <Card variant="flat" className="overflow-hidden" aria-labelledby="needs-closing-heading">
             <div className="flex items-start justify-between gap-3 p-4 pb-2">
               <div className="min-w-0">
-                <h2 id="needs-closing-heading" className="text-base font-semibold">
+                <h2 id="needs-closing-heading" className="section-title">
                   Needs closing{' '}
                   <span className="font-normal text-muted-foreground tabular-nums">{needsClosing.length}</span>
                 </h2>
@@ -595,7 +598,7 @@ export const BookEnhanced = () => {
         <Card variant="flat" className="divide-y divide-border/60 overflow-hidden">
         <section className="p-4">
           <div className="flex items-center gap-1 mb-2">
-            <h2 className="text-base font-semibold">Today's schedule</h2>
+            <h2 className="section-title">Today's schedule</h2>
             {/* The one Rari entry point on this screen. */}
             <AskRariQuickAction
               variant="icon"

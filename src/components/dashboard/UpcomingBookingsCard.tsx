@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { joinPresent } from "@/components/common/InlineList";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
-import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { CollapsibleListSection } from "@/components/dashboard/CollapsibleListSection";
 import { VehicleThumbnail } from "@/components/common/VehicleThumbnail";
 import { Tables } from "@/integrations/supabase/types";
 import { formatCurrency } from "@/lib/utils";
@@ -55,14 +55,11 @@ export const UpcomingBookingsCard = ({ bookings, vehicles, onBookingClick }: Upc
 
   return (
     // Flat: it sits in the Overview's one surface, under a hairline, not in a box of its own.
-    <CollapsibleSection
-      className="rounded-none border-0"
-      // Section titles are one size across the module tabs (text-base, DESIGN_SYSTEM.md); the shared
-      // section sets its title at text-sm, so the title span is raised here.
-      headerClassName="[&>div>span:first-child]:text-base"
+    // Its title is a section-title h2, like "Today's schedule" on the same card.
+    <CollapsibleListSection
       title="Upcoming bookings"
       defaultOpen={true}
-      badge={summary ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{summary}</span> : undefined}
+      summary={summary || undefined}
     >
       {displayed.length === 0 ? (
         <p className="text-sm text-muted-foreground py-2">No upcoming bookings in the next 15 days.</p>
@@ -112,6 +109,6 @@ export const UpcomingBookingsCard = ({ bookings, vehicles, onBookingClick }: Upc
           />
         </>
       )}
-    </CollapsibleSection>
+    </CollapsibleListSection>
   );
 };

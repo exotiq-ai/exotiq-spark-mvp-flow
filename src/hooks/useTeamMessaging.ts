@@ -1,13 +1,19 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTeam } from '@/contexts/TeamContext';
 import { toast } from 'sonner';
 import { buildMessageAttachmentPath } from './teamMessagingPaths';
 import { describeError } from '@/lib/describeError';
+import { mergeNewestPage, missingReplyParents, prependOlderPage } from '@/lib/teamChatThread';
 
-/** How many messages a thread loads: the newest ones. */
-const MESSAGE_PAGE = 100;
+/** How many messages a thread loads at a time: the newest ones first, then older pages on request. */
+export const MESSAGE_PAGE = 100;
+
+/** A burst of changes (a message plus its read marker) refreshes the conversation list once. */
+const LIST_REFRESH_DELAY_MS = 300;
+
+let hookInstanceCount = 0;
 
 // One listener list per page: when any copy of the hook marks a conversation read, every copy (the chat panel's
 // list and the header's unread badge) clears that conversation's count.
@@ -86,11 +92,21 @@ export interface Attachment {
 
 export const useTeamMessaging = () => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
+  // The open conversation is kept as chosen, but shown from the list whenever the list has it: a conversation
+  // that was just created (a raw row, no names yet) takes its people's names as soon as the list is refreshed.
+  const [chosenConversation, setActiveConversation] = useState<Conversation | null>(null);
+  const activeConversation = useMemo(
+    () => (chosenConversation ? conversations.find((c) => c.id === chosenConversation.id) ?? chosenConversation : null),
+    [chosenConversation, conversations],
+  );
   const [messages, setMessages] = useState<TeamMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [conversationsError, setConversationsError] = useState<string | null>(null);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [messagesError, setMessagesError] = useState<string | null>(null);
+  // True when the thread's oldest loaded page came back full, so older messages may exist.
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [teamMembers, setTeamMembers] = useState<{ id: string; name: string; email: string; avatar_url: string | null; handle: string | null; role: string | null; is_active: boolean }[]>([]);
   const { user } = useAuth();
   const { currentTeam } = useTeam();
@@ -127,9 +143,14 @@ export const useTeamMessaging = () => {
     }
   }, [user?.id, currentTeamId]);
 
-  // Fetch all conversations for current user (batched, no N+1)
-  const fetchConversations = useCallback(async () => {
-    if (!user) return;
+  // Fetch all conversations for current user (batched, no N+1). Returns the list it set (null when it failed or was
+  // overtaken by a newer refresh). Only the latest refresh is applied.
+  const listRequestRef = useRef(0);
+  const listLoadedRef = useRef(false);
+  const fetchConversations = useCallback(async (): Promise<Conversation[] | null> => {
+    if (!user) return null;
+    const request = ++listRequestRef.current;
+    const isLatest = () => listRequestRef.current === request;
 
     try {
       // Get conversations where user is a member
@@ -173,8 +194,11 @@ export const useTeamMessaging = () => {
       const allConvIds = allConvs.map(c => c.id);
 
       if (allConvIds.length === 0) {
+        if (!isLatest()) return null;
         setConversations([]);
-        return;
+        setConversationsError(null);
+        listLoadedRef.current = true;
+        return [];
       }
 
       // Batch: fetch all members for all conversations in one query
@@ -267,11 +291,22 @@ export const useTeamMessaging = () => {
         return new Date(bTime).getTime() - new Date(aTime).getTime();
       });
 
+      if (!isLatest()) return null;
       setConversations(enrichedConvs);
+      setConversationsError(null);
+      listLoadedRef.current = true;
+      return enrichedConvs;
     } catch (error) {
+      if (!isLatest()) return null;
       console.error('Error fetching conversations:', error);
+      // A first load that fails says so (never "No conversations yet"); a background refresh that fails keeps
+      // the list on screen.
+      if (!listLoadedRef.current) {
+        setConversationsError(describeError(error, "Couldn't reach the server. Check your connection and try again."));
+      }
+      return null;
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   }, [user?.id, currentTeamId]);
 
@@ -280,8 +315,46 @@ export const useTeamMessaging = () => {
   const activeIdRef = useRef<string | null>(null);
   const userId = user?.id ?? null;
 
-  // Fetch messages for a conversation: the NEWEST 100 (descending, then shown oldest first). `silent` is the
-  // realtime refresh: it keeps the thread on screen instead of showing the loading state.
+  // Turns database rows into thread messages: sender names, and for a reply the message it answers (looked up in
+  // the page, or fetched when it is older than the page).
+  const enrichRows = useCallback(async (rows: Record<string, unknown>[]): Promise<TeamMessage[]> => {
+    const typed = rows as unknown as (TeamMessage & { reply_to: string | null })[];
+    const missing = missingReplyParents(typed);
+    const { data: parentRows } = missing.length > 0
+      ? await supabase.from('team_messages').select('*').in('id', missing)
+      : { data: [] as Record<string, unknown>[] };
+    const parents = ((parentRows || []) as unknown as TeamMessage[]);
+
+    const senderIds = [...new Set([...typed, ...parents].map(m => m.sender_id))];
+    const { data: profiles } = senderIds.length > 0
+      ? await supabase
+          .from('profiles')
+          .select('id, full_name, avatar_url')
+          .in('id', senderIds)
+      : { data: [] as { id: string; full_name: string | null; avatar_url: string | null }[] };
+    const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
+
+    const shape = (msg: TeamMessage): TeamMessage => ({
+      ...msg,
+      message_type: msg.message_type as 'text' | 'image' | 'file' | 'system',
+      attachments: (msg.attachments as unknown as Attachment[]) || [],
+      mentions: (msg.mentions as string[]) || [],
+      reactions: (msg.reactions as unknown as Record<string, string[]>) || {},
+      sender_name: profileMap.get(msg.sender_id)?.full_name || 'Unknown',
+      sender_avatar: profileMap.get(msg.sender_id)?.avatar_url,
+    });
+    const byId = new Map<string, TeamMessage>();
+    for (const m of [...parents, ...typed]) byId.set(m.id, shape(m));
+    return typed.map((m) => {
+      const own = byId.get(m.id) as TeamMessage;
+      const parent = m.reply_to ? byId.get(m.reply_to) : undefined;
+      return parent ? { ...own, reply_message: { ...parent, reply_message: undefined } } : own;
+    });
+  }, []);
+
+  // Fetch messages for a conversation: the NEWEST page (descending, then shown oldest first). `silent` is the
+  // realtime refresh: it keeps the thread on screen instead of showing the loading state, and keeps any older
+  // pages the operator loaded.
   const fetchMessages = useCallback(async (conversationId: string, { silent = false }: { silent?: boolean } = {}) => {
     if (!userId) return;
 
@@ -301,30 +374,17 @@ export const useTeamMessaging = () => {
       if (activeIdRef.current !== conversationId) return;
 
       const newestFirst = data || [];
-
-      // Get sender profiles
-      const senderIds = [...new Set(newestFirst.map(m => m.sender_id))];
-      const { data: profiles } = senderIds.length > 0
-        ? await supabase
-            .from('profiles')
-            .select('id, full_name, avatar_url')
-            .in('id', senderIds)
-        : { data: [] as { id: string; full_name: string | null; avatar_url: string | null }[] };
+      const pageIsFull = newestFirst.length >= MESSAGE_PAGE;
+      const enrichedMessages = await enrichRows([...newestFirst].reverse() as unknown as Record<string, unknown>[]);
       if (activeIdRef.current !== conversationId) return;
 
-      const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
-
-      const enrichedMessages: TeamMessage[] = [...newestFirst].reverse().map(msg => ({
-        ...msg,
-        message_type: msg.message_type as 'text' | 'image' | 'file' | 'system',
-        attachments: (msg.attachments as unknown as Attachment[]) || [],
-        mentions: (msg.mentions as string[]) || [],
-        reactions: (msg.reactions as unknown as Record<string, string[]>) || {},
-        sender_name: profileMap.get(msg.sender_id)?.full_name || 'Unknown',
-        sender_avatar: profileMap.get(msg.sender_id)?.avatar_url,
-      }));
-
-      setMessages(enrichedMessages);
+      if (silent) {
+        setMessages(prev => mergeNewestPage(prev, enrichedMessages, pageIsFull));
+        if (!pageIsFull) setHasOlderMessages(false);
+      } else {
+        setMessages(enrichedMessages);
+        setHasOlderMessages(pageIsFull);
+      }
       setMessagesError(null);
       setMessagesLoading(false);
 
@@ -350,7 +410,38 @@ export const useTeamMessaging = () => {
     } finally {
       if (!silent && activeIdRef.current === conversationId) setMessagesLoading(false);
     }
-  }, [userId]);
+  }, [userId, enrichRows]);
+
+  // "Load older messages": the page before the oldest one on screen.
+  const messagesRef = useRef<TeamMessage[]>([]);
+  messagesRef.current = messages;
+  const loadOlderMessages = useCallback(async () => {
+    const conversationId = activeIdRef.current;
+    const oldest = messagesRef.current[0];
+    if (!conversationId || !oldest) return;
+    setLoadingOlderMessages(true);
+    try {
+      const { data, error } = await supabase
+        .from('team_messages')
+        .select('*')
+        .eq('conversation_id', conversationId)
+        .lt('created_at', oldest.created_at)
+        .order('created_at', { ascending: false })
+        .limit(MESSAGE_PAGE);
+      if (error) throw error;
+      if (activeIdRef.current !== conversationId) return;
+      const newestFirst = data || [];
+      const older = await enrichRows([...newestFirst].reverse() as unknown as Record<string, unknown>[]);
+      if (activeIdRef.current !== conversationId) return;
+      setMessages(prev => prependOlderPage(prev, older));
+      setHasOlderMessages(newestFirst.length >= MESSAGE_PAGE);
+    } catch (error) {
+      console.error('Error loading older messages:', error);
+      toast.error(`Couldn't load older messages: ${describeError(error)}`);
+    } finally {
+      if (activeIdRef.current === conversationId) setLoadingOlderMessages(false);
+    }
+  }, [enrichRows]);
 
   // Opening a conversation loads it. A switch clears the previous thread first and shows the loading state.
   const activeConversationId = activeConversation?.id ?? null;
@@ -358,6 +449,8 @@ export const useTeamMessaging = () => {
     activeIdRef.current = activeConversationId;
     setMessages([]);
     setMessagesError(null);
+    setHasOlderMessages(false);
+    setLoadingOlderMessages(false);
     if (!activeConversationId || !userId) {
       setMessagesLoading(false);
       return;
@@ -407,14 +500,46 @@ export const useTeamMessaging = () => {
     fetchTeamMembers();
   }, [user?.id, currentTeamId, fetchConversations, fetchTeamMembers]);
 
+  // The list and the unread badge stay live: a message in any conversation this member can read (new, edited or
+  // deleted), or a change to their own memberships (added to a chat, read on another device), refreshes the list.
+  // Every copy of the hook subscribes, so the header badge moves too. Bursts are coalesced into one refresh.
+  const instanceRef = useRef<number>(0);
+  if (instanceRef.current === 0) instanceRef.current = ++hookInstanceCount;
+  const fetchConversationsRef = useRef(fetchConversations);
+  fetchConversationsRef.current = fetchConversations;
+  const listRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleListRefresh = useCallback(() => {
+    if (listRefreshTimer.current) clearTimeout(listRefreshTimer.current);
+    listRefreshTimer.current = setTimeout(() => {
+      listRefreshTimer.current = null;
+      void fetchConversationsRef.current();
+    }, LIST_REFRESH_DELAY_MS);
+  }, []);
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel(`team-chat-list-${userId}-${instanceRef.current}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_messages' }, scheduleListRefresh)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'conversation_members', filter: `user_id=eq.${userId}` },
+        scheduleListRefresh,
+      )
+      .subscribe();
+    return () => {
+      if (listRefreshTimer.current) clearTimeout(listRefreshTimer.current);
+      supabase.removeChannel(channel);
+    };
+  }, [userId, currentTeamId, scheduleListRefresh]);
+
   // Send message
   const sendMessage = useCallback(async (
     content: string,
     attachments: Attachment[] = [],
     mentions: string[] = [],
     replyTo?: string
-  ) => {
-    if (!user || !activeConversation) return;
+  ): Promise<boolean> => {
+    if (!user || !activeConversation) return false;
 
     try {
       const { data: insertedMsg, error } = await supabase.from('team_messages').insert([{
@@ -450,11 +575,15 @@ export const useTeamMessaging = () => {
         }).catch(err => console.error('Failed to send mention notifications:', err));
       }
 
+      // The list beside the thread shows the new preview, time and order at once.
+      void fetchConversations();
+      return true;
     } catch (error) {
       console.error('Error sending message:', error);
       toast.error(`Couldn't send your message: ${describeError(error)}`);
+      return false;
     }
-  }, [user, activeConversation, teamMembers]);
+  }, [user, activeConversation, teamMembers, fetchConversations]);
 
   // Create new conversation
   const createConversation = useCallback(async (
@@ -513,10 +642,10 @@ export const useTeamMessaging = () => {
         }
       }
 
-      // Refresh conversations
-      await fetchConversations();
-
-      const newConv = conversations.find(c => c.id === conv.id) || conv as Conversation;
+      // Refresh conversations, and open the new one as the list now has it (with its people's names): the list
+      // held by this callback is the one from before the refresh.
+      const refreshed = await fetchConversations();
+      const newConv = refreshed?.find(c => c.id === conv.id) || conv as Conversation;
       setActiveConversation(newConv);
       return newConv;
 
@@ -548,10 +677,14 @@ export const useTeamMessaging = () => {
       reactions[emoji].push(user.id);
     }
 
-    await supabase
+    const { error } = await supabase
       .from('team_messages')
       .update({ reactions })
       .eq('id', messageId);
+    if (error) {
+      console.error('Error saving reaction:', error);
+      toast.error(`Couldn't save your reaction: ${describeError(error)}`);
+    }
   }, [user, messages]);
 
   // Upload attachment
@@ -593,8 +726,17 @@ export const useTeamMessaging = () => {
     setActiveConversation,
     messages,
     loading,
+    conversationsError,
+    retryConversations: async () => {
+      setLoading(true);
+      setConversationsError(null);
+      await fetchConversations();
+    },
     messagesLoading,
     messagesError,
+    hasOlderMessages,
+    loadingOlderMessages,
+    loadOlderMessages,
     teamMembers,
     sendMessage,
     createConversation,

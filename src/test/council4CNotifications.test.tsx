@@ -56,11 +56,11 @@ beforeEach(() => {
 describe('Settings → Notifications', () => {
   it('saves a switch the moment it moves, with a toast, and has no page-wide Save', async () => {
     render(<NotificationSettingsSection />);
-    const toggle = await screen.findByRole('switch', { name: /Team updates/ });
+    const toggle = await screen.findByRole('switch', { name: /@Mentions/ });
     expect(screen.queryByRole('button', { name: /Save preferences/ })).toBeNull();
     fireEvent.click(toggle);
     await waitFor(() => expect(state.upserts).toHaveLength(1));
-    expect(state.upserts[0]).toMatchObject({ user_id: 'user-1', email_team_updates: true, email_mentions: true });
+    expect(state.upserts[0]).toMatchObject({ user_id: 'user-1', email_mentions: false });
     await waitFor(() => expect(state.toasts).toContain('Notification preferences saved'));
   });
 

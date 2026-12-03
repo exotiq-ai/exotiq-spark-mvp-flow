@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,12 +37,12 @@ import { OnlineIndicator } from './OnlineIndicator';
 import { ReadReceipts } from './ReadReceipts';
 import { PinnedMessagesBar } from './PinnedMessagesBar';
 import { MessageSearchBar } from './MessageSearchBar';
-import { formatDistanceToNow, format, isToday, isYesterday } from 'date-fns';
+import { format, isToday, isYesterday } from 'date-fns';
+import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Send,
   Paperclip,
-  Image as ImageIcon,
   Reply,
   MoreHorizontal,
   Pin,
@@ -55,7 +55,6 @@ import {
   X,
   Download,
   FileText,
-  AtSign,
   Search,
   Check,
   CheckCheck,
@@ -63,6 +62,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { cn } from '@/lib/utils';
 import { chatInitials, directConversationName } from '@/lib/teamChatDisplay';
 
@@ -73,7 +73,11 @@ interface MessageThreadProps {
   /** A load that failed, in words (describeError). Shown with Retry instead of the empty state. */
   error?: string | null;
   onRetry?: () => void;
-  onSendMessage: (content: string, attachments?: Attachment[], mentions?: string[], replyTo?: string) => void;
+  /** Older messages exist above the loaded ones (the newest page came back full). */
+  hasOlder?: boolean;
+  loadingOlder?: boolean;
+  onLoadOlder?: () => void;
+  onSendMessage: (content: string, attachments?: Attachment[], mentions?: string[], replyTo?: string) => unknown;
   onReaction: (messageId: string, emoji: string) => void;
   onUploadAttachment: (file: File) => Promise<Attachment | null>;
   teamMembers: MentionableMember[];
@@ -136,7 +140,7 @@ const renderMessageWithMentions = (
 };
 
 const DateDivider = ({ date }: { date: Date }) => {
-  let label = format(date, 'MMMM d, yyyy');
+  let label = format(date, 'MMM d, yyyy');
   if (isToday(date)) label = 'Today';
   else if (isYesterday(date)) label = 'Yesterday';
 
@@ -160,6 +164,10 @@ interface MessageBubbleProps {
   onEdit: () => void;
   onDelete: () => void;
   isPinned: boolean;
+  /** Briefly marked after a jump from a pinned message, a search result or a reply. */
+  highlighted?: boolean;
+  /** Takes the operator to another message in the thread (the one a reply answers). */
+  onJumpTo?: (messageId: string) => void;
   mentionContext: MentionContext;
   readers: { user_id: string; read_at: string }[];
   currentUserId?: string;
@@ -176,6 +184,8 @@ const MessageBubble = ({
   onEdit,
   onDelete,
   isPinned,
+  highlighted = false,
+  onJumpTo,
   mentionContext,
   readers,
   currentUserId
@@ -225,9 +235,12 @@ const MessageBubble = ({
 
   return (
     <div
+      id={`message-${message.id}`}
+      data-highlighted={highlighted ? '' : undefined}
       className={cn(
-        "group flex gap-2",
-        isOwn ? "flex-row-reverse" : "flex-row"
+        "group flex gap-2 rounded-lg transition-colors duration-500",
+        isOwn ? "flex-row-reverse" : "flex-row",
+        highlighted && "bg-primary/10"
       )}
     >
       {/* Avatar */}
@@ -251,15 +264,23 @@ const MessageBubble = ({
           </div>
         )}
 
-        {/* Reply Reference */}
+        {/* What this message replies to: the sender and the start of their message; a tap goes to it. */}
         {message.reply_message && (
-          <div className={cn(
-            "flex items-center gap-2 text-xs text-muted-foreground mb-1 px-2 py-1 rounded bg-muted/50 border-l-2 border-primary/50",
-            isOwn && "flex-row-reverse"
-          )}>
-            <Reply className="h-3 w-3" />
-            <span className="truncate max-w-[200px]">{message.reply_message.content}</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => onJumpTo?.(message.reply_message!.id)}
+            aria-label={`Replying to ${message.reply_message.sender_name ?? 'a message'}: ${message.reply_message.content}. Go to that message`}
+            className={cn(
+              "mb-1 flex min-h-10 max-w-full items-center gap-2 rounded border-l-2 border-primary/50 bg-muted/50 px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-muted lg:min-h-0",
+              isOwn && "flex-row-reverse text-right"
+            )}
+          >
+            <Reply className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate max-w-[220px]">
+              <span className="font-medium text-foreground">{message.reply_message.sender_name}</span>{' '}
+              {message.reply_message.content}
+            </span>
+          </button>
         )}
 
         {/* Bubble */}
@@ -288,7 +309,10 @@ const MessageBubble = ({
           )}
 
           {isPinned && (
-            <Pin className="absolute -top-1 -right-1 h-3 w-3 text-primary fill-primary" aria-hidden="true" />
+            <>
+              <Pin className="absolute -top-1 -right-1 h-3 w-3 text-primary fill-primary" aria-hidden="true" />
+              <span className="sr-only">Pinned</span>
+            </>
           )}
         </div>
 
@@ -396,6 +420,9 @@ export const MessageThread = ({
   loading,
   error = null,
   onRetry,
+  hasOlder = false,
+  loadingOlder = false,
+  onLoadOlder,
   onSendMessage,
   onReaction,
   onUploadAttachment,
@@ -412,6 +439,10 @@ export const MessageThread = ({
   const [cursorPosition, setCursorPosition] = useState(0);
   const [showSearch, setShowSearch] = useState(false);
   const [editingMessage, setEditingMessage] = useState<TeamMessage | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<TeamMessage | null>(null);
+  // A jump waits for the thread to be on screen (a search result closes the search first), then marks the message.
+  const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -463,12 +494,32 @@ export const MessageThread = ({
 
 
 
-  // Auto-scroll to bottom on new messages
-  useEffect(() => {
-    if (scrollRef.current && !showSearch) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  // The element that scrolls is the scroll area's viewport, not its root.
+  const viewport = () =>
+    scrollRef.current?.querySelector<HTMLElement>('[data-radix-scroll-area-viewport]') ?? scrollRef.current;
+
+  // Scroll to the newest message when one arrives (or the thread opens). When older messages are added above,
+  // keep the operator where they were instead.
+  const lastShownRef = useRef<{ first?: string; last?: string; fromBottom: number }>({ fromBottom: 0 });
+  useLayoutEffect(() => {
+    const el = viewport();
+    if (!el || showSearch) return;
+    const first = messages[0]?.id;
+    const last = messages[messages.length - 1]?.id;
+    const previous = lastShownRef.current;
+    if (last === previous.last && first !== previous.first && previous.last !== undefined) {
+      el.scrollTop = el.scrollHeight - previous.fromBottom;
+    } else if (last !== previous.last) {
+      el.scrollTop = el.scrollHeight;
     }
+    lastShownRef.current = { first, last, fromBottom: el.scrollHeight - el.scrollTop };
   }, [messages, showSearch]);
+
+  const loadOlder = () => {
+    const el = viewport();
+    if (el) lastShownRef.current = { ...lastShownRef.current, fromBottom: el.scrollHeight - el.scrollTop };
+    onLoadOlder?.();
+  };
 
   // Mark messages as read when viewing
   useEffect(() => {
@@ -503,9 +554,12 @@ export const MessageThread = ({
 
     // Handle edit mode
     if (editingMessage) {
-      await editMessage(editingMessage.id, newMessage.trim());
-      setEditingMessage(null);
-      setNewMessage('');
+      // A refused or offline save keeps what was typed, so the operator can try again.
+      const saved = await editMessage(editingMessage.id, newMessage.trim());
+      if (saved) {
+        setEditingMessage(null);
+        setNewMessage('');
+      }
       return;
     }
 
@@ -646,8 +700,11 @@ export const MessageThread = ({
     textareaRef.current?.focus();
   };
 
-  const handleDeleteMessage = async (messageId: string) => {
-    await deleteMessage(messageId);
+  // Deleting removes the message for everyone, so it asks first.
+  const confirmDelete = async () => {
+    const target = pendingDelete;
+    setPendingDelete(null);
+    if (target) await deleteMessage(target.id);
   };
 
   const handlePinMessage = async (messageId: string) => {
@@ -658,8 +715,38 @@ export const MessageThread = ({
     await unpinMessage(messageId);
   };
 
-  // Get pinned message IDs for quick lookup
-  const pinnedMessageIds = new Set(pinnedMessages.map(m => m.id));
+  // The messages that are pinned (a pin row's own id is not the message's).
+  const pinnedMessageIds = new Set(pinnedMessages.map(m => m.message_id));
+
+  // Go to a message: from a pinned message, a search result or a reply. One that is not loaded says so.
+  const jumpToMessage = (messageId: string) => {
+    if (showSearch) {
+      setShowSearch(false);
+      clearSearch();
+    }
+    setPendingJumpId(messageId);
+  };
+  useEffect(() => {
+    if (!pendingJumpId || showSearch) return;
+    setPendingJumpId(null);
+    const element = messages.some((m) => m.id === pendingJumpId)
+      ? document.getElementById(`message-${pendingJumpId}`)
+      : null;
+    if (!element) {
+      toast.info(
+        hasOlder ? 'That message is further back' : 'That message is no longer in this conversation',
+        hasOlder ? { description: 'Use "Load older messages" at the top of the thread to reach it.' } : undefined,
+      );
+      return;
+    }
+    element.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    setHighlightedId(pendingJumpId);
+  }, [pendingJumpId, showSearch, messages, hasOlder]);
+  useEffect(() => {
+    if (!highlightedId) return;
+    const timer = setTimeout(() => setHighlightedId(null), 2000);
+    return () => clearTimeout(timer);
+  }, [highlightedId]);
 
   // Decide which messages to display
   const displayMessages = showSearch && searchQuery ? searchResults : messages;
@@ -779,14 +866,7 @@ export const MessageThread = ({
             isSearching={isSearching}
             onSearch={searchMessages}
             onClear={clearSearch}
-            onResultClick={(messageId) => {
-              const element = document.getElementById(`message-${messageId}`);
-              if (element) {
-                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                element.classList.add('bg-primary/20');
-                setTimeout(() => element.classList.remove('bg-primary/20'), 2000);
-              }
-            }}
+            onResultClick={jumpToMessage}
           />
         )}
       </AnimatePresence>
@@ -796,20 +876,28 @@ export const MessageThread = ({
         <PinnedMessagesBar 
           pinnedMessages={pinnedMessages}
           onUnpin={handleUnpinMessage}
-          onMessageClick={(messageId) => {
-            const element = document.getElementById(`message-${messageId}`);
-            if (element) {
-              element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              element.classList.add('bg-primary/20');
-              setTimeout(() => element.classList.remove('bg-primary/20'), 2000);
-            }
-          }}
+          onMessageClick={jumpToMessage}
         />
       )}
 
       {/* Messages */}
       <ScrollArea className="flex-1" ref={scrollRef}>
         <div className="p-4 space-y-4">
+          {/* The thread loads its newest page; when there is more, the top says so and loads the page before. */}
+          {hasOlder && onLoadOlder && displayMessages.length > 0 && !(showSearch && searchQuery) && (
+            <div className="flex justify-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-10 text-primary-text lg:h-8"
+                onClick={loadOlder}
+                disabled={loadingOlder}
+                aria-busy={loadingOlder || undefined}
+              >
+                {loadingOlder ? 'Loading older messages…' : 'Load older messages'}
+              </Button>
+            </div>
+          )}
           {groupedMessages.map((group, groupIndex) => (
             <div key={groupIndex}>
               <DateDivider date={group.date} />
@@ -830,8 +918,10 @@ export const MessageThread = ({
                       onPin={() => handlePinMessage(msg.id)}
                       onUnpin={() => handleUnpinMessage(msg.id)}
                       onEdit={() => handleEditMessage(msg)}
-                      onDelete={() => handleDeleteMessage(msg.id)}
+                      onDelete={() => setPendingDelete(msg)}
                       isPinned={pinnedMessageIds.has(msg.id)}
+                      highlighted={highlightedId === msg.id}
+                      onJumpTo={jumpToMessage}
                       mentionContext={mentionContext}
                       readers={readers}
                       currentUserId={user?.id}
@@ -1019,6 +1109,19 @@ export const MessageThread = ({
           </Button>
         </div>
       </div>
+
+      <ConfirmationDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="Delete this message?"
+        description="It is removed for everyone in this conversation. This can't be undone."
+        confirmText="Delete message"
+        cancelText="Keep message"
+        onConfirm={() => void confirmDelete()}
+        variant="destructive"
+      />
 
       {/* Mention confirmation */}
       <MentionConfirmDialog

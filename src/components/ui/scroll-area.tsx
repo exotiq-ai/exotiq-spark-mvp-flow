@@ -12,7 +12,10 @@ const ScrollArea = React.forwardRef<
     className={cn("relative overflow-hidden", className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+    {/* The viewport takes the root's max-height, so `max-h-*` on a ScrollArea makes it scroll. With
+        only `h-full` (a percentage of a parent with no set height) the viewport grew to its content
+        and the root clipped it: the end of a list was cut off and could not be reached. */}
+    <ScrollAreaPrimitive.Viewport className="h-full max-h-[inherit] w-full rounded-[inherit]">
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />

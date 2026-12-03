@@ -23,6 +23,17 @@ const SEG_NOUN: Record<SegmentKey, string> = { exotic: "exotics", sports: "sport
 
 export const MAX_INSIGHTS = 6;
 
+/**
+ * "Boat Show in Miami", but "Art Basel Miami" alone: the place is left out when the event's name already
+ * carries it ("Art Basel Miami in Miami" stuttered; round 6, sonnet-B R6-3). Whole words, any case.
+ */
+export function eventWithPlace(name: string, where: string): string {
+  const place = where.trim();
+  if (!place) return name;
+  const escaped = place.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, "iu").test(name) ? name : `${name} in ${place}`;
+}
+
 export function buildInsights(input: {
   facts: FleetFacts;
   recommendations: PriceRecommendation[];
@@ -126,7 +137,7 @@ export function buildInsights(input: {
       kind: "event",
       priority: 60 + peak(e) * 100,
       // On screen the house range ("Dec 1 – 8, 2026"); the spoken line keeps "Dec 1 to 8".
-      headline: `${e.name} in ${where}: ${evidenceOf(e) === "verified" ? "confirmed" : "on the calendar"} (${formatDayRange(e.date, e.endDate ?? e.date)})`,
+      headline: `${eventWithPlace(e.name, where)}: ${evidenceOf(e) === "verified" ? "confirmed" : "on the calendar"} (${formatDayRange(e.date, e.endDate ?? e.date)})`,
       // On screen the shared wording ("180K expected", "Up to 9.6K"); the spoken line keeps the full number.
       body: `${e.attendance > 0 ? `${formatAttendance(e).charAt(0).toUpperCase()}${formatAttendance(e).slice(1)}. ` : ""}Modeled to lift ${list(segs.slice(0, 3).map((s) => `${SEGMENT_PHRASE[s.k]} ${upliftText(s.p)}`), 3)}. These are modeled ranges, not yet measured on your results.${quoteLine}`,
       metrics: [
@@ -137,7 +148,7 @@ export function buildInsights(input: {
       provenance: [{ source: evidenceOf(e) === "verified" ? "the event's own cited page, checked by us" : "our curated event calendar", n: 1, asOf: today }],
       confidence: evidenceOf(e) === "verified" ? "high" : "medium",
       actions: [{ kind: "open-pricing", label: "See rates for these dates" }, { kind: "open-forecast", label: "See the forecast" }],
-      speakable: `${e.name} in ${where} runs ${when}${attendance ? `, with ${attendance}` : ""}. It is modeled to lift ${segs[0].k === "suv" ? "SUVs" : SEGMENT_PHRASE[segs[0].k]} the most.${quoted.length ? ` I suggest quoting about ${quoteAvg} percent more on ${plural(quoted.length, "car")} for those dates, without changing the base rates.` : ""}`,
+      speakable: `${eventWithPlace(e.name, where)} runs ${when}${attendance ? `, with ${attendance}` : ""}. It is modeled to lift ${segs[0].k === "suv" ? "SUVs" : SEGMENT_PHRASE[segs[0].k]} the most.${quoted.length ? ` I suggest quoting about ${quoteAvg} percent more on ${plural(quoted.length, "car")} for those dates, without changing the base rates.` : ""}`,
     });
   }
 

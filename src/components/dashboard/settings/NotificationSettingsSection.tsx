@@ -183,7 +183,9 @@ export const NotificationSettingsSection = () => {
 
   return (
     <div className="space-y-8">
-      {/* Email */}
+      {/* Email. Only what something sends is offered: "Direct messages" (email_direct_messages), "Team updates"
+          (email_team_updates) and the in-app "Enable notifications" (push_enabled) were saved but read by nothing in
+          the app or its functions, so they are hidden until they are real (round 6, fable-C R6-2). */}
       <SettingsSection title="Email notifications" description="Configure when you receive email notifications">
         <SettingSwitchRow
           id="email-mentions"
@@ -191,22 +193,6 @@ export const NotificationSettingsSection = () => {
           description="Receive an email when someone mentions you in a message"
           checked={preferences.email_mentions}
           onCheckedChange={toggle("email_mentions")}
-          disabled={saving}
-        />
-        <SettingSwitchRow
-          id="email-dm"
-          label="Direct messages"
-          description="Receive an email for new direct messages when offline"
-          checked={preferences.email_direct_messages}
-          onCheckedChange={toggle("email_direct_messages")}
-          disabled={saving}
-        />
-        <SettingSwitchRow
-          id="email-updates"
-          label="Team updates"
-          description="Weekly digest of team activity and updates"
-          checked={preferences.email_team_updates}
-          onCheckedChange={toggle("email_team_updates")}
           disabled={saving}
         />
       </SettingsSection>
@@ -309,21 +295,6 @@ export const NotificationSettingsSection = () => {
             />
           </>
         )}
-      </SettingsSection>
-
-      {/* In-app */}
-      <SettingsSection
-        title="In-app notifications"
-        description="Configure browser and in-app notification settings"
-      >
-        <SettingSwitchRow
-          id="push-enabled"
-          label="Enable notifications"
-          description="Show real-time notifications in the app"
-          checked={preferences.push_enabled}
-          onCheckedChange={toggle("push_enabled")}
-          disabled={saving}
-        />
       </SettingsSection>
 
     </div>

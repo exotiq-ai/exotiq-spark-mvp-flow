@@ -473,9 +473,9 @@ export const DashboardSidebarEnhanced = ({
           variant="ghost"
           size="sm"
           onClick={toggleSidebar}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? "Expand sidebar" : overlay ? "Close menu" : "Collapse sidebar"}
           aria-expanded={!collapsed}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar" : overlay ? "Close menu" : "Collapse sidebar"}
           className={cn(
             // 40 px until lg: a 768 px tablet is a touch device.
             "w-full flex items-center justify-center h-10 lg:h-9",
@@ -487,7 +487,8 @@ export const DashboardSidebarEnhanced = ({
           ) : (
             <>
               <ChevronLeft className="h-4 w-4 mr-2" aria-hidden="true" />
-              <span className="text-xs">Collapse</span>
+              {/* Over the page on a tablet this closes the menu, so it says so. */}
+              <span className="text-xs">{overlay ? "Close menu" : "Collapse"}</span>
             </>
           )}
         </Button>

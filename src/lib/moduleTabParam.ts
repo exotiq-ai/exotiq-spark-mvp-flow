@@ -69,7 +69,10 @@ export function scrollEdges(
   return { start: scrollLeft > slack, end: scrollLeft < overflow - slack };
 }
 
-/** Width of the scrolling tab row's edge cue: a 40 px arrow on a solid ground plus 4 px. */
+/**
+ * Width of the scrolling tab row's edge cue from `lg`: a 40 px arrow on a solid ground plus 4 px. Below
+ * `lg` (touch widths) there is no arrow and no solid ground, only a short fade (TAB_EDGE_FADE).
+ */
 export const TAB_EDGE_CUE = 44;
 
 /**
@@ -85,23 +88,63 @@ export function edgeCovers(
   viewRight: number,
   edges: { start: boolean; end: boolean },
   cue = TAB_EDGE_CUE,
+  /** A tab's own side padding: only its label (the box minus this) counts as "under" the cue. */
+  inset = 0,
 ): { start: number; end: number } {
   const limit = (viewRight - viewLeft) / 2;
+  // A tab whose label merely touches the cue (a snapped tab starts on its edge) is not cut.
+  const tolerance = 2;
   let start = 0;
   let end = 0;
   if (edges.start) {
-    const zone = viewLeft + cue;
-    const under = tabs.filter((t) => t.left < zone && t.right > viewLeft);
+    const zone = viewLeft + cue - tolerance;
+    const under = tabs.filter((t) => t.left + inset < zone && t.right - inset > viewLeft);
     const reach = under.length ? Math.max(...under.map((t) => t.right)) - viewLeft : cue;
     start = reach > limit ? cue : Math.max(cue, reach);
   }
   if (edges.end) {
-    const zone = viewRight - cue;
-    const under = tabs.filter((t) => t.right > zone && t.left < viewRight);
+    const zone = viewRight - cue + tolerance;
+    const under = tabs.filter((t) => t.right - inset > zone && t.left + inset < viewRight);
     const reach = under.length ? viewRight - Math.min(...under.map((t) => t.left)) : cue;
     end = reach > limit ? cue : Math.max(cue, reach);
   }
   return { start, end };
+}
+
+/** Width of the fade at an edge of the scrolling tab row that has more, on touch widths. */
+export const TAB_EDGE_FADE = 20;
+
+/**
+ * Where the scrolling tab row should be scrolled so the open tab is in view (the plain native pattern).
+ * - A tab already whole in view (clear of the end fade) leaves the row where it is: the operator keeps
+ *   seeing the tabs around it.
+ * - Otherwise the tab is brought to the row's snap position at the start (`padStart` from the left,
+ *   which leaves the tail of the tab before it showing as the "more this way" cue), so the tabs after
+ *   it show whole; at the end of the row the scroll is clamped, so the tabs before it show instead.
+ * `tabLeft` is the tab's offset from the start of the scrolled content.
+ */
+export function tabScrollTarget({
+  tabLeft,
+  tabWidth,
+  scrollLeft,
+  clientWidth,
+  scrollWidth,
+  padStart = 0,
+  padEnd = TAB_EDGE_FADE,
+}: {
+  tabLeft: number;
+  tabWidth: number;
+  scrollLeft: number;
+  clientWidth: number;
+  scrollWidth: number;
+  padStart?: number;
+  padEnd?: number;
+}): number {
+  const max = Math.max(0, scrollWidth - clientWidth);
+  const visibleStart = scrollLeft + (scrollLeft > 0 ? padStart : 0);
+  const visibleEnd = scrollLeft + clientWidth - (scrollLeft < max ? padEnd : 0);
+  if (tabLeft >= visibleStart && tabLeft + tabWidth <= visibleEnd) return scrollLeft;
+  return Math.min(max, Math.max(0, tabLeft - padStart));
 }
 
 /** Whether a label is cut by its column (`truncate`): its full width is wider than the box it has. */

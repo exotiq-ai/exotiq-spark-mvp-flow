@@ -262,7 +262,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
       <Card variant="flat" className="p-4 sm:p-6">
         <div className="flex items-baseline gap-2 mb-2">
           {/* The count sits beside the heading, not inside it (it used to be read as "Recent inspections3"). */}
-          <h2 className="text-base font-semibold">Recent inspections</h2>
+          <h2 className="section-title">Recent inspections</h2>
           {recentInspections && recentInspections.length > 0 && (
             <span
               className="text-sm text-muted-foreground tabular-nums"

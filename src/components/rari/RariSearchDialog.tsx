@@ -64,9 +64,10 @@ export const RariSearchDialog = ({ open, onOpenChange }: RariSearchDialogProps) 
         </DialogHeader>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <Input
-            placeholder="Search messages..."
+            aria-label="Search messages"
+            placeholder="Search messages"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-9"

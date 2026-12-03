@@ -58,8 +58,9 @@ export const CustomerListRow = ({
   );
   const value = formatCurrency(customer.lifetime_value || 0);
 
-  // The name is the button (the keyboard and screen-reader way in); a click anywhere else on the row
-  // opens the same profile for a pointer. The row itself carries no label, so its figures are read.
+  // The name is the button (the keyboard and screen-reader way in). Its ::after is stretched over the
+  // whole row, so the row is one target however short the name ("Test" was a 29 px button). The row
+  // itself carries no label, so its figures are still read.
   const nameButton = (className?: string) => (
     <button
       type="button"
@@ -69,7 +70,8 @@ export const CustomerListRow = ({
       }}
       aria-label={`Open ${customer.full_name} profile`}
       className={cn(
-        "row-title min-w-0 text-left text-sm break-words hover:text-primary-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm",
+        "row-title min-w-0 text-left text-sm break-words hover:text-primary-text transition-colors focus-visible:outline-none",
+        "after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary",
         className,
       )}
     >

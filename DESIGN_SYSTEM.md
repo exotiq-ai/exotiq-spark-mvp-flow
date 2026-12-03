@@ -60,7 +60,8 @@ glass / blur surfaces and no glow.
 - **Section title (h2):** one size for the role in every module: the `.section-title` class
   (`src/index.css`), which is `text-base font-semibold` (16 px). The section heading above a list or
   table inside a module tab ("Outstanding payments", "Recent inspections", "Today's schedule",
-  "Recent activity") is always this class, never a hand-picked `text-sm` or `text-lg`.
+  "Recent activity") is always this class, never a hand-picked `text-sm` or `text-lg`. It also sets the
+  heading face, so a title drawn as a span (a collapsible list's button) matches its h2 siblings.
 - **Summary figure:** `<KpiRail>` sets it (24 px, 28 px from `lg`). Do not hand-size figures.
 - **Body:** `text-sm` (14 px) in the app, `text-base` for long prose.
 - **Small:** `text-xs` (12 px) for labels, hints and metadata. Nothing in page content is under 12 px.
@@ -112,9 +113,12 @@ The brand is "exotiq" or "Exotiq".
     `md`); from 768 px the full label shows unless one of the bar's labels would be cut in its column,
     and then every tab with a short label uses it until `lg` (measured, never a mix of cut and whole
     words). From `lg` they are content-width and left-aligned, never stretched across the page.
-  - `variant="scroll"` for long lists (Team Hub, Settings, Margin): one sideways-scrolling row with a
-    chevron cue on any edge that has more (a solid 40 px ground with at most a 4 px fade, so no
-    half-faded piece of a tab sits beside the chevron), and the active tab brought into view.
+  - `variant="scroll"` for long lists (Team Hub, Settings, Margin): one sideways-scrolling row, the
+    active tab brought into view (left where it is when already whole, otherwise to the start so the
+    tabs after it show whole). On touch widths (below `lg`) it is the plain native pattern: scroll-snap
+    to tab starts, a partly visible next tab and a 20 px fade at an edge that has more; no arrow button
+    and no solid cover. From `lg` an edge that has more gets a chevron button on a solid ground (at
+    least 44 px, grown over a tab whose label it would cut) with a 4 px fade.
 - **Phone bottom bar** (`src/components/mobile/phoneTabStyle.ts`): the active tab is Gulf Blue words
   under a small orange marker. Targets stay at least 44 px.
 - **Phone "+"**: starts a new booking, nothing else. It is not drawn on Home or on a page that already

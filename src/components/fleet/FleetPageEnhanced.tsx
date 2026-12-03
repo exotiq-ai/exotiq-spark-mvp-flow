@@ -591,17 +591,34 @@ export const FleetPageEnhanced = () => {
 
   return (
     <div className="space-y-6">
-      {/* The shared page header: the sidebar name as the title, the module's controls beside it. */}
-      {/* No subtitle: no other page has one, and on a phone it pushed the cars further down. The header
-          and the tab bar are drawn at once, also while the cars load. */}
+      {/* The shared page header: the sidebar name as the title and Add vehicle, the same on every tab, so
+          the tab bar sits at one height on all five (the Fleet tab's own controls are below the bar).
+          No subtitle; the header and the tab bar are drawn at once, also while the cars load. */}
       <ModuleHeader title="Fleet">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {/* View switch - only on the Fleet tab. Two labelled options at every width (the old
-              icon-only switch had no words on phones). */}
-          {activeTab === 'fleet' && (
-            // 40 px overall at every width, the height of the buttons beside it, so the title and the tab
-            // bar do not step down on this tab: no frame on touch widths (40 px options), a 3 px frame
-            // around 32 px options from lg.
+        {/* Add vehicle is the filled primary only on the Fleet tab; the other tabs have their own
+            primary action (New work order, Bulk upload, Save). */}
+        <Button variant={activeTab === 'fleet' ? 'default' : 'outline'} onClick={() => setShowAddVehicle(true)}>
+          <Plus className="h-4 w-4 mr-2" />
+          Add vehicle
+        </Button>
+      </ModuleHeader>
+
+      {/* Module Tabs */}
+      <ModuleTabs
+        tabs={moduleTabs}
+        variant="scroll"
+        ariaLabel="Fleet sections"
+        defaultValue="fleet"
+        value={activeTab}
+        onValueChange={setActiveTab}
+      >
+        {/* Fleet Tab Content */}
+        <TabsContent value="fleet" className="space-y-6 mt-0">
+          {/* The Fleet tab's own controls, below the tab bar: the view switch, and Import and Refresh,
+              which act on the vehicle list. In the header they wrapped onto extra lines on a phone
+              and moved the tab bar 88 px down on this tab only. */}
+          <div className="flex items-center justify-between gap-2">
+            {/* Two labelled options, 40 px on touch widths; a 3 px frame around 32 px options from lg. */}
             <div className="inline-flex items-center gap-1 rounded-lg bg-muted/50 lg:border lg:p-[3px]" role="group" aria-label="Fleet view">
               <button
                 type="button"
@@ -628,19 +645,8 @@ export const FleetPageEnhanced = () => {
                 Ops mode
               </button>
             </div>
-          )}
-
-          {/* Add vehicle is the filled primary only on the Fleet tab; the other tabs have their own
-              primary action (New work order, Bulk upload, Save). Import and Refresh act on the vehicle
-              list, so they are shown only where that list is. */}
-          <Button variant={activeTab === 'fleet' ? 'default' : 'outline'} onClick={() => setShowAddVehicle(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add vehicle
-          </Button>
-          {activeTab === 'fleet' && (
-            <>
-              {/* Desk jobs: buttons from md; on a phone they wait in one menu beside Add vehicle, so
-                  the cars are not pushed below the fold. */}
+            <div className="flex items-center gap-2">
+              {/* Desk jobs: buttons from md; on a phone they wait in one menu. */}
               <Button variant="outline" className="hidden md:inline-flex" onClick={() => setShowImportWizard(true)}>
                 <Upload className="h-4 w-4 mr-2" />
                 Import
@@ -665,22 +671,9 @@ export const FleetPageEnhanced = () => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </>
-          )}
-        </div>
-      </ModuleHeader>
+            </div>
+          </div>
 
-      {/* Module Tabs */}
-      <ModuleTabs
-        tabs={moduleTabs}
-        variant="scroll"
-        ariaLabel="Fleet sections"
-        defaultValue="fleet"
-        value={activeTab}
-        onValueChange={setActiveTab}
-      >
-        {/* Fleet Tab Content */}
-        <TabsContent value="fleet" className="space-y-6 mt-0">
           {loading ? (
             // Cards in the shape that replaces them: a photo on top, the name and price below.
             <div aria-hidden="true" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

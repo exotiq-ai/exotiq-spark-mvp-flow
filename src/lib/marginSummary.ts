@@ -140,6 +140,7 @@ export function defaultPayoutStatusFilter(payouts: readonly PayoutRow[]): 'pendi
 /**
  * Whether Margin draws the period headline over a tab. Partners and Payouts are all-time ledgers with their
  * own summary row; the period figures over them stacked two summaries in two scopes (round 5, sonnet-B R5-3).
+ * The same rule decides whether the period filters are offered: they change nothing on those two tabs.
  */
 export function showsPeriodSummary(tab: string): boolean {
   return tab !== 'partners' && tab !== 'payouts';

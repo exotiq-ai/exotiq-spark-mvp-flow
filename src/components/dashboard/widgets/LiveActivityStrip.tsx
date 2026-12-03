@@ -71,7 +71,7 @@ export const LiveActivityStrip = () => {
 
   return (
     <section className="space-y-2" aria-label="Recent team activity">
-      <h2 className="text-sm font-semibold text-foreground">Recent activity</h2>
+      <h2 className="section-title text-foreground">Recent activity</h2>
 
       {loading ? (
         <div className="divide-y divide-border/40" aria-hidden="true">

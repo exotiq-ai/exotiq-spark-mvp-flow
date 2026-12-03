@@ -399,21 +399,23 @@ export const MarketplaceSection = () => {
             const needs = vehicle.ready ? null : vehicleNeedsSummary(vehicle.checks);
             return (
             <AccordionItem key={vehicle.id} value={vehicle.id} className={cn(ROW, 'border-b border-border last:border-b-0')}>
-              <AccordionTrigger className="text-sm hover:no-underline py-3 min-h-[44px]">
+              {/* The trigger sits in the accordion's heading element: font-sans keeps the row in the body face, and
+                  everything inside the button is a span (phrasing content). */}
+              <AccordionTrigger className="font-sans text-sm hover:no-underline py-3 min-h-[44px]">
                 {/* No ring or tick in front of the name (an empty ring read as a radio button): the name, a badge
                     on a ready vehicle, and on one that is not ready the line saying what it needs. Name, badge
                     and that line share one left edge, so a badge that wraps on a phone lines up under the name. */}
-                <div className="min-w-0 text-left">
-                  <div className="flex items-center gap-x-2 gap-y-1 min-w-0 flex-wrap">
-                    <span className="font-medium text-foreground">
+                <span className="block min-w-0 text-left">
+                  <span className="flex items-center gap-x-2 gap-y-1 min-w-0 flex-wrap">
+                    <span className="row-title text-foreground">
                       {vehicle.label}
                     </span>
                     {badge && (
                       <Badge variant={badge.variant} className="text-xs h-5 font-medium">{badge.label}</Badge>
                     )}
-                  </div>
-                  {needs && <p className="mt-0.5 text-xs font-normal text-muted-foreground">{needs}</p>}
-                </div>
+                  </span>
+                  {needs && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{needs}</span>}
+                </span>
               </AccordionTrigger>
               <AccordionContent className="pb-3">
                 <div className="space-y-2">

@@ -517,6 +517,11 @@
   /* The section heading above a list or table inside a module tab: one size in every module. */
   .section-title {
     @apply text-base font-semibold;
+    /* The heading face whatever the tag, so a title drawn as a span (a collapsible list's button)
+       matches its h2 siblings. */
+    font-family: 'Dfaalt', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: 0em;
+    word-spacing: 0.08em;
   }
   
   .mobile-button {

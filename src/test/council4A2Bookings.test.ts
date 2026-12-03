@@ -32,8 +32,10 @@ describe("overview sections", () => {
     expect(book).toContain('className="divide-y divide-border/60 overflow-hidden"');
     expect(book).not.toContain('<Card variant="flat" className="p-4 sm:p-6">');
     for (const f of ["UpcomingBookingsCard", "PreviousBookingsCard"]) {
-      expect(read(`components/dashboard/${f}.tsx`)).toContain('className="rounded-none border-0"');
+      // Round 7: the lists use CollapsibleListSection, which draws no box of its own.
+      expect(read(`components/dashboard/${f}.tsx`)).toContain("<CollapsibleListSection");
     }
+    expect(read("components/dashboard/CollapsibleListSection.tsx")).not.toMatch(/rounded-(lg|xl)|(^|\s)border(\s|")/);
   });
 
   it("gives the split button's menu half a 40 px width below lg", () => {

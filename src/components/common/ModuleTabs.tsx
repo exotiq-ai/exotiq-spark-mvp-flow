@@ -9,6 +9,7 @@ import {
   scrollEdges,
   tabFromSearch,
   tabLabelIsCut,
+  tabScrollTarget,
   withTabParam,
   TAB_EDGE_CUE,
   TAB_PARAM,
@@ -22,8 +23,10 @@ import {
  *   link land on the same tab. The rule lives in src/lib/moduleTabParam.ts.
  * - `variant="equal"` (default): equal columns; short labels on a phone (below `md`), and on a tablet
  *   (below `lg`) only when a full label does not fit its column ("Demand forecast" → "Forecast").
- *   `variant="scroll"`: one sideways-scrolling row for long lists (Team Hub, Settings, Margin), with a
- *   cue at each edge that has more, and the active tab brought into view.
+ *   `variant="scroll"`: one sideways-scrolling row for long lists (Team Hub, Settings, Margin), with the
+ *   active tab brought into view. On touch widths (below `lg`) it is the plain native pattern: the row
+ *   snaps to tab starts, a partly visible next tab and a 20 px fade at an edge that has more are the
+ *   cue, and nothing covers a tab. From `lg` an edge that has more gets an arrow button.
  *   From `lg` both are content-width and left-aligned, never stretched across the page.
  */
 
@@ -150,21 +153,33 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
     const next = scrollEdges(el);
     setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
     const view = el.getBoundingClientRect();
-    const rects = Array.from(el.querySelectorAll<HTMLElement>('[role="tab"]')).map((t) => t.getBoundingClientRect());
-    const cover = edgeCovers(rects, view.left, view.right, next);
+    const tabEls = Array.from(el.querySelectorAll<HTMLElement>('[role="tab"]'));
+    const rects = tabEls.map((t) => t.getBoundingClientRect());
+    // Only a tab whose label (not just its side padding) runs under an arrow counts as cut.
+    const inset = tabEls[0] ? parseFloat(getComputedStyle(tabEls[0]).paddingLeft) || 0 : 0;
+    const cover = edgeCovers(rects, view.left, view.right, next, undefined, inset);
     setCovers((prev) => (prev.start === cover.start && prev.end === cover.end ? prev : cover));
   }, []);
 
   // Keep "you are here" on screen: after a deep link, a refresh, or a jump from elsewhere on the page.
-  // Only the row scrolls; the page never moves sideways.
+  // A tab already whole in view stays where it is; otherwise it is brought to the row's snap position
+  // at the start, so the tabs after it show whole (tabScrollTarget). Only the row scrolls; the page
+  // never moves sideways.
   const centreActive = useCallback(
     (behavior: ScrollBehavior) => {
       const scroller = scrollerRef.current;
       const active = scroller?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
       if (scroller && active && typeof scroller.scrollTo === "function") {
-        const left =
-          active.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft;
-        scroller.scrollTo({ left: Math.max(0, left - (scroller.clientWidth - active.offsetWidth) / 2), behavior });
+        const style = getComputedStyle(scroller);
+        const left = tabScrollTarget({
+          tabLeft: active.getBoundingClientRect().left - scroller.getBoundingClientRect().left + scroller.scrollLeft,
+          tabWidth: active.offsetWidth,
+          scrollLeft: scroller.scrollLeft,
+          clientWidth: scroller.clientWidth,
+          scrollWidth: scroller.scrollWidth,
+          padStart: parseFloat(style.scrollPaddingLeft) || 0,
+        });
+        scroller.scrollTo({ left, behavior });
       }
       measureEdges();
     },
@@ -256,9 +271,9 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                 data-testid="module-tabs-scroller"
                 className={cn(
                   "overflow-x-auto overscroll-x-contain scrollbar-hide",
-                  // A flick comes to rest on a tab's start, clear of the 44 px edge cue, so no tab is
-                  // left cut in two beside the arrow.
-                  "snap-x snap-proximity scroll-px-11",
+                  // A flick comes to rest on a tab's start. On touch widths 40 px in, so the tail of the
+                  // tab before it shows as the "more this way" cue; from lg clear of the 44 px arrow.
+                  "snap-x snap-proximity scroll-pl-10 lg:scroll-px-11",
                 )}
               >
                 <TabsList
@@ -285,13 +300,30 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                 </TabsList>
               </div>
 
-              {/* "More this way": a chevron on a solid ground with a 4 px fade past it, shown only on an
-                  edge that has more. The solid part is at least 44 px and grows to cover the whole of
-                  any tab under it (edgeCovers), so a cut icon never reads as a second arrow and no cut
-                  word (".ocations", "Billin") shows beside it. The whole cue is the button, so a tap on
-                  it never lands on a hidden tab.
-                  The chevrons are a pointer and touch convenience, so they are named but kept out of
-                  the Tab order: keyboard users reach every tab through the tab list itself. */}
+              {/* "More this way" on touch widths (below lg): a 20 px fade from the page colour at an edge
+                  that has more, over the partly visible next tab. No solid ground and no button, so
+                  nothing covers a readable tab and a tap always lands on the tab under the finger. */}
+              {edges.start && (
+                <span
+                  aria-hidden="true"
+                  data-testid="module-tabs-fade-start"
+                  className="pointer-events-none absolute left-0 top-0 bottom-px w-5 bg-gradient-to-r from-background to-transparent lg:hidden"
+                />
+              )}
+              {edges.end && (
+                <span
+                  aria-hidden="true"
+                  data-testid="module-tabs-fade-end"
+                  className="pointer-events-none absolute right-0 top-0 bottom-px w-5 bg-gradient-to-l from-background to-transparent lg:hidden"
+                />
+              )}
+
+              {/* From lg, where a pointer has no swipe: a chevron on a solid ground with a 4 px fade past
+                  it, shown only on an edge that has more. The solid part is at least 44 px and grows to
+                  cover the whole of a tab whose label runs under it (edgeCovers), so no cut word
+                  (".ocations", "Billin") shows beside it. The whole cue is the button.
+                  The chevrons are a pointer convenience, so they are named but kept out of the Tab
+                  order: keyboard users reach every tab through the tab list itself. */}
               {edges.start && (
                 <button
                   type="button"
@@ -299,7 +331,7 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                   aria-label="Show earlier tabs"
                   data-testid="module-tabs-edge-start"
                   onClick={() => nudge(-1)}
-                  className="absolute left-0 top-0 bottom-px flex items-center justify-start text-muted-foreground hover:text-foreground"
+                  className="absolute left-0 top-0 bottom-px hidden items-center justify-start text-muted-foreground hover:text-foreground lg:flex"
                   style={edgeStyle(covers.start, "right")}
                 >
                   <span className="flex h-full w-10 items-center justify-center">
@@ -314,7 +346,7 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                   aria-label="Show more tabs"
                   data-testid="module-tabs-edge-end"
                   onClick={() => nudge(1)}
-                  className="absolute right-0 top-0 bottom-px flex items-center justify-end text-muted-foreground hover:text-foreground"
+                  className="absolute right-0 top-0 bottom-px hidden items-center justify-end text-muted-foreground hover:text-foreground lg:flex"
                   style={edgeStyle(covers.end, "left")}
                 >
                   <span className="flex h-full w-10 items-center justify-center">
@@ -384,7 +416,7 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
   );
 };
 
-/** An edge cue: solid page colour across `width` px, then a 4 px fade toward the row. */
+/** The lg edge cue: solid page colour across `width` px, then a 4 px fade toward the row. */
 function edgeStyle(width: number, toward: "left" | "right"): CSSProperties {
   const solid = Math.max(width, TAB_EDGE_CUE);
   return {

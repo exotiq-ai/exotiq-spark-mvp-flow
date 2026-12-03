@@ -196,10 +196,43 @@ describe('Vault → Verification (fable-B R5-2, R5-3, R5-5; opus-B R5-5)', () =>
       expect(badge?.className).toContain('border-transparent');
     }
     expect(screen.getByText('Customer a').className).toContain('row-title');
-    const group = screen.getByRole('group', { name: 'Which customers to list' });
-    expect(within(group).getByRole('button', { name: 'Needs action 2' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(group).getByRole('button', { name: 'All customers 3' }));
+    // Round 7 (opus-B R6-4): the rail's cells are the one filter; the chip row is gone. The list opens on
+    // everyone, those who need action first.
+    expect(screen.queryByRole('group', { name: 'Which customers to list' })).toBeNull();
+    expect(within(screen.getByTestId('kpi-all')).getByRole('button')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('ID verified · Jul 28, 2026').closest('div')?.className).toContain('text-success-text');
+    expect(screen.getByPlaceholderText('Search customers')).toBeInTheDocument();
+  });
+});
+
+describe('Vault → Verification: the rail is the filter (round 7, opus-B R6-4)', () => {
+  const person = (id: string, over: Record<string, unknown>) => ({
+    id, full_name: `Person ${id}`, email: null, phone: null, drivers_license: null, license_expiry: null,
+    insurance_provider: null, insurance_policy: null, insurance_expiry: null, id_verified: false, id_document_url: null,
+    id_verified_at: null, insurance_verified: false, insurance_document_url: null, insurance_verified_at: null,
+    total_bookings: 0, identity_status: null, identity_session_id: null, ...over,
+  });
+
+  it('a pressed cell narrows the list; a cell that would list everyone or nobody is not a filter', async () => {
+    fleet.current = {
+      loading: false,
+      refreshCustomers: async () => undefined,
+      customers: [
+        person('a', {}),
+        person('b', {}),
+        person('c', { identity_status: 'verified' }),
+      ],
+    };
+    const { VerificationSection } = await import('@/components/dashboard/VerificationSection');
+    render(<MemoryRouter><VerificationSection /></MemoryRouter>);
+    const unverified = within(screen.getByTestId('kpi-unverified')).getByRole('button');
+    fireEvent.click(unverified);
+    expect(unverified).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('Person c')).toBeNull();
+    expect(screen.getByText('Person a')).toBeInTheDocument();
+    // No one is fully verified and no date is near: those cells are plain figures, not filters.
+    expect(within(screen.getByTestId('kpi-verified')).queryByRole('button')).toBeNull();
+    expect(within(screen.getByTestId('kpi-expiring')).queryByRole('button')).toBeNull();
   });
 });
 

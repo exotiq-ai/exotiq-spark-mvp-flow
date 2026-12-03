@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
  * - Empty parts (null, false, "", undefined) are dropped, so a line never starts with "·" because the
  *   part before it was missing ("· ASTDB12").
  * - When the line wraps, no dot is left hanging at the end of a line or opening the next one: every
- *   part carries its dot in front of it, the row is shifted left by the dot's width and clipped, so
- *   the dot of the first part on each line falls outside the box.
+ *   part carries its dot in its own left padding, the row is shifted left by the dot's width and
+ *   clipped, so the dot of the first part on each line falls outside the box. A part that wraps
+ *   inside itself indents its second line by the same padding, so no letters are clipped.
  * - The dot is always set in the body face, never in a monospace part's width.
  */
 
@@ -45,7 +46,10 @@ export function InlineList({ items, children, className, itemClassName }: Inline
           <span
             key={index}
             className={cn(
-              "min-w-0 before:inline-block before:w-[1.25em] before:text-center before:font-sans before:font-normal before:content-['·']",
+              // The dot lives in the part's own left padding (absolutely placed), not in the text flow:
+              // when a long part wraps inside itself its second line starts after the padding, so only the
+              // dot of the first part on a line is clipped, never the start of a continuation line.
+              "relative min-w-0 pl-[1.25em] before:absolute before:left-0 before:top-0 before:w-[1.25em] before:text-center before:font-sans before:font-normal before:content-['·']",
               itemClassName,
             )}
           >

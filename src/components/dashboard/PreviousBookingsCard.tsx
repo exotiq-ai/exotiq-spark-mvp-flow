@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
-import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { CollapsibleListSection } from "@/components/dashboard/CollapsibleListSection";
 import { VehicleThumbnail } from "@/components/common/VehicleThumbnail";
 import { Tables } from "@/integrations/supabase/types";
 import { formatCurrency } from "@/lib/utils";
@@ -54,14 +54,11 @@ export const PreviousBookingsCard = ({ bookings, vehicles, onBookingClick }: Pre
 
   return (
     // Flat: it sits in the Overview's one surface, under a hairline, not in a box of its own.
-    <CollapsibleSection
-      className="rounded-none border-0"
-      // Section titles are one size across the module tabs (text-base, DESIGN_SYSTEM.md); the shared
-      // section sets its title at text-sm, so the title span is raised here.
-      headerClassName="[&>div>span:first-child]:text-base"
+    // Its title is a section-title h2, like "Today's schedule" on the same card.
+    <CollapsibleListSection
       title="Completed bookings"
       defaultOpen={false}
-      badge={summary ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{summary}</span> : undefined}
+      summary={summary || undefined}
     >
       {displayed.length === 0 ? (
         <p className="text-sm text-muted-foreground py-2">No completed bookings in the last 30 days.</p>
@@ -107,6 +104,6 @@ export const PreviousBookingsCard = ({ bookings, vehicles, onBookingClick }: Pre
           />
         </>
       )}
-    </CollapsibleSection>
+    </CollapsibleListSection>
   );
 };

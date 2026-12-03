@@ -333,19 +333,22 @@ export function PartnerPayoutsTab() {
     </button>
   );
 
-  const statusCell = (r: Payout) => {
+  // A warning on a money row is a visible word, not a hover-only icon; the reason is in the row's details
+  // (round 5, opus-B R5-7).
+  const checkFlag = (r: Payout) =>
+    r.reconcile_flag ? (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-warning-text">
+        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+        Check amount
+      </span>
+    ) : null;
+
+  const statusCell = (r: Payout, withFlag = true) => {
     const badge = payoutStatusBadge(r.status);
     return (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Badge variant={badge.variant} className="whitespace-nowrap">{badge.label}</Badge>
-        {/* A warning on a money row is a visible word, not a hover-only icon; the reason is in the row's
-            details (round 5, opus-B R5-7). */}
-        {r.reconcile_flag && (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-warning-text">
-            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-            Check amount
-          </span>
-        )}
+        {withFlag && checkFlag(r)}
       </div>
     );
   };
@@ -543,16 +546,22 @@ export function PartnerPayoutsTab() {
                       <div className="flex items-start gap-2">
                         {r.status === "pending" && <div className="-ml-2 -mt-2 shrink-0">{selectBox(r)}</div>}
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium [overflow-wrap:anywhere]">{partners[r.partner_id] || "—"}</p>
+                          <p className="text-sm font-medium break-words">{partners[r.partner_id] || "—"}</p>
                           <InlineList
                             className="mt-0.5 text-xs text-muted-foreground"
                             items={[vehicles[r.vehicle_id] || "—", <span className="font-mono">{bookingRef(r)}</span>]}
                           />
                           <p className="text-xs text-muted-foreground tabular-nums">Created {formatDay(r.created_at)}</p>
+                          {/* "Check amount" gets its own line under the row's facts: beside the badge it widened
+                              the right column and squeezed the partner and car names into ~70 px on a phone
+                              (round 6, R6-1). */}
+                          {r.reconcile_flag && (
+                            <p className="mt-1" data-testid="payout-check-flag">{checkFlag(r)}</p>
+                          )}
                         </div>
-                        <div className="flex shrink-0 flex-col items-end gap-1">
+                        <div className="flex shrink-0 flex-col items-end gap-1" data-testid="payout-amount-column">
                           <span className="text-sm font-semibold tabular-nums">{formatCurrency(r.net_to_partner)}</span>
-                          {statusCell(r)}
+                          {statusCell(r, false)}
                         </div>
                       </div>
                       <div className="-mb-1 -ml-2 mt-1 flex items-center justify-between gap-2">

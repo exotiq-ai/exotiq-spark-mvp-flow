@@ -159,27 +159,37 @@ const EvidenceBadge = ({ evidence, note }: { evidence: Evidence; note?: string |
 
 const ATTENDANCE_NOTE = "Estimated from the venue, organizer or news pages. Not a ticket count.";
 
-/** "76K expected", or "up to 19.6K" when the number is the venue's capacity. */
+/**
+ * "76K expected", or "up to 19.6K" when the number is the venue's capacity. What the figure is (an estimate,
+ * or a capacity that turnout may not reach) opens on tap or keyboard, like the evidence word beside it; it was
+ * a hover-only tooltip on a span (round 6, opus-B R6-5).
+ */
 const Attendance = ({ e, className }: { e: ImpactEvent; className?: string }) => {
   const n = e.attendance;
   if (!n || n <= 0) return null;
   const cap = e.attendanceBasis === "capacity";
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className={cn("inline-flex items-center gap-1 tabular-nums", className)}>
-            <Users className="h-3 w-3 shrink-0" />
-            {formatAttendance(e)}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-[240px]">
-          <p className="text-xs">
-            {n.toLocaleString()} {cap ? "(venue capacity, approximate; actual turnout may be lower)" : `attendees (estimate). ${ATTENDANCE_NOTE}`}
-          </p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${formatAttendance(e)}: what this number is`}
+          className={cn(
+            "link-hit inline-flex items-center gap-1 rounded-sm text-left tabular-nums underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            className,
+          )}
+        >
+          <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {formatAttendance(e)}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto max-w-[260px] p-3" align="start">
+        <p className="text-xs">
+          {n.toLocaleString("en-US")}{" "}
+          {cap ? "is the venue's capacity, approximate; actual turnout may be lower." : `attendees (estimate). ${ATTENDANCE_NOTE}`}
+        </p>
+      </PopoverContent>
+    </Popover>
   );
 };
 

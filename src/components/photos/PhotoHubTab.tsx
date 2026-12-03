@@ -243,7 +243,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
           // A section on the page, not a box: a title, a line, and hairline rows (as on the other tabs).
           <section aria-labelledby="missing-photos-heading">
             {/* A section title is an h2 on every Fleet tab. */}
-            <h2 id="missing-photos-heading" className="text-base font-semibold flex items-center gap-2">
+            <h2 id="missing-photos-heading" className="section-title flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden />
               Vehicles missing photos
             </h2>
@@ -291,7 +291,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
       {/* Vehicle Photo Browser */}
       {stats.totalPhotos > 0 && (
         <section aria-labelledby="photos-by-vehicle-heading">
-          <h2 id="photos-by-vehicle-heading" className="text-base font-semibold">Photos by vehicle</h2>
+          <h2 id="photos-by-vehicle-heading" className="section-title">Photos by vehicle</h2>
           <p className="mt-1 text-sm text-muted-foreground">Select a vehicle to manage its photos. A complete listing has 11.</p>
           {/* Paged like the other lists: 24 rows, then "Show 24 more". An open vehicle stays mounted. */}
           <div className="mt-2 divide-y divide-border/60 border-y border-border/60">

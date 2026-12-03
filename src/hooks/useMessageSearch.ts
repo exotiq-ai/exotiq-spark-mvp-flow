@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { TeamMessage, Attachment } from './useTeamMessaging';
+import { escapeLikePattern } from '@/lib/teamChatThread';
 
 export const useMessageSearch = (conversationId?: string | null) => {
   const [searchResults, setSearchResults] = useState<TeamMessage[]>([]);
@@ -21,7 +22,8 @@ export const useMessageSearch = (conversationId?: string | null) => {
         .from('team_messages')
         .select('*')
         .eq('conversation_id', conversationId)
-        .ilike('content', `%${query}%`)
+        // % and _ in the query are searched for as written, not as wildcards.
+        .ilike('content', `%${escapeLikePattern(query)}%`)
         .order('created_at', { ascending: false })
         .limit(50);
 

@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { TeamMessage } from '@/hooks/useTeamMessaging';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { highlightSegments } from '@/lib/teamChatThread';
 
 interface MessageSearchBarProps {
   searchQuery: string;
@@ -41,19 +42,17 @@ export const MessageSearchBar: React.FC<MessageSearchBarProps> = ({
     setIsExpanded(false);
   };
 
-  const highlightMatch = (text: string, query: string) => {
-    if (!query) return text;
-    const parts = text.split(new RegExp(`(${query})`, 'gi'));
-    return parts.map((part, i) =>
-      part.toLowerCase() === query.toLowerCase() ? (
+  // The query is matched as written: "+1 480", "(480" or "?" never become a pattern (they crashed the panel).
+  const highlightMatch = (text: string, query: string) =>
+    highlightSegments(text, query).map((part, i) =>
+      part.match ? (
         <mark key={i} className="bg-primary/30 text-foreground rounded px-0.5">
-          {part}
+          {part.text}
         </mark>
       ) : (
-        part
+        <span key={i}>{part.text}</span>
       )
     );
-  };
 
   return (
     <div className="relative">
@@ -99,6 +98,7 @@ export const MessageSearchBar: React.FC<MessageSearchBarProps> = ({
                   onResultClick(message.id);
                   setIsExpanded(false);
                 }}
+                type="button"
                 className={cn(
                   "w-full text-left px-3 py-2.5 hover:bg-muted transition-colors",
                   "border-b border-border/50 last:border-0"
@@ -108,8 +108,8 @@ export const MessageSearchBar: React.FC<MessageSearchBarProps> = ({
                   <span className="text-sm font-medium text-foreground">
                     {message.sender_name}
                   </span>
-                  <span className="text-xs text-muted-foreground">
-                    {format(new Date(message.created_at!), 'MMM d, h:mm a')}
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {format(new Date(message.created_at), 'MMM d, yyyy · h:mm a')}
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground line-clamp-2">
