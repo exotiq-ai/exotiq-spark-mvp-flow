@@ -270,6 +270,7 @@ export const TeamMessaging = ({
                   loading={loading}
                   error={conversationsError}
                   onRetry={() => void retryConversations()}
+                  teamMembers={teamMembers}
                 />
               </div>
 

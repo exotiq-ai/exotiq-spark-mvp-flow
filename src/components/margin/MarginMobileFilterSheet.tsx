@@ -50,7 +50,8 @@ export function MarginMobileFilterSheet() {
           </div>
           <SheetFooter>
             <SheetClose asChild>
-              <Button className="w-full h-11">Apply</Button>
+              {/* Each choice applies as it is made, so the button only closes the sheet (round 9, opus-B R9-3). */}
+              <Button className="w-full h-11">Done</Button>
             </SheetClose>
           </SheetFooter>
         </SheetContent>

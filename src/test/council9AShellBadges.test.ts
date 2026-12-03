@@ -13,6 +13,10 @@ const files = [
   'components/dashboard/DashboardBottomActionBar.tsx',
   'components/dashboard/DashboardHeader.tsx',
   'components/dashboard/DashboardSidebarEnhanced.tsx',
+  // Round 10 (opus R9-3, fable R9-3): the phone header's own chat button, and the bell's panel.
+  'pages/Dashboard.tsx',
+  'components/common/UnifiedNotificationCenter.tsx',
+  'components/common/UnreadBadge.tsx',
 ];
 
 describe('shell text holds the 12 px floor (sonnet R8-1)', () => {
@@ -33,24 +37,30 @@ describe('shell text holds the 12 px floor (sonnet R8-1)', () => {
   });
 });
 
-describe("the chat's unread badge matches the bell's (fable taste note)", () => {
-  const src = read('components/dashboard/DashboardHeader.tsx');
-  const at = src.indexOf('{totalUnread > 0 && (');
-  const badge = src.slice(src.indexOf('<span', at), src.indexOf('>', src.indexOf('<span', at)));
+describe("the chat's unread badge matches the bell's (fable taste note; round 10: one shared badge)", () => {
+  const badgeSrc = read('components/common/UnreadBadge.tsx');
+  const base = badgeSrc.slice(badgeSrc.indexOf('"inline-flex h-5'), badgeSrc.indexOf('",', badgeSrc.indexOf('"inline-flex h-5')));
 
   it('is 20 px high, 12 px digits, Gulf Blue like the bell when nothing is urgent', () => {
-    expect(badge).toContain('h-5');
-    expect(badge).toContain('min-w-5');
-    expect(badge).toContain('text-xs');
-    expect(badge).toContain('font-semibold');
-    expect(badge).toContain('bg-primary');
-    expect(badge).toContain('text-primary-foreground');
-    expect(badge).not.toContain('bg-destructive');
+    expect(base).toContain('h-5');
+    expect(base).toContain('min-w-5');
+    expect(base).toContain('text-xs');
+    expect(base).toContain('font-semibold');
+    expect(badgeSrc).toContain('"bg-primary text-primary-foreground"');
   });
 
-  it("caps the count as the bell does", () => {
-    expect(src).toContain("totalUnread > 9 ? '9+' : totalUnread");
+  it('caps the count as the bell does', () => {
+    expect(badgeSrc).toContain('count > 9 ? "9+"');
   });
+
+  it.each(['components/dashboard/DashboardHeader.tsx', 'pages/Dashboard.tsx', 'components/common/UnifiedNotificationCenter.tsx'])(
+    '%s uses it, with Gulf Blue for the chat',
+    (f) => {
+      const src = read(f);
+      expect(src).toContain('<UnreadBadge count={');
+      expect(src).not.toMatch(/bg-destructive text-destructive-foreground text-\[10px\]/);
+    },
+  );
 });
 
 // Found in the round-9 captures: the "⌘K" an operator actually sees at 1440 is the header search's own hint,

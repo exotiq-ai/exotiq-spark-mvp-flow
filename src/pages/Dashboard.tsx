@@ -18,6 +18,7 @@ import {
   SkeletonDocumentRow
 } from "@/components/ui/skeleton-specialized";
 import { UnifiedNotificationCenter } from "@/components/common/UnifiedNotificationCenter";
+import { UnreadBadge } from "@/components/common/UnreadBadge";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { DelayedFallback } from "@/components/common/DelayedFallback";
 import { LocationContextBanner } from "@/components/common/LocationBadge";
@@ -516,12 +517,9 @@ const DashboardInner = () => {
                   setChatMinimized(false);
                 }}
               >
-                <MessageSquare className="h-4 w-4" />
-                {totalUnread > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] font-bold min-w-[16px] h-4 rounded-full flex items-center justify-center px-1">
-                    {totalUnread > 99 ? '99+' : totalUnread}
-                  </span>
-                )}
+                <MessageSquare className="h-5 w-5" aria-hidden="true" />
+                {/* The same badge as the desktop header and the bell. */}
+                <UnreadBadge count={totalUnread} />
               </Button>
               <div className="hidden sm:flex items-center space-x-2">
                 <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">

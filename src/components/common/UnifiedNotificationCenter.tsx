@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { motion, PanInfo, useMotionValue, useTransform } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { UnreadBadge } from "./UnreadBadge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Popover,
@@ -405,7 +406,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                         {notification.title}
                       </h4>
                       {isAI && (
-                        <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${getTypeColor(notification.type)}`}>
+                        <Badge variant="outline" className={`text-xs px-1.5 py-0 ${getTypeColor(notification.type)}`}>
                           {notification.type.toUpperCase()}
                         </Badge>
                       )}
@@ -423,26 +424,26 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                       <Button
                         variant="outline"
                         size="sm"
-                        className="mt-2 h-7 text-xs"
+                        className="mt-2 h-10 lg:h-7 text-xs"
                         onClick={() => {
                           if (navigator.vibrate) navigator.vibrate(5);
                           handleAlertAction(notification);
                         }}
                       >
-                        View Details
+                        View details
                       </Button>
                     )}
                     {!isAI && (notification as SystemNotification).data && (
                       <Button
                         variant="outline"
                         size="sm"
-                        className="mt-2 h-7 text-xs"
+                        className="mt-2 h-10 lg:h-7 text-xs"
                         onClick={() => {
                           if (navigator.vibrate) navigator.vibrate(5);
                           handleSystemAction(notification as SystemNotification);
                         }}
                       >
-                        View Details
+                        View details
                       </Button>
                     )}
                   </div>
@@ -452,7 +453,8 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6"
+                      className="h-10 w-10 lg:h-7 lg:w-7"
+                      aria-label={`Mark as read: ${notification.title}`}
                       onClick={() => {
                         if (navigator.vibrate) navigator.vibrate(5);
                         markAsRead(notification.id);
@@ -464,7 +466,8 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6"
+                    className="h-10 w-10 lg:h-7 lg:w-7"
+                    aria-label={`Delete notification: ${notification.title}`}
                     onClick={() => {
                       if (navigator.vibrate) navigator.vibrate(10);
                       deleteNotification(notification.id);
@@ -524,31 +527,19 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-        <TabsList className="mx-4 mt-4">
-          <TabsTrigger value="all" className="flex-1">
+        <TabsList className="mx-4 mt-4 h-12 lg:h-10">
+          <TabsTrigger value="all" className="flex-1 min-h-[40px] lg:min-h-0">
             All
-            {unreadCount > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-primary text-primary-foreground text-[10px]">
-                {unreadCount}
-              </Badge>
-            )}
+            <UnreadBadge count={unreadCount} placement="inline" />
           </TabsTrigger>
-          <TabsTrigger value="ai" className="flex-1">
+          <TabsTrigger value="ai" className="flex-1 min-h-[40px] lg:min-h-0">
             <Sparkles className="w-3 h-3 mr-1" />
-            AI Insights
-            {aiAlerts.filter(a => !a.read && shouldShowNotification(a)).length > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-primary text-primary-foreground text-[10px]">
-                {aiAlerts.filter(a => !a.read && shouldShowNotification(a)).length}
-              </Badge>
-            )}
+            AI insights
+            <UnreadBadge count={aiAlerts.filter(a => !a.read && shouldShowNotification(a)).length} placement="inline" />
           </TabsTrigger>
-          <TabsTrigger value="system" className="flex-1">
+          <TabsTrigger value="system" className="flex-1 min-h-[40px] lg:min-h-0">
             System
-            {systemNotifications.filter(n => !n.read && shouldShowNotification(n)).length > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-primary text-primary-foreground text-[10px]">
-                {systemNotifications.filter(n => !n.read && shouldShowNotification(n)).length}
-              </Badge>
-            )}
+            <UnreadBadge count={systemNotifications.filter(n => !n.read && shouldShowNotification(n)).length} placement="inline" />
           </TabsTrigger>
         </TabsList>
 
@@ -581,17 +572,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
       aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
     >
       <Bell className="h-5 w-5" />
-      {unreadCount > 0 && (
-        <Badge
-          className={`absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 ${
-            criticalCount > 0
-              ? 'bg-destructive text-destructive-foreground hover:bg-destructive'
-              : 'bg-primary text-primary-foreground hover:bg-primary'
-          }`}
-        >
-          {unreadCount > 9 ? '9+' : unreadCount}
-        </Badge>
-      )}
+      <UnreadBadge count={unreadCount} tone={criticalCount > 0 ? 'destructive' : 'primary'} />
     </Button>
   );
 
@@ -603,8 +584,9 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
             {triggerButton}
           </DrawerTrigger>
           <DrawerContent className="max-h-[85vh]">
-            <DrawerHeader>
-              <DrawerTitle>Notifications & AI Insights</DrawerTitle>
+            {/* The panel has its own "Notifications" heading; this title is for assistive tech only. */}
+            <DrawerHeader className="sr-only">
+              <DrawerTitle>Notifications</DrawerTitle>
             </DrawerHeader>
             {contentComponent}
           </DrawerContent>

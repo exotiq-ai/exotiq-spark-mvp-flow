@@ -22,7 +22,8 @@ interface Props {
  */
 export function MarginActionStrip({ onNavigate, activeTab }: Props) {
   const { currentTeam } = useTeam();
-  // All pending and scheduled payouts, whatever the period: this strip is about what is owed now.
+  // All pending and scheduled payouts of the team, whatever the period and the filters: this strip is about what
+  // is owed now, so it always equals the Partners table (round 9, fable-B R9-4).
   const { pendingPayouts } = useMarginData();
   const [reviewCount, setReviewCount] = useState(0);
   const [staleDeposits, setStaleDeposits] = useState(0);

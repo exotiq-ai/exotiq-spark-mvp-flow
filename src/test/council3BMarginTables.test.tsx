@@ -189,8 +189,9 @@ describe('Margin → Partners', () => {
     render(<PartnersTab />);
     await waitFor(() => expect(screen.getByText('$300.00')).toBeInTheDocument());
 
-    expect(screen.getByText('ACH')).toBeInTheDocument();
-    expect(screen.getByText('Wire')).toBeInTheDocument();
+    // Round 10: the method is in the line under the name below 2xl and in its column from 2xl.
+    expect(screen.getAllByText('ACH').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Wire').length).toBeGreaterThan(0);
     expect(screen.getByRole('columnheader', { name: 'Lifetime paid' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /New partner/ })).toBeInTheDocument();
 

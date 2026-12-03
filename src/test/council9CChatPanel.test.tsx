@@ -4,7 +4,7 @@ import type { Conversation } from '@/hooks/useTeamMessaging';
 import type { ThreadDraft } from '@/lib/teamChatDraft';
 
 // Council round 8 → 9, area C, the panel: a half-written message survives Minimize and closing the panel
-// (fable-C R8-4); the conversation list's unread counter is 12 px and its times read like Home's ("… ago").
+// (fable-C R8-4); the conversation list's unread counter is 12 px (its time, once "… ago", is the short stamp from round 10).
 
 const state = vi.hoisted(() => ({ active: null as unknown }));
 
@@ -81,7 +81,9 @@ describe('a half-written message (fable-C R8-4)', () => {
 });
 
 describe('the conversation list (taste)', () => {
-  it('the unread counter is 12 px and the time reads "… ago"', () => {
+  // Round 10 (fable-C R9-2): the time is now the short chat stamp ("20m"), with the full date in title and for
+  // screen readers, so a teammate's name is not cut in the 280 px list.
+  it('the unread counter is 12 px and the time is the short stamp', () => {
     const minutesAgo = new Date(Date.now() - 20 * 60_000).toISOString();
     render(
       <ConversationList
@@ -103,6 +105,7 @@ describe('the conversation list (taste)', () => {
     const badge = screen.getByLabelText('3 unread');
     expect(badge.className).toContain('text-xs');
     expect(badge.className).not.toContain('text-[11px]');
-    expect(screen.getByText('20 minutes ago')).toBeInTheDocument();
+    expect(screen.getByText('20m')).toBeInTheDocument();
+    expect(screen.queryByText('20 minutes ago')).toBeNull();
   });
 });

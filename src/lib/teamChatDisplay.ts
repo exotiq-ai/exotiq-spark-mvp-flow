@@ -1,5 +1,7 @@
 // Small display rules for the Team Chat conversation list.
 
+import { differenceInMonths, format } from 'date-fns';
+
 /** True only when there is at least one unread message. Always a boolean: `count && count > 0` evaluates
  *  to the number 0 for a read conversation, and React prints it. */
 export function hasUnread(count: number | null | undefined): boolean {
@@ -51,4 +53,40 @@ export function chatInitials(name: string): string {
     .join('')
     .toUpperCase()
     .slice(0, 2);
+}
+
+/**
+ * The conversation list's time: the short stamp chat lists use, so a teammate's name gets the room in the 280 px
+ * list ("20 days ago" cut names short). "now", "5m", "2h", "3d", "2w", "11mo", "2y". A time a little ahead of this
+ * device's clock reads "now".
+ */
+export function chatListStamp(date: Date, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+  if (days < 30) return `${Math.floor(days / 7)}w`;
+  const months = Math.max(1, differenceInMonths(now, date));
+  if (months < 12) return `${months}mo`;
+  return `${Math.floor(months / 12)}y`;
+}
+
+/** The full date and time behind the short stamp, for its `title` and for screen readers. */
+export function chatFullStamp(date: Date): string {
+  return format(date, 'MMM d, yyyy · h:mm a');
+}
+
+/**
+ * A teammate whose access was removed (`is_active: false`). They get no presence dot, in the list or the thread
+ * header: grey reads as "offline, will be back". Someone not in the list (or no id) is not treated as inactive.
+ */
+export function isInactiveMember(
+  teamMembers: ReadonlyArray<{ id: string; is_active?: boolean }>,
+  userId: string | null | undefined,
+): boolean {
+  if (!userId) return false;
+  return teamMembers.find((m) => m.id === userId)?.is_active === false;
 }

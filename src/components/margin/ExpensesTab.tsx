@@ -22,18 +22,28 @@ interface Expense {
   vendor: string | null;
   notes: string | null;
   vehicle_id: string | null;
+  location_id: string | null;
   source_module: string;
 }
 
 import { useMarginFilters } from "./MarginFiltersContext";
 import { MarginLoadError } from "./MarginLoadError";
 import { describeError } from "@/lib/describeError";
+import { expenseInScope } from "@/lib/marginSummary";
+
+const ALL: string[] = [];
 
 export function ExpensesTab() {
-  const { start, end } = useMarginFilters();
+  const { start, end, locationIds = ALL, vehicleIds = ALL } = useMarginFilters();
   const { currentTeam } = useTeam();
-  const [rows, setRows] = useState<Expense[]>([]);
+  const [periodRows, setPeriodRows] = useState<Expense[]>([]);
   const [vehicleMap, setVehicleMap] = useState<Record<string, string>>({});
+  const [vehicleLocations, setVehicleLocations] = useState<Record<string, string | null>>({});
+  // The list follows the Locations and Vehicles filters by the summary's own rule (round 9, fable-B R9-1).
+  const rows = useMemo(
+    () => periodRows.filter((r) => expenseInScope(r, { locationIds, vehicleIds }, vehicleLocations)),
+    [periodRows, locationIds, vehicleIds, vehicleLocations],
+  );
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   // A failed read is an error with Retry, never an empty list.
@@ -50,22 +60,27 @@ export function ExpensesTab() {
     const [{ data: exps, error: expsError }, { data: vehs, error: vehsError }] = await Promise.all([
       supabase
         .from("vehicle_expenses")
-        .select("id, expense_type, amount, expense_date, vendor, notes, vehicle_id, source_module")
+        .select("id, expense_type, amount, expense_date, vendor, notes, vehicle_id, location_id, source_module")
         .eq("team_id", currentTeam.id)
         .gte("expense_date", start.toISOString().slice(0, 10))
         .lte("expense_date", end.toISOString().slice(0, 10))
         .order("expense_date", { ascending: false }),
-      supabase.from("vehicles").select("id, make, model").eq("team_id", currentTeam.id),
+      supabase.from("vehicles").select("id, make, model, location_id").eq("team_id", currentTeam.id),
     ]);
     if (expsError || vehsError) {
       setLoadError(describeError(expsError || vehsError, "Expenses could not be loaded. Try again."));
       setLoading(false);
       return;
     }
-    setRows((exps || []) as any);
+    setPeriodRows((exps || []) as unknown as Expense[]);
     const map: Record<string, string> = {};
-    (vehs || []).forEach((v: any) => (map[v.id] = `${v.make} ${v.model}`));
+    const locations: Record<string, string | null> = {};
+    (vehs || []).forEach((v) => {
+      map[v.id] = `${v.make} ${v.model}`;
+      locations[v.id] = v.location_id ?? null;
+    });
     setVehicleMap(map);
+    setVehicleLocations(locations);
     setLoading(false);
   };
 

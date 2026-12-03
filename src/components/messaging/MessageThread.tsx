@@ -42,6 +42,7 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Send,
+  Loader2,
   Paperclip,
   Reply,
   MoreHorizontal,
@@ -65,9 +66,9 @@ import {
 import { EmptyState } from '@/components/common/EmptyState';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { cn } from '@/lib/utils';
-import { chatInitials, directConversationName } from '@/lib/teamChatDisplay';
+import { chatInitials, directConversationName, isInactiveMember } from '@/lib/teamChatDisplay';
 import { followsNewest, isNearBottom } from '@/lib/teamChatThread';
-import { composerAfterSend, isEmptyDraft, type ThreadDraft } from '@/lib/teamChatDraft';
+import { composerAfterSend, draftAfterSend, isEmptyDraft, type ThreadDraft } from '@/lib/teamChatDraft';
 
 interface MessageThreadProps {
   conversation: Conversation;
@@ -595,6 +596,9 @@ export const MessageThread = ({
   // edit in progress is not a draft.
   const onDraftChangeRef = useRef(onDraftChange);
   onDraftChangeRef.current = onDraftChange;
+  // Edit puts the old message in the composer: the half-written reply is set aside here and put back when the
+  // edit is saved or cancelled. While an edit is open, the set-aside text is the draft.
+  const draftAsideRef = useRef('');
   const draftReady = useRef(false);
   useEffect(() => {
     // The first run is the draft the thread was handed: nothing changed yet.
@@ -602,9 +606,20 @@ export const MessageThread = ({
       draftReady.current = true;
       return;
     }
-    if (editingMessage) return;
-    onDraftChangeRef.current?.({ text: newMessage, attachments, replyTo });
+    onDraftChangeRef.current?.({ text: editingMessage ? draftAsideRef.current : newMessage, attachments, replyTo });
   }, [newMessage, attachments, replyTo, editingMessage]);
+
+  // The composer as last drawn, and whether the thread is still on screen: a send can answer after the operator
+  // left the thread (Back, another conversation, Minimize), and what it sent must still leave the stored draft.
+  const latestRef = useRef({ text: newMessage, attachments, replyTo, editing: editingMessage !== null });
+  latestRef.current = { text: newMessage, attachments, replyTo, editing: editingMessage !== null };
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // The composer is cleared only once the message was sent. A refused or offline send keeps the text, the
   // attachments and the reply target, and says so beside the composer (the hook's toast says why).
@@ -629,13 +644,35 @@ export const MessageThread = ({
       setIsSending(false);
     }
     if (sent === false) {
+      // A thread that was left keeps the text in the stored draft (the hook's toast says it was not sent).
       setSendFailed(true);
       return;
     }
+    const sentDraft = { text: sentText, attachments: sentAttachments, replyToId: sentReplyId };
+    if (!mountedRef.current) {
+      // The thread was left before the send answered: take what was sent out of the stored draft directly.
+      const latest = latestRef.current;
+      onDraftChangeRef.current?.(
+        draftAfterSend(
+          { text: latest.editing ? draftAsideRef.current : latest.text, attachments: latest.attachments, replyTo: latest.replyTo },
+          sentDraft,
+        ),
+      );
+      return;
+    }
     const sentUrls = new Set(sentAttachments.map((a) => a.url));
-    setNewMessage((current) => composerAfterSend(current, sentText));
+    // An edit opened meanwhile holds the old message in the composer: the sent text comes out of the set-aside draft.
+    if (latestRef.current.editing) draftAsideRef.current = composerAfterSend(draftAsideRef.current, sentText);
+    else setNewMessage((current) => composerAfterSend(current, sentText));
     setAttachments((current) => current.filter((a) => !sentUrls.has(a.url)));
     setReplyTo((current) => (current?.id === sentReplyId ? null : current));
+  };
+
+  // Saving or cancelling an edit puts the set-aside draft back in the composer.
+  const endEdit = () => {
+    setEditingMessage(null);
+    setNewMessage(draftAsideRef.current);
+    draftAsideRef.current = '';
   };
 
   const handleSend = async () => {
@@ -648,10 +685,7 @@ export const MessageThread = ({
       sendingRef.current = true;
       try {
         const saved = await editMessage(editingMessage.id, newMessage.trim());
-        if (saved) {
-          setEditingMessage(null);
-          setNewMessage('');
-        }
+        if (saved) endEdit();
       } finally {
         sendingRef.current = false;
       }
@@ -760,8 +794,7 @@ export const MessageThread = ({
     if (e.key === 'Escape' && editingMessage) {
       // Cancels the edit only; the panel stays open.
       e.preventDefault();
-      setEditingMessage(null);
-      setNewMessage('');
+      endEdit();
       return;
     }
 
@@ -798,6 +831,8 @@ export const MessageThread = ({
   };
 
   const handleEditMessage = (message: TeamMessage) => {
+    // Set the half-written reply aside (once: moving from one edit to another keeps the first one's draft).
+    if (!editingMessage) draftAsideRef.current = newMessage;
     setEditingMessage(message);
     setNewMessage(message.content);
     textareaRef.current?.focus();
@@ -884,8 +919,7 @@ export const MessageThread = ({
   // A direct chat with a teammate whose access was removed: the history stays readable, but they will not see
   // anything new, so the thread says so instead of "Offline".
   const otherDeactivated =
-    conversation.type === 'direct' &&
-    teamMembers.find((m) => m.id === conversation.other_user?.id)?.is_active === false;
+    conversation.type === 'direct' && isInactiveMember(teamMembers, conversation.other_user?.id);
 
   if (loading) {
     return (
@@ -1134,10 +1168,7 @@ export const MessageThread = ({
                 <Edit className="h-4 w-4 text-primary" aria-hidden="true" />
                 <span className="text-primary-text font-medium">Editing message</span>
               </div>
-              <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-6 lg:w-6" aria-label="Cancel editing" onClick={() => {
-                setEditingMessage(null);
-                setNewMessage('');
-              }}>
+              <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-6 lg:w-6" aria-label="Cancel editing" onClick={endEdit}>
                 <X className="h-3 w-3" aria-hidden="true" />
               </Button>
             </div>
@@ -1242,17 +1273,24 @@ export const MessageThread = ({
             disabled={(!newMessage.trim() && attachments.length === 0) || isEditing || isDeleting || isSending}
             aria-busy={isSending || undefined}
           >
-            {editingMessage ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+            {editingMessage ? (
+              <Check className="h-4 w-4" />
+            ) : isSending ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
           </Button>
+          {/* A send in flight shows in the Send button: no line is added under the composer, so the box and the
+              button do not move on every send. Screen readers hear it from this status, always present. */}
+          <span role="status" className="sr-only">
+            {isSending ? 'Sending…' : ''}
+          </span>
         </div>
         {sendFailed ? (
           <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-destructive-text">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Not sent. Your message is still here, so you can try again.
-          </p>
-        ) : isSending ? (
-          <p role="status" className="mt-2 text-xs text-muted-foreground">
-            Sending…
           </p>
         ) : otherDeactivated ? (
           <p className="mt-2 text-xs text-muted-foreground">

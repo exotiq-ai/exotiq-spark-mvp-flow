@@ -166,9 +166,13 @@ describe('Margin → Partners at desktop: the actions column never clips (opus-B
     expect(within(cell).getByRole('button', { name: /^Edit partner/ })).toBeInTheDocument();
     const head = screen.getByText('Actions').closest('th') as HTMLElement;
     expect(head.className).toContain('sticky');
-    const contact = screen.getByText('a.very.long.contact.address@example.com');
-    expect(contact.className).toContain('truncate');
-    expect(contact.getAttribute('title')).toBe('a.very.long.contact.address@example.com');
+    // Round 10: the contact is in the second line under the name below 2xl and in its column from 2xl; both truncate.
+    const contacts = screen.getAllByText('a.very.long.contact.address@example.com');
+    expect(contacts).toHaveLength(2);
+    for (const contact of contacts) {
+      expect(contact.className).toContain('truncate');
+      expect(contact.getAttribute('title')).toBe('a.very.long.contact.address@example.com');
+    }
   });
 
   it('the name column takes the free space and truncates only when there is none (fable-B R8-2)', async () => {
@@ -185,8 +189,12 @@ describe('Margin → Partners at desktop: the actions column never clips (opus-B
     for (const c of ['w-full', 'max-w-0', 'min-w-[10rem]']) expect(cell.className).toContain(c);
     expect(open.className).toContain('truncate');
     expect(open.getAttribute('title')).toBe('Example Partner (Private Owner)');
-    // The contact keeps its cap, and the actions stay pinned.
-    expect(screen.getByText('owner@example.com').className).toContain('max-w-[13rem]');
+    // Round 10 (fable-B R9-2, R9-3): the contact column has no fixed cap; from 2xl it shares the spare width
+    // with the name, and below 2xl it is the line under the name. The actions stay pinned.
+    const contactColumn = screen.getAllByText('owner@example.com').map((el) => el.closest('td') as HTMLElement).find((td) => td !== cell) as HTMLElement;
+    expect(contactColumn.className).not.toContain('max-w-[13rem]');
+    expect(contactColumn.className).toContain('2xl:w-[45%]');
+    expect(cell.className).toContain('2xl:w-[55%]');
     const actions = screen.getByRole('button', { name: /^Deactivate partner/ }).closest('td') as HTMLElement;
     expect(actions.className).toContain('sticky');
   });

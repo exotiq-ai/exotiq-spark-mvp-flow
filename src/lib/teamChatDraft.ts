@@ -25,3 +25,24 @@ export function composerAfterSend(current: string, sent: string): string {
   if (sent !== '' && current.startsWith(sent)) return current.slice(sent.length).replace(/^\s+/, '');
   return current;
 }
+
+/** What was sent: the composer's text when Send was pressed, its attachments and the reply target's id. */
+export interface SentDraft {
+  text: string;
+  attachments: Attachment[];
+  replyToId?: string;
+}
+
+/**
+ * The draft that is left once a send worked: the sent text, the sent attachments and the reply target it answered
+ * are taken out; anything added meanwhile stays. Used for the stored draft when the thread was left (Back, another
+ * conversation, Minimize) before the send answered, so a message that went out never comes back in the composer.
+ */
+export function draftAfterSend(draft: ThreadDraft, sent: SentDraft): ThreadDraft {
+  const sentUrls = new Set(sent.attachments.map((a) => a.url));
+  return {
+    text: composerAfterSend(draft.text, sent.text),
+    attachments: draft.attachments.filter((a) => !sentUrls.has(a.url)),
+    replyTo: draft.replyTo?.id === sent.replyToId ? null : draft.replyTo,
+  };
+}

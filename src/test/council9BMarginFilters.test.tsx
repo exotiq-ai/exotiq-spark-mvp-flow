@@ -89,9 +89,9 @@ const PERIOD_TABS = ['vehicles', 'expenses', 'review', 'deposits'];
 
 describe('the inline bar is shown only where its widest state fits (fable-B R8-1)', () => {
   it('the threshold holds the widest state: custom range, three count badges and Reset', () => {
-    // Select 160 + From 174 + To 164 + three menus with a badge 3 × 124 + Reset 88 + six 8 px gaps = 1006,
-    // about 1030 with two-digit counts.
-    expect(MARGIN_INLINE_FILTERS_MIN_WIDTH).toBeGreaterThanOrEqual(1030);
+    // Round 10: measured widths with two-digit days and counts, and a 20 px chevron on each menu: Select 160 +
+    // From 184 + To 166 + Locations 159 + Vehicles 148 + Sources 146 + Reset 92 + six 8 px gaps = 1103.
+    expect(MARGIN_INLINE_FILTERS_MIN_WIDTH).toBeGreaterThanOrEqual(1103);
     expect(marginFiltersFitInline(MARGIN_INLINE_FILTERS_MIN_WIDTH)).toBe(true);
     expect(marginFiltersFitInline(MARGIN_INLINE_FILTERS_MIN_WIDTH - 1)).toBe(false);
     // Page widths beside the sidebar: 1280 with it open is 976 (sheet); 1440 with it open is 1136 (bar).

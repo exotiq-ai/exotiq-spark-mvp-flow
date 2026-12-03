@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { cn, formatCurrencyCompact } from '@/lib/utils';
 import { OpsStatus, OPS_STATUS_CONFIG } from '@/hooks/useVehicleOpsStatus';
+import { fleetCountLabel } from './FleetSelectionSlot';
 
 export type ViewMode = 'grid' | 'list';
 export type SortOption = 'name' | 'rate' | 'status' | 'updated';
@@ -94,6 +95,8 @@ interface FleetFiltersProps {
   filteredCount: number;
   facets: FleetFacets;
   isOpsMode?: boolean;
+  /** False where the page draws the count itself, after its whole toolbar (Fleet's selection slot). */
+  showCount?: boolean;
 }
 
 const BOOKING_STATUS_OPTIONS = [
@@ -195,6 +198,7 @@ export const FleetFilters = ({
   filteredCount,
   facets,
   isOpsMode = false,
+  showCount = true,
 }: FleetFiltersProps) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterBodyRef = useRef<HTMLDivElement>(null);
@@ -677,14 +681,13 @@ export const FleetFilters = ({
         )}
       </div>
 
-      {/* Count + Active Filter Chips */}
+      {/* Count + Active Filter Chips. Without the count and with no chips the line is not drawn. */}
+      {(showCount || activeFilterCount > 0) && (
       <div className="flex items-center justify-between gap-2 flex-wrap">
         {/* How many match, not how many are on screen: the list below pages 24 at a time and says so itself. */}
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {filteredCount === vehicleCount
-            ? `${vehicleCount} ${vehicleCount === 1 ? 'vehicle' : 'vehicles'}`
-            : `${filteredCount} of ${vehicleCount} vehicles match`}
-        </p>
+        {showCount && (
+          <p className="text-sm text-muted-foreground tabular-nums">{fleetCountLabel(filteredCount, vehicleCount)}</p>
+        )}
 
         {activeFilterCount > 0 && (
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -762,6 +765,7 @@ export const FleetFilters = ({
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

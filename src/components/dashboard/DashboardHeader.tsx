@@ -16,6 +16,7 @@ import { EnhancedGlobalSearch } from "@/components/common/EnhancedGlobalSearch";
 import { requestGlobalSearch } from "@/lib/shellEvents";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { UnifiedNotificationCenter } from "@/components/common/UnifiedNotificationCenter";
+import { UnreadBadge } from "@/components/common/UnreadBadge";
 import { LocationSwitcher } from "@/components/common/LocationSwitcher";
 import { AddLocationDialog } from "@/components/dialogs/AddLocationDialog";
 import { useTeam } from "@/contexts/TeamContext";
@@ -55,10 +56,10 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
       <div className="max-w-7xl mx-auto flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-4">
         {/* The exotiq mark lives in the sidebar, which is always beside this header; here it was a
             second copy 60 px away. The header carries the team's own logo instead, once. */}
-        {/* This group is the one that gives way when the row is tight: the logo keeps its size, the
+        {/* After the search, this group is what gives way when the row is tight: the logo keeps its size, the
             location picker shrinks and truncates its label. It used to overflow instead, and ran
             under the search button on a tablet. */}
-        <div className="flex flex-1 lg:flex-none flex-row items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex flex-1 lg:flex-initial flex-row items-center gap-2 sm:gap-3 min-w-0">
           {currentTeam?.logo_url && (
             <img
               src={currentTeam.logo_url}
@@ -69,18 +70,20 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
           <LocationSwitcher onAddLocation={() => setAddLocationOpen(true)} />
         </div>
         
-        {/* From 1024 px: beside the sidebar on a tablet it overlapped the logo and location picker */}
-        <div className="hidden lg:flex flex-1 max-w-md mx-4">
+        {/* The search field from 1280 px. Below that, with the 240 px sidebar open, logo, location picker, a
+            256 px field and the four controls did not fit, and pushed the theme switch and account menu off the
+            screen; there the search is the icon button below. The field may still narrow (min-w-0). */}
+        <div className="hidden xl:flex flex-1 min-w-0 max-w-md mx-4">
           <EnhancedGlobalSearch onOpenRari={onOpenRari} />
         </div>
 
         {/* Never shrinks: five 40 px controls keep their size and their gaps at every width. */}
         <div className="flex shrink-0 items-center space-x-2">
-          {/* Below 1024 px the search box is hidden; this opens the same dialog. */}
+          {/* Below 1280 px the search field is hidden; this opens the same dialog. */}
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="xl:hidden"
             onClick={requestGlobalSearch}
             aria-label="Search"
           >
@@ -101,12 +104,8 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
                   aria-label={totalUnread > 0 ? `Team messages, ${totalUnread} unread` : 'Team messages'}
                 >
                   <MessageSquare className="h-5 w-5" aria-hidden="true" />
-                  {totalUnread > 0 && (
-                    // The bell's badge: 20 px, 12 px digits, Gulf Blue. Red is kept for a count that needs action.
-                    <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs leading-none font-semibold min-w-5 h-5 rounded-full flex items-center justify-center px-1">
-                      {totalUnread > 9 ? '9+' : totalUnread}
-                    </span>
-                  )}
+                  {/* The bell's badge: 20 px, 12 px digits, Gulf Blue. Red is kept for a count that needs action. */}
+                  <UnreadBadge count={totalUnread} />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Team messages{totalUnread > 0 ? ` (${totalUnread > 99 ? '99+' : totalUnread})` : ''}</TooltipContent>

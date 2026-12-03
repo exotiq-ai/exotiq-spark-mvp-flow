@@ -37,6 +37,64 @@ export const sumOverhead = (expenses: readonly ExpenseRow[]) =>
     .filter((e) => e.vehicle_id == null)
     .reduce((s, e) => s + Number(e.amount || 0) - Number(e.reimbursed_amount || 0), 0);
 
+/**
+ * The Locations, Vehicles and Sources filters: one rule for the period summary and for every list under it
+ * (round 9, fable-B R9-1), so the two never disagree on one screen. An empty list means "all".
+ */
+export interface MarginScope {
+  locationIds: readonly string[];
+  vehicleIds: readonly string[];
+  sources: readonly string[];
+}
+/** The filters a row without a source follows (a chosen source never removes it). */
+type PlaceScope = Pick<MarginScope, 'locationIds' | 'vehicleIds'> & { sources?: readonly string[] };
+/** Vehicle id → its location id. */
+export type VehicleLocationMap = Readonly<Record<string, string | null | undefined>>;
+
+// Drive Exotiq matches either canonical value; a booking with no source is a direct one.
+const canonicalSource = (s: string | null | undefined) => (s === 'drive_exotiq' ? 'marketplace' : s || 'direct');
+
+export const sourceMatches = (source: string | null | undefined, picked: readonly string[]) =>
+  picked.length === 0 || picked.map(canonicalSource).includes(canonicalSource(source));
+
+/**
+ * Vehicle and location. A row with no vehicle is outside any vehicle filter; a row's location is its own
+ * `location_id` when it has one (an overhead expense booked to a location), otherwise its vehicle's.
+ */
+function inVehicleLocationScope(
+  row: { vehicle_id?: string | null; location_id?: string | null },
+  scope: PlaceScope,
+  vehicleLocations: VehicleLocationMap,
+): boolean {
+  if (scope.vehicleIds.length && (!row.vehicle_id || !scope.vehicleIds.includes(row.vehicle_id))) return false;
+  if (scope.locationIds.length) {
+    const loc = row.location_id || (row.vehicle_id ? vehicleLocations[row.vehicle_id] : null);
+    if (!loc || !scope.locationIds.includes(loc)) return false;
+  }
+  return true;
+}
+
+/** A booking (or a deposit, which is a booking's): its car decides vehicle and location; its source counts. */
+export const bookingInScope = (
+  b: { vehicle_id: string | null; booking_source: string | null },
+  scope: MarginScope,
+  vehicleLocations: VehicleLocationMap,
+) => inVehicleLocationScope({ vehicle_id: b.vehicle_id }, scope, vehicleLocations) && sourceMatches(b.booking_source, scope.sources);
+
+/** An expense has no source, so the Sources filter keeps every expense. */
+export const expenseInScope = (
+  e: { vehicle_id: string | null; location_id: string | null },
+  scope: PlaceScope,
+  vehicleLocations: VehicleLocationMap,
+) => inVehicleLocationScope(e, scope, vehicleLocations);
+
+/** A partner payout: its car decides vehicle and location. */
+export const payoutInScope = (
+  p: { vehicle_id: string | null },
+  scope: PlaceScope,
+  vehicleLocations: VehicleLocationMap,
+) => inVehicleLocationScope({ vehicle_id: p.vehicle_id }, scope, vehicleLocations);
+
 const isPendingPayout = (p: PayoutRow) => p.status === 'pending' || p.status === 'scheduled';
 
 export const sumPendingPayouts = (payouts: readonly PayoutRow[]) =>

@@ -140,6 +140,7 @@ export const NewConversationDialog = ({
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Search team members"
                 placeholder="Search team members..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -199,6 +200,7 @@ export const NewConversationDialog = ({
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
+                aria-label="Add members"
                 placeholder="Add members..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -231,11 +233,15 @@ export const NewConversationDialog = ({
                           </AvatarFallback>
                         </Avatar>
                         <span className="text-xs">{member.name}</span>
+                        {/* 40 px to touch below lg, 24 px from lg: padding given back by a negative margin, so
+                            the chip keeps its height and the icon stays 8 px from the name. */}
                         <button
+                          type="button"
                           onClick={() => toggleMember(memberId)}
-                          className="ml-1 hover:text-destructive-text"
+                          aria-label={`Remove ${member.name}`}
+                          className="-my-3.5 -mr-3.5 -ml-2.5 rounded-full p-3.5 hover:text-destructive-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:-my-1.5 lg:-mr-1.5 lg:-ml-0.5 lg:p-1.5"
                         >
-                          <X className="h-3 w-3" />
+                          <X className="h-3 w-3" aria-hidden="true" />
                         </button>
                       </Badge>
                     );
@@ -321,6 +327,7 @@ export const NewConversationDialog = ({
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
+                    aria-label="Add members"
                     placeholder="Add members..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}

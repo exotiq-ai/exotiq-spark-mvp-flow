@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +10,15 @@ import { useIsDesktop } from "@/hooks/use-mobile";
 import { depositStatusBadge, formatDay, recordStatusBadge } from "@/lib/statusLabels";
 import { describeError } from "@/lib/describeError";
 import { MarginLoadError } from "./MarginLoadError";
+import { bookingInScope } from "@/lib/marginSummary";
+
+const ALL: string[] = [];
+
+/** The booking behind a deposit: its car and source decide the Locations, Vehicles and Sources filters. */
+interface DepositBooking {
+  vehicle_id: string | null;
+  booking_source: string | null;
+}
 
 interface DepositRow {
   booking_id: string;
@@ -23,8 +32,10 @@ interface DepositRow {
 
 export function DepositLedgerTab() {
   const { currentTeam } = useTeam();
-  const { start, end } = useMarginFilters();
-  const [rows, setRows] = useState<DepositRow[]>([]);
+  const { start, end, locationIds = ALL, vehicleIds = ALL, sources = ALL } = useMarginFilters();
+  const [periodRows, setPeriodRows] = useState<DepositRow[]>([]);
+  const [bookingsById, setBookingsById] = useState<Record<string, DepositBooking>>({});
+  const [vehicleLocations, setVehicleLocations] = useState<Record<string, string | null>>({});
   const [loading, setLoading] = useState(true);
   // A failed read is an error with a retry, never "No deposits tracked" (round 4, R4-1).
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -45,17 +56,50 @@ export function DepositLedgerTab() {
         .gte("end_date", start.toISOString())
         .order("start_date", { ascending: false });
       if (cancelled) return;
-      if (error) {
-        setLoadError(describeError(error, "The deposit ledger could not be read."));
-        setRows([]);
+      const ledger = error ? [] : ((data ?? []) as unknown as DepositRow[]);
+      // The ledger view has no car or source, so the rows' bookings are read for the filters (round 9,
+      // fable-B R9-1): a deposit is shown when its booking is one the period summary counts.
+      const [bookingRes, vehicleRes] = ledger.length
+        ? await Promise.all([
+            supabase.from("bookings").select("id, vehicle_id, booking_source").in("id", ledger.map((r) => r.booking_id)),
+            supabase.from("vehicles").select("id, location_id").eq("team_id", currentTeam.id),
+          ])
+        : [{ data: [], error: null }, { data: [], error: null }];
+      if (cancelled) return;
+      const failure = error ?? bookingRes.error ?? vehicleRes.error;
+      if (failure) {
+        setLoadError(describeError(failure, "The deposit ledger could not be read."));
+        setPeriodRows([]);
       } else {
+        const byId: Record<string, DepositBooking> = {};
+        ((bookingRes.data ?? []) as ({ id: string } & DepositBooking)[]).forEach((b) => {
+          byId[b.id] = { vehicle_id: b.vehicle_id, booking_source: b.booking_source };
+        });
+        const locations: Record<string, string | null> = {};
+        ((vehicleRes.data ?? []) as { id: string; location_id: string | null }[]).forEach((v) => {
+          locations[v.id] = v.location_id;
+        });
         setLoadError(null);
-        setRows((data ?? []) as unknown as DepositRow[]);
+        setBookingsById(byId);
+        setVehicleLocations(locations);
+        setPeriodRows(ledger);
       }
       setLoading(false);
     })();
     return () => { cancelled = true; };
   }, [currentTeam?.id, start, end, attempt]);
+
+  const rows = useMemo(
+    () =>
+      periodRows.filter((r) =>
+        bookingInScope(
+          bookingsById[r.booking_id] ?? { vehicle_id: null, booking_source: null },
+          { locationIds, vehicleIds, sources },
+          vehicleLocations,
+        ),
+      ),
+    [periodRows, bookingsById, vehicleLocations, locationIds, vehicleIds, sources],
+  );
 
   const period = (r: DepositRow) => `${formatDay(r.start_date)} – ${formatDay(r.end_date)}`;
   const bookingBadge = (r: DepositRow) => {

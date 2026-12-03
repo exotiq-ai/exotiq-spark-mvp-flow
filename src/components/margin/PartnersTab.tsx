@@ -27,6 +27,8 @@ interface PartnerStats {
 
 /** The desktop table's actions column: as narrow as its two buttons, and pinned to the right edge. */
 const ACTIONS_CELL = "sticky right-0 w-px whitespace-nowrap bg-card";
+/** Contact and Payout method are columns from 2xl; below it they are the second line under the name. */
+const WIDE_ONLY = "hidden 2xl:table-cell";
 
 export function PartnersTab() {
   const { partners, loading, deactivate } = usePartners();
@@ -153,13 +155,16 @@ export function PartnersTab() {
             // The actions column never clips (round 7, opus-B R7-1): cells are a little narrower, long names and
             // contacts truncate (the full text is in the title), and the actions cell is pinned to the right edge
             // so Edit and Deactivate stay in view even when a narrow desktop makes the table scroll sideways.
+            // Below 2xl (a page up to about 1230 px beside the sidebar) the contact and payout method are a muted
+            // second line under the name, so the name keeps the width and the card does not scroll; from 2xl Name
+            // and Contact are columns that share the spare width (round 9, fable-B R9-2, R9-3, opus-B R9-1).
             <div className="overflow-x-auto border-t border-border/60" data-testid="partners-table">
               <Table className="[&_td]:px-3 [&_th]:px-3">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="whitespace-nowrap">Name</TableHead>
-                    <TableHead className="whitespace-nowrap">Contact</TableHead>
-                    <TableHead className="whitespace-nowrap">Payout method</TableHead>
+                    <TableHead className={cn(WIDE_ONLY, "whitespace-nowrap")}>Contact</TableHead>
+                    <TableHead className={cn(WIDE_ONLY, "whitespace-nowrap")}>Payout method</TableHead>
                     <TableHead className="whitespace-nowrap text-right">Vehicles</TableHead>
                     <TableHead className="whitespace-nowrap text-right">Lifetime paid</TableHead>
                     <TableHead className="whitespace-nowrap text-right">Outstanding</TableHead>
@@ -173,24 +178,37 @@ export function PartnersTab() {
                     return (
                       <TableRow key={p.id} className="group cursor-pointer hover:bg-muted/40" onClick={() => openStatement(p)}>
                         {/* The name takes whatever width the other columns leave (w-full, with max-w-0 so its text
-                            never widens the table) and truncates only when there is none, down to a 10rem floor
-                            (round 8, fable-B R8-2). */}
-                        <TableCell className="w-full min-w-[10rem] max-w-0 whitespace-nowrap font-medium">
+                            never widens the table). Below 2xl a long name wraps to a second line and is never cut
+                            (at 1024 px beside the sidebar the column is about 190 px); from 2xl it shares the width
+                            with Contact, 55 : 45, and truncates only when there is no room. */}
+                        <TableCell className="w-full min-w-[10rem] max-w-0 font-medium 2xl:w-[55%] 2xl:whitespace-nowrap">
                           {/* The row click is a mouse shortcut; this button is the keyboard and screen-reader way in. */}
                           <button
                             type="button"
-                            className="block max-w-full truncate rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="block max-w-full rounded-sm text-left [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring 2xl:truncate"
                             aria-label={`Open statement for ${p.name}`}
                             title={p.name}
                             onClick={(e) => { e.stopPropagation(); openStatement(p); }}
                           >
                             {p.name}
                           </button>
+                          <InlineList
+                            className="mt-0.5 text-xs font-normal text-muted-foreground 2xl:hidden"
+                            items={[
+                              p.email || p.phone ? (
+                                <span className="block truncate" title={p.email || p.phone || undefined}>{p.email || p.phone}</span>
+                              ) : null,
+                              p.payout_method ? payoutMethodLabel(p.payout_method) : null,
+                            ]}
+                          />
                         </TableCell>
-                        <TableCell className="max-w-[13rem] truncate text-sm text-muted-foreground" title={p.email || p.phone || undefined}>
+                        <TableCell
+                          className={cn(WIDE_ONLY, "max-w-0 truncate text-sm text-muted-foreground 2xl:w-[45%]")}
+                          title={p.email || p.phone || undefined}
+                        >
                           {p.email || p.phone || "—"}
                         </TableCell>
-                        <TableCell className="text-sm">{payoutMethodLabel(p.payout_method)}</TableCell>
+                        <TableCell className={cn(WIDE_ONLY, "text-sm")}>{payoutMethodLabel(p.payout_method)}</TableCell>
                         <TableCell className="text-right tabular-nums">{s.activeVehicles}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatCurrency(s.lifetimePaid)}</TableCell>
                         {/* Amber only while something is owed; $0.00 is not a warning. */}

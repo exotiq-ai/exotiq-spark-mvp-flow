@@ -91,10 +91,9 @@ describe("Fleet's search row wraps as two units, and the selection bar has its o
     expect(rowBody).toContain("renderFleetViewControls('hidden lg:flex shrink-0");
   });
 
-  it('the selection bar is a full-width line of its own, after the filters and the view group', () => {
-    const bar = rowBody.slice(rowBody.indexOf('selectedVehicleIds.size > 0 && ('));
-    const open = bar.slice(bar.indexOf('<div className='), bar.indexOf('>', bar.indexOf('<div className=')));
-    expect(open).toContain('sm:basis-full');
-    expect(rowBody.indexOf('selectedVehicleIds.size > 0 && (')).toBeGreaterThan(rowBody.indexOf('renderFleetViewControls('));
+  // Round 10 (fable R9-4, opus R9-1): the count and the selection bar are one fixed-height slot after the row;
+  // council10AFleetSelection.test.tsx holds it.
+  it('the selection slot comes after the filters and the view group', () => {
+    expect(rowBody.indexOf('<FleetSelectionSlot')).toBeGreaterThan(rowBody.indexOf("renderFleetViewControls('hidden lg:flex"));
   });
 });

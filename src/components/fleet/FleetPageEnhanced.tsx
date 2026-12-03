@@ -5,7 +5,6 @@ import { useFleetPricingAccess } from '@/hooks/useFleetPricingAccess';
 import { FleetPricingTab } from '@/components/fleet/FleetPricingTab';
 import { AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useModuleNavigation } from '@/hooks/useModuleNavigation';
@@ -31,6 +30,7 @@ import { describeError } from '@/lib/describeError';
 import { FleetListingBanner } from './FleetListingBanner';
 import { useMarketplaceReadiness, useMarketplaceFeeStatus } from '@/hooks/useMarketplaceReadiness';
 import { FleetFilters, FleetFiltersState, ViewMode, FleetFacets, DEFAULT_FLEET_FILTERS } from './FleetFilters';
+import { FleetSelectionSlot } from './FleetSelectionSlot';
 import { TaskQueue } from './TaskQueue';
 import { TaskDetailSheet } from './TaskDetailSheet';
 import { MaintenanceHub } from './MaintenanceHub';
@@ -512,6 +512,9 @@ export const FleetPageEnhanced = () => {
     });
   };
 
+  // Ticked cars among the ones in view: what the select-all box reflects (a filter may hide ticked cars).
+  const selectedInView = filteredVehicles.reduce((n, v) => n + (selectedVehicleIds.has(v.id) ? 1 : 0), 0);
+
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
       setSelectedVehicleIds(new Set(filteredVehicles.map(v => v.id)));
@@ -730,9 +733,10 @@ export const FleetPageEnhanced = () => {
             />
           )}
 
-          {/* Filters + Batch Actions. The row wraps as whole units: from lg the filters keep one line and the
-              view group sits beside them when both fit (about 1000 px of page), otherwise on the next line;
-              the selection bar always takes a full line of its own underneath, so ticking a car moves nothing above it. */}
+          {/* The toolbar row wraps as whole units: from lg the filters keep one line and the view group sits beside
+              them when both fit (about 1000 px of page), otherwise on the next line. After the whole row comes one
+              slot of one fixed height: the count, or with cars ticked the selection bar, so ticking a car moves nothing. */}
+          <div className="flex flex-col gap-2">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
             <FleetFilters
               filters={filters}
@@ -743,36 +747,38 @@ export const FleetPageEnhanced = () => {
               filteredCount={filteredVehicles.length}
               facets={facets}
               isOpsMode={isOpsMode}
+              showCount={false}
             />
 
             {/* From lg the view switch, Import and Refresh share this row, level with the search field. */}
             {renderFleetViewControls('hidden lg:flex shrink-0 self-start')}
-            
-            {/* Batch Actions - show when vehicles are selected */}
-            {!isOpsMode && selectedVehicleIds.size > 0 && (
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/50 border sm:basis-full">
-                <Checkbox
-                  checked={selectedVehicleIds.size === filteredVehicles.length}
-                  onCheckedChange={handleSelectAll}
-                  aria-label="Select all vehicles"
-                />
-                <span className="text-sm text-muted-foreground">
-                  {selectedVehicleIds.size} selected
-                </span>
-                {/* Owner only, like "Delete vehicle…" on a single car, and it asks first. */}
-                <PermissionGuard role="owner">
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setShowBatchTrashConfirm(true)}
-                    disabled={isDeleting}
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Move to trash
-                  </Button>
-                </PermissionGuard>
-              </div>
-            )}
+          </div>
+
+          <FleetSelectionSlot
+            vehicleCount={vehicles.length}
+            filteredCount={filteredVehicles.length}
+            selectedCount={selectedVehicleIds.size}
+            selectedInView={selectedInView}
+            selectable={!isOpsMode}
+            onSelectAll={handleSelectAll}
+            onClear={() => setSelectedVehicleIds(new Set())}
+            trashAction={
+              // Owner only, like "Delete vehicle…" on a single car, and it asks first.
+              <PermissionGuard role="owner">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="h-10 lg:h-7 shrink-0"
+                  onClick={() => setShowBatchTrashConfirm(true)}
+                  disabled={isDeleting}
+                >
+                  <Trash2 className="h-4 w-4 sm:mr-2" aria-hidden="true" />
+                  {/* Icon only on a phone, so the line fits 375 px; the name stays for assistive tech. */}
+                  <span className="sr-only sm:not-sr-only">Move to trash</span>
+                </Button>
+              </PermissionGuard>
+            }
+          />
           </div>
 
           {/* Vehicle Grid/List */}

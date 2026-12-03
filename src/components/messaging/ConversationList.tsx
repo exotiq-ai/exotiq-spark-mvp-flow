@@ -8,7 +8,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Conversation } from '@/hooks/useTeamMessaging';
 import { OnlineIndicator } from './OnlineIndicator';
 import { usePresence } from '@/hooks/usePresence';
-import { formatDistanceToNow } from 'date-fns';
 import {
   Search,
   Plus,
@@ -28,6 +27,9 @@ import {
   hasUnread,
   unreadBadgeText,
   lastMessagePreview,
+  chatListStamp,
+  chatFullStamp,
+  isInactiveMember,
 } from '@/lib/teamChatDisplay';
 
 interface ConversationListProps {
@@ -39,6 +41,8 @@ interface ConversationListProps {
   /** A list that failed to load, in words. Shown with Retry instead of "No conversations yet". */
   error?: string | null;
   onRetry?: () => void;
+  /** Teammates with their access state: a deactivated one gets no presence dot (as in the thread header). */
+  teamMembers?: ReadonlyArray<{ id: string; is_active?: boolean }>;
 }
 
 export const ConversationList = ({
@@ -49,6 +53,7 @@ export const ConversationList = ({
   loading,
   error = null,
   onRetry,
+  teamMembers = [],
 }: ConversationListProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const { onlineUsers } = usePresence();
@@ -187,8 +192,8 @@ export const ConversationList = ({
                           {conv.type === 'direct' ? getAvatarInitials(conv) : <Icon className="h-4 w-4" aria-hidden="true" />}
                         </AvatarFallback>
                       </Avatar>
-                      {/* Online indicator for DMs */}
-                      {conv.type === 'direct' && conv.other_user && (
+                      {/* Online indicator for DMs; none for a deactivated teammate */}
+                      {conv.type === 'direct' && conv.other_user && !isInactiveMember(teamMembers, conv.other_user.id) && (
                         <OnlineIndicator 
                           isOnline={onlineUsers.has(conv.other_user.id)}
                           size="sm"
@@ -208,16 +213,26 @@ export const ConversationList = ({
                     {/* Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={cn(
-                          "font-medium text-sm truncate",
-                          unread && "font-semibold"
-                        )}>
+                        <span
+                          className={cn(
+                            "font-medium text-sm truncate",
+                            unread && "font-semibold"
+                          )}
+                          title={getConversationName(conv)}
+                        >
                           {getConversationName(conv)}
                         </span>
+                        {/* A short stamp ("5m", "2h", "3d") so the name gets the room; the full date and time are
+                            in the title and in the text a screen reader reads. */}
                         {conv.last_message && (
-                          <span className="text-xs text-muted-foreground flex-shrink-0 tabular-nums">
-                            {formatDistanceToNow(new Date(conv.last_message.created_at), { addSuffix: true })}
-                          </span>
+                          <time
+                            dateTime={conv.last_message.created_at}
+                            title={chatFullStamp(new Date(conv.last_message.created_at))}
+                            className="text-xs text-muted-foreground flex-shrink-0 tabular-nums"
+                          >
+                            <span aria-hidden="true">{chatListStamp(new Date(conv.last_message.created_at))}</span>
+                            <span className="sr-only">{chatFullStamp(new Date(conv.last_message.created_at))}</span>
+                          </time>
                         )}
                       </div>
                       

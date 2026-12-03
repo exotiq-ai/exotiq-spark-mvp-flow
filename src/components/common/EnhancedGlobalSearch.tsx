@@ -401,10 +401,10 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
       <button
         onClick={() => setOpen(true)}
         data-testid="global-search-trigger"
-        className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-smooth text-sm text-muted-foreground w-full md:w-64 group"
+        className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-smooth text-sm text-muted-foreground w-full md:w-64 min-w-0 max-w-full group"
       >
         <Search className="w-4 h-4" />
-        <span className="flex-1 text-left">Search...</span>
+        <span className="flex-1 min-w-0 truncate text-left">Search...</span>
         <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs font-medium bg-muted rounded">⌘K</kbd>
       </button>
 

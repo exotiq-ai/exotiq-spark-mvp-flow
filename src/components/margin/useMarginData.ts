@@ -4,6 +4,7 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useMarginFilters } from "./MarginFiltersContext";
 import { operatorPayments } from "@/lib/paymentLegs";
 import { describeError } from "@/lib/describeError";
+import { bookingInScope, expenseInScope, payoutInScope } from "@/lib/marginSummary";
 
 export interface FilteredBooking {
   id: string;
@@ -78,18 +79,13 @@ interface State {
   expenses: FilteredExpense[];
   /** Partner payouts created inside the selected period. Only these count against the period's P&L. */
   payouts: FilteredPayout[];
-  /** Every pending or scheduled payout, whatever its date: an obligation to show, never part of a period's net. */
+  /**
+   * Every pending or scheduled payout of the team, whatever its date and whatever the location and vehicle
+   * filters: an obligation to show, never part of a period's net.
+   */
   pendingPayouts: FilteredPayout[];
   vehicleLocationMap: Record<string, string | null>;
 }
-
-// Drive Exotiq matches either canonical value
-const sourceMatches = (s: string | null, picked: string[]) => {
-  if (picked.length === 0) return true;
-  const normalized = s === "drive_exotiq" ? "marketplace" : (s || "direct");
-  const pickedNorm = picked.map((p) => (p === "drive_exotiq" ? "marketplace" : p));
-  return pickedNorm.includes(normalized);
-};
 
 const LOAD_FALLBACK = "Margin could not load this period's figures. Check your connection and try again.";
 
@@ -166,17 +162,8 @@ function useMarginDataFetch(enabled: boolean): State {
         vehicleLocationMap[v.id] = v.location_id;
       });
 
-      // Apply client-side filters
-      let bookings = (bRes.data || []) as unknown as FilteredBooking[];
-      bookings = bookings.filter((b) => {
-        if (f.vehicleIds.length && (!b.vehicle_id || !f.vehicleIds.includes(b.vehicle_id))) return false;
-        if (f.locationIds.length) {
-          const loc = b.vehicle_id ? vehicleLocationMap[b.vehicle_id] : null;
-          if (!loc || !f.locationIds.includes(loc)) return false;
-        }
-        if (!sourceMatches(b.booking_source, f.sources)) return false;
-        return true;
-      });
+      // Location, vehicle and source: the one rule the lists under the summary use too (marginSummary.ts).
+      const bookings = ((bRes.data || []) as unknown as FilteredBooking[]).filter((b) => bookingInScope(b, f, vehicleLocationMap));
 
       // Payments for filtered bookings, restricted to transactions within the window
       const bookingIds = bookings.map((b) => b.id);
@@ -196,29 +183,15 @@ function useMarginDataFetch(enabled: boolean): State {
         payments = operatorPayments((payData || []) as unknown as FilteredPayment[]);
       }
 
-      // Filter expenses by location/vehicle (no source filter for expenses)
-      let expenses = (expRes.data || []) as unknown as FilteredExpense[];
-      expenses = expenses.filter((e) => {
-        if (f.vehicleIds.length && (!e.vehicle_id || !f.vehicleIds.includes(e.vehicle_id))) return false;
-        if (f.locationIds.length) {
-          const loc = e.location_id || (e.vehicle_id ? vehicleLocationMap[e.vehicle_id] : null);
-          if (!loc || !f.locationIds.includes(loc)) return false;
-        }
-        return true;
-      });
+      // Expenses by location and vehicle (an expense has no source).
+      const expenses = ((expRes.data || []) as unknown as FilteredExpense[]).filter((e) => expenseInScope(e, f, vehicleLocationMap));
 
       // In-window payouts and all-team pending obligations stay two separate lists: a pending payout
-      // from an earlier period is owed, but it is not a cost of the period being viewed.
-      const payoutInScope = (p: FilteredPayout) => {
-        if (f.vehicleIds.length && (!p.vehicle_id || !f.vehicleIds.includes(p.vehicle_id))) return false;
-        if (f.locationIds.length) {
-          const loc = p.vehicle_id ? vehicleLocationMap[p.vehicle_id] : null;
-          if (!loc || !f.locationIds.includes(loc)) return false;
-        }
-        return true;
-      };
-      const payouts = ((payoutRes.data || []) as FilteredPayout[]).filter(payoutInScope);
-      const pendingPayouts = ((pendingPayoutRes.data || []) as FilteredPayout[]).filter(payoutInScope);
+      // from an earlier period is owed, but it is not a cost of the period being viewed. The pending list is
+      // what the team owes, whatever the filters (round 9, fable-B R9-4): the attention strip shows it on every
+      // tab, and it must equal the Partners table, which those filters do not narrow.
+      const payouts = ((payoutRes.data || []) as FilteredPayout[]).filter((p) => payoutInScope(p, f, vehicleLocationMap));
+      const pendingPayouts = (pendingPayoutRes.data || []) as FilteredPayout[];
 
       setState({ loading: false, error: null, bookings, payments, expenses, payouts, pendingPayouts, vehicleLocationMap });
     })();
