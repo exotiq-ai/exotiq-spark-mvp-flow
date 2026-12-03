@@ -7,7 +7,8 @@ import { KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
-import { SkeletonAIInsight, SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
+import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
+import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -29,7 +30,14 @@ import { formatMoneyInText } from "@/lib/alertText";
 import { notificationRoute, type NotificationRoute } from "@/lib/notificationPanel";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { systemAlertPriority, systemAlertTone } from "@/lib/systemAlerts";
-import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import {
+  SECTION_CARD,
+  SECTION_CARD_EMPTY,
+  SECTION_CARD_HEADER,
+  SECTION_CARD_INSET,
+  SECTION_CARD_LIST,
+  SECTION_CARD_ROW_BUTTON,
+} from "@/lib/homeSurface";
 import { cn } from "@/lib/utils";
 
 interface RariInsight {
@@ -222,32 +230,36 @@ export const CoreEnhanced = () => {
           {/* The same 16 px under the figures as every other module's summary row (round 5, fable-B R5-4). */}
           <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border pb-4" />
 
-          {/* items-start: an empty insights card is one line, not stretched to the alerts' height. */}
+          {/* One card per list (src/lib/homeSurface.ts), as on Home: the title and its count in the card's header row,
+              the rows on hairlines inside it. items-start: an empty insights card is one line, not stretched to the
+              alerts' height. */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-            {/* Insights from rari_insights: a flat section, one row per insight */}
-            <section aria-labelledby="copilot-insights-heading">
-              <h2 id="copilot-insights-heading" className="flex items-center gap-2 text-lg font-semibold">
-                {/* The one orange mark: these are written by Rari. */}
-                <Sparkles className="h-4 w-4 text-accent-text" aria-hidden="true" />
-                AI insights
-              </h2>
+            {/* Insights from rari_insights: one card, one row per insight */}
+            <section aria-labelledby="copilot-insights-heading" className={SECTION_CARD}>
+              <div className={SECTION_CARD_HEADER}>
+                <h2 id="copilot-insights-heading" className="flex items-center gap-2 text-lg font-semibold">
+                  {/* The one orange mark: these are written by Rari. */}
+                  <Sparkles className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                  AI insights
+                </h2>
+              </div>
 
-              <div className="mt-3">
+              <div>
                 {insightsLoading ? (
-                  <SkeletonAIInsight />
+                  <LoadingRows />
                 ) : insightsError ? (
                   <LoadError title="Insights could not be loaded" message={insightsError} onRetry={fetchData} />
                 ) : insights.length === 0 ? (
                   // A quiet day is one line, not the largest thing on the tab.
-                  <p className="text-sm text-muted-foreground">
+                  <p className={SECTION_CARD_EMPTY}>
                     {totalVehicles === 0
                       ? "No insights yet. Add vehicles and Rari starts writing them here."
                       : "No insights yet. Rari adds them here as it reads your fleet data."}
                   </p>
                 ) : (
-                  <ul className="divide-y divide-border border-y border-border">
+                  <ul className={SECTION_CARD_LIST}>
                     {insights.slice(0, 5).map((insight) => (
-                      <li key={insight.id} className="flex items-start justify-between gap-3 py-3">
+                      <li key={insight.id} className={cn("flex items-start justify-between gap-3 py-3", SECTION_CARD_INSET)}>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <p className="row-title text-sm">{insight.title}</p>
@@ -279,30 +291,33 @@ export const CoreEnhanced = () => {
               </div>
             </section>
 
-            {/* System alerts from notifications. On a phone they come first while there are no insights. */}
+            {/* System alerts from notifications: one card. On a phone they come first while there are no insights. */}
             <section
               aria-labelledby="copilot-alerts-heading"
-              className={!insightsLoading && !insightsError && insights.length === 0 ? "order-first lg:order-none" : undefined}
+              className={cn(
+                SECTION_CARD,
+                !insightsLoading && !insightsError && insights.length === 0 && "order-first lg:order-none",
+              )}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className={SECTION_CARD_HEADER}>
                 <h2 id="copilot-alerts-heading" className="text-lg font-semibold">System alerts</h2>
                 {unreadListedAlerts > 0 && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
+                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">
                     {unreadListedAlerts} unread
                   </span>
                 )}
               </div>
 
-              <div className="mt-3">
+              <div>
                 {insightsLoading ? (
-                  <SkeletonAIInsight />
+                  <LoadingRows />
                 ) : alertsError ? (
                   <LoadError title="Alerts could not be loaded" message={alertsError} onRetry={fetchData} />
                 ) : notifications.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No alerts.</p>
+                  <p className={SECTION_CARD_EMPTY}>No alerts.</p>
                 ) : (
-                  // A list straight on the page: full-strength rules, so they read on the grey canvas.
-                  <ul className="divide-y divide-border border-y border-border">
+                  // The list inside the card: soft hairlines, rows edge to edge on the card.
+                  <ul className={SECTION_CARD_LIST}>
                     {listedAlerts.map((notification) => {
                       const priority = systemAlertPriority(notification.type);
                       const route = alertRoute(notification);
@@ -330,12 +345,12 @@ export const CoreEnhanced = () => {
                         </>
                       );
                       return (
-                        <li key={notification.id} className={route ? undefined : "flex items-start gap-3 py-3"}>
+                        <li key={notification.id} className={route ? undefined : cn("flex items-start gap-3 py-3", SECTION_CARD_INSET)}>
                           {route ? (
                             <button
                               type="button"
                               onClick={() => openAlert(notification, route)}
-                              className={cn("group flex items-start gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", CANVAS_ROW_HOVER)}
+                              className={cn("group flex items-start gap-3 py-3", SECTION_CARD_ROW_BUTTON)}
                             >
                               {content}
                               <ChevronRight
@@ -350,7 +365,7 @@ export const CoreEnhanced = () => {
                       );
                     })}
                     {moreAlerts > 0 && (
-                      <li className="py-3 text-xs text-muted-foreground">
+                      <li className={cn("py-3 text-xs text-muted-foreground", SECTION_CARD_INSET)}>
                         Showing the latest {listedAlerts.length}. Older alerts are under the bell in the header.
                       </li>
                     )}
@@ -365,6 +380,18 @@ export const CoreEnhanced = () => {
     </>
   );
 };
+
+/** Placeholder rows inside a list's card while it loads: the card's own hairlines and inset, never a card in the card. */
+const LoadingRows = () => (
+  <div aria-hidden="true" data-testid="section-card-loading" className={SECTION_CARD_LIST}>
+    {[0, 1, 2].map((i) => (
+      <div key={i} className={cn("space-y-2 py-3", SECTION_CARD_INSET)}>
+        <Skeleton className="h-4 w-48 max-w-full" />
+        <Skeleton className="h-3 w-32 max-w-full" />
+      </div>
+    ))}
+  </div>
+);
 
 const LoadError = ({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) => (
   <div role="alert" className="py-8 px-4 text-center">

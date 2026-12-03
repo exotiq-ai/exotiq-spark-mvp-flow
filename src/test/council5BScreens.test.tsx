@@ -131,10 +131,12 @@ describe('MotorIQ → Your cars (sonnet-B R4-4, opus-B R4-6, fable-B R4-4, R4-14
   const renderOverview = (action: 'hold' | 'raise') =>
     render(<MotorIQOverview state={state(action)} canApply onApplyRates={() => undefined} onOpenVehicle={() => undefined} onOpenTab={() => undefined} />);
 
-  it('names the columns once, counts what is priced against the fleet, and sits in no box', () => {
+  // Round 16 (owner, 2026-12-03): "Your cars" sits on one card, as Home's lists do (it sat in no box until then).
+  it('names the columns once, counts what is priced against the fleet, and sits on one card', () => {
     renderOverview('hold');
     const section = screen.getByRole('region', { name: 'Your cars' });
-    expect(section.className).not.toMatch(/\bborder\b/);
+    expect(section.className.split(/\s+/)).toEqual(expect.arrayContaining(['rounded-xl', 'border', 'bg-card']));
+    expect(section.querySelector('.bg-card')).toBeNull();
     expect(within(section).getByRole('heading', { level: 2, name: 'Your cars' })).toBeInTheDocument();
     expect(within(section).getByText('3 of 5')).toBeInTheDocument();
     // One header row for lg; on each row the label is for small screens and screen readers only.

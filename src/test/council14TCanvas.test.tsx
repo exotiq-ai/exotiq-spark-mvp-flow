@@ -16,6 +16,9 @@ import { OPERATOR_CANVAS_CLASS, useOperatorCanvas } from "@/hooks/useOperatorCan
  * - A neutral fill (`muted`) is a visible step below the page, so skeletons, neutral pills, avatar discs,
  *   progress and segmented tracks and row hovers show on the canvas as well as on a white card.
  * - Module lists that sit straight on the canvas draw full-strength dividers; `/60` only inside a white card.
+ *   Round 16 (owner, 2026-12-03): a module's working lists moved onto cards (Pulse → Happening now, Vault, MotorIQ
+ *   "Your cars", FleetCopilot → Insights; src/test/council16C1Cards.test.tsx and the council16C2 Vault tests). What
+ *   still sits on the canvas keeps the full rules: the figures row, the rule under it, and the remaining page lists.
  * - The tab bar's edge cue, the scrollbar gutter and the overscroll area are the page colour, not white.
  */
 
@@ -103,14 +106,8 @@ describe("muted is a neutral ground you can see on the canvas (sonnet-C R13-1, f
 });
 
 describe("rows on the canvas hover on the full muted fill (fable-B R13-3, opus-B R13-2, sonnet-B F2)", () => {
-  const pageRows = [
-    "src/components/dashboard/pulse/FleetStatusRows.tsx",
-    "src/components/dashboard/pulse/VehiclesOutNow.tsx",
-    "src/components/dashboard/pulse/NextFourHours.tsx",
-    "src/components/dashboard/CoreEnhanced.tsx",
-    "src/components/motoriq/MotorIQOverview.tsx",
-    "src/components/photos/PhotoHubTab.tsx",
-  ];
+  // Round 16: Pulse's, FleetCopilot's and MotorIQ's rows moved into cards (checked below); Photos stays on the page.
+  const pageRows = ["src/components/photos/PhotoHubTab.tsx"];
   // Round 15 (fable-B R14-1): the full-width rows take the one recipe, CANVAS_ROW_HOVER (src/lib/canvasRow.ts).
   it("the shared row recipe hovers on the full muted fill", () => {
     const recipe = read("src/lib/canvasRow.ts");
@@ -122,27 +119,57 @@ describe("rows on the canvas hover on the full muted fill (fable-B R13-3, opus-B
     expect(src).toMatch(/hover:bg-muted\b|CANVAS_ROW_HOVER/);
     expect(src).not.toMatch(/hover:bg-muted\/\d+/);
   });
-});
 
-describe("list dividers on the canvas are full strength (fable-B R13-4, sonnet-B F1)", () => {
-  const pageLists = [
+  // What replaced them (round 16): rows in a card run edge to edge on it and hover on the card's width.
+  const cardRows = [
     "src/components/dashboard/pulse/FleetStatusRows.tsx",
     "src/components/dashboard/pulse/VehiclesOutNow.tsx",
     "src/components/dashboard/pulse/NextFourHours.tsx",
-    "src/components/dashboard/pulse/HappeningNow.tsx",
-    "src/components/motoriq/MotorIQOverview.tsx",
-    "src/components/dashboard/PaymentsSection.tsx",
-    "src/components/dashboard/VaultEnhanced.tsx",
-    "src/components/dashboard/VerificationSection.tsx",
-    "src/components/dashboard/DamageClaimsSection.tsx",
-    "src/components/photos/PhotoHubTab.tsx",
-    // Round 15 (opus-B R14-2, fable-B R13-4): FleetCopilot's summary rule, the Rari divider, Margin's net line.
     "src/components/dashboard/CoreEnhanced.tsx",
+    "src/components/motoriq/MotorIQOverview.tsx",
+  ];
+  it.each(cardRows)("%s: rows now in a card take the card's row, not the canvas overhang", (file) => {
+    const src = read(file);
+    expect(src).toContain("SECTION_CARD_ROW_BUTTON");
+    expect(src).not.toContain("CANVAS_ROW_HOVER");
+    expect(src).not.toMatch(/-m[lrx]-2\b/);
+  });
+});
+
+describe("list dividers on the canvas are full strength (fable-B R13-4, sonnet-B F1)", () => {
+  // Round 16: the module lists of Pulse, Vault, MotorIQ "Your cars" and FleetCopilot moved onto cards (their soft
+  // hairlines are the card's second level, checked in the council16 tests). These files still draw only page rules.
+  const pageLists = [
+    "src/components/dashboard/pulse/HappeningNow.tsx",
+    "src/components/photos/PhotoHubTab.tsx",
+    // Round 15 (opus-B R14-2, fable-B R13-4): the Rari divider, Margin's net line.
     "src/components/rari/RariVoiceInterface.tsx",
     "src/components/margin/MarginOverview.tsx",
   ];
   it.each(pageLists)("%s: no softened divider", (file) => {
     expect(read(file)).not.toMatch(/(?:border|divide)-border\/\d+/);
+  });
+
+  it("modules whose lists moved onto cards keep full rules for what stays on the page (round 16)", () => {
+    // The rule under the day's figures on Pulse, and under the figures on FleetCopilot and MotorIQ.
+    expect(read("src/components/dashboard/pulse/HappeningNow.tsx")).toContain('className="border-b border-border pb-4"');
+    expect(read("src/components/dashboard/CoreEnhanced.tsx")).toMatch(/label="Fleet right now" items=\{fleetFigures\} className="border-b border-border pb-4"/);
+    const motoriq = read("src/components/motoriq/MotorIQOverview.tsx");
+    expect(motoriq).toMatch(/label="Key numbers"\s+className="border-b border-border pb-4"/);
+    // MotorIQ's attention prose stays on the page with the full rules; the cars' card has the soft ones.
+    expect(motoriq).toContain('<ol className="divide-y divide-border border-y border-border">');
+    expect(motoriq.match(/(?:border|divide)-border\/\d+/g)).toEqual(["border-border/60"]);
+    // Pulse's and FleetCopilot's lists draw their rules from the shared card list, never a literal page rule.
+    for (const file of [
+      "src/components/dashboard/pulse/FleetStatusRows.tsx",
+      "src/components/dashboard/pulse/VehiclesOutNow.tsx",
+      "src/components/dashboard/pulse/NextFourHours.tsx",
+      "src/components/dashboard/CoreEnhanced.tsx",
+    ]) {
+      const src = read(file);
+      expect(src, file).toContain("<ul className={SECTION_CARD_LIST}>");
+      expect(src, file).not.toContain("divide-y divide-border border-");
+    }
   });
 
   it("files that also hold a white card: the page rules are full, the card's own stays soft (opus-B R14-2, R14-7)", () => {

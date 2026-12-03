@@ -251,9 +251,13 @@ describe("FleetCopilot's System alerts open where the bell's do (opus-B R13-4)",
     expect(path).toBe('/dashboard/bookings?bookingId=b2');
   });
 
-  it('the lists straight on the page keep full-strength rules', () => {
+  // Round 16 (owner, 2026-12-03): the two lists moved off the page onto one card each, with the card's soft
+  // hairlines (src/lib/homeSurface.ts); src/test/council16C1Cards.test.tsx renders them.
+  it('the two lists sit on cards with the card list, not on the page', () => {
     const core = read('components/dashboard/CoreEnhanced.tsx');
     expect(core).not.toContain('divide-border/60 border-y border-border/60');
-    expect((core.match(/<ul className="divide-y divide-border border-y border-border">/g) ?? []).length).toBe(2);
+    expect(core).not.toContain('<ul className="divide-y divide-border border-y border-border">');
+    expect((core.match(/<ul className=\{SECTION_CARD_LIST\}>/g) ?? []).length).toBe(2);
+    expect((core.match(/aria-labelledby="copilot-(insights|alerts)-heading"[\s\S]{0,80}SECTION_CARD\b/g) ?? []).length).toBe(2);
   });
 });

@@ -6,6 +6,7 @@ import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { ArrowUpRight, ArrowDownLeft, Phone } from "lucide-react";
 import { format, addHours, isWithinInterval } from "date-fns";
 import { cn } from "@/lib/utils";
+import { SECTION_CARD_FOOTER_BUTTON, SECTION_CARD_LIST, SECTION_CARD_ROW_BUTTON } from "@/lib/homeSurface";
 
 interface ScheduleEvent {
   id: string;
@@ -75,8 +76,8 @@ export const NextFourHours = () => {
       emptyText="Nothing due in the next 4 hours."
     >
         <div>
-          {/* Plain rows on hairlines. Pickup or return is the arrow and the word; neither is a state, so no tint. */}
-          <ul className="divide-y divide-border border-t border-border">
+          {/* Plain rows on hairlines in the card. Pickup or return is the arrow and the word; neither is a state, so no tint. */}
+          <ul className={SECTION_CARD_LIST}>
           {events.slice(0, 4).map((event) => {
             const isPickup = event.type === 'pickup';
             const Icon = isPickup ? ArrowUpRight : ArrowDownLeft;
@@ -84,17 +85,18 @@ export const NextFourHours = () => {
             return (
               <li
                 key={event.id}
-                className="flex items-center justify-between gap-1"
+                className="flex items-center justify-between"
               >
                 <button
                   type="button"
                   onClick={() => handleEventClick(event.bookingId)}
                   aria-label={`${isPickup ? 'Pickup' : 'Return'} at ${format(event.time, 'h:mm a')}: ${event.vehicleName}, ${event.customerName}. View booking`}
-                  // The canvas row hover (src/lib/canvasRow.ts) as a flex item: 8 px past the text on the left, and on
-                  // the right too unless the call button shares the line.
+                  // The card's row (src/lib/homeSurface.ts) as a flex item: its hover runs from the card's left edge to
+                  // the call button, or to the right edge when no call button shares the line.
                   className={cn(
-                    "-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    !event.phone && "-mr-2",
+                    "flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2",
+                    SECTION_CARD_ROW_BUTTON,
+                    event.phone && "pr-2 sm:pr-2",
                   )}
                 >
                   <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
@@ -106,7 +108,8 @@ export const NextFourHours = () => {
                   </span>
                 </button>
                 {event.phone && (
-                  <Button variant="ghost" size="icon" className="h-10 w-10 flex-shrink-0" asChild>
+                  // The phone icon lines up with the card's inset (the 40 px target holds 12 px around it).
+                  <Button variant="ghost" size="icon" className="mr-1 h-10 w-10 flex-shrink-0 sm:mr-2" asChild>
                     <a href={`tel:${event.phone}`} aria-label={`Call ${event.customerName}`}>
                       <Phone className="h-4 w-4" aria-hidden="true" />
                     </a>
@@ -121,7 +124,7 @@ export const NextFourHours = () => {
             <Button 
               variant="ghost" 
               size="sm"
-              className="w-full min-h-10"
+              className={cn(SECTION_CARD_FOOTER_BUTTON, "min-h-10")}
               onClick={() => navigate(moduleIdToPath("book", { tab: "calendar" }))}
             >
               +{events.length - 4} more

@@ -1,9 +1,12 @@
 /**
  * Council round 14 → 15, area T: the last pieces written for a white page that sit on the grey canvas.
  * - fable-B R14-1 (and opus-A, opus-B taste): one row hover on the canvas. The fill reaches 8 px past the row's
- *   content on each side (src/lib/canvasRow.ts), in Pulse, FleetCopilot's System alerts, MotorIQ and Photos;
- *   nothing between those rows and the page clips the overhang, and the page's own padding (16 px on a phone)
- *   holds it.
+ *   content on each side (src/lib/canvasRow.ts), in Photos (and, until round 16, Pulse, FleetCopilot's System
+ *   alerts and MotorIQ); nothing between those rows and the page clips the overhang, and the page's own padding
+ *   (16 px on a phone) holds it.
+ * - Round 16 (owner, 2026-12-03): Pulse's sections and FleetCopilot's lists moved onto cards. Their rows replaced
+ *   the overhang with the card's row (SECTION_CARD_ROW_BUTTON, src/lib/homeSurface.ts): edge to edge on the card,
+ *   on its inset, the card clipping the hover to its corners.
  * - opus-B R14-2 / fable-B R13-4: Margin's load error draws the full rule on the page, the soft one in a card.
  * - opus-B R14-7: the Demand forecast loads with the shared tab-body skeleton on the full muted fill.
  */
@@ -13,6 +16,7 @@ import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import { SECTION_CARD, SECTION_CARD_ROW_BUTTON } from "@/lib/homeSurface";
 
 const fleet = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useLocationFilteredFleet", () => ({ useLocationFilteredFleet: () => fleet.current }));
@@ -29,6 +33,7 @@ const root = resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(resolve(root, file), "utf8");
 const classesOf = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
 const RECIPE = CANVAS_ROW_HOVER.split(" ");
+const CARD_ROW = SECTION_CARD_ROW_BUTTON.split(" ");
 
 const HOUR = 60 * 60 * 1000;
 const iso = (hoursFromNow: number) => new Date(Date.now() + hoursFromNow * HOUR).toISOString();
@@ -46,13 +51,13 @@ const booking = (id: string, vehicle_id: string, status: string, start: number, 
   customer_phone: phone,
 });
 
-/** Nothing from the row up to the rendered root may clip the 8 px overhang. */
-const expectNoClipping = (row: HTMLElement) => {
-  let el: HTMLElement | null = row;
-  while (el && el !== document.body) {
-    expect(el.getAttribute("class") ?? "", el.tagName).not.toMatch(/\boverflow-(hidden|x-hidden|clip|auto|x-auto)\b/);
-    el = el.parentElement;
-  }
+/** A row in a card: the card's row, never the canvas overhang; the card around it clips the hover to its corners. */
+const expectCardRow = (row: HTMLElement) => {
+  expect(classesOf(row)).toEqual(expect.arrayContaining(CARD_ROW));
+  expect(classesOf(row)).not.toContain("-mx-2");
+  expect(classesOf(row)).not.toContain("w-[calc(100%+1rem)]");
+  const card = row.closest("section") as HTMLElement;
+  expect(classesOf(card)).toEqual(expect.arrayContaining(SECTION_CARD.split(" ")));
 };
 
 describe("one row hover on the canvas (fable-B R14-1)", () => {
@@ -63,7 +68,7 @@ describe("one row hover on the canvas (fable-B R14-1)", () => {
     expect(RECIPE).not.toContain("w-full");
   });
 
-  it("Pulse: fleet status and on-rent rows take it at phone width, with nothing clipping it", () => {
+  it("Pulse (round 16): fleet status and on-rent rows are the card's rows at every width, clipped by their card", () => {
     fleet.current = { vehicles, bookings: [booking("out-1", "v1", "active", -5, 30)], payments: [] };
     render(
       <MemoryRouter>
@@ -74,14 +79,10 @@ describe("one row hover on the canvas (fable-B R14-1)", () => {
       screen.getByRole("button", { name: /^1 Available\. Open Fleet$/ }),
       screen.getByRole("button", { name: /^Test Coupe, Renter out-1, On time: .*\. View booking$/ }),
     ];
-    for (const row of rows) {
-      expect(classesOf(row)).toEqual(expect.arrayContaining(RECIPE));
-      expect(classesOf(row)).not.toContain("w-full");
-      expectNoClipping(row);
-    }
+    for (const row of rows) expectCardRow(row);
   });
 
-  it("Pulse → Next 4 hours: the row overhangs on the left, and on the right only when no call button shares its line", () => {
+  it("Pulse → Next 4 hours (round 16): the row starts at the card's edge; a call button on its line sits on the card's inset", () => {
     fleet.current = {
       vehicles,
       bookings: [booking("p1", "v1", "confirmed", 1, 30, "+10000000000"), booking("p2", "v2", "confirmed", 2, 30)],
@@ -94,15 +95,17 @@ describe("one row hover on the canvas (fable-B R14-1)", () => {
     const withPhone = screen.getByRole("button", { name: /Test Coupe, Renter p1\. View booking/ });
     const without = screen.getByRole("button", { name: /Test Roadster, Renter p2\. View booking/ });
     for (const row of [withPhone, without]) {
-      expect(classesOf(row)).toEqual(expect.arrayContaining(["-ml-2", "px-2", "rounded-md", "hover:bg-muted", "flex-1"]));
-      expectNoClipping(row);
+      expectCardRow(row);
+      expect(classesOf(row)).toContain("flex-1");
     }
-    expect(classesOf(withPhone)).not.toContain("-mr-2");
-    expect(classesOf(without)).toContain("-mr-2");
-    expect(screen.getByRole("link", { name: "Call Renter p1" })).toBeInTheDocument();
+    // With a call button the row gives up its right inset to it; without one it keeps the card's inset.
+    expect(classesOf(withPhone)).toEqual(expect.arrayContaining(["pr-2", "sm:pr-2"]));
+    expect(classesOf(without)).not.toContain("pr-2");
+    const call = screen.getByRole("link", { name: "Call Renter p1" });
+    expect(classesOf(call)).toEqual(expect.arrayContaining(["mr-1", "sm:mr-2", "h-10", "w-10"]));
   });
 
-  it("Pulse → Late returns use it too", () => {
+  it("Pulse → Late returns are the card's rows too (round 16)", () => {
     fleet.current = { vehicles, bookings: [booking("late-1", "v1", "active", -72, -5)] };
     render(
       <MemoryRouter>
@@ -110,22 +113,26 @@ describe("one row hover on the canvas (fable-B R14-1)", () => {
       </MemoryRouter>,
     );
     const row = screen.getByRole("button", { name: /Late: .* late\. View booking/ });
-    expect(classesOf(row)).toEqual(expect.arrayContaining(RECIPE));
+    expectCardRow(row);
   });
 
-  it("Fleet status rows render on their own with it", () => {
+  it("Fleet status rows render on their own as the card's rows (round 16)", () => {
     fleet.current = { vehicles, bookings: [] };
     render(
       <MemoryRouter>
         <FleetStatusRows />
       </MemoryRouter>,
     );
-    for (const row of screen.getAllByRole("button")) expect(classesOf(row)).toEqual(expect.arrayContaining(RECIPE));
+    for (const row of screen.getAllByRole("button")) {
+      expect(classesOf(row)).toEqual(expect.arrayContaining(CARD_ROW));
+      expect(classesOf(row)).not.toContain("-mx-2");
+    }
   });
 
-  it("FleetCopilot's alerts and Photos' vehicle rows use the shared recipe, no square or flush band", () => {
+  it("Photos' vehicle rows use the shared recipe, no square or flush band; FleetCopilot's alerts are the card's rows (round 16)", () => {
     const core = read("src/components/dashboard/CoreEnhanced.tsx");
-    expect(core).toMatch(/className=\{cn\("group flex items-start gap-3 py-3 text-left[^"]*", CANVAS_ROW_HOVER\)\}/);
+    expect(core).toContain('className={cn("group flex items-start gap-3 py-3", SECTION_CARD_ROW_BUTTON)}');
+    expect(core).not.toContain("CANVAS_ROW_HOVER");
     const photos = read("src/components/photos/PhotoHubTab.tsx");
     expect(photos).toContain('className={cn("h-auto min-h-10 justify-between gap-3 whitespace-normal py-3", CANVAS_ROW_HOVER)}');
     expect(photos).not.toContain("rounded-none hover:bg-muted");

@@ -11,7 +11,15 @@ import type { InsightAction, PriceRecommendation, VehicleFacts } from "@/lib/mot
 import { cn } from "@/lib/utils";
 import { KpiRail } from "@/components/common/KpiRail";
 import { bookedAheadCell } from "@/lib/motoriqPricingView";
-import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import {
+  SECTION_CARD,
+  SECTION_CARD_EMPTY,
+  SECTION_CARD_FOOTER_BUTTON,
+  SECTION_CARD_HEADER,
+  SECTION_CARD_INSET,
+  SECTION_CARD_LIST,
+  SECTION_CARD_ROW_BUTTON,
+} from "@/lib/homeSurface";
 import { carLocationLabels } from "@/lib/carLocations";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { InlineList } from "@/components/common/InlineList";
@@ -158,9 +166,11 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       {/* What the tenant's own rate changes did (only once there is something to report) */}
       {snapshot.outcomes && <OutcomesCard outcomes={snapshot.outcomes} />}
 
-      {/* Cars: a flat section like the insights above it (no box), with the column names once. */}
-      <section aria-labelledby="motoriq-your-cars">
-        <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      {/* Cars: one card (src/lib/homeSurface.ts), as Home's lists are: the title, its count and the sort note in
+          the header row, the column names once, the rows on hairlines inside it. The insights above stay prose. */}
+      <section aria-labelledby="motoriq-your-cars" className={SECTION_CARD}>
+        {/* The sort note wraps under the title on a phone, at the left (not pushed to the right of a line of its own). */}
+        <div className={cn(SECTION_CARD_HEADER, "justify-between gap-x-3")}>
           <div className="flex items-baseline gap-2">
             <h2 id="motoriq-your-cars" className="text-lg font-semibold">Your cars</h2>
             {/* The count beside the heading, not in it; cars in maintenance are not priced, so say so. */}
@@ -170,21 +180,27 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           </div>
           {needsDecision && <span className="text-xs text-muted-foreground">Sorted: needs a decision first</span>}
         </div>
-        {/* From lg the figures are columns: their names once, here, not on every row. */}
-        <div aria-hidden="true" className={cn("hidden border-b border-border py-2 text-xs text-muted-foreground lg:grid lg:gap-3", CAR_COLUMNS)}>
-          <span>Car</span>
-          <span>Next 7 days</span>
-          <span>Last 30 days</span>
-          <span>Listed rate</span>
-          <span>Suggestion</span>
-        </div>
-        <ul className="divide-y divide-border border-y border-border lg:border-t-0">
-          {shownCars.map((v) => (
-            <CarRow key={v.id} v={v} place={carPlaces.get(v.id)} rec={recById.get(v.id)} money={money} onOpen={() => onOpenVehicle(v.id)} />
-          ))}
-        </ul>
+        {cars.length === 0 ? (
+          <p className={SECTION_CARD_EMPTY}>No cars to price: every car is in maintenance.</p>
+        ) : (
+          <>
+            {/* From lg the figures are columns: their names once, here, not on every row. */}
+            <div aria-hidden="true" className={cn("hidden border-t border-border/60 py-2 text-xs text-muted-foreground lg:grid lg:gap-3", SECTION_CARD_INSET, CAR_COLUMNS)}>
+              <span>Car</span>
+              <span>Next 7 days</span>
+              <span>Last 30 days</span>
+              <span>Listed rate</span>
+              <span>Suggestion</span>
+            </div>
+            <ul className={SECTION_CARD_LIST}>
+              {shownCars.map((v) => (
+                <CarRow key={v.id} v={v} place={carPlaces.get(v.id)} rec={recById.get(v.id)} money={money} onOpen={() => onOpenVehicle(v.id)} />
+              ))}
+            </ul>
+          </>
+        )}
         {cars.length > 8 && (
-          <Button variant="ghost" className="h-10 w-full gap-1 text-xs" onClick={() => setShowAllCars((s) => !s)}>
+          <Button variant="ghost" className={cn(SECTION_CARD_FOOTER_BUTTON, "h-10 gap-1 text-xs")} onClick={() => setShowAllCars((s) => !s)}>
             {showAllCars ? "Show fewer" : `Show all ${cars.length} cars`}
             <ChevronDown className={cn("h-3 w-3 transition-transform", showAllCars && "rotate-180")} aria-hidden="true" />
           </Button>
@@ -211,8 +227,8 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
 };
 
 /**
- * The five columns from lg: the header row and every car row share them. A row's hover reaches 8 px past its
- * content on each side (CANVAS_ROW_HOVER), so its content and the header's start at the same edge.
+ * The five columns from lg: the header row and every car row share them, and both sit on the card's inset, so a
+ * row's content and the header's start at the same edge while the row's hover runs edge to edge on the card.
  */
 const CAR_COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.4fr)]";
 
@@ -222,9 +238,11 @@ const CarRow = ({ v, place, rec, money, onOpen }: { v: VehicleFacts; place?: str
   const label = "block text-xs text-muted-foreground lg:sr-only";
   return (
     <li>
-      <button type="button" onClick={onOpen} className={cn("flex min-h-14 flex-col gap-2 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid lg:items-center lg:gap-3", CANVAS_ROW_HOVER, CAR_COLUMNS)} aria-label={`${place ? `${v.name}, ${place}` : v.name}: open rate editor`}>
+      <button type="button" onClick={onOpen} className={cn("flex min-h-14 flex-col gap-2 py-3 lg:grid lg:items-center lg:gap-3", SECTION_CARD_ROW_BUTTON, CAR_COLUMNS)} aria-label={`${place ? `${v.name}, ${place}` : v.name}: open rate editor`}>
         <span className="min-w-0">
-          <span className="row-title block text-sm lg:truncate">{v.name}</span>
+          {/* The name wraps rather than being cut: in the card, at 1024 px a long name ("… Huracán EVO") is 10 px
+              wider than its column. */}
+          <span className="row-title block text-sm">{v.name}</span>
           <InlineList className="text-xs text-muted-foreground" items={[SEGMENT_LABELS[v.segment], place]} />
         </span>
         <span className="grid grid-cols-2 gap-x-4 gap-y-2 lg:contents">

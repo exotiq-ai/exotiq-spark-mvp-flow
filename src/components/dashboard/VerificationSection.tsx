@@ -24,7 +24,6 @@ import {
   Upload,
   Eye,
   RefreshCw,
-  Users,
   ShieldQuestion,
   Copy,
   Mail,
@@ -44,9 +43,15 @@ import {
   type VerificationState,
 } from "@/lib/vaultVerification";
 import { expiryBadge, identityStatusBadge } from "@/lib/statusLabels";
-import { EmptyState } from "@/components/common/EmptyState";
 import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 import { cn } from "@/lib/utils";
+import {
+  SECTION_CARD,
+  SECTION_CARD_EMPTY,
+  SECTION_CARD_HEADER,
+  SECTION_CARD_INSET,
+  SECTION_CARD_LIST,
+} from "@/lib/homeSurface";
 
 interface CustomerVerification {
   id: string;
@@ -297,41 +302,39 @@ export const VerificationSection = () => {
         />
       </div>
 
-      {/* Customer verification list: one surface, one flat row per customer */}
-      <section aria-label="Customer verification">
-        <div className="space-y-3">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <h2 className="text-lg font-semibold">Customers</h2>
-            <div className="flex gap-2">
-              <div className="relative flex-1 md:w-64">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  aria-label="Search customers"
-                  placeholder="Search customers"
-                  value={searchQuery}
-                  onChange={(e) => { setSearchQuery(e.target.value); setPagesShown(1); }}
-                  className="pl-9"
-                />
-              </div>
-              <Button variant="outline" size="icon" aria-label="Refresh customers" onClick={() => refreshCustomers()}>
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              </Button>
+      {/* Customer verification list: one card (round 16), the search and refresh in its header, one hairline row
+          per customer on the card's inset. */}
+      <section aria-label="Customer verification" className={SECTION_CARD}>
+        <div className={cn(SECTION_CARD_HEADER, "flex-col flex-nowrap items-stretch justify-between gap-4 md:flex-row md:items-center")}>
+          <h2 className="text-lg font-semibold">Customers</h2>
+          <div className="flex gap-2">
+            <div className="relative flex-1 md:w-64">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <Input
+                aria-label="Search customers"
+                placeholder="Search customers"
+                value={searchQuery}
+                onChange={(e) => { setSearchQuery(e.target.value); setPagesShown(1); }}
+                className="pl-9"
+              />
             </div>
+            <Button variant="outline" size="icon" aria-label="Refresh customers" onClick={() => refreshCustomers()}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </div>
         </div>
-        <div className="mt-4">
+        <div>
           {matchingCount === 0 ? (
-            <EmptyState
-              variant="inline"
-              icon={Users}
-              {...(filteredCustomers.length > 0
-                ? { title: "No customers in this group", description: 'Choose "All customers" in the summary to see everyone.' }
+            // An empty card keeps its header, with one muted line.
+            <p className={SECTION_CARD_EMPTY}>
+              {filteredCustomers.length > 0
+                ? 'No customers in this group. Choose "All customers" in the summary to see everyone.'
                 : searchQuery.trim()
-                  ? { title: "No customers match your search", description: "Try a different name, email or licence number." }
-                  : { title: "No customers yet", description: "Customers appear here once they book, ready to verify." })}
-            />
+                  ? "No customers match your search. Try a different name, email or licence number."
+                  : "No customers yet. Customers appear here once they book, ready to verify."}
+            </p>
           ) : (
-            <ul className="divide-y divide-border border-y border-border">
+            <ul className={SECTION_CARD_LIST}>
               {visibleCustomers.map((customer) => {
                 const status = getVerificationStatus(customer);
                 const StatusIcon = status.icon;
@@ -344,7 +347,10 @@ export const VerificationSection = () => {
                   // same x in every row (round 3). Below xl the name sits over its actions.
                   <li
                     key={customer.id}
-                    className="flex flex-col gap-3 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem_16rem_2.5rem] xl:items-center xl:gap-4"
+                    className={cn(
+                      "flex flex-col gap-3 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem_16rem_2.5rem] xl:items-center xl:gap-4",
+                      SECTION_CARD_INSET,
+                    )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
@@ -480,7 +486,7 @@ export const VerificationSection = () => {
                 );
               })}
               {remainingCount > 0 && (
-                <li className="flex justify-center py-4">
+                <li className={cn("flex justify-center py-4", SECTION_CARD_INSET)}>
                   <Button variant="outline" className="min-h-10" onClick={() => setPagesShown((n) => n + 1)}>
                     Show more ({remainingCount} left)
                   </Button>

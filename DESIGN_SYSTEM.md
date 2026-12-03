@@ -210,23 +210,41 @@ theme `--page` is the background and cards are a lighter tone.
   A colour edge (`border-warning/40`) may replace the grey one, never a fraction of it.
 - **Home's working sections are cards** (`HOME_CARD` in `src/lib/homeSurface.ts`): one class, so they
   share an edge and a corner. The figures row stays on the page.
-- **Module lists that sit straight on the canvas** (Pulse, Vault, MotorIQ "Your cars", Photos) draw
-  full-strength dividers: `divide-border`, `border-border`, never `/60`. The softer `divide-border/60`
-  is only for a list inside a white card, where it is a deliberate second level. The `KpiRail`'s own
-  rules are the full edge.
+- **Module lists are cards** (owner, 2026-12-03): one card per titled section that holds a working list
+  (Pulse → Happening now, Vault, MotorIQ "Your cars", FleetCopilot → Insights), the same card as Home's
+  (`SECTION_CARD` and its parts in `src/lib/homeSurface.ts`; Margin's `<Card>` lists follow the same form).
+  - The section's title, its count and its actions (View all, Upload, search, filters, Export, a list's
+    Retry) sit in the card's header row; actions take `ml-auto`.
+  - The rows are hairline-divided lines inside the card (`divide-border/60`, the deliberate second level
+    on white). A row runs edge to edge on the card, on the card's inset (`px-4 sm:px-5`), and hovers on
+    the card's width (`SECTION_CARD_ROW_BUTTON`, as Home's needs-you rows); "more" / "Show all" is the
+    card's last row under a hairline. Never a card per row, per insight or per document; never a card
+    inside a card (loading placeholders inside a card are rows, not a skeleton card).
+  - An empty section keeps its card and header, with one muted line (as Home's Next 4 hours).
+  - Side-by-side cards stack on a phone, and each is as tall as its own rows (`items-start`), so an empty
+    one is not stretched into a tall blank card. The 16 px page gutter stays; no extra padding around a
+    card.
+  - Stay on the page, with no card: the page title, the tab bar, the figures row (`KpiRail`), notes and
+    banners about the page (Stripe's "did not answer" note with Retry, Vault's sign banner), and prose
+    (MotorIQ's "What deserves your attention").
+- **Rules on the canvas are full strength:** what still sits on the page (the `KpiRail`'s own rules, the
+  rule under the figures row, and any remaining page-level list such as Photos) draws `divide-border` /
+  `border-border`, never `/60`.
 - **Muted on the page:** use the full `bg-muted` / `hover:bg-muted` for a row hover, a skeleton or a
   neutral fill that sits on the canvas. A fraction (`hover:bg-muted/60`) is one lightness step from the
   page and shows nothing there.
 - **Row hover on the canvas:** one recipe, `CANVAS_ROW_HOVER` (`src/lib/canvasRow.ts`: `-mx-2 px-2 rounded-md
   hover:bg-muted`, full row width plus the overhang): the fill reaches 8 px past the row's text and icons on
-  each side and the hairlines stay where they are.
+  each side and the hairlines stay where they are. It is only for rows that sit ON the page; a list that
+  moves into a card drops it for the card's edge-to-edge row.
 - Anything painted to match the bar or the page behind it (an edge cue, a fade) uses `--page`, not
   `--background`.
 
 ### Rules
 - One elevation device per surface: a hairline border **or** a shadow, not both. A `<Card>` is a
   hairline border with no shadow. Card radius 12–16 px; pills only for small chips.
-- Lists are flat rows with hairline dividers inside one surface, not a card full of bordered cards.
+- Lists are flat rows with hairline dividers inside one surface (a module's list: one card), not a card
+  full of bordered cards.
 - A module summary is `<KpiRail>` (`src/components/common/KpiRail.tsx`): tabular figures,
   sentence-case 12 px labels, hairline dividers, no boxes and no icon chips. Two columns on a phone
   (a last odd figure takes the full row), four figures stay 2 × 2 until `lg`. A name is not a figure:

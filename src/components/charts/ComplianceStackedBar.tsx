@@ -1,10 +1,18 @@
 import { useMemo } from "react";
 import { InlineList } from "@/components/common/InlineList";
 import { Badge } from "@/components/ui/badge";
-import { Shield, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { complianceSummary, EXPIRING_SOON_DAYS } from "@/lib/vaultCompliance";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { Button } from "@/components/ui/button";
+import {
+  SECTION_CARD,
+  SECTION_CARD_EMPTY,
+  SECTION_CARD_HEADER,
+  SECTION_CARD_INSET,
+  SECTION_CARD_LIST,
+} from "@/lib/homeSurface";
+import { cn } from "@/lib/utils";
 
 const STATUS_CHIP: Record<'good' | 'warning' | 'critical', { label: string; className: string }> = {
   good: { label: 'Good', className: 'bg-success/15 text-success-text' },
@@ -28,23 +36,23 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
   const totalItems = summary.total;
   const compliancePercentage = summary.percentage;
 
-  // Empty state when no documents
+  // No compliance documents: the card keeps its title, with one muted line under it (as Home's empty cards).
   if (totalItems === 0) {
     return (
-      <section aria-label="Compliance overview" className="border-y border-border">
-        <div className="flex flex-col items-center justify-center py-8 text-center">
-          <Shield className="w-10 h-10 text-muted-foreground mb-4" aria-hidden="true" />
-          <h2 className="text-lg font-semibold mb-2">No compliance documents yet</h2>
-          <p className="text-sm text-muted-foreground max-w-md mb-4">
-            Upload insurance, registration, inspection, and license documents to track compliance across your fleet.
-          </p>
+      <section aria-label="Compliance overview" className={SECTION_CARD}>
+        <div className={SECTION_CARD_HEADER}>
+          <h2 className="text-lg font-semibold">Compliance overview</h2>
           {onUpload && (
-            <Button variant="outline" className="min-h-10" onClick={onUpload}>
+            <Button variant="outline" className="ml-auto min-h-10 lg:min-h-9" onClick={onUpload}>
               <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
               Upload document
             </Button>
           )}
         </div>
+        <p className={SECTION_CARD_EMPTY}>
+          No compliance documents yet. Upload insurance, registration, inspection, and license documents to track
+          compliance across your fleet.
+        </p>
       </section>
     );
   }
@@ -52,9 +60,11 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
   const needsAttention = summary.expiringSoon + summary.expired;
 
   return (
-    // A flat section like the Documents list under it (no box of its own; round 4, R4-5).
-    <section aria-label="Compliance overview">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-4">
+    // One card, like the Documents list under it: the title and the score in its header, the categories as
+    // hairline rows on the card's inset, the legend as its footer (round 16, cards).
+    <section aria-label="Compliance overview" className={SECTION_CARD}>
+      {/* The shared header's spacing; the score line stays under the title and the status beside it from sm. */}
+      <div className={cn(SECTION_CARD_HEADER, "flex-col flex-nowrap items-stretch justify-between gap-2 sm:flex-row sm:items-start")}>
         <div>
           <h2 className="text-lg font-semibold mb-1">Compliance overview</h2>
           <InlineList
@@ -80,14 +90,17 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
       {/* One representation per category: a row with its score, a slim stacked bar and what needs doing.
           (It used to be drawn twice, as a chart and again as four percentage tiles.) The three segments are
           states, so they take the three state colours and nothing else. */}
-      <ul className="divide-y divide-border border-t border-border" aria-label="Compliance by category">
+      <ul className={SECTION_CARD_LIST} aria-label="Compliance by category">
         {summary.categories.map((c) => {
           const share = (n: number) => (c.total > 0 ? `${(n / c.total) * 100}%` : "0%");
           return (
             <li
               key={c.key}
               data-testid={`compliance-${c.key}`}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto]"
+              className={cn(
+                "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto]",
+                SECTION_CARD_INSET,
+              )}
             >
               <span className="text-sm font-medium">{c.label}</span>
               <span className="text-right text-sm tabular-nums sm:order-3 sm:min-w-[9rem]">
@@ -125,7 +138,10 @@ export const ComplianceStackedBar = ({ onUpload }: ComplianceStackedBarProps = {
       </ul>
 
       {/* Legend: 12 px muted words beside a coloured swatch. Only the swatch carries the colour. */}
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legend">
+      <ul
+        className={cn("flex flex-wrap gap-x-4 gap-y-1 border-t border-border/60 py-3 text-xs text-muted-foreground", SECTION_CARD_INSET)}
+        aria-label="Legend"
+      >
         {[
           ["bg-success", "Compliant"],
           ["bg-warning", `Expiring within ${EXPIRING_SOON_DAYS} days`],

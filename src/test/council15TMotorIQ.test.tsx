@@ -4,13 +4,14 @@
  *   Dynamic pricing. With more than one location in view, each row names its location (src/lib/carLocations.ts);
  *   with one location in view nothing is added.
  * - fable-B R14-1: "Your cars" rows take the canvas row hover at every width, and the lg header row starts at the
- *   same edge as the rows' content.
+ *   same edge as the rows' content. Round 16: "Your cars" is one card, so its rows take the card's row instead
+ *   (edge to edge on the card, on its inset); the lg header shares that inset.
  */
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { carLocationLabels } from "@/lib/carLocations";
-import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import { SECTION_CARD_ROW_BUTTON } from "@/lib/homeSurface";
 import type { MotorIQState } from "@/hooks/useMotorIQ";
 
 vi.mock("@/hooks/useMoney", () => ({
@@ -134,24 +135,23 @@ describe("MotorIQ → Your cars (opus-B R14-6, fable-B R14-1)", () => {
     expect(within(section).getAllByRole("button", { name: "Test GT Coupe: open rate editor" })).toHaveLength(2);
   });
 
-  it("rows hover with the canvas recipe at every width; the lg header starts where their content does", () => {
+  it("rows are the card's rows at every width (round 16); the lg header starts where their content does", () => {
     fleet.current = onePlace;
     renderOverview();
     const section = screen.getByRole("region", { name: "Your cars" });
     for (const row of within(section).getAllByRole("button", { name: /open rate editor/ })) {
       const classes = row.className.split(/\s+/);
-      for (const c of CANVAS_ROW_HOVER.split(" ")) expect(classes).toContain(c);
-      // No square band from lg only: the overhang and its padding apply at 375 as at 1440.
+      for (const c of SECTION_CARD_ROW_BUTTON.split(" ")) expect(classes).toContain(c);
+      // No canvas overhang, and no inset that changes from lg only: the same inset at 375 as at 1440.
+      expect(classes).not.toContain("-mx-2");
       expect(classes.some((c) => /^lg:(px|-mx)-/.test(c))).toBe(false);
     }
+    // The column names sit on the same inset as the rows' content.
     const header = section.querySelector('[aria-hidden="true"].lg\\:grid') as HTMLElement;
-    expect(header.className.split(/\s+/).some((c) => /(^|:)px-/.test(c))).toBe(false);
-    // Nothing between the rows and the page clips the 8 px overhang.
-    let el: HTMLElement | null = within(section).getAllByRole("button", { name: /open rate editor/ })[0];
-    while (el && el !== document.body) {
-      expect(el.className, el.tagName).not.toMatch(/\boverflow-(hidden|x-hidden|clip)\b/);
-      el = el.parentElement;
-    }
+    const headerPad = header.className.split(/\s+/).filter((c) => /(^|:)px-/.test(c));
+    expect(headerPad).toEqual(["px-4", "sm:px-5"]);
+    // The card clips the rows' hover to its corners.
+    expect(section.className.split(/\s+/)).toEqual(expect.arrayContaining(["overflow-hidden", "rounded-xl", "border", "bg-card"]));
   });
 });
 

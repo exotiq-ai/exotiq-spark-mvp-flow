@@ -6,7 +6,7 @@ import { fleetStatusCounts, lateReturnsAt, onRentBookingsAt } from "@/lib/fleetM
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { ChevronRight } from "lucide-react";
-import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import { SECTION_CARD_FOOTER_BUTTON, SECTION_CARD_INSET, SECTION_CARD_LIST, SECTION_CARD_ROW_BUTTON } from "@/lib/homeSurface";
 import { cn } from "@/lib/utils";
 import { differenceInMinutes, differenceInHours, differenceInDays } from "date-fns";
 
@@ -96,9 +96,9 @@ export const VehiclesOutNow = () => {
     }
   };
 
-  // Flat rows on hairlines inside the one section surface: car, renter, time left.
+  // Flat rows on hairlines inside the section's card: car, renter, time left. A row's hover runs edge to edge.
   const renderCards = (rows: RentalWithCountdown[]) => (
-    <ul className="divide-y divide-border border-t border-border">
+    <ul className={SECTION_CARD_LIST}>
       {rows.map((rental) => {
         const styles = getStatusStyles(rental.status);
         return (
@@ -107,7 +107,7 @@ export const VehiclesOutNow = () => {
               type="button"
               onClick={() => navigate(moduleIdToPath("book", { bookingId: rental.bookingId }))}
               aria-label={`${rental.vehicleName}, ${rental.customerName}, ${styles.label}: ${rental.timeRemaining}. View booking`}
-              className={cn("flex min-h-11 min-w-0 items-center gap-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", CANVAS_ROW_HOVER)}
+              className={cn("flex min-h-11 min-w-0 items-center gap-3 py-2", SECTION_CARD_ROW_BUTTON)}
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{rental.vehicleName}</span>
@@ -124,10 +124,11 @@ export const VehiclesOutNow = () => {
 
   const moreButton = (hidden: number, label: string) =>
     hidden > 0 ? (
+      // The card's last row, under a hairline.
       <Button
         variant="ghost"
         size="sm"
-        className="w-full mt-2 min-h-10"
+        className={cn(SECTION_CARD_FOOTER_BUTTON, "min-h-10")}
         onClick={() => navigate(moduleIdToPath("book"))}
       >
         {/* Bookings has no "late" or "on rent" view to land on, so the link says only where it goes. */}
@@ -149,7 +150,7 @@ export const VehiclesOutNow = () => {
 
       {lateBookings.length > 0 && (
         <PulseSection title="Late returns" count={lateBookings.length} countTone="destructive">
-          <p className="mb-2 text-xs text-muted-foreground">
+          <p className={cn(SECTION_CARD_INSET, "pb-3 text-xs text-muted-foreground")}>
             The car was checked out and its return time has passed. Check the car in when it is back.
           </p>
           {renderCards(lateBookings.slice(0, MAX_CARDS).map(toCard))}

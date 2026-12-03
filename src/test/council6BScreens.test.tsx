@@ -144,8 +144,10 @@ describe('Vault → Payments loads its parts in parallel (fable-B R5-1, R5-2)', 
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByRole('heading', { name: 'The payment history could not be loaded' })).toBeInTheDocument();
     expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    // An empty "Awaiting payment" is the shared empty state too.
-    expect(screen.getByRole('heading', { name: 'Nothing awaiting payment' })).toBeInTheDocument();
+    // Round 16 (cards): an empty "Awaiting payment" keeps its card and title, with one muted line under it
+    // (src/test/council16C2VaultCards.test.tsx), not a second heading.
+    expect(screen.getByText(/^Nothing awaiting payment\. Every open booking is paid up\.$/).tagName).toBe('P');
+    expect(screen.queryByRole('heading', { name: 'Nothing awaiting payment' })).toBeNull();
   });
 });
 

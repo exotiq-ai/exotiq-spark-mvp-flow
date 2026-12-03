@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { SkeletonStatsRow } from "@/components/ui/skeleton-specialized";
+import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/EmptyState";
-import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 import { 
   Download, 
   Search, 
@@ -49,6 +49,13 @@ import {
 import { cn } from "@/lib/utils";
 import { formatDayRange } from "@/lib/statusLabels";
 import { InlineList } from "@/components/common/InlineList";
+import {
+  SECTION_CARD,
+  SECTION_CARD_EMPTY,
+  SECTION_CARD_HEADER,
+  SECTION_CARD_INSET,
+  SECTION_CARD_LIST,
+} from "@/lib/homeSurface";
 
 interface StripePayment {
   id: string;
@@ -133,9 +140,24 @@ export const PaymentsSection = () => {
   // "N balances outstanding" and Bookings → Payments read, so the three agree. A car that is out still owes;
   // an unapproved request does not. The Stripe balance and "Total collected" still come from stripe-get-balance.
   const fleet = useLocationFilteredFleet();
-  const fleetLoading = !!fleet.loading;
+  // "Try again" after a failed first load clears the error and refreshes in the background (FleetContext keeps
+  // `loading` false), so with nothing loaded yet the section read "$0 · 0 open bookings" and "paid up" until the
+  // retry ended. It is loading until then.
+  const [retryingFleet, setRetryingFleet] = useState(false);
+  const fleetLoading = !!fleet.loading || retryingFleet;
   // A failed refresh keeps the rows already loaded (as Home does); only a load that left nothing is an error.
   const fleetError = fleet.error && (fleet.bookings ?? []).length === 0 ? fleet.error : null;
+  const retryFleet = async () => {
+    setRetryingFleet(true);
+    try {
+      await fleet.refreshData(true);
+    } finally {
+      setRetryingFleet(false);
+    }
+  };
+  // Balance due and Awaiting payment follow the header's location; the Stripe balance, "Total collected" and
+  // the history are the whole team's. With a location chosen, Balance due says which.
+  const owedScope = !fleet.isAllLocations && fleet.currentLocation?.name ? ` at ${fleet.currentLocation.name}` : "";
   const balanceDue = useMemo(
     () => vaultBalanceDue(fleet.bookings ?? [], fleet.payments ?? [], fleet.vehicles ?? []),
     [fleet.bookings, fleet.payments, fleet.vehicles],
@@ -345,7 +367,7 @@ export const PaymentsSection = () => {
               label: "Balance due",
               value: owedReady ? money(balanceDue.total) : "—",
               hint: owedReady
-                ? `${balanceDue.count} open ${balanceDue.count === 1 ? "booking" : "bookings"}`
+                ? `${balanceDue.count} open ${balanceDue.count === 1 ? "booking" : "bookings"}${owedScope}`
                 : fleetLoading
                   ? "Loading"
                   : "Not loaded",
@@ -372,44 +394,46 @@ export const PaymentsSection = () => {
         )}
       </div>
 
-      {/* Awaiting payment — who still owes money, straight from the figure above */}
-      <section ref={outstandingRef} aria-labelledby="vault-awaiting-heading">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Awaiting payment — who still owes money, straight from the figure above. One card: the title and
+          View all in its header, the bookings as hairline rows on its inset (round 16, cards). */}
+      <section ref={outstandingRef} aria-labelledby="vault-awaiting-heading" className={SECTION_CARD}>
+        <div className={SECTION_CARD_HEADER}>
           <h2 id="vault-awaiting-heading" className="text-lg font-semibold">Awaiting payment</h2>
+          {/* The ghost button reaches into the card's inset so its words end where the rows' amounts do, and the
+              title and "View all (455)" still share one line at 375 px. */}
           {outstanding.length > 0 && (
-            <Button variant="ghost" size="sm" className="min-h-10 lg:min-h-9" onClick={() => goToPayments()}>
+            <Button variant="ghost" size="sm" className="-mr-2 ml-auto min-h-10 px-2 lg:min-h-9" onClick={() => goToPayments()}>
               View all {outstanding.length > VISIBLE_OUTSTANDING ? `(${outstanding.length})` : ""}
               <ArrowUpRight className="h-4 w-4 ml-1" aria-hidden="true" />
             </Button>
           )}
         </div>
         {fleetLoading ? (
-          <div className="mt-3">
-            <TabBodySkeleton figures={0} rows={3} label="Loading open balances" />
-          </div>
+          <CardRowsSkeleton rows={3} label="Loading open balances" />
         ) : fleetError ? (
           <EmptyState
             variant="inline"
             icon={AlertCircle}
             title="Open balances could not be loaded"
             description="Nothing is shown rather than a guess."
-            action={fleet.refreshData ? { label: "Try again", onClick: () => void fleet.refreshData(true), variant: "outline" } : undefined}
+            action={fleet.refreshData ? { label: "Try again", onClick: () => void retryFleet(), variant: "outline" } : undefined}
           />
         ) : outstanding.length === 0 ? (
-          <EmptyState
-            variant="inline"
-            icon={CheckCircle2}
-            title="Nothing awaiting payment"
-            description="Every open booking is paid up."
-          />
+          // An empty card keeps its header, with one muted line.
+          <p className={SECTION_CARD_EMPTY}>
+            Nothing awaiting payment. Every open booking is paid up.
+          </p>
         ) : (
-          <ul className="mt-3 divide-y divide-border border-y border-border">
+          <ul className={SECTION_CARD_LIST}>
             {outstanding.slice(0, VISIBLE_OUTSTANDING).map((b) => {
               const isMarketplace = b.booking_source === "marketplace";
+              // rent-resend-payment-link accepts only a booking awaiting payment (as on Bookings → Payments).
+              // A marketplace booking is never recorded by hand: that would bypass Exotiq's charge.
+              const canSendLink = isMarketplace && b.status === "pending_payment";
               return (
                 <li
                   key={b.id}
-                  className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between"
+                  className={cn("flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between", SECTION_CARD_INSET)}
                 >
                   <button
                     type="button"
@@ -436,7 +460,7 @@ export const PaymentsSection = () => {
                       <div className="text-base font-semibold tabular-nums">{money(b.amount_due)}</div>
                       <div className="text-xs text-muted-foreground tabular-nums">{owedOfTotalLine(b.amount_due, b.total_value, money)}</div>
                     </div>
-                    {isMarketplace ? (
+                    {canSendLink ? (
                       <Button
                         variant="outline"
                         size="sm"
@@ -446,11 +470,11 @@ export const PaymentsSection = () => {
                       >
                         {sendingLinkId === b.id ? "Sending..." : "Send payment link"}
                       </Button>
-                    ) : (
+                    ) : !isMarketplace ? (
                       <Button variant="outline" size="sm" className="min-h-10 lg:min-h-9" onClick={() => goToPayments(b.id)}>
                         Record payment
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 </li>
               );
@@ -461,11 +485,13 @@ export const PaymentsSection = () => {
 
       {/* Upcoming payouts */}
       {balanceData?.payouts && balanceData.payouts.length > 0 && (
-        <section aria-labelledby="vault-payouts-heading">
-          <h2 id="vault-payouts-heading" className="text-lg font-semibold">Upcoming payouts</h2>
-          <ul className="mt-3 divide-y divide-border border-y border-border">
+        <section aria-labelledby="vault-payouts-heading" className={SECTION_CARD}>
+          <div className={SECTION_CARD_HEADER}>
+            <h2 id="vault-payouts-heading" className="text-lg font-semibold">Upcoming payouts</h2>
+          </div>
+          <ul className={SECTION_CARD_LIST}>
             {balanceData.payouts.slice(0, 3).map((payout) => (
-              <li key={payout.id} className="flex items-center justify-between gap-3 py-3">
+              <li key={payout.id} className={cn("flex items-center justify-between gap-3 py-3", SECTION_CARD_INSET)}>
                 <div>
                   <p className="font-medium tabular-nums">{money(payout.amount)}</p>
                   <p className="text-sm text-muted-foreground tabular-nums">
@@ -480,10 +506,11 @@ export const PaymentsSection = () => {
       )}
 
 
-      {/* Payment history */}
-      <section aria-labelledby="vault-history-heading">
-        {/* The heading sits beside the controls only from lg: at 768 it wrapped to "Payment / history". */}
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+      {/* Payment history: one card, the search, filter, refresh and Export in its header (round 16, cards). */}
+      <section aria-labelledby="vault-history-heading" className={SECTION_CARD}>
+        {/* The shared header's spacing. The heading sits beside the controls only from lg (at 768 it wrapped to
+            "Payment / history"), and there the controls shrink beside it rather than wrap under it. */}
+        <div className={cn(SECTION_CARD_HEADER, "flex-col flex-nowrap items-stretch justify-between gap-4 lg:flex-row lg:items-center")}>
           <h2 id="vault-history-heading" className="whitespace-nowrap text-lg font-semibold">Payment history</h2>
           <div className="flex flex-wrap gap-2">
             {/* Full width on a phone. The placeholder is short ("Search payments"; the field's name says what it
@@ -527,82 +554,76 @@ export const PaymentsSection = () => {
             </Button>
           </div>
         </div>
-        <div className="mt-4">
-          {historyLoading ? (
-            <TabBodySkeleton figures={0} rows={6} label="Loading payment history" />
-          ) : historyError ? (
-            <div role="alert">
-              <EmptyState
-                variant="inline"
-                icon={AlertCircle}
-                title="The payment history could not be loaded"
-                description={historyError}
-                action={{ label: "Try again", onClick: handleRefresh, variant: "outline" }}
-              />
-            </div>
-          ) : filteredLocalPayments.length === 0 ? (
+        {historyLoading ? (
+          <CardRowsSkeleton rows={6} label="Loading payment history" />
+        ) : historyError ? (
+          <div role="alert">
             <EmptyState
               variant="inline"
-              icon={CreditCard}
-              title="No payments found"
-              description={
-                debouncedQuery || statusFilter !== "all"
-                  ? "Nothing matches this search or filter."
-                  : "Payments will appear here once you start collecting."
-              }
+              icon={AlertCircle}
+              title="The payment history could not be loaded"
+              description={historyError}
+              action={{ label: "Try again", onClick: handleRefresh, variant: "outline" }}
             />
-          ) : (
-            <ul className="divide-y divide-border border-y border-border">
-              {filteredLocalPayments.map((payment) => {
-                // The Exotiq charge of a marketplace booking is listed so the booking adds up to what the
-                // renter paid, but it is Exotiq's revenue, not the operator's: named and muted.
-                const type = paymentTypeLabel(payment.payment_type);
-                const vehicle = [payment.bookings?.vehicles?.make, payment.bookings?.vehicles?.model]
-                  .filter(Boolean)
-                  .join(" ");
-                return (
-                  // No fill on an Exotiq charge: the muted text, the regular weight and "Exotiq charge, not your
-                  // revenue" mark it (a faint band on the grey page read as a stray selection).
-                  <li
-                    key={payment.id}
-                    className={cn(
-                      "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-3",
-                      type.exotiqFee && "text-muted-foreground",
-                    )}
-                  >
-                    {/* Phone: who and what take the full width (so "Exotiq charge, not your revenue" reads
-                        on one or two lines); the amount, date and status sit on a second line. From sm the
-                        two blocks share one line again. */}
-                    <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                      <p className={cn("row-title text-sm [overflow-wrap:anywhere] sm:truncate", type.exotiqFee && "font-normal")}>
-                        {payment.bookings?.customer_name || "Unknown customer"}
+          </div>
+        ) : filteredLocalPayments.length === 0 ? (
+          <p className={SECTION_CARD_EMPTY}>
+            {debouncedQuery || statusFilter !== "all"
+              ? "No payments found. Nothing matches this search or filter."
+              : "No payments found. Payments will appear here once you start collecting."}
+          </p>
+        ) : (
+          <ul className={SECTION_CARD_LIST}>
+            {filteredLocalPayments.map((payment) => {
+              // The Exotiq charge of a marketplace booking is listed so the booking adds up to what the
+              // renter paid, but it is Exotiq's revenue, not the operator's: named and muted.
+              const type = paymentTypeLabel(payment.payment_type);
+              const vehicle = [payment.bookings?.vehicles?.make, payment.bookings?.vehicles?.model]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                // No fill on an Exotiq charge: the muted text, the regular weight and "Exotiq charge, not your
+                // revenue" mark it (a faint band on the grey page read as a stray selection).
+                <li
+                  key={payment.id}
+                  className={cn(
+                    "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-3",
+                    SECTION_CARD_INSET,
+                    type.exotiqFee && "text-muted-foreground",
+                  )}
+                >
+                  {/* Phone: who and what take the full width (so "Exotiq charge, not your revenue" reads
+                      on one or two lines); the amount, date and status sit on a second line. From sm the
+                      two blocks share one line again. */}
+                  <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                    <p className={cn("row-title text-sm [overflow-wrap:anywhere] sm:truncate", type.exotiqFee && "font-normal")}>
+                      {payment.bookings?.customer_name || "Unknown customer"}
+                    </p>
+                    <InlineList className="text-sm text-muted-foreground" items={[vehicle, type.label]} />
+                  </div>
+                  <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-4">
+                    <div className="flex items-baseline gap-2 sm:block sm:text-right">
+                      <p className={cn("text-sm tabular-nums", type.exotiqFee ? "font-normal" : "font-semibold")}>
+                        {money(payment.amount || 0)}
                       </p>
-                      <InlineList className="text-sm text-muted-foreground" items={[vehicle, type.label]} />
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {payment.created_at ? format(new Date(payment.created_at), "MMM d, yyyy") : "No date"}
+                      </p>
                     </div>
-                    <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-4">
-                      <div className="flex items-baseline gap-2 sm:block sm:text-right">
-                        <p className={cn("text-sm tabular-nums", type.exotiqFee ? "font-normal" : "font-semibold")}>
-                          {money(payment.amount || 0)}
-                        </p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          {payment.created_at ? format(new Date(payment.created_at), "MMM d, yyyy") : "No date"}
-                        </p>
-                      </div>
-                      {getStatusBadge(payment.payment_status || "pending")}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {hasMore && !historyError && !historyLoading && (
-            <div className="flex justify-center border-t border-border py-4">
-              <Button variant="outline" className="min-h-10" onClick={handleLoadMore} disabled={searching}>
-                {searching ? "Loading..." : `Load more (${localTotal - localPayments.length} left)`}
-              </Button>
-            </div>
-          )}
-        </div>
+                    {getStatusBadge(payment.payment_status || "pending")}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {hasMore && !historyError && !historyLoading && (
+          <div className={cn("flex justify-center border-t border-border/60 py-3", SECTION_CARD_INSET)}>
+            <Button variant="outline" className="min-h-10" onClick={handleLoadMore} disabled={searching}>
+              {searching ? "Loading..." : `Load more (${localTotal - localPayments.length} left)`}
+            </Button>
+          </div>
+        )}
       </section>
 
       <PaymentExportDialog
@@ -614,6 +635,24 @@ export const PaymentsSection = () => {
 };
 
 const STRIPE_UNAVAILABLE = "Stripe balance unavailable";
+
+/**
+ * Rows still loading inside a card: the card's inset and its soft hairlines, in the shape of the rows to come.
+ * (The shared module skeleton is drawn for a list on the page, edge to edge with full-strength rules.)
+ */
+const CardRowsSkeleton = ({ rows, label }: { rows: number; label: string }) => (
+  <div role="status" aria-label={label} className={SECTION_CARD_LIST}>
+    {Array.from({ length: rows }).map((_, i) => (
+      <div key={i} aria-hidden="true" className={cn("flex items-center justify-between gap-4 py-3", SECTION_CARD_INSET)}>
+        <div className="min-w-0 flex-1 space-y-2">
+          <Skeleton className="h-4 w-48 max-w-full animate-pulse-soft" style={{ animationDelay: `${i * 0.05}s` }} />
+          <Skeleton className="h-3 w-32 max-w-full animate-pulse-soft" style={{ animationDelay: `${i * 0.05 + 0.1}s` }} />
+        </div>
+        <Skeleton className="h-4 w-16 animate-pulse-soft" style={{ animationDelay: `${i * 0.05 + 0.15}s` }} />
+      </div>
+    ))}
+  </div>
+);
 
 /** Shown in place of a Stripe balance that could not be read. A balance is never estimated, so there is no digit here. */
 const BalanceUnavailable = () => (

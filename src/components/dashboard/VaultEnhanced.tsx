@@ -20,7 +20,6 @@ import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { useToast } from "@/hooks/use-toast";
 import { DocumentPreviewDialog } from "@/components/common/DocumentPreviewDialog";
 import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
-import { EmptyState } from "@/components/common/EmptyState";
 import { AwaitingSignatureBanner } from "@/components/dashboard/AwaitingSignatureBanner";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { TenantDocumentSigner } from "@/components/signing/TenantDocumentSigner";
@@ -41,6 +40,8 @@ import {
 import { EXPIRING_SOON_DAYS, documentRowStatus } from "@/lib/vaultCompliance";
 import { formatDay, sentenceCase } from "@/lib/statusLabels";
 import { InlineList } from "@/components/common/InlineList";
+import { SECTION_CARD, SECTION_CARD_EMPTY, SECTION_CARD_HEADER, SECTION_CARD_INSET, SECTION_CARD_LIST } from "@/lib/homeSurface";
+import { cn } from "@/lib/utils";
 
 /** Documents mounted per step; "Show more" adds the next step. */
 const DOCUMENT_PAGE_SIZE = 20;
@@ -290,9 +291,10 @@ export const VaultEnhanced = () => {
         <ComplianceStackedBar onUpload={() => setShowUploadDialog(true)} />
       </div>
 
-      {/* Documents: one surface, one flat row per document */}
-      <section aria-labelledby="vault-documents-heading">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Documents: one card. Its header holds the title, the count, Upload and the search; the documents are
+          hairline rows on the card's inset (round 16, cards). */}
+      <section aria-labelledby="vault-documents-heading" className={SECTION_CARD}>
+        <div className={cn(SECTION_CARD_HEADER, "items-center justify-between gap-3")}>
           {/* The count beside the heading, not inside it. */}
           <div className="flex items-baseline gap-2">
             <h2 id="vault-documents-heading" className="text-lg font-semibold">Documents</h2>
@@ -310,35 +312,30 @@ export const VaultEnhanced = () => {
             <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
             Upload
           </Button>
-        </div>
 
-        {/* Search */}
-        <div className="relative my-4">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <Input
-            aria-label="Search documents by name, type, doc ref or signer"
-            placeholder="Search documents"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
+          {/* Search: the header's second line, the full width of the card. */}
+          <div className="relative basis-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <Input
+              aria-label="Search documents by name, type, doc ref or signer"
+              placeholder="Search documents"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
         </div>
 
         {filteredDocuments.length === 0 ? (
-          <div>
-            <EmptyState
-              icon={<FileText className="h-12 w-12 sm:h-16 sm:w-16" aria-hidden="true" />}
-              title={searchQuery ? "No documents match your search" : "No documents yet"}
-              description={searchQuery ? "Try a different search term." : "Upload your first document to track insurance, registration, inspections, and compliance."}
-              action={!searchQuery ? {
-                label: "Upload document",
-                onClick: () => setShowUploadDialog(true)
-              } : undefined}
-            />
-          </div>
+          // An empty card keeps its header; one muted line says why (Upload is in the header).
+          <p className={SECTION_CARD_EMPTY}>
+            {searchQuery
+              ? "No documents match your search. Try a different search term."
+              : "No documents yet. Upload your first document to track insurance, registration, inspections, and compliance."}
+          </p>
         ) : (
           <>
-          <ul className="divide-y divide-border border-y border-border">
+          <ul className={SECTION_CARD_LIST}>
             {shownDocuments.map((row) => {
               // Signing fields are on the row but not yet in the generated document type.
               const doc = row as typeof row & {
@@ -352,7 +349,7 @@ export const VaultEnhanced = () => {
               return (
                 // Phone: the name gets the full width and two lines; the status and the two actions sit on
                 // their own row underneath. From sm they move back beside the name.
-                <li key={doc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 sm:flex-nowrap">
+                <li key={doc.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 py-3 sm:flex-nowrap", SECTION_CARD_INSET)}>
                   <FileText className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                     {/* The name has the full width: "Default" is on the detail line, so a long file name with no
@@ -402,7 +399,7 @@ export const VaultEnhanced = () => {
             })}
           </ul>
           {documentsLeft > 0 && (
-            <div className="flex justify-center border-t border-border py-3">
+            <div className={cn("flex justify-center border-t border-border/60 py-3", SECTION_CARD_INSET)}>
               <Button variant="outline" className="min-h-10" onClick={() => setDocsShown((n) => n + DOCUMENT_PAGE_SIZE)}>
                 Show {Math.min(DOCUMENT_PAGE_SIZE, documentsLeft)} more
                 <span className="ml-1 font-normal text-muted-foreground tabular-nums">({documentsLeft} left)</span>

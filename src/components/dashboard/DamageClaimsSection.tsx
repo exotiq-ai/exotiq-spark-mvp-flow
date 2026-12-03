@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { KpiMoney, KpiRail } from "@/components/common/KpiRail";
-import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -25,6 +24,14 @@ import {
 import { useMoney } from "@/hooks/useMoney";
 import { EntityCommentThread } from "@/components/comments/EntityCommentThread";
 import { claimSeverityBadge, claimStatusBadge, formatDay, sentenceCase } from "@/lib/statusLabels";
+import { cn } from "@/lib/utils";
+import {
+  SECTION_CARD,
+  SECTION_CARD_EMPTY,
+  SECTION_CARD_HEADER,
+  SECTION_CARD_INSET,
+  SECTION_CARD_LIST,
+} from "@/lib/homeSurface";
 
 export const DamageClaimsSection = () => {
   const { damageClaims, vehicles, maintenance } = useLocationFilteredFleet();
@@ -150,18 +157,17 @@ export const DamageClaimsSection = () => {
           />
         </div>
 
-        {/* Claims: one surface, one flat row per claim */}
-        <section aria-label="Damage claims">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        {/* Claims: one card (round 16). New claim and the search in its header, one hairline row per claim on the
+            card's inset. */}
+        <section aria-label="Damage claims" className={SECTION_CARD}>
+          <div className={cn(SECTION_CARD_HEADER, "items-center justify-between gap-3")}>
             <h2 className="text-lg font-semibold">Damage claims</h2>
             <Button onClick={() => setShowReportDialog(true)} className="min-h-10 w-full sm:w-auto">
               <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
               New claim
             </Button>
-          </div>
-
-          <div className="mb-4">
-            <div className="relative">
+            {/* Search: the header's last line, the full width of the card. */}
+            <div className="relative basis-full">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
                 aria-label="Search claims"
@@ -174,25 +180,21 @@ export const DamageClaimsSection = () => {
           </div>
 
           {/* Claims List */}
-          <div className="divide-y divide-border border-y border-border">
-            {filteredClaims.length === 0 ? (
-              <EmptyState
-                variant="inline"
-                icon={AlertTriangle}
-                title={damageClaims.length === 0 ? "No damage claims" : "No claims match"}
-                description={
-                  damageClaims.length === 0
-                    ? "A claim you report appears here with its costs and status."
-                    : "Nothing in this view matches. Choose \"All claims\" or clear the search."
-                }
-              />
-            ) : (
-              filteredClaims.map((claim) => {
+          {filteredClaims.length === 0 ? (
+            // An empty card keeps its header, with one muted line.
+            <p className={SECTION_CARD_EMPTY}>
+              {damageClaims.length === 0
+                ? "No damage claims. A claim you report appears here with its costs and status."
+                : "No claims match. Choose \"All claims\" or clear the search."}
+            </p>
+          ) : (
+            <ul className={SECTION_CARD_LIST}>
+              {filteredClaims.map((claim) => {
                 const vehicle = vehicles.find(v => v.id === claim.vehicle_id);
                 return (
-                  <div
+                  <li
                     key={claim.id}
-                    className="py-4"
+                    className={cn("py-4", SECTION_CARD_INSET)}
                   >
                     {/* The thumbnail sits beside the name at every width (on a phone it took a row of its own). */}
                     <div className="mb-3 flex items-start gap-3">
@@ -303,11 +305,11 @@ export const DamageClaimsSection = () => {
                         )}
                       </div>
                     )}
-                  </div>
+                  </li>
                 );
-              })
-            )}
-          </div>
+              })}
+            </ul>
+          )}
         </section>
       </div>
     </>
