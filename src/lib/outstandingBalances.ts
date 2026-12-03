@@ -18,6 +18,15 @@ import { sortOutstandingPayments } from '@/lib/paymentDueStatus';
 /** Bookings the operator may still be owed money on. */
 export const OWED_STATUSES = ['pending', 'pending_payment', 'confirmed', 'active'] as const;
 
+/**
+ * Which bookings the fleet loads, as a PostgREST `or` filter for supabase-js `.or()`: every booking that ended
+ * on or after `windowStart`, and every booking in an owed status whatever its end date, so an unpaid booking
+ * never drops out of what is owed just because it ended long ago. One filter in one query, so a booking that
+ * matches both halves is returned once.
+ */
+export const bookingsInViewFilter = (windowStart: string): string =>
+  `end_date.gte.${windowStart},status.in.(${OWED_STATUSES.join(',')})`;
+
 export interface BalanceBookingInput {
   id: string;
   status: string | null;
