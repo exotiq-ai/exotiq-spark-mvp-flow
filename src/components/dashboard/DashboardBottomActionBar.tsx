@@ -350,7 +350,7 @@ export const DashboardBottomActionBar = ({
         >
           <Search className="h-4 w-4 text-muted-foreground" />
           <span className="text-sm text-muted-foreground">Search...</span>
-          <kbd className="ml-auto text-[10px] text-muted-foreground/60 bg-background px-1.5 py-0.5 rounded border border-border/50">
+          <kbd className="ml-auto text-xs text-muted-foreground bg-background px-1.5 py-0.5 rounded border border-border/50">
             ⌘K
           </kbd>
         </button>
@@ -377,7 +377,7 @@ export const DashboardBottomActionBar = ({
           {rariUnreadCount > 0 && (
             <>
               <span className="absolute inset-0 rounded-full bg-rari-teal/30 animate-ping" />
-              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 shadow">
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-xs leading-none font-bold flex items-center justify-center px-1 shadow">
                 {rariUnreadCount > 9 ? "9+" : rariUnreadCount}
               </span>
             </>

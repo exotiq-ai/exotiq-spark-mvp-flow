@@ -160,7 +160,7 @@ const RariQuickAccess = ({
         {/* Badge */}
         {totalBadge > 0 && (
           <span className={cn(
-            "absolute text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center px-1",
+            "absolute text-xs leading-none font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center px-1",
             collapsed ? "-top-1 -right-1" : "top-2 right-2",
             getBadgeClasses()
           )}>

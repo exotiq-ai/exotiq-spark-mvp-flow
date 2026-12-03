@@ -102,8 +102,9 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
                 >
                   <MessageSquare className="h-5 w-5" aria-hidden="true" />
                   {totalUnread > 0 && (
-                    <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] font-bold min-w-[16px] h-4 rounded-full flex items-center justify-center px-1">
-                      {totalUnread > 99 ? '99+' : totalUnread}
+                    // The bell's badge: 20 px, 12 px digits, Gulf Blue. Red is kept for a count that needs action.
+                    <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-xs leading-none font-semibold min-w-5 h-5 rounded-full flex items-center justify-center px-1">
+                      {totalUnread > 9 ? '9+' : totalUnread}
                     </span>
                   )}
                 </Button>

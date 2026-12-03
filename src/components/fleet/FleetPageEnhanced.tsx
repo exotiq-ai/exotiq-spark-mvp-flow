@@ -730,8 +730,10 @@ export const FleetPageEnhanced = () => {
             />
           )}
 
-          {/* Filters + Batch Actions */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Filters + Batch Actions. The row wraps as whole units: from lg the filters keep one line and the
+              view group sits beside them when both fit (about 1000 px of page), otherwise on the next line;
+              the selection bar always takes a full line of its own underneath, so ticking a car moves nothing above it. */}
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-4">
             <FleetFilters
               filters={filters}
               onFiltersChange={setFilters}
@@ -748,7 +750,7 @@ export const FleetPageEnhanced = () => {
             
             {/* Batch Actions - show when vehicles are selected */}
             {!isOpsMode && selectedVehicleIds.size > 0 && (
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/50 border">
+              <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/50 border sm:basis-full">
                 <Checkbox
                   checked={selectedVehicleIds.size === filteredVehicles.length}
                   onCheckedChange={handleSelectAll}

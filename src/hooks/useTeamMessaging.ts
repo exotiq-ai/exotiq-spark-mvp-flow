@@ -124,7 +124,7 @@ export const useTeamMessaging = ({ threadVisible = true }: UseTeamMessagingOptio
 
   // Fetch team members scoped to current user's team only.
   // Returns active + recently-inactive members so old @mentions can be rendered
-  // with an "(inactive)" tag; the picker filters to active-only.
+  // with an "(inactive)" tag. Every picker (mentions, "New conversation", "Share with team") offers active ones only.
   const fetchTeamMembers = useCallback(async () => {
     if (!user || !currentTeamId) return;
 
@@ -156,6 +156,9 @@ export const useTeamMessaging = ({ threadVisible = true }: UseTeamMessagingOptio
   // overtaken by a newer refresh). Only the latest refresh is applied.
   const listRequestRef = useRef(0);
   const listLoadedRef = useRef(false);
+  // The list as it is now: a preview or unread request that fails keeps that conversation's last good values.
+  const lastListRef = useRef<Conversation[]>([]);
+  lastListRef.current = conversations;
   const fetchConversations = useCallback(async (): Promise<Conversation[] | null> => {
     if (!user) return null;
     const request = ++listRequestRef.current;
@@ -240,12 +243,16 @@ export const useTeamMessaging = ({ threadVisible = true }: UseTeamMessagingOptio
       // Previews and unread counts: one window of the newest messages across these conversations answers for most
       // of them. When a busy conversation fills the window, the ones it pushed out (or whose unread messages reach
       // past it) are asked about on their own, so a quiet chat never loses its preview, order or unread count.
-      const { data: recentMsgs } = await supabase
+      const { data: recentMsgs, error: windowError } = await supabase
         .from('team_messages')
         .select('*')
         .in('conversation_id', allConvIds)
         .order('created_at', { ascending: false })
         .limit(LIST_MESSAGE_WINDOW);
+      // Without the window every preview and count would read as "none": the list's own error path handles it
+      // (a first load says why with Retry; a refresh keeps the list on screen).
+      if (windowError) throw windowError;
+      const previous = new Map(lastListRef.current.map(c => [c.id, c]));
       const summary = summarizeListWindow(
         (recentMsgs || []) as unknown as TeamMessage[],
         allConvIds.map(id => ({ id, lastReadAt: lastReadAtOf(id) })),
@@ -255,24 +262,39 @@ export const useTeamMessaging = ({ threadVisible = true }: UseTeamMessagingOptio
       const unreadByConv = summary.unread;
       const needCount = [...summary.needCount];
       await Promise.all(summary.needLatest.map(async (convId) => {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('team_messages')
           .select('*')
           .eq('conversation_id', convId)
           .order('created_at', { ascending: false })
           .limit(1);
+        if (error) {
+          // Not "no messages": keep what the last good list said about this conversation.
+          console.error('Error fetching a conversation preview:', error);
+          const before = previous.get(convId);
+          if (before?.last_message) lastMsgByConv.set(convId, before.last_message);
+          if (before?.unread_count !== undefined) unreadByConv.set(convId, before.unread_count);
+          return;
+        }
         const newest = (data?.[0] ?? undefined) as unknown as TeamMessage | undefined;
         if (newest) lastMsgByConv.set(convId, newest);
         if (needsOwnCount(newest?.created_at, lastReadAtOf(convId))) needCount.push(convId);
         else unreadByConv.set(convId, 0);
       }));
       await Promise.all(needCount.map(async (convId) => {
-        const { count } = await supabase
+        const { count, error } = await supabase
           .from('team_messages')
           .select('id', { count: 'exact', head: true })
           .eq('conversation_id', convId)
           .gt('created_at', lastReadAtOf(convId) as string)
           .neq('sender_id', user.id);
+        if (error) {
+          // Not "nothing unread": keep the last good count (none yet: left out, so it reads as before).
+          console.error('Error counting unread messages:', error);
+          const before = previous.get(convId)?.unread_count;
+          if (before !== undefined) unreadByConv.set(convId, before);
+          return;
+        }
         unreadByConv.set(convId, count ?? 0);
       }));
 
@@ -657,8 +679,10 @@ export const useTeamMessaging = ({ threadVisible = true }: UseTeamMessagingOptio
       // is now, and in a fresh read when the list does not have it yet (a copy of the hook that mounted a moment
       // ago, or a chat started on another device), so a share never opens a second chat with the same person.
       if (type === 'direct' && memberIds.length === 1) {
+        // Exact: the OTHER person in the chat is the one chosen. The operator is a member of every one of their
+        // direct chats, so "has them as a member" would match any chat when they choose themselves.
         const isWith = (c: Conversation) =>
-          c.type === 'direct' && c.members?.some(m => m.user_id === memberIds[0]);
+          c.type === 'direct' && c.other_user?.id === memberIds[0];
         const existingConv = conversations.find(isWith) ?? (await fetchConversations())?.find(isWith);
         if (existingConv) {
           if (open) setActiveConversation(existingConv);

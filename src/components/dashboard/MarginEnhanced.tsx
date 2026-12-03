@@ -15,7 +15,7 @@ import { PartnerPayoutsTab } from "@/components/margin/PartnerPayoutsTab";
 import { PartnersTab } from "@/components/margin/PartnersTab";
 import { DepositLedgerTab } from "@/components/margin/DepositLedgerTab";
 import { ReviewTab } from "@/components/margin/ReviewTab";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useMarginFiltersFitInline } from "@/components/margin/marginFilterFit";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
 import { showsPeriodSummary } from "@/lib/marginSummary";
@@ -35,7 +35,10 @@ const MARGIN_TABS: (ModuleTab & { id: MarginTab })[] = [
 
 export default function MarginEnhanced() {
   const { isManagerOrHigher, loading } = useUserRole();
-  const isMobile = useIsMobile();
+  // The inline filter bar only where its widest state fits the controls row; anywhere narrower (phones,
+  // tablets, a laptop with the sidebar open) the row holds the "Filters" button and sheet (fable-B R8-1).
+  const [controlsRow, setControlsRow] = useState<HTMLDivElement | null>(null);
+  const filtersFitInline = useMarginFiltersFitInline(controlsRow);
   // Which tab is open is kept in the address by the tab bar: /dashboard/margin?tab=expenses (the "View"
   // action after approving an expense) opens that tab, and a refresh or a shared link stays on it.
   // "vehicles" is only the starting point when the address names none.
@@ -83,7 +86,9 @@ export default function MarginEnhanced() {
       Partners and payouts cover all periods.
     </p>
   );
-  const controls = periodFiltered ? (isMobile ? <MarginMobileFilterSheet /> : <MarginFilterBar />) : allPeriodsNote;
+  const controls = periodFiltered
+    ? (filtersFitInline ? <MarginFilterBar /> : <MarginMobileFilterSheet />)
+    : allPeriodsNote;
 
   // The period's figures sit at the top of the tabs they describe (P&L, Expenses, Review, Deposits), under
   // the tab bar. Above the bar, with the attention strip, they made it jump between three heights as tabs
@@ -99,11 +104,13 @@ export default function MarginEnhanced() {
       <div className="space-y-4 md:space-y-6">
         {/* The same header as every module. Its controls take one reserved row under the title on every tab
             and at every width: the filters on the period tabs, the "all periods" line on Partners and Payouts.
-            The row has one fixed height and never wraps (the filter bar scrolls sideways if it must), so the
-            tab bar below sits at the same height whichever tab is open (round 7, fable-B R7-1). The description
+            The row has one fixed height and never wraps, so the tab bar below sits at the same height whichever
+            tab is open (round 7, fable-B R7-1); the inline bar is used only where its widest state fits the row,
+            the "Filters" button everywhere else, so no control is ever past the edge (round 8, fable-B R8-1). The description
             is true on every tab (fable-B R7-2, sonnet-B R7-1). */}
         <ModuleHeader title="Margin" description="Where the money went." controlsBelow>
           <div
+            ref={setControlsRow}
             className="flex h-10 min-w-0 items-center md:h-11 [&>*]:min-w-0 [&>*]:flex-1"
             data-testid="margin-controls-row"
           >

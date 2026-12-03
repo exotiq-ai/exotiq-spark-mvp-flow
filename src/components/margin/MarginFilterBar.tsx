@@ -53,12 +53,13 @@ export function MarginFilterBar({ vertical = false }: { vertical?: boolean } = {
   const hasFilters = f.locationIds.length || f.vehicleIds.length || f.sources.length || f.preset !== "this_month";
 
   // In the page header the bar is one row that never wraps: it sits in Margin's reserved controls row,
-  // whose height must not change with the filters chosen or the tab open (round 7, fable-B R7-1). If the
-  // controls are wider than the page (a custom range at tablet width) the row scrolls sideways; the 4 px
-  // padding, taken back by the negative margin, keeps focus rings inside the scroll box.
+  // whose height must not change with the filters chosen or the tab open (round 7, fable-B R7-1). Margin
+  // shows it only where its widest state fits (marginFilterFit.ts; elsewhere the "Filters" sheet), so it
+  // never needs to scroll; no scrollbar is drawn inside the 44 px row even if a large text setting makes it
+  // (round 8, fable-B R8-1). The 4 px padding, taken back by the negative margin, keeps focus rings inside.
   const containerClass = vertical
     ? "flex flex-col gap-3 [&>button]:w-full [&>button]:justify-between"
-    : "-m-1 flex flex-nowrap items-center gap-2 overflow-x-auto p-1 [&>*]:shrink-0";
+    : "-m-1 flex flex-nowrap items-center gap-2 overflow-x-auto p-1 scrollbar-hide [&>*]:shrink-0";
 
   return (
     <div className={containerClass}>

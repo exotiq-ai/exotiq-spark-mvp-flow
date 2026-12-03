@@ -30,7 +30,8 @@ import { cn } from '@/lib/utils';
 interface NewConversationDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  teamMembers: { id: string; name: string; email: string; avatar_url: string | null }[];
+  /** `is_active: false` is a teammate whose access was removed: they are not offered (they would never read it). */
+  teamMembers: { id: string; name: string; email: string; avatar_url: string | null; is_active?: boolean }[];
   onCreateConversation: (
     type: 'direct' | 'group' | 'channel',
     memberIds: string[],
@@ -57,7 +58,7 @@ export const NewConversationDialog = ({
   const [isCreating, setIsCreating] = useState(false);
 
   const filteredMembers = teamMembers.filter(m => {
-    if (m.id === currentUserId) return false;
+    if (m.id === currentUserId || m.is_active === false) return false;
     const search = searchQuery.toLowerCase();
     return m.name.toLowerCase().includes(search) || m.email.toLowerCase().includes(search);
   });

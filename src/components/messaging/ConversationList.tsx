@@ -197,7 +197,7 @@ export const ConversationList = ({
                       )}
                       {unread && (
                         <div
-                          className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[11px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center tabular-nums"
+                          className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-xs font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center tabular-nums"
                           aria-label={`${conv.unread_count} unread`}
                         >
                           {unreadBadgeText(conv.unread_count ?? 0)}
@@ -216,7 +216,7 @@ export const ConversationList = ({
                         </span>
                         {conv.last_message && (
                           <span className="text-xs text-muted-foreground flex-shrink-0 tabular-nums">
-                            {formatDistanceToNow(new Date(conv.last_message.created_at), { addSuffix: false })}
+                            {formatDistanceToNow(new Date(conv.last_message.created_at), { addSuffix: true })}
                           </span>
                         )}
                       </div>

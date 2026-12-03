@@ -172,7 +172,10 @@ export function PartnersTab() {
                     const s = statsFor(p);
                     return (
                       <TableRow key={p.id} className="group cursor-pointer hover:bg-muted/40" onClick={() => openStatement(p)}>
-                        <TableCell className="max-w-[14rem] whitespace-nowrap font-medium">
+                        {/* The name takes whatever width the other columns leave (w-full, with max-w-0 so its text
+                            never widens the table) and truncates only when there is none, down to a 10rem floor
+                            (round 8, fable-B R8-2). */}
+                        <TableCell className="w-full min-w-[10rem] max-w-0 whitespace-nowrap font-medium">
                           {/* The row click is a mouse shortcut; this button is the keyboard and screen-reader way in. */}
                           <button
                             type="button"

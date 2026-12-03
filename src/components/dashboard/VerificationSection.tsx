@@ -258,7 +258,8 @@ export const VerificationSection = () => {
               key: "verified",
               label: verificationLevelLabel.verified,
               value: verifiedCount,
-              hint: `ID and insurance on file · ${verificationRate}% of ${customerList.length}`,
+              // Short enough for one line in a rail cell; the share never breaks from its count (opus-B, sonnet-B r8).
+              hint: <span className="whitespace-nowrap">{`On file · ${verificationRate}% of ${customerList.length}`}</span>,
               ...filterCell("verified", verifiedCount, "fully verified customers"),
             },
             {

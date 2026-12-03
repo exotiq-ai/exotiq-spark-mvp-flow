@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { setTeamChatDock } from '@/lib/teamChatDock';
+import { isEmptyDraft, type ThreadDraft } from '@/lib/teamChatDraft';
 
 interface TeamMessagingProps {
   isOpen: boolean;
@@ -57,6 +58,13 @@ export const TeamMessaging = ({
 
   const [showNewConversation, setShowNewConversation] = useState(false);
   const [showMobileThread, setShowMobileThread] = useState(false);
+  // Each conversation's half-written message, kept here because the thread is unmounted when the panel is
+  // minimised, closed or moved to another conversation; it is handed back when that thread mounts again.
+  const draftsRef = useRef(new Map<string, ThreadDraft>());
+  const saveDraft = (conversationId: string, draft: ThreadDraft) => {
+    if (isEmptyDraft(draft)) draftsRef.current.delete(conversationId);
+    else draftsRef.current.set(conversationId, draft);
+  };
 
   // The panel is a dialog. On a phone it covers the whole page (`inset-0` below md), so there it is modal:
   // the page behind is not reachable, and Tab stays inside. From md up it floats over a page that stays usable.
@@ -287,6 +295,8 @@ export const TeamMessaging = ({
                     onReaction={addReaction}
                     onUploadAttachment={uploadAttachment}
                     teamMembers={teamMembers}
+                    initialDraft={draftsRef.current.get(activeConversation.id)}
+                    onDraftChange={(draft) => saveDraft(activeConversation.id, draft)}
                   />
                 ) : (
                   // The panel's header already says "Team chat": the empty pane says only what to do. The one way to

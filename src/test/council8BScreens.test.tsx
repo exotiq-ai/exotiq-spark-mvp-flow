@@ -170,6 +170,26 @@ describe('Margin → Partners at desktop: the actions column never clips (opus-B
     expect(contact.className).toContain('truncate');
     expect(contact.getAttribute('title')).toBe('a.very.long.contact.address@example.com');
   });
+
+  it('the name column takes the free space and truncates only when there is none (fable-B R8-2)', async () => {
+    screenIs.desktop = true;
+    partners.rows = [
+      { id: 'partner-1', name: 'Example Partner (Private Owner)', email: 'owner@example.com', phone: null, payout_method: 'wire', is_active: true },
+    ];
+    db.tables = { vehicles: [], partner_payouts: [] };
+    render(<PartnersTab />);
+    const open = await screen.findByRole('button', { name: 'Open statement for Example Partner (Private Owner)' });
+    const cell = open.closest('td') as HTMLElement;
+    // No fixed rem cap: the cell fills what the other columns leave, with a floor, and the name still truncates.
+    expect(cell.className).not.toMatch(/max-w-\[\d+(\.\d+)?rem\]/);
+    for (const c of ['w-full', 'max-w-0', 'min-w-[10rem]']) expect(cell.className).toContain(c);
+    expect(open.className).toContain('truncate');
+    expect(open.getAttribute('title')).toBe('Example Partner (Private Owner)');
+    // The contact keeps its cap, and the actions stay pinned.
+    expect(screen.getByText('owner@example.com').className).toContain('max-w-[13rem]');
+    const actions = screen.getByRole('button', { name: /^Deactivate partner/ }).closest('td') as HTMLElement;
+    expect(actions.className).toContain('sticky');
+  });
 });
 
 describe('Margin → Per-vehicle P&L: no disabled CSV button on an empty period (sonnet-B taste)', () => {

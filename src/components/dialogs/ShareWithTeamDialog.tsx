@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useTeamMessaging } from "@/hooks/useTeamMessaging";
+import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
 import { describeError } from "@/lib/describeError";
@@ -49,6 +50,10 @@ export function ShareWithTeamDialog({
   vehicleId,
 }: ShareWithTeamDialogProps) {
   const { teamMembers, createConversation, sendMessageTo } = useTeamMessaging();
+  const { user } = useAuth();
+  // Someone who can read the claim: never the operator themselves (that would post into their latest chat with
+  // someone else) and never a teammate whose access was removed.
+  const recipients = teamMembers.filter((m) => m.id !== user?.id && m.is_active);
   const { toast } = useToast();
   const [selectedMemberId, setSelectedMemberId] = useState<string>("");
   const [additionalNote, setAdditionalNote] = useState("");
@@ -180,7 +185,7 @@ ${additionalNote ? `\n💬 **Note:**\n${additionalNote}` : ''}
                 <SelectValue placeholder="Select team member..." />
               </SelectTrigger>
               <SelectContent>
-                {teamMembers.map(member => (
+                {recipients.map(member => (
                   <SelectItem key={member.id} value={member.id}>
                     {member.name || member.email}
                   </SelectItem>

@@ -260,9 +260,12 @@ export const FleetFilters = ({
   }, [facets.makes, makeSearch]);
 
   return (
-    <div className="space-y-3 w-full">
-      {/* Main Filter Bar */}
-      <div className="flex items-center gap-2 flex-wrap">
+    // From lg the filters grow from a one-line floor (search 200 + Filters with a count ~125 + sort 140 +
+    // grid/list 74 + gaps 24 ≈ 563 px), so on Fleet's search row the view group wraps to its own line
+    // instead of the filters breaking up. Below lg they fill the width as before.
+    <div className="space-y-3 w-full lg:w-auto lg:grow lg:basis-[36rem] lg:min-w-[min(100%,36rem)]">
+      {/* Main Filter Bar: one line from lg */}
+      <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap">
         {/* Search */}
         <div className="relative flex-1 min-w-[200px] max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

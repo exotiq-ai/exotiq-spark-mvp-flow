@@ -43,7 +43,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { format, addDays, differenceInDays, startOfDay, subMonths, subYears } from "date-fns";
+import { format, addDays, startOfDay, subMonths, subYears } from "date-fns";
+import { forecastDayCount, forecastPresetRange } from "@/lib/motoriq/forecastRange";
 import { DateRange } from "react-day-picker";
 import { DEMAND_CITIES, DEFAULT_DEMAND_CITY } from "@/lib/demandCities";
 import { EventImpactOverview } from "@/components/dashboard/EventImpactOverview";
@@ -119,10 +120,8 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
   const [selectedCity, setSelectedCity] = useState(DEFAULT_DEMAND_CITY);
 
   const [quickRange, setQuickRange] = useState('14');
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: new Date(),
-    to: addDays(new Date(), 14),
-  });
+  // Each preset covers exactly its number of days, today included (fable-B R8-3).
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => forecastPresetRange(14));
   const [showLegend, setShowLegend] = useState(false);
 
   // Compute real booking metrics
@@ -188,7 +187,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
     : format(new Date(), 'yyyy-MM-dd');
   const endDate = dateRange?.to
     ? format(dateRange.to, 'yyyy-MM-dd')
-    : format(addDays(new Date(), 14), 'yyyy-MM-dd');
+    : format(forecastPresetRange(14).to, 'yyyy-MM-dd');
 
   const fetchEvents = useCallback(async () => {
     const seq = ++requestSeq.current;
@@ -232,10 +231,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
     setQuickRange(value);
     if (value !== 'custom') {
       const days = parseInt(value);
-      setDateRange({
-        from: new Date(),
-        to: addDays(new Date(), days),
-      });
+      setDateRange(forecastPresetRange(days));
     }
   };
 
@@ -244,7 +240,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
 
   // Calculate date range in days
   const rangeDays = dateRange?.from && dateRange?.to 
-    ? differenceInDays(dateRange.to, dateRange.from) + 1 
+    ? forecastDayCount(dateRange.from, dateRange.to)
     : 14;
 
   // Generate forecast data based on events + real booking density

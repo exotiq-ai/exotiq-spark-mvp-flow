@@ -67,6 +67,7 @@ import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { cn } from '@/lib/utils';
 import { chatInitials, directConversationName } from '@/lib/teamChatDisplay';
 import { followsNewest, isNearBottom } from '@/lib/teamChatThread';
+import { composerAfterSend, isEmptyDraft, type ThreadDraft } from '@/lib/teamChatDraft';
 
 interface MessageThreadProps {
   conversation: Conversation;
@@ -84,6 +85,10 @@ interface MessageThreadProps {
   onReaction: (messageId: string, emoji: string) => void;
   onUploadAttachment: (file: File) => Promise<Attachment | null>;
   teamMembers: MentionableMember[];
+  /** The draft this conversation had when its thread was last on screen (Minimize, closing the panel). */
+  initialDraft?: ThreadDraft;
+  /** Told of every change to the draft, so it can be handed back when the thread mounts again. */
+  onDraftChange?: (draft: ThreadDraft) => void;
 }
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '✅'];
@@ -429,14 +434,19 @@ export const MessageThread = ({
   onSendMessage,
   onReaction,
   onUploadAttachment,
-  teamMembers
+  teamMembers,
+  initialDraft,
+  onDraftChange,
 }: MessageThreadProps) => {
   const { user } = useAuth();
-  const [newMessage, setNewMessage] = useState('');
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [replyTo, setReplyTo] = useState<TeamMessage | null>(null);
+  const [newMessage, setNewMessage] = useState(initialDraft?.text ?? '');
+  const [attachments, setAttachments] = useState<Attachment[]>(initialDraft?.attachments ?? []);
+  const [replyTo, setReplyTo] = useState<TeamMessage | null>(initialDraft?.replyTo ?? null);
   const [isUploading, setIsUploading] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  // One send at a time: checked at the top of every path that sends (Enter, the Send button, the mention
+  // confirmation), set before the request and cleared when it answers. State alone is a render late.
+  const sendingRef = useRef(false);
   // The last send failed: what was typed, the attachments and the reply target are still in the composer.
   const [sendFailed, setSendFailed] = useState(false);
   // Newer messages arrived below while the operator was reading older ones.
@@ -581,40 +591,69 @@ export const MessageThread = ({
     }
   }, [newMessage, setTyping]);
 
+  // The draft is kept above the thread (per conversation), so Minimize or closing the panel does not lose it. An
+  // edit in progress is not a draft.
+  const onDraftChangeRef = useRef(onDraftChange);
+  onDraftChangeRef.current = onDraftChange;
+  const draftReady = useRef(false);
+  useEffect(() => {
+    // The first run is the draft the thread was handed: nothing changed yet.
+    if (!draftReady.current) {
+      draftReady.current = true;
+      return;
+    }
+    if (editingMessage) return;
+    onDraftChangeRef.current?.({ text: newMessage, attachments, replyTo });
+  }, [newMessage, attachments, replyTo, editingMessage]);
+
   // The composer is cleared only once the message was sent. A refused or offline send keeps the text, the
   // attachments and the reply target, and says so beside the composer (the hook's toast says why).
+  // The composer stays editable while a send is in flight; once it worked, only what was sent is taken out of it
+  // (text typed meanwhile, an attachment added or another reply target chosen stay).
   const performSend = async (recipientIds: string[]) => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    const sentText = newMessage;
+    const sentAttachments = attachments;
+    const sentReplyId = replyTo?.id;
     setIsSending(true);
     setSendFailed(false);
     setShowMentionPopup(false);
     let sent: unknown;
     try {
-      sent = await onSendMessage(newMessage.trim(), attachments, recipientIds, replyTo?.id);
+      sent = await onSendMessage(sentText.trim(), sentAttachments, recipientIds, sentReplyId);
     } catch {
       sent = false;
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
     if (sent === false) {
       setSendFailed(true);
       return;
     }
-    setNewMessage('');
-    setAttachments([]);
-    setReplyTo(null);
-    setTyping(false);
+    const sentUrls = new Set(sentAttachments.map((a) => a.url));
+    setNewMessage((current) => composerAfterSend(current, sentText));
+    setAttachments((current) => current.filter((a) => !sentUrls.has(a.url)));
+    setReplyTo((current) => (current?.id === sentReplyId ? null : current));
   };
 
   const handleSend = async () => {
+    if (sendingRef.current) return;
     if (!newMessage.trim() && attachments.length === 0) return;
 
     // Handle edit mode
     if (editingMessage) {
       // A refused or offline save keeps what was typed, so the operator can try again.
-      const saved = await editMessage(editingMessage.id, newMessage.trim());
-      if (saved) {
-        setEditingMessage(null);
-        setNewMessage('');
+      sendingRef.current = true;
+      try {
+        const saved = await editMessage(editingMessage.id, newMessage.trim());
+        if (saved) {
+          setEditingMessage(null);
+          setNewMessage('');
+        }
+      } finally {
+        sendingRef.current = false;
       }
       return;
     }
@@ -723,6 +762,13 @@ export const MessageThread = ({
       e.preventDefault();
       setEditingMessage(null);
       setNewMessage('');
+      return;
+    }
+
+    if (e.key === 'Escape' && !isEmptyDraft({ text: newMessage, attachments, replyTo })) {
+      // A half-written message is not thrown away by Escape: the panel stays open (Close still closes it, and
+      // the draft is kept for when it opens again).
+      e.preventDefault();
     }
   };
 
@@ -835,6 +881,11 @@ export const MessageThread = ({
   const isOtherUserOnline = conversation.type === 'direct' && 
     conversation.other_user?.id && 
     onlineUsers.has(conversation.other_user.id);
+  // A direct chat with a teammate whose access was removed: the history stays readable, but they will not see
+  // anything new, so the thread says so instead of "Offline".
+  const otherDeactivated =
+    conversation.type === 'direct' &&
+    teamMembers.find((m) => m.id === conversation.other_user?.id)?.is_active === false;
 
   if (loading) {
     return (
@@ -866,7 +917,7 @@ export const MessageThread = ({
                 {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : chatInitials(directConversationName(conversation)) || 'C'}
               </AvatarFallback>
             </Avatar>
-            {conversation.type === 'direct' && (
+            {conversation.type === 'direct' && !otherDeactivated && (
               <OnlineIndicator 
                 isOnline={isOtherUserOnline}
                 size="sm"
@@ -892,7 +943,7 @@ export const MessageThread = ({
             )}
             {conversation.type === 'direct' && (
               <p className="text-xs text-muted-foreground">
-                {isOtherUserOnline ? 'Online' : 'Offline'}
+                {otherDeactivated ? 'Deactivated' : isOtherUserOnline ? 'Online' : 'Offline'}
               </p>
             )}
           </div>
@@ -1194,12 +1245,20 @@ export const MessageThread = ({
             {editingMessage ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
           </Button>
         </div>
-        {sendFailed && (
+        {sendFailed ? (
           <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-destructive-text">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Not sent. Your message is still here, so you can try again.
           </p>
-        )}
+        ) : isSending ? (
+          <p role="status" className="mt-2 text-xs text-muted-foreground">
+            Sending…
+          </p>
+        ) : otherDeactivated ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {directConversationName(conversation)} was deactivated and won't see new messages.
+          </p>
+        ) : null}
       </div>
 
       <ConfirmationDialog
