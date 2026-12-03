@@ -360,7 +360,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {/* The heading names the active filter; the counts live in the summary row above. */}
-              <h2 className="text-lg font-semibold" aria-live="polite">{PAYMENT_FILTER_HEADING[dueFilter]}</h2>
+              <h2 className="text-base font-semibold" aria-live="polite">{PAYMENT_FILTER_HEADING[dueFilter]}</h2>
               {dueFilter !== 'all' && (
                 <Button
                   type="button"
@@ -422,7 +422,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                 <span className="xl:col-start-2 text-right">Total</span>
                 <span className="xl:col-start-3 text-right">Paid</span>
                 <span className="xl:col-start-4 text-right">Balance</span>
-                <span className="xl:col-start-5">Due</span>
+                <span className="xl:col-start-5">Due or pickup</span>
                 <span className="xl:col-start-6">Status</span>
                 <span className="xl:col-start-7 sr-only">Actions</span>
               </div>

@@ -379,11 +379,13 @@ export const BusinessProfileSection = () => {
             </Select>
           </div>
 
+          {/* The same label element as its neighbours (an inline <label> sits on the line box, a block <p> did not,
+              so "Preview" stood 5 px higher), labelling an <output>, which is a polite live region of its own. */}
           <div className="space-y-2">
-            <p className="text-sm font-medium leading-none">Preview</p>
-            <div className="h-10 flex items-center text-sm font-medium tabular-nums" aria-live="polite">
+            <Label htmlFor="business-preview">Preview</Label>
+            <output id="business-preview" className="h-10 flex items-center text-sm font-medium tabular-nums">
               {previewAmount}
-            </div>
+            </output>
           </div>
         </SettingsBlock>
       </SettingsSection>

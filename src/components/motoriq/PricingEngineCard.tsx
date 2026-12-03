@@ -14,7 +14,8 @@ import { quoteState, type RateOverride } from "@/lib/motoriq/dateRates";
 import { useRateOverrideActions } from "@/hooks/useRateOverrideActions";
 import { cn } from "@/lib/utils";
 import { describeError } from "@/lib/describeError";
-import { defaultPricingFilter, groupEventQuotes, pricingRowsShown, PRICING_PAGE_SIZE, type PricingFilter } from "@/lib/motoriqPricingView";
+import { defaultPricingFilter, groupEventQuotes, pricingFilterOptions, pricingRowsShown, PRICING_PAGE_SIZE, type PricingFilter } from "@/lib/motoriqPricingView";
+import { FilterChips } from "@/components/dashboard/settings/FilterChips";
 
 type Filter = PricingFilter;
 
@@ -131,26 +132,14 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
         )}
       </section>
 
-      {/* Filter buttons, not tabs: there is no tab panel and no arrow-key model. */}
-      <div role="group" aria-label="Filter cars" className="flex flex-wrap gap-2">
-        {([
-          ["all", "All cars"],
-          ["changes", "Rate changes"],
-          ["quotes", "Event quotes"],
-          ["holds", "Keep as is"],
-        ] as Array<[Filter, string]>).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={filter === id}
-            onClick={() => { setPickedFilter(id); setShowAll(false); }}
-            className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors", filter === id ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted/60")}
-          >
-            {label}
-            <span className="rounded-full bg-muted/60 px-1.5 text-xs tabular-nums">{counts[id]}</span>
-          </button>
-        ))}
-      </div>
+      {/* The shared filter chips (as Team Hub's Directory). Only filters that narrow the list are offered: a
+          "Rate changes 0" and a "Keep as is" equal to "All cars" are left out (round 5, opus-B R5-4, R5-5). */}
+      <FilterChips
+        label="Filter cars"
+        options={pricingFilterOptions(counts, pickedFilter ?? undefined)}
+        value={filter}
+        onChange={(id) => { setPickedFilter(id); setShowAll(false); }}
+      />
 
       {matching.length === 0 ? (
         <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing in this view.</div>

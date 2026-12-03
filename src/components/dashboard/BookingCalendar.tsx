@@ -70,7 +70,7 @@ import {
 } from "@/components/ui/hover-card";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth, startOfDay, addDays, differenceInHours } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, cn } from "@/lib/utils";
 
 type Booking = Tables<"bookings">;
 type Vehicle = Tables<"vehicles">;
@@ -464,6 +464,24 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
 
   const isSearchActive = debouncedSearch.trim().length > 0;
   const isFilterActive = statusFilters.size > 0;
+  // Phone: the car filter, search, status chips and export wait behind one "Filters" button, so the
+  // month is the first thing under the header (eight controls used to come before it).
+  const [phoneFiltersOpen, setPhoneFiltersOpen] = useState(false);
+  const activeFilterCount =
+    statusFilters.size + (selectedVehicle !== 'all' ? 1 : 0) + (isSearchActive ? 1 : 0) + (showCancelled ? 1 : 0);
+  // One car filter, placed beside the view switch from sm and inside the Filters panel on a phone.
+  const vehicleSelect = (
+    <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
+      <SelectTrigger className="w-full sm:w-[170px] h-10 lg:h-8 text-sm" aria-label="Filter by vehicle">
+        <Filter className="h-3.5 w-3.5 mr-1.5 flex-shrink-0" />
+        <SelectValue placeholder="All vehicles" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">All vehicles</SelectItem>
+        {vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
 
   // Summary line: bookings, their value and the cars involved. Live bookings only, even while
   // cancelled ones are shown in the grid.
@@ -611,7 +629,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 )}
               </div>
 
-              {/* On phones this group drops to its own line and the car filter takes the spare width. */}
+              {/* On phones this group drops to its own line: the view switch and one Filters button. */}
               <div className="flex items-center gap-1.5 w-full sm:w-auto">
                 <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'month' | 'week')}>
                   <ToggleGroupItem value="month" aria-label="Month view" className={`${ICON_BUTTON} p-0`}>
@@ -621,21 +639,30 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     <List className="h-4 w-4" />
                   </ToggleGroupItem>
                 </ToggleGroup>
-                <Button variant="ghost" size="icon" className={`${ICON_BUTTON} flex-shrink-0`} onClick={handleExportCalendar} title="Export .ics" aria-label="Export calendar (.ics)">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ml-auto h-10 sm:hidden"
+                  onClick={() => setPhoneFiltersOpen((open) => !open)}
+                  aria-expanded={phoneFiltersOpen}
+                  aria-controls="calendar-filters"
+                >
+                  <Filter className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                  Filters
+                  {activeFilterCount > 0 && (
+                    <span className="ml-1.5 tabular-nums text-primary-text">{activeFilterCount}</span>
+                  )}
+                </Button>
+                <Button variant="ghost" size="icon" className={`${ICON_BUTTON} hidden sm:inline-flex flex-shrink-0`} onClick={handleExportCalendar} title="Export .ics" aria-label="Export calendar (.ics)">
                   <Download className="h-4 w-4" />
                 </Button>
-                <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
-                  <SelectTrigger className="flex-1 min-w-0 sm:flex-none sm:w-[170px] h-10 lg:h-8 text-sm" aria-label="Filter by vehicle">
-                    <Filter className="h-3.5 w-3.5 mr-1.5 flex-shrink-0" />
-                    <SelectValue placeholder="All vehicles" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All vehicles</SelectItem>
-                    {vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <div className="hidden sm:block">{vehicleSelect}</div>
               </div>
             </div>
+
+            <div id="calendar-filters" className={cn(phoneFiltersOpen ? 'block' : 'hidden', 'sm:block')}>
+            {/* Phone only: the car filter, inside the Filters panel. */}
+            <div className="mb-3 sm:hidden">{vehicleSelect}</div>
 
             {/* Row 2: Search bar */}
             <div className="flex items-center gap-2 mb-3">
@@ -755,6 +782,12 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                   Clear
                 </button>
               )}
+            </div>
+            {/* Phone only: export is a desk job, so it waits in the Filters panel. */}
+            <Button type="button" variant="ghost" className="mb-3 h-10 px-2 sm:hidden" onClick={handleExportCalendar}>
+              <Download className="h-4 w-4 mr-1.5" aria-hidden="true" />
+              Export calendar (.ics)
+            </Button>
             </div>
 
             {/* Row 4: Month summary. Plain figures; only the overlap warning carries colour. */}

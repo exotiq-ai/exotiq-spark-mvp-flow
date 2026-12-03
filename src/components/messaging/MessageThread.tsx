@@ -58,8 +58,11 @@ import {
   AtSign,
   Search,
   Check,
-  CheckCheck
+  CheckCheck,
+  AlertCircle,
+  MessageSquare,
 } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { cn } from '@/lib/utils';
 import { chatInitials, directConversationName } from '@/lib/teamChatDisplay';
 
@@ -67,6 +70,9 @@ interface MessageThreadProps {
   conversation: Conversation;
   messages: TeamMessage[];
   loading?: boolean;
+  /** A load that failed, in words (describeError). Shown with Retry instead of the empty state. */
+  error?: string | null;
+  onRetry?: () => void;
   onSendMessage: (content: string, attachments?: Attachment[], mentions?: string[], replyTo?: string) => void;
   onReaction: (messageId: string, emoji: string) => void;
   onUploadAttachment: (file: File) => Promise<Attachment | null>;
@@ -388,6 +394,8 @@ export const MessageThread = ({
   conversation,
   messages,
   loading,
+  error = null,
+  onRetry,
   onSendMessage,
   onReaction,
   onUploadAttachment,
@@ -711,7 +719,7 @@ export const MessageThread = ({
             <Avatar className="h-9 w-9">
               <AvatarImage src={conversation.type === 'direct' ? conversation.other_user?.avatar_url || undefined : conversation.avatar_url || undefined} alt="" />
               <AvatarFallback>
-                {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : chatInitials(directConversationName(conversation)).charAt(0) || 'C'}
+                {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : chatInitials(directConversationName(conversation)) || 'C'}
               </AvatarFallback>
             </Avatar>
             {conversation.type === 'direct' && (
@@ -835,21 +843,22 @@ export const MessageThread = ({
           ))}
           
           {displayMessages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
-              {showSearch && searchQuery ? (
-                <>
-                  <Search className="h-10 w-10 mb-3 opacity-50" />
-                  <p className="text-sm">No messages found</p>
-                  <p className="text-xs">Try a different search term</p>
-                </>
-              ) : (
-                <>
-                  <Send className="h-10 w-10 mb-3 opacity-50" />
-                  <p className="text-sm">No messages yet</p>
-                  <p className="text-xs">Start the conversation!</p>
-                </>
-              )}
-            </div>
+            // The house empty state; a load that failed says so with Retry, never "No messages yet".
+            error && !(showSearch && searchQuery) ? (
+              <div role="alert">
+                <EmptyState
+                  icon={AlertCircle}
+                  title="Couldn't load messages"
+                  description={error}
+                  action={onRetry ? { label: 'Retry', onClick: onRetry, variant: 'outline' } : undefined}
+                  variant="inline"
+                />
+              </div>
+            ) : showSearch && searchQuery ? (
+              <EmptyState icon={Search} title="No messages found" description="Try a different word." variant="inline" />
+            ) : (
+              <EmptyState icon={MessageSquare} title="No messages yet" description="Write the first one below." variant="inline" />
+            )
           )}
         </div>
       </ScrollArea>
@@ -991,7 +1000,8 @@ export const MessageThread = ({
             onChange={handleMessageChange}
             onKeyDown={handleKeyDown}
             aria-label={editingMessage ? "Edit your message" : "Message"}
-            placeholder={editingMessage ? "Edit your message..." : "Type a message... (use @ to mention)"}
+            // Short enough for one line in the narrowest composer (about 250 px on a phone).
+            placeholder={editingMessage ? "Edit your message" : "Message — @ to mention"}
             className={cn(
               "min-h-[40px] max-h-[120px] resize-none",
               editingMessage && "border-warning focus-visible:ring-warning"

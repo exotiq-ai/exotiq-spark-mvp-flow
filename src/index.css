@@ -119,6 +119,8 @@
 
     --border: 220 13% 91%;
     --input: 220 13% 91%;
+    /* A switch's off track: >= 3:1 on the page, a card and a muted surface, so off never reads as disabled. */
+    --switch-off: 220 9% 54%;
     --ring: 218 86% 31%;
 
     /* Shadows - neutral only (no colour-tinted glow) */
@@ -236,6 +238,7 @@
 
     --border: 220 13% 25%;
     --input: 220 13% 25%;
+    --switch-off: 220 10% 50%;
     /* The focus ring is a line, not a fill: the lighter blue shows better on dark. */
     --ring: 216 90% 70%;
 
@@ -509,6 +512,11 @@
     font-weight: 500;
     letter-spacing: normal;
     word-spacing: normal;
+  }
+
+  /* The section heading above a list or table inside a module tab: one size in every module. */
+  .section-title {
+    @apply text-base font-semibold;
   }
   
   .mobile-button {

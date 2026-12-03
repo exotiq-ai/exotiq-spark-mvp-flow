@@ -15,6 +15,28 @@ export function defaultPricingFilter(counts: { changes: number; quotes: number }
   return 'all';
 }
 
+const PRICING_FILTER_LABELS: Record<PricingFilter, string> = {
+  all: 'All cars',
+  changes: 'Rate changes',
+  quotes: 'Event quotes',
+  holds: 'Keep as is',
+};
+
+/**
+ * The filters worth offering on Dynamic pricing: "All cars", then each other view only when it has a car in
+ * it and does not list exactly the same cars as "All cars". "Rate changes 0" opened an empty view and
+ * "Keep as is 52" beside "All cars 52" was the same list (round 5, opus-B R5-4).
+ */
+export function pricingFilterOptions(
+  counts: Record<PricingFilter, number>,
+  current?: PricingFilter,
+): { value: PricingFilter; label: string; count: number }[] {
+  const order: PricingFilter[] = ['all', 'changes', 'quotes', 'holds'];
+  return order
+    .filter((f) => f === 'all' || f === current || (counts[f] > 0 && !(f === 'holds' && counts.holds === counts.all)))
+    .map((f) => ({ value: f, label: PRICING_FILTER_LABELS[f], count: counts[f] }));
+}
+
 /** The first page of rows, or all of them once the operator asks. */
 export function pricingRowsShown<T>(rows: readonly T[], showAll: boolean): T[] {
   return showAll ? [...rows] : rows.slice(0, PRICING_PAGE_SIZE);

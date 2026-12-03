@@ -10,21 +10,18 @@ import { useWorkOrders } from "@/hooks/useWorkOrders";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { lateReturnsAt, neverPickedUpAt, pickupsAwaitingCheckoutAt } from "@/lib/fleetMetrics";
-import { 
-  AlertTriangle, 
-  Clock, 
-  CreditCard,
-  FileWarning,
-  Wrench,
+import {
   ChevronRight,
   ChevronDown,
   CheckCircle2,
-  User,
-  ClipboardList
+  type LucideIcon,
 } from "lucide-react";
 import { isPast, isToday, isTomorrow, addDays, isWithinInterval, format } from "date-fns";
 import { unpaidPaymentRequests } from "@/lib/vaultPayments";
-import { formatCurrency } from "@/lib/utils";
+import { useMoney } from "@/hooks/useMoney";
+import { sentenceCase } from "@/lib/statusLabels";
+import { EmptyState } from "@/components/common/EmptyState";
+import { ATTENTION_ICONS } from "./attentionIcons";
 
 interface AlertItem {
   id: string;
@@ -36,7 +33,7 @@ interface AlertItem {
 interface AlertCategory {
   id: string;
   label: string;
-  icon: typeof AlertTriangle;
+  icon: LucideIcon;
   count: number;
   color: string;
   action: () => void;
@@ -60,6 +57,7 @@ export const AttentionRequiredTab = () => {
   });
 
   const navigate = useNavigate();
+  const { money } = useMoney();
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
   // Late returns, never-picked-up bookings and pending pickups come from src/lib/fleetMetrics.ts: the same
@@ -100,7 +98,7 @@ export const AttentionRequiredTab = () => {
     { 
       id: 'late', 
       label: 'Late returns', 
-      icon: Clock, 
+      icon: ATTENTION_ICONS['late'], 
       count: lateReturns.length, 
       color: 'text-destructive-text',
       action: () => navigate(moduleIdToPath("book")),
@@ -120,7 +118,7 @@ export const AttentionRequiredTab = () => {
       // Short enough for one line on a phone; what to do is the opened row's first line.
       label: 'Never picked up',
       description: 'No check-out was recorded and the dates have passed. Close or cancel these bookings.',
-      icon: ClipboardList,
+      icon: ATTENTION_ICONS['never-picked-up'],
       count: neverPickedUp.length,
       color: 'text-warning-text',
       action: () => navigate(moduleIdToPath("book")),
@@ -138,7 +136,7 @@ export const AttentionRequiredTab = () => {
     { 
       id: 'pickups', 
       label: 'Pending pickups', 
-      icon: AlertTriangle, 
+      icon: ATTENTION_ICONS['pickups'], 
       count: pendingPickups.length, 
       color: 'text-warning-text',
       action: () => navigate(moduleIdToPath("book")),
@@ -157,7 +155,7 @@ export const AttentionRequiredTab = () => {
       id: 'payments', 
       label: 'Unpaid payment requests',
       description: "Payment requests sent and not yet paid. Vault's balance due counts every open booking that still owes money, so it can be higher.",
-      icon: CreditCard, 
+      icon: ATTENTION_ICONS['payments'], 
       count: unpaidPayments.length, 
       color: 'text-warning-text',
       // Vault reads `view`, and its Payment history reads `filter`: the link opens on these same requests
@@ -168,7 +166,7 @@ export const AttentionRequiredTab = () => {
         const booking = bookings.find(b => b.id === p.booking_id);
         return {
           id: p.id,
-          label: formatCurrency(p.amount || 0),
+          label: money(p.amount || 0),
           sublabel: booking?.customer_name || 'Unknown customer',
           onClick: () => navigate(
             p.booking_id
@@ -181,7 +179,7 @@ export const AttentionRequiredTab = () => {
     { 
       id: 'tasks', 
       label: 'Overdue tasks', 
-      icon: ClipboardList, 
+      icon: ATTENTION_ICONS['tasks'], 
       count: overdueTasks.length, 
       color: 'text-destructive-text',
       // Tasks live in Fleet → Maintenance (MotorIQ is pricing and has no task view).
@@ -191,7 +189,7 @@ export const AttentionRequiredTab = () => {
         const vehicle = vehicles.find(v => v.id === t.vehicle_id);
         return {
           id: t.id,
-          label: `${t.task_type}: ${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'}`,
+          label: `${sentenceCase(t.task_type)}: ${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'}`,
           sublabel: t.due_at ? `Due ${format(new Date(t.due_at), 'MMM d, yyyy')}` : 'No due date',
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", taskId: t.id }))
         };
@@ -200,7 +198,7 @@ export const AttentionRequiredTab = () => {
     { 
       id: 'overdue_wo', 
       label: 'Overdue work orders', 
-      icon: Wrench, 
+      icon: ATTENTION_ICONS['overdue_wo'], 
       count: overdueOrders.length, 
       color: 'text-destructive-text',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
@@ -218,7 +216,7 @@ export const AttentionRequiredTab = () => {
     { 
       id: 'blocked_wo', 
       label: 'Blocked work orders', 
-      icon: AlertTriangle, 
+      icon: ATTENTION_ICONS['blocked_wo'], 
       count: blockedOrders.length, 
       color: 'text-warning-text',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
@@ -236,7 +234,7 @@ export const AttentionRequiredTab = () => {
     { 
       id: 'docs', 
       label: 'Expiring documents', 
-      icon: FileWarning, 
+      icon: ATTENTION_ICONS['docs'], 
       count: expiringDocs.length, 
       color: 'text-muted-foreground',
       action: () => navigate(moduleIdToPath("customers")),
@@ -251,7 +249,7 @@ export const AttentionRequiredTab = () => {
     { 
       id: 'maintenance', 
       label: 'Maintenance due', 
-      icon: Wrench, 
+      icon: ATTENTION_ICONS['maintenance'], 
       count: maintenanceDue.length, 
       color: 'text-muted-foreground',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
@@ -261,7 +259,7 @@ export const AttentionRequiredTab = () => {
         return {
           id: m.id,
           label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
-          sublabel: `${m.maintenance_type} · ${format(new Date(m.scheduled_date), 'MMM d, yyyy')}`,
+          sublabel: `${sentenceCase(m.maintenance_type)} · ${format(new Date(m.scheduled_date), 'MMM d, yyyy')}`,
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" }))
         };
       })
@@ -276,11 +274,7 @@ export const AttentionRequiredTab = () => {
 
   if (totalAlerts === 0) {
     return (
-      <Card variant="flat" className="p-8 text-center">
-        <CheckCircle2 className="h-10 w-10 text-success-text mx-auto mb-3" aria-hidden="true" />
-        <h2 className="text-lg font-semibold mb-1">All clear</h2>
-        <p className="text-sm text-muted-foreground">No items require your attention right now.</p>
-      </Card>
+      <EmptyState icon={CheckCircle2} title="All clear" description="No items require your attention right now." />
     );
   }
 

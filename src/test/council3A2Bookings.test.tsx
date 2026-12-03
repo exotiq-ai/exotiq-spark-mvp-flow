@@ -68,7 +68,7 @@ describe("upcoming bookings", () => {
     render(<UpcomingBookingsCard bookings={[booking({}), pending]} vehicles={[vehicle]} onBookingClick={onBookingClick} />);
 
     expect(screen.getByRole("button", { name: /Upcoming bookings/ })).toHaveTextContent("2 · $2,400 booked");
-    const row = screen.getByRole("button", { name: "Open booking: 2024 Acme Roadster, Lee Example" });
+    const row = screen.getByRole("button", { name: "Open booking: Test Roadster, Lee Example" });
     expect(row.className).not.toMatch(/rounded-lg|shadow|border-primary/);
     fireEvent.click(row);
     expect(onBookingClick).toHaveBeenCalledWith(pending);

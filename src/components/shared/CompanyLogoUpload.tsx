@@ -120,26 +120,27 @@ export const CompanyLogoUpload = ({
         </Label>
       )}
       <div className="flex items-center gap-4">
-        <Avatar className={`${compact ? "h-12 w-12" : "h-16 w-16"} rounded-xl border-2 border-dashed border-muted-foreground/30`}>
+        <Avatar className={`${compact ? "h-12 w-12" : "h-16 w-16"} shrink-0 rounded-xl border-2 border-dashed border-muted-foreground/30`}>
           <AvatarImage src={effectiveLogoUrl || undefined} alt="" className="object-contain p-1" />
           <AvatarFallback className="rounded-xl bg-muted">
             <Building2 className={`${compact ? "h-4 w-4" : "h-6 w-6"} text-muted-foreground`} />
           </AvatarFallback>
         </Avatar>
-        {/* Side by side, like the profile photo's "Change Photo / Remove" pair. */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Side by side, like the profile photo's "Change photo / Remove" pair, on one line at phone width too
+            (the icon spacing was mr-2 on both, which pushed "Remove" onto a line of its own at 375 px). */}
+        <div className="flex min-w-0 flex-nowrap items-center gap-2" data-testid="logo-actions">
           <Button
             variant="outline"
             size="sm"
             type="button"
-            className="min-h-[40px] lg:min-h-0"
+            className="gap-2 min-h-[40px] lg:min-h-0"
             onClick={() => inputRef.current?.click()}
             disabled={isUploading || !currentTeam}
           >
             {isUploading ? (
-              <><Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />Uploading...</>
+              <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Uploading…</>
             ) : (
-              <><Upload className="h-4 w-4 mr-2" aria-hidden="true" />{effectiveLogoUrl ? "Change logo" : "Upload logo"}</>
+              <><Upload className="h-4 w-4" aria-hidden="true" />{effectiveLogoUrl ? "Change logo" : "Upload logo"}</>
             )}
           </Button>
           {effectiveLogoUrl && (
@@ -149,9 +150,9 @@ export const CompanyLogoUpload = ({
               type="button"
               onClick={handleRemove}
               aria-label="Remove logo"
-              className="min-h-[40px] text-destructive-text hover:text-destructive-text lg:min-h-0"
+              className="gap-1 px-2 min-h-[40px] text-destructive-text hover:text-destructive-text lg:min-h-0"
             >
-              <X className="h-4 w-4 mr-2" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
               Remove
             </Button>
           )}

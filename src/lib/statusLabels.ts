@@ -108,6 +108,52 @@ const RECORD_STATUS: StatusMap = {
 export const recordStatusBadge = (status: string | null | undefined): StatusBadge =>
   lookup(RECORD_STATUS, status, { label: 'No status', variant: 'neutral' });
 
+const IDENTITY_STATUS: StatusMap = {
+  verified: { label: 'ID verified', variant: 'success' },
+  created: { label: 'Link sent', variant: 'neutral' },
+  processing: { label: 'Processing', variant: 'neutral' },
+  requires_input: { label: 'Action needed', variant: 'warning' },
+  manual_review: { label: 'Needs review', variant: 'destructive' },
+  canceled: { label: 'Canceled', variant: 'neutral' },
+  redacted: { label: 'Expired / redacted', variant: 'neutral' },
+};
+
+/**
+ * A customer's ID check (Stripe Identity) in Vault → Verification, as a house badge: one of the four state
+ * variants, never a hand-built outline (round 5, fable-B R5-5). "ID verified · Jul 28, 2026" when the date is
+ * known. Null when no check was ever started.
+ */
+export function identityStatusBadge(
+  status: string | null | undefined,
+  verifiedAt?: string | null,
+): StatusBadge | null {
+  const key = normalise(status);
+  if (!key) return null;
+  const badge = IDENTITY_STATUS[key] ?? { label: sentenceCase(key), variant: 'neutral' as const };
+  if (key === 'verified' && verifiedAt) {
+    const day = formatDay(verifiedAt, '');
+    if (day) return { ...badge, label: `ID verified · ${day}` };
+  }
+  return badge;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * A licence or insurance expiry as a badge: "Expired", "12 days left" (within 30 days) or "Valid".
+ * Null when no date is on file. "Valid" was a filled Gulf Blue badge and "12d left" a grey one.
+ */
+export function expiryBadge(expiry: string | null | undefined, now: Date = new Date()): StatusBadge | null {
+  const day = toDay(expiry);
+  if (!day) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  const days = Math.round((target.getTime() - today.getTime()) / DAY_MS);
+  if (days < 0) return { label: 'Expired', variant: 'destructive' };
+  if (days <= 30) return { label: days === 1 ? '1 day left' : `${days} days left`, variant: 'warning' };
+  return { label: 'Valid', variant: 'success' };
+}
+
 const PAYOUT_METHOD: Record<string, string> = {
   ach: 'ACH',
   wire: 'Wire',

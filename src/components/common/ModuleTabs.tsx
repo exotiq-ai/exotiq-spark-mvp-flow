@@ -1,9 +1,18 @@
-import { ComponentType, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ComponentType, CSSProperties, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useInRouterContext, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { resolveTab, scrollEdges, tabFromSearch, tabLabelIsCut, withTabParam, TAB_PARAM } from "@/lib/moduleTabParam";
+import {
+  edgeCovers,
+  resolveTab,
+  scrollEdges,
+  tabFromSearch,
+  tabLabelIsCut,
+  withTabParam,
+  TAB_EDGE_CUE,
+  TAB_PARAM,
+} from "@/lib/moduleTabParam";
 
 /**
  * The one tab bar for a module page.
@@ -132,12 +141,18 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const hasCentredOnce = useRef(false);
   const [edges, setEdges] = useState({ start: false, end: false });
+  // Width of each edge cue: the plain 44 px, grown to hide the whole of a tab that runs under it.
+  const [covers, setCovers] = useState({ start: 0, end: 0 });
 
   const measureEdges = useCallback(() => {
     const el = scrollerRef.current;
     if (!el) return;
     const next = scrollEdges(el);
     setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+    const view = el.getBoundingClientRect();
+    const rects = Array.from(el.querySelectorAll<HTMLElement>('[role="tab"]')).map((t) => t.getBoundingClientRect());
+    const cover = edgeCovers(rects, view.left, view.right, next);
+    setCovers((prev) => (prev.start === cover.start && prev.end === cover.end ? prev : cover));
   }, []);
 
   // Keep "you are here" on screen: after a deep link, a refresh, or a jump from elsewhere on the page.
@@ -239,7 +254,12 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                 ref={scrollerRef}
                 onScroll={measureEdges}
                 data-testid="module-tabs-scroller"
-                className="overflow-x-auto overscroll-x-contain scrollbar-hide"
+                className={cn(
+                  "overflow-x-auto overscroll-x-contain scrollbar-hide",
+                  // A flick comes to rest on a tab's start, clear of the 44 px edge cue, so no tab is
+                  // left cut in two beside the arrow.
+                  "snap-x snap-proximity scroll-px-11",
+                )}
               >
                 <TabsList
                   aria-label={ariaLabel}
@@ -254,7 +274,7 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                         data-tab={tab.id}
                         className={cn(
                           TRIGGER_BASE,
-                          "shrink-0 gap-2 whitespace-nowrap min-h-[44px] px-3 md:px-4 py-2 text-sm",
+                          "shrink-0 snap-start gap-2 whitespace-nowrap min-h-[44px] px-3 md:px-4 py-2 text-sm",
                         )}
                       >
                         {Icon && <Icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />}
@@ -265,42 +285,42 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                 </TabsList>
               </div>
 
-              {/* "More this way": a chevron on a solid 40 px ground with a 4 px fade past it, shown only
-                  on an edge that has more. A longer fade left a half-faded piece of the tab beneath
-                  beside the chevron, which read as a second arrow (round 5).
+              {/* "More this way": a chevron on a solid ground with a 4 px fade past it, shown only on an
+                  edge that has more. The solid part is at least 44 px and grows to cover the whole of
+                  any tab under it (edgeCovers), so a cut icon never reads as a second arrow and no cut
+                  word (".ocations", "Billin") shows beside it. The whole cue is the button, so a tap on
+                  it never lands on a hidden tab.
                   The chevrons are a pointer and touch convenience, so they are named but kept out of
                   the Tab order: keyboard users reach every tab through the tab list itself. */}
               {edges.start && (
-                <div
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label="Show earlier tabs"
                   data-testid="module-tabs-edge-start"
-                  className="pointer-events-none absolute inset-y-0 left-0 bottom-px flex w-11 items-center justify-start bg-[linear-gradient(to_right,hsl(var(--background))_40px,transparent)]"
+                  onClick={() => nudge(-1)}
+                  className="absolute left-0 top-0 bottom-px flex items-center justify-start text-muted-foreground hover:text-foreground"
+                  style={edgeStyle(covers.start, "right")}
                 >
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-label="Show earlier tabs"
-                    onClick={() => nudge(-1)}
-                    className="pointer-events-auto flex h-full w-10 items-center justify-center text-muted-foreground hover:text-foreground"
-                  >
+                  <span className="flex h-full w-10 items-center justify-center">
                     <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                  </span>
+                </button>
               )}
               {edges.end && (
-                <div
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label="Show more tabs"
                   data-testid="module-tabs-edge-end"
-                  className="pointer-events-none absolute inset-y-0 right-0 bottom-px flex w-11 items-center justify-end bg-[linear-gradient(to_left,hsl(var(--background))_40px,transparent)]"
+                  onClick={() => nudge(1)}
+                  className="absolute right-0 top-0 bottom-px flex items-center justify-end text-muted-foreground hover:text-foreground"
+                  style={edgeStyle(covers.end, "left")}
                 >
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-label="Show more tabs"
-                    onClick={() => nudge(1)}
-                    className="pointer-events-auto flex h-full w-10 items-center justify-center text-muted-foreground hover:text-foreground"
-                  >
+                  <span className="flex h-full w-10 items-center justify-center">
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                  </span>
+                </button>
               )}
             </div>
           ) : (
@@ -363,6 +383,15 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
     </Tabs>
   );
 };
+
+/** An edge cue: solid page colour across `width` px, then a 4 px fade toward the row. */
+function edgeStyle(width: number, toward: "left" | "right"): CSSProperties {
+  const solid = Math.max(width, TAB_EDGE_CUE);
+  return {
+    width: solid + 4,
+    background: `linear-gradient(to ${toward}, hsl(var(--background)) ${solid}px, transparent)`,
+  };
+}
 
 // Re-export TabsContent for convenience
 export { TabsContent } from "@/components/ui/tabs";

@@ -33,7 +33,8 @@ import { UpcomingBookingsCard } from "@/components/dashboard/UpcomingBookingsCar
 import { PreviousBookingsCard } from "@/components/dashboard/PreviousBookingsCard";
 import { useMoney } from "@/hooks/useMoney";
 import { isPaidOrCaptured } from "@/lib/bookingPaymentState";
-import { bookingsForToday, isLateReturn, NEVER_PICKED_UP_VIEW } from "@/lib/todaysBookings";
+import { isLateReturn, NEVER_PICKED_UP_VIEW, SCHEDULE_GROUP_LABEL, todaysSchedule, type ScheduleGroup, type ScheduleRow } from "@/lib/todaysBookings";
+import { bookingVehicleName } from "@/lib/vehicleDisplayName";
 import { fleetStatusCounts, neverPickedUpAt } from "@/lib/fleetMetrics";
 import { InlineList } from "@/components/common/InlineList";
 import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
@@ -43,7 +44,6 @@ import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
 import { 
   Calendar as CalendarIcon, 
-  Clock, 
   Car,
   Plus,
   Receipt,
@@ -82,6 +82,9 @@ const PendingApprovalsBar = ({
 }) => {
   // A short list opens at once: it is the one thing to act on here, and Home links to it.
   const [isOpen, setIsOpen] = useState(() => pendingApprovalsStartOpen(pendingBookings.length));
+  // Five rows, then "Show N more" lists every request: each one has to be reachable from here.
+  const [showAll, setShowAll] = useState(false);
+  const listed = showAll ? pendingBookings : pendingBookings.slice(0, 5);
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
@@ -93,7 +96,7 @@ const PendingApprovalsBar = ({
           >
             <span className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-warning-text" />
-              <span className="text-sm font-semibold">Pending approval</span>
+              <span className="text-base font-semibold">Pending approval</span>
               <Badge className="bg-warning/20 text-warning-text border-warning/30 text-xs tabular-nums">{pendingBookings.length}</Badge>
             </span>
             {isOpen ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
@@ -102,7 +105,7 @@ const PendingApprovalsBar = ({
         <CollapsibleContent>
           <div className="px-4 pb-3">
             <ul className="divide-y divide-border/60 border-t border-border/60">
-              {pendingBookings.slice(0, 5).map((booking) => {
+              {listed.map((booking) => {
                 const awaitingId = booking.status === 'pending_documents';
                 return (
                 // Phone: the renter and the car each get the full width, and the three actions their own
@@ -147,11 +150,14 @@ const PendingApprovalsBar = ({
                 </li>
               );})}
             </ul>
-            {pendingBookings.length > 5 && (
-              <p className="text-xs text-muted-foreground text-center pt-1">
-                +{pendingBookings.length - 5} more pending
-              </p>
-            )}
+            <ShowMoreRow
+              className="border-t border-border/60 pb-1"
+              nextStep={pendingBookings.length - listed.length}
+              shown={listed.length}
+              total={pendingBookings.length}
+              noun="pending bookings"
+              onShowMore={() => setShowAll(true)}
+            />
           </div>
         </CollapsibleContent>
       </Card>
@@ -285,35 +291,12 @@ export const BookEnhanced = () => {
         maintenanceAlerts: [],
       });
       setShowVehicleImage(true);
-    } else if (vehicleId === 'f067336b-a039-429b-9d64-a17b6cce06c7') {
-      // Fallback for mock Audi S8 Plus
-      setSelectedVehicle({
-        name: 'Audi S8 Plus',
-        make: 'Audi',
-        model: 'S8 Plus',
-        year: 2017,
-        status: 'rented',
-        dailyRate: 450,
-        returnDate,
-        maintenanceAlerts: [],
-      });
-      setShowVehicleImage(true);
     }
   };
 
-  // Updated to accept booking object and fall back to vehicle_name for imported bookings
-  const getVehicleDisplay = (booking: Booking) => {
-    const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
-    if (vehicle) {
-      return [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ');
-    }
-    // Fall back to stored vehicle_name from import
-    if (booking.vehicle_name) {
-      return booking.vehicle_name;
-    }
-    // Fallback for mock data
-    return booking.vehicle_id === 'f067336b-a039-429b-9d64-a17b6cce06c7' ? 'Audi S8 Plus' : 'Unknown vehicle';
-  };
+  // One name per car, as on Home and Fleet: the fleet's name first, an imported booking's stored
+  // name second (src/lib/vehicleDisplayName.ts).
+  const getVehicleDisplay = (booking: Booking) => bookingVehicleName(booking, vehicles);
 
   // Find next confirmed booking starting from now (sorted by start_date)
   const nextBooking = useMemo(() => {
@@ -336,10 +319,23 @@ export const BookEnhanced = () => {
   }, [bookings]);
 
 
-  // Today = a pickup that starts today or a rental that is out right now. Cancelled, declined,
-  // refunded and lapsed bookings are left out of both the list and the count (src/lib/todaysBookings).
-  const allTodayBookings = useMemo(() => bookingsForToday(bookings), [bookings]);
-  const todayBookings = useMemo(() => allTodayBookings.slice(0, 5), [allTodayBookings]);
+  // Today = a pickup or return today, a late return, or a rental that is out right now; cancelled,
+  // declined, refunded and lapsed bookings are left out (src/lib/todaysBookings). Ordered as a schedule:
+  // today's pickups and returns by time, then late returns, then the other cars out. Five rows, then
+  // "Show N more" lists the rest.
+  const allTodayBookings = useMemo(() => todaysSchedule(bookings), [bookings]);
+  const [showAllToday, setShowAllToday] = useState(false);
+  const todayBookings = showAllToday ? allTodayBookings : allTodayBookings.slice(0, 5);
+  const showScheduleGroupNames = new Set(allTodayBookings.map((r) => r.group)).size > 1;
+  const scheduleGroups = todayBookings.reduce<Array<{ group: ScheduleGroup; rows: ScheduleRow<Booking>[] }>>(
+    (groups, row) => {
+      const last = groups[groups.length - 1];
+      if (last && last.group === row.group) last.rows.push(row);
+      else groups.push({ group: row.group, rows: [row] });
+      return groups;
+    },
+    [],
+  );
 
   // Cars out: on rent plus late returns, the same split as Home and Pulse (src/lib/fleetMetrics).
   const todayStats = useMemo(() => {
@@ -524,7 +520,7 @@ export const BookEnhanced = () => {
           <Card variant="flat" className="overflow-hidden" aria-labelledby="needs-closing-heading">
             <div className="flex items-start justify-between gap-3 p-4 pb-2">
               <div className="min-w-0">
-                <h2 id="needs-closing-heading" className="text-sm font-semibold">
+                <h2 id="needs-closing-heading" className="text-base font-semibold">
                   Needs closing{' '}
                   <span className="font-normal text-muted-foreground tabular-nums">{needsClosing.length}</span>
                 </h2>
@@ -598,77 +594,89 @@ export const BookEnhanced = () => {
             hairlines and padded alike (they were three boxes, the first with twice the padding). */}
         <Card variant="flat" className="divide-y divide-border/60 overflow-hidden">
         <section className="p-4">
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <div className="flex items-center gap-1">
-              <h2 className="text-sm font-semibold">Today's schedule</h2>
-              {/* The one Rari entry point on this screen. */}
-              <AskRariQuickAction
-                variant="icon"
-                className="h-10 w-10 lg:h-8 lg:w-8"
-                prompt="Help me optimize today's booking schedule. Show me any conflicts, suggest better time slots, or identify opportunities for additional bookings."
-              />
-            </div>
-            {allTodayBookings.length > todayBookings.length && (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                Showing {todayBookings.length} of {allTodayBookings.length}
-              </span>
-            )}
+          <div className="flex items-center gap-1 mb-2">
+            <h2 className="text-base font-semibold">Today's schedule</h2>
+            {/* The one Rari entry point on this screen. */}
+            <AskRariQuickAction
+              variant="icon"
+              className="h-10 w-10 lg:h-8 lg:w-8"
+              prompt="Help me optimize today's booking schedule. Show me any conflicts, suggest better time slots, or identify opportunities for additional bookings."
+            />
           </div>
 
           {todayBookings.length === 0 ? (
             // A quiet day is the common case here: one plain line, not a boxed empty state.
             <p className="py-2 text-sm text-muted-foreground">No pickups today and no cars out on rental right now.</p>
           ) : (
-            <ul className="divide-y divide-border/60">
-              {todayBookings.map((booking) => (
-              <li
-                key={booking.id}
-                className="py-3 first:pt-1 last:pb-0 flex items-start gap-3 sm:gap-4"
-              >
-                <VehicleThumbnail
-                  vehicleName={getVehicleDisplay(booking)}
-                  imageUrl={vehicles.find(v => v.id === booking.vehicle_id)?.image_url}
-                  size="avatar"
-                  onClick={() => booking.vehicle_id && handleVehicleClick(booking.vehicle_id)}
-                  className="flex-shrink-0 mt-0.5"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {/* Only shown when a link is missing: a green tick here read as "confirmed". */}
-                      {!(booking.customer_id && booking.vehicle_id) && (
-                        <DataHealthBadge hasCustomer={!!booking.customer_id} hasVehicle={!!booking.vehicle_id} size="sm" />
-                      )}
-                      {/* The picture beside it already opens the car; the name is plain text. */}
-                      <p className="row-title min-w-0 text-sm leading-tight">{getVehicleDisplay(booking)}</p>
-                    </div>
-                    <ScheduleBadge booking={booking} className="sm:hidden" />
-                  </div>
-                  <button
-                    type="button"
-                    className="block max-w-full text-left text-sm text-muted-foreground hover:text-primary transition-colors py-2.5 -my-2 lg:py-0 lg:my-0 lg:mt-0.5"
-                    aria-label={`Open booking for ${booking.customer_name}`}
-                    onClick={() => { setSelectedBooking(booking); setShowBookingDetails(true); }}
-                  >{booking.customer_name}</button>
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1 sm:hidden">
-                    <span className="tabular-nums">{formatDate(booking.start_date)}, {formatTime(booking.start_date)}</span>
-                    <span>·</span>
-                    <LocationBadge locationId={booking.pickup_location_id} showIcon={false} size="sm" />
-                  </div>
-                  <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground mt-0.5">
-                    <LocationBadge locationId={booking.pickup_location_id} showIcon={false} />
-                  </div>
+            <>
+              <div className="space-y-3">
+              {scheduleGroups.map(({ group, rows }) => (
+                <div key={group}>
+                  {/* Group names only when there is more than one group: "Today", "Late returns", "Out on rental". */}
+                  {showScheduleGroupNames && (
+                    <h3 className="pb-1 text-xs font-medium text-muted-foreground">{SCHEDULE_GROUP_LABEL[group]}</h3>
+                  )}
+                  <ul className="divide-y divide-border/60">
+                    {rows.map(({ booking, when }) => (
+                    <li
+                      key={booking.id}
+                      className="py-3 first:pt-1 flex items-start gap-3 sm:gap-4"
+                    >
+                      <VehicleThumbnail
+                        vehicleName={getVehicleDisplay(booking)}
+                        imageUrl={vehicles.find(v => v.id === booking.vehicle_id)?.image_url}
+                        size="avatar"
+                        onClick={() => booking.vehicle_id && handleVehicleClick(booking.vehicle_id)}
+                        className="flex-shrink-0 mt-0.5"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {/* Only shown when a link is missing: a green tick here read as "confirmed". */}
+                            {!(booking.customer_id && booking.vehicle_id) && (
+                              <DataHealthBadge hasCustomer={!!booking.customer_id} hasVehicle={!!booking.vehicle_id} size="sm" />
+                            )}
+                            {/* The picture beside it already opens the car; the name is plain text. */}
+                            <p className="row-title min-w-0 text-sm leading-tight">{getVehicleDisplay(booking)}</p>
+                          </div>
+                          <ScheduleBadge booking={booking} className="sm:hidden" />
+                        </div>
+                        <button
+                          type="button"
+                          className="block max-w-full text-left text-sm text-muted-foreground hover:text-primary transition-colors py-2.5 -my-2 lg:py-0 lg:my-0 lg:mt-0.5"
+                          aria-label={`Open booking for ${booking.customer_name}`}
+                          onClick={() => { setSelectedBooking(booking); setShowBookingDetails(true); }}
+                        >{booking.customer_name}</button>
+                        {/* One time fact at every width: "Pickup 2:00 PM", "Return 5:00 PM", "Due back
+                            Nov 28, 2026 · 4 days late", "Due back Dec 5, 2026". A bare pickup hour beside
+                            "Late return" read as "due at noon today". */}
+                        <InlineList
+                          className="mt-1 text-xs text-muted-foreground"
+                          items={[
+                            <span className="tabular-nums">{when}</span>,
+                            booking.pickup_location_id && (
+                              <LocationBadge locationId={booking.pickup_location_id} showIcon={false} size="sm" />
+                            ),
+                          ]}
+                        />
+                      </div>
+                      <div className="hidden sm:block text-sm font-semibold tabular-nums">{money(booking.total_value)}</div>
+                      <ScheduleBadge booking={booking} className="hidden sm:flex" />
+                    </li>
+                    ))}
+                  </ul>
                 </div>
-                <div className="hidden sm:flex flex-col items-end text-sm gap-0.5 tabular-nums">
-                  <div className="flex items-center gap-1.5 text-muted-foreground">
-                    <Clock className="h-3 w-3" /><span>{formatTime(booking.start_date)}</span>
-                  </div>
-                  <div className="font-semibold">{money(booking.total_value)}</div>
-                </div>
-                <ScheduleBadge booking={booking} className="hidden sm:flex" />
-              </li>
               ))}
-            </ul>
+              </div>
+              <ShowMoreRow
+                className="border-t border-border/60 mt-3 pb-0"
+                nextStep={allTodayBookings.length - todayBookings.length}
+                shown={todayBookings.length}
+                total={allTodayBookings.length}
+                noun="bookings today"
+                onShowMore={() => setShowAllToday(true)}
+              />
+            </>
           )}
         </section>
 

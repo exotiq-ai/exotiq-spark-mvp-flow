@@ -63,7 +63,7 @@ export const FleetPricingTab = () => {
             <TeamPricingDefaults currencySymbol={currencySymbol(currency)} />
           </div>
           <section className="py-6" aria-labelledby="each-car-heading">
-            <h2 id="each-car-heading" className="text-sm font-semibold mb-3">Each car</h2>
+            <h2 id="each-car-heading" className="text-base font-semibold mb-3">Each car</h2>
             <RateRulesTable currencySymbol={currencySymbol(currency)} />
           </section>
         </div>

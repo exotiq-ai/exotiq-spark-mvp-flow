@@ -18,6 +18,10 @@ const badgeVariants = cva(
         // A tint like the other state badges (round 5): as the stock solid fill, "Expired" was the one
         // filled state in a list of tinted ones, and a second red beside the tinted "Critical".
         destructive: "border-transparent bg-destructive/10 text-destructive-text",
+        // The attention state over a photo: the 10 % tint above is see-through, so on a dark car photo
+        // its red words fell to about 2:1. An opaque page-colour ground keeps them above 4.5:1 in both
+        // themes, and the red hairline keeps it reading as the attention state.
+        destructiveOnPhoto: "border-destructive/40 bg-background text-destructive-text shadow-sm",
         outline: "text-foreground border-border dark:text-foreground dark:border-border",
         // Quiet state badges: good / needs attention / neutral.
         success: "border-transparent bg-success/10 text-success-text",

@@ -274,9 +274,10 @@ describe('Vault → Claims', () => {
     };
     render(<DamageClaimsSection />);
     const badges = screen.getAllByText('Pending review');
-    // The filter button and the claim's badge share one label map. Round 5: the badge is drawn twice, on the
-    // severity line below sm and in its own column from sm (one of the two is hidden by CSS).
-    expect(badges.length).toBe(4);
+    // The rail's filter cell and the claim's badge share one label map. Round 5: the badge is drawn twice, on
+    // the severity line below sm and in its own column from sm (one of the two is hidden by CSS). Round 6: the
+    // separate chip row is gone, the rail is the filter (opus-B R5-3).
+    expect(badges.length).toBe(3);
     expect(screen.getByText('Minor')).toBeInTheDocument();
     expect(screen.queryByText('minor')).not.toBeInTheDocument();
     expect(screen.getByText('Body damage')).toBeInTheDocument();

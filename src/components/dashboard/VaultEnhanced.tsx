@@ -355,15 +355,13 @@ export const VaultEnhanced = () => {
                 <li key={doc.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 sm:flex-nowrap">
                   <FileText className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                    <div className="flex items-start gap-2">
-                      <p className="row-title line-clamp-2 min-w-0 text-sm [overflow-wrap:anywhere] sm:line-clamp-1">{doc.name}</p>
-                      {doc.is_default && (
-                        <Badge variant="neutral" className="text-xs px-1.5 py-0 flex-shrink-0">Default</Badge>
-                      )}
-                    </div>
+                    {/* The name has the full width: "Default" is on the detail line, so a long file name with no
+                        spaces no longer breaks one letter from its end beside it (round 5, sonnet-B R5-5). */}
+                    <p className="row-title line-clamp-2 min-w-0 text-sm [overflow-wrap:anywhere] sm:line-clamp-1">{doc.name}</p>
                     <InlineList
                       className="text-xs text-muted-foreground"
                       items={[
+                        doc.is_default && <span className="font-medium text-foreground">Default</span>,
                         doc.doc_ref && <span className="font-mono">{doc.doc_ref}</span>,
                         doc.type && sentenceCase(doc.type),
                         <span className="tabular-nums">{formatDay(doc.created_at, "No date")}</span>,

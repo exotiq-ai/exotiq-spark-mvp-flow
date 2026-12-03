@@ -245,6 +245,9 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
 
   // The task count is red only when a task is overdue or urgent; a routine wash is a quiet count.
   const taskBadgeVariant = taskNeedsAttention ? 'destructive' : 'neutral';
+  // On a photo the 10 % tint vanished on a dark car, so the one badge meant to draw the eye was the
+  // hardest to read: over an image both cases get an opaque ground (DESIGN_SYSTEM.md, Badges).
+  const photoTaskBadgeVariant = taskNeedsAttention ? 'destructiveOnPhoto' : 'neutral';
   const taskCountLabel = `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}${taskNeedsAttention ? ', needs attention' : ''}`;
 
   // Has Rari pricing suggestion
@@ -282,7 +285,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 size="md"
                 badge={taskCount > 0 ? (
                   <Badge
-                    variant={taskBadgeVariant}
+                    variant={photoTaskBadgeVariant}
                     className={cn(
                       'h-5 min-w-5 px-1 flex items-center justify-center text-xs',
                       !taskNeedsAttention && 'bg-background text-foreground border-border shadow-sm',
@@ -296,7 +299,9 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
             </div>
 
             <div className="flex-1 min-w-0">
-              <p className="font-semibold text-foreground line-clamp-2 leading-snug">{vehicle.name}</p>
+              {/* The whole name, on as many lines as it needs: two lines cut "Aston Martin DBS
+                  Superleggera" to "DBS…", and the end of a model name is what tells cars apart. */}
+              <p className="font-semibold text-foreground break-words leading-snug">{vehicle.name}</p>
               {subtitle && <p className="text-sm text-muted-foreground truncate">{subtitle}</p>}
 
               <div className="flex flex-wrap items-center gap-1.5 mt-2">
@@ -729,7 +734,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
           {taskCount > 0 && (
             <div className="absolute bottom-3 right-3">
               <Badge
-                variant={taskBadgeVariant}
+                variant={photoTaskBadgeVariant}
                 className={cn('shadow-sm', !taskNeedsAttention && 'bg-background/95 text-foreground border-border/60')}
                 aria-label={taskCountLabel}
               >
@@ -744,12 +749,15 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
           {/* The name has the card's full width and up to two lines (the end of a model name is what
               tells cars apart); the year and the price share the line below it. */}
           <p className="row-title text-base text-foreground leading-snug">
+            {/* A 42 px target on touch widths (a 768 tablet included) without a taller line: the
+                padding is taken back by the negative margin, and the clamp sits on the inner span so the
+                padding never shows a third line. */}
             <button
               type="button"
-              className="block max-w-full line-clamp-2 break-words text-left hover:text-primary-text transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="block w-full py-2.5 -my-2.5 lg:py-0 lg:my-0 text-left hover:text-primary-text transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               onClick={() => onViewDetails(vehicle)}
             >
-              {vehicle.name}
+              <span className="block line-clamp-2 break-words">{vehicle.name}</span>
             </button>
           </p>
           <div className="flex items-start justify-between gap-3">

@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { format, formatDistanceToNow } from "date-fns";
-import { lastBookingText as describeLastBooking } from "@/lib/customerBookingDates";
+import { customerBookingFacts } from "@/lib/customerBookingDates";
 import { Star, AlertTriangle } from "lucide-react";
 import { Database } from "@/integrations/supabase/types";
 import { formatCurrency, cn } from "@/lib/utils";
@@ -47,7 +47,9 @@ export const CustomerListRow = ({
   nextBooking,
   onClick,
 }: CustomerListRowProps) => {
-  const lastBookingText = describeLastBooking(
+  // Two labelled facts, "Last booking" and "Next booking" (or "No bookings yet"), never a future date
+  // under "Last booking".
+  const dates = customerBookingFacts(
     lastBooking,
     nextBooking,
     customer,
@@ -96,8 +98,9 @@ export const CustomerListRow = ({
         <div className="col-span-2 font-medium text-right tabular-nums">
           {value}
         </div>
-        <div className="col-span-2 text-muted-foreground">
-          {lastBookingText}
+        <div className="col-span-2 min-w-0 text-muted-foreground">
+          <div>{dates.last}</div>
+          {dates.next && <div className="text-xs whitespace-nowrap tabular-nums">Next booking {dates.next}</div>}
         </div>
       </div>
 
@@ -119,10 +122,20 @@ export const CustomerListRow = ({
             Lifetime value{' '}
             <span className="font-medium text-foreground tabular-nums">{value}</span>
           </span>
-          <span className="whitespace-nowrap">
-            Last booking{' '}
-            <span className="font-medium">{lastBookingText}</span>
-          </span>
+          {dates.none ? (
+            <span className="whitespace-nowrap">No bookings yet</span>
+          ) : (
+            <span className="whitespace-nowrap">
+              Last booking{' '}
+              <span className="font-medium text-foreground">{dates.last}</span>
+            </span>
+          )}
+          {dates.next && (
+            <span className="whitespace-nowrap">
+              Next booking{' '}
+              <span className="font-medium text-foreground tabular-nums">{dates.next}</span>
+            </span>
+          )}
         </div>
       </div>
     </div>

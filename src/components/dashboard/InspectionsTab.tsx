@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { vehicleDisplayName } from '@/lib/vehicleDisplayName';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTeam } from '@/contexts/TeamContext';
@@ -190,10 +191,9 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
     refetchInspections();
   };
 
-  const getVehicleDisplayName = (vehicle: { name?: string; make?: string; model?: string; year?: number } | null) => {
-    if (!vehicle) return 'Unknown vehicle';
-    return vehicle.name || [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ');
-  };
+  // One name per car on every screen (src/lib/vehicleDisplayName.ts).
+  const getVehicleDisplayName = (vehicle: { name?: string; make?: string; model?: string; year?: number } | null) =>
+    vehicleDisplayName(vehicle);
 
   // If a vehicle is selected, show the InspectionWidget
   if (selectedInspectionVehicle) {
@@ -262,7 +262,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
       <Card variant="flat" className="p-4 sm:p-6">
         <div className="flex items-baseline gap-2 mb-2">
           {/* The count sits beside the heading, not inside it (it used to be read as "Recent inspections3"). */}
-          <h2 className="text-base sm:text-lg font-semibold">Recent inspections</h2>
+          <h2 className="text-base font-semibold">Recent inspections</h2>
           {recentInspections && recentInspections.length > 0 && (
             <span
               className="text-sm text-muted-foreground tabular-nums"

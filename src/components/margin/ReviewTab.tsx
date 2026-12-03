@@ -182,12 +182,12 @@ export function ReviewTab() {
           {loading ? (
             <div className="px-4 py-8 text-center text-sm text-muted-foreground">Loading…</div>
           ) : rows.length === 0 ? (
-            <div className="px-4 py-12 text-center text-sm text-muted-foreground">
-              <Check className="h-6 w-6 mx-auto mb-2 opacity-50" aria-hidden="true" />
+            // The sentence alone, as Expenses and Deposits say theirs (round 5, fable-B R5-6: no centred tick).
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
               {isFeatureEnabled('receiptScanning')
                 ? "Nothing to review. New AI-parsed receipts, big-ticket maintenance and damage claims will appear here."
                 : "Nothing to review. Big-ticket maintenance and damage claims will appear here."}
-            </div>
+            </p>
           ) : (
             rows.map((row) => {
               const draft = editing[row.id] || {};

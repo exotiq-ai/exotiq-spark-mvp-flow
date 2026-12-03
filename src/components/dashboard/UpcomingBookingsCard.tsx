@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { joinPresent } from "@/components/common/InlineList";
 import { format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
@@ -6,6 +6,8 @@ import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { VehicleThumbnail } from "@/components/common/VehicleThumbnail";
 import { Tables } from "@/integrations/supabase/types";
 import { formatCurrency } from "@/lib/utils";
+import { bookingVehicleName } from "@/lib/vehicleDisplayName";
+import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
 import { getBookingStatusBadgeClass, getBookingStatusLabel } from "@/lib/bookingStatus";
 import { bookingListSummary, rentalLengthLabel } from "@/lib/bookingListSummary";
 
@@ -18,7 +20,7 @@ interface UpcomingBookingsCardProps {
   onBookingClick: (booking: Booking) => void;
 }
 
-/** Rows listed before "+N more". */
+/** Rows listed before "Show N more", which then lists the rest. */
 const LISTED = 10;
 
 /** Bookings overview: confirmed and pending pickups in the next 15 days, as flat rows. */
@@ -42,13 +44,11 @@ export const UpcomingBookingsCard = ({ bookings, vehicles, onBookingClick }: Upc
     [upcomingBookings]
   );
 
-  const getVehicleDisplay = (booking: Booking) => {
-    const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
-    if (vehicle) return [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ');
-    return booking.vehicle_name || 'Unknown vehicle';
-  };
+  // One name per car, as on Home and Fleet (src/lib/vehicleDisplayName.ts).
+  const getVehicleDisplay = (booking: Booking) => bookingVehicleName(booking, vehicles);
 
-  const displayed = upcomingBookings.slice(0, LISTED);
+  const [showAll, setShowAll] = useState(false);
+  const displayed = showAll ? upcomingBookings : upcomingBookings.slice(0, LISTED);
   const remaining = upcomingBookings.length - displayed.length;
   // Nothing beside the title when there is nothing to count: no "0" badge.
   const summary = bookingListSummary(upcomingBookings.length, totalValue > 0 ? `${formatCurrency(totalValue)} booked` : null);
@@ -57,6 +57,9 @@ export const UpcomingBookingsCard = ({ bookings, vehicles, onBookingClick }: Upc
     // Flat: it sits in the Overview's one surface, under a hairline, not in a box of its own.
     <CollapsibleSection
       className="rounded-none border-0"
+      // Section titles are one size across the module tabs (text-base, DESIGN_SYSTEM.md); the shared
+      // section sets its title at text-sm, so the title span is raised here.
+      headerClassName="[&>div>span:first-child]:text-base"
       title="Upcoming bookings"
       defaultOpen={true}
       badge={summary ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{summary}</span> : undefined}
@@ -99,9 +102,14 @@ export const UpcomingBookingsCard = ({ bookings, vehicles, onBookingClick }: Upc
               );
             })}
           </ul>
-          {remaining > 0 && (
-            <p className="text-xs text-muted-foreground text-center pt-3 tabular-nums">+{remaining} more upcoming</p>
-          )}
+          <ShowMoreRow
+            className="border-t border-border/60"
+            nextStep={remaining}
+            shown={displayed.length}
+            total={upcomingBookings.length}
+            noun="upcoming bookings"
+            onShowMore={() => setShowAll(true)}
+          />
         </>
       )}
     </CollapsibleSection>

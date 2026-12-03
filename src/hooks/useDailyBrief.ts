@@ -7,6 +7,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useMoney } from '@/hooks/useMoney';
 import { moduleIdToPath } from '@/lib/moduleRoutes';
 import { NEVER_PICKED_UP_VIEW } from '@/lib/todaysBookings';
+import { vehicleDisplayName } from '@/lib/vehicleDisplayName';
 import {
   outstandingBalances,
   type BalanceBookingInput,
@@ -267,13 +268,12 @@ export const useDailyBrief = (): DailyBriefFacts => {
   const openTasksList: VehicleTask[] = tasks;
   const fleetLoading = fleet.loading;
 
+  // One name per car, as on Bookings and Fleet: the fleet's name first, the booking's stored name second
+  // (src/lib/vehicleDisplayName.ts).
   const vehicleLabel = useMemo(() => {
-    const map = new Map<string, string>();
-    vehicles.forEach((v) => {
-      map.set(v.id, v.name || [v.year, v.make, v.model].filter(Boolean).join(' ') || 'Vehicle');
-    });
+    const byId = new Map(vehicles.map((v) => [v.id, v]));
     return (booking: BriefBooking) =>
-      booking.vehicle_name || (booking.vehicle_id ? map.get(booking.vehicle_id) : undefined) || 'Vehicle';
+      vehicleDisplayName(booking.vehicle_id ? byId.get(booking.vehicle_id) : undefined, booking.vehicle_name);
   }, [vehicles]);
 
   return useMemo<DailyBriefFacts>(() => {

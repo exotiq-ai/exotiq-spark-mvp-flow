@@ -69,6 +69,41 @@ export function scrollEdges(
   return { start: scrollLeft > slack, end: scrollLeft < overflow - slack };
 }
 
+/** Width of the scrolling tab row's edge cue: a 40 px arrow on a solid ground plus 4 px. */
+export const TAB_EDGE_CUE = 44;
+
+/**
+ * How wide each edge cue of the scrolling tab row must be so that no tab is left half-visible beside
+ * its arrow: at least the plain cue, grown to cover the whole of any tab that runs under it. A cut icon
+ * beside the chevron read as a second arrow, and a cut word (".ocations", "Billin") as a typo. Never
+ * more than half the row, so one very wide tab keeps the plain cue. Positions are in one coordinate
+ * space (for example, viewport pixels); an edge with nothing more gets 0.
+ */
+export function edgeCovers(
+  tabs: ReadonlyArray<{ left: number; right: number }>,
+  viewLeft: number,
+  viewRight: number,
+  edges: { start: boolean; end: boolean },
+  cue = TAB_EDGE_CUE,
+): { start: number; end: number } {
+  const limit = (viewRight - viewLeft) / 2;
+  let start = 0;
+  let end = 0;
+  if (edges.start) {
+    const zone = viewLeft + cue;
+    const under = tabs.filter((t) => t.left < zone && t.right > viewLeft);
+    const reach = under.length ? Math.max(...under.map((t) => t.right)) - viewLeft : cue;
+    start = reach > limit ? cue : Math.max(cue, reach);
+  }
+  if (edges.end) {
+    const zone = viewRight - cue;
+    const under = tabs.filter((t) => t.right > zone && t.left < viewRight);
+    const reach = under.length ? viewRight - Math.min(...under.map((t) => t.left)) : cue;
+    end = reach > limit ? cue : Math.max(cue, reach);
+  }
+  return { start, end };
+}
+
 /** Whether a label is cut by its column (`truncate`): its full width is wider than the box it has. */
 export function tabLabelIsCut(scrollWidth: number, clientWidth: number): boolean {
   if (scrollWidth <= 0 || clientWidth <= 0) return false;

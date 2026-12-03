@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import {
   AUDIENCE_GROUPS,
@@ -29,7 +30,6 @@ import {
   groupOf,
   maxUplift,
   pct,
-  pctRange,
   plainEventName,
   segmentRangesDiffer,
   windowPeaks,
@@ -37,6 +37,7 @@ import {
   type ImpactEvent,
   type SegmentKey,
   type SegmentMap,
+  upliftText,
 } from "@/lib/eventImpact";
 import type { EventHistory } from "@/hooks/useEventHistory";
 import type { LiftResult } from "@/lib/eventLift";
@@ -101,11 +102,11 @@ const EVIDENCE_TONE: Record<Evidence, string> = {
  * One look for every car class. Each meter and pill is labelled with its class, so a hue per class added
  * nothing (and two of the four had become the same orange): the bar is Gulf Blue, the figure is plain text.
  */
-const SEGMENT_STYLE: Record<SegmentKey, { bar: string; text: string; soft: string }> = {
-  exotic: { bar: "bg-primary", text: "text-foreground", soft: "bg-primary/10" },
-  sports: { bar: "bg-primary", text: "text-foreground", soft: "bg-primary/10" },
-  luxury: { bar: "bg-primary", text: "text-foreground", soft: "bg-primary/10" },
-  suv: { bar: "bg-primary", text: "text-foreground", soft: "bg-primary/10" },
+const SEGMENT_STYLE: Record<SegmentKey, { bar: string; text: string }> = {
+  exotic: { bar: "bg-primary", text: "text-foreground" },
+  sports: { bar: "bg-primary", text: "text-foreground" },
+  luxury: { bar: "bg-primary", text: "text-foreground" },
+  suv: { bar: "bg-primary", text: "text-foreground" },
 };
 
 /** Effect of one event on a class: what pricing uses, or the potential for unconfirmed events. */
@@ -125,34 +126,34 @@ const strongest = (e: ImpactEvent): { key: SegmentKey; pct: number } | null => {
 // Small parts
 // ---------------------------------------------------------------------------
 
-const EvidenceBadge = ({ evidence, compact = false, note }: { evidence: Evidence; compact?: boolean; note?: string | null }) => {
+/**
+ * How well an event is confirmed: its icon and word, always written out (an icon-only "Listed" circle on the
+ * compact rows explained itself on hover only). A button that opens a popover, so tap and keyboard reach the
+ * explanation too (round 5, opus-B R5-6). Plain coloured text, not a pill: the row's figures stay the loudest.
+ */
+const EvidenceBadge = ({ evidence, note }: { evidence: Evidence; note?: string | null }) => {
   const Icon = EVIDENCE_ICON[evidence];
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium",
-              evidence === "verified" && "border-success/30 bg-success/10",
-              evidence === "curated" && "border-primary/30 bg-primary/10",
-              evidence === "listed" && "bg-muted/40",
-              evidence === "unconfirmed" && "border-dashed border-warning/40 bg-warning/5",
-              EVIDENCE_TONE[evidence],
-            )}
-          >
-            <Icon className="h-3 w-3" />
-            {!compact && EVIDENCE_LABELS[evidence]}
-            {compact && <span className="sr-only">{EVIDENCE_LABELS[evidence]}</span>}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-[240px]">
-          <p className="text-xs font-medium">{EVIDENCE_LABELS[evidence]}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{EVIDENCE_HELP[evidence]}</p>
-          {note && <p className="mt-1 text-xs">{note}</p>}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${EVIDENCE_LABELS[evidence]}: what this means`}
+          className={cn(
+            "link-hit inline-flex items-center gap-1 rounded-sm text-xs font-medium underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            EVIDENCE_TONE[evidence],
+          )}
+        >
+          <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {EVIDENCE_LABELS[evidence]}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto max-w-[260px] p-3" align="start">
+        <p className="text-xs font-medium">{EVIDENCE_LABELS[evidence]}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{EVIDENCE_HELP[evidence]}</p>
+        {note && <p className="mt-1 text-xs">{note}</p>}
+      </PopoverContent>
+    </Popover>
   );
 };
 
@@ -194,7 +195,7 @@ const SegmentMeters = ({ segments }: { segments: SegmentMap | null }) => (
       return (
         <div key={k} className="min-w-0">
           <dd className={cn("m-0 whitespace-nowrap text-lg font-semibold leading-none tabular-nums", p > 0 ? "text-foreground" : "text-muted-foreground")}>
-            {p > 0 ? `+${pctRange(p)}` : "0%"}
+            {p > 0 ? upliftText(p) : "0%"}
           </dd>
           <dt className="mt-1 text-xs text-muted-foreground">{SEGMENT_LABELS[k]}</dt>
         </div>
@@ -212,28 +213,22 @@ const DisclosureSummary = ({ children }: { children: ReactNode }) => (
   </summary>
 );
 
-const SegmentPills = ({ e }: { e: ImpactEvent }) => {
+/**
+ * The other car groups an event lifts, as one muted line of plain figures under the row ("Also: Sports cars
+ * +30–35% · Luxury +20–25%"). It was a cloud of four pills repeating the row's own top figure (round 5,
+ * opus-B R5-11).
+ */
+const OtherGroups = ({ e }: { e: ImpactEvent }) => {
   const top = strongest(e);
-  const unconfirmed = evidenceOf(e) === "unconfirmed";
+  const others = SEGMENT_KEYS.filter((k) => k !== top?.key)
+    .map((k) => ({ k, p: effectFor(e, k) }))
+    .filter((x) => x.p > 0);
+  if (others.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1">
-      {SEGMENT_KEYS.map((k) => {
-        const p = effectFor(e, k);
-        if (p <= 0) return null;
-        const isTop = top?.key === k;
-        return (
-          <span
-            key={k}
-            className={cn(
-              "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-              unconfirmed ? "border border-dashed bg-transparent text-muted-foreground" : isTop ? cn(SEGMENT_STYLE[k].soft, SEGMENT_STYLE[k].text) : "bg-muted/40 text-muted-foreground",
-            )}
-          >
-            {SEGMENT_LABELS[k]} {unconfirmed ? "if confirmed " : ""}+{pctRange(p)}
-          </span>
-        );
-      })}
-    </div>
+    <InlineList
+      className="mt-1 text-xs text-muted-foreground tabular-nums"
+      items={others.map(({ k, p }, i) => `${i === 0 ? "Also " : ""}${SEGMENT_LABELS[k]} ${upliftText(p)}`)}
+    />
   );
 };
 
@@ -266,38 +261,35 @@ const MajorCard = ({ e }: { e: ImpactEvent }) => {
             <span>{fmtRange(e)}</span>
             {e.venue && (
               <span className="inline-flex min-w-0 items-center gap-0.5">
-                <MapPin className="h-3 w-3 shrink-0" />
+                <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{e.venue}</span>
               </span>
             )}
             {e.audience && <span>{AUDIENCE_LABELS[e.audience] ?? e.audience}</span>}
+            {/* How well it is confirmed, and where from: on the date line, as words, not a pill row. */}
+            <EvidenceBadge evidence={ev} note={datesCheckNote(e)} />
+            <SourceLink e={e} />
           </div>
           <Attendance e={e} className="mt-1.5 text-sm font-semibold text-foreground" />
         </div>
         {top && (
           <div className="shrink-0 text-right">
             <div className={cn("text-xl font-bold leading-none tabular-nums", ev === "unconfirmed" ? "text-muted-foreground" : SEGMENT_STYLE[top.key].text)}>
-              +{pctRange(top.pct)}
+              {upliftText(top.pct)}
             </div>
             <div className="mt-0.5 text-xs text-muted-foreground">{SEGMENT_LABELS[top.key]}{ev === "unconfirmed" ? " if confirmed" : ""}</div>
           </div>
         )}
       </div>
+      <OtherGroups e={e} />
       {top && (
-        <details className="group mt-2 text-xs text-muted-foreground">
+        <details className="group mt-1 text-xs text-muted-foreground">
           <DisclosureSummary>How is this calculated?</DisclosureSummary>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {explainImpact(e, top.key).map((line, i) => <li key={i}>{line}</li>)}
           </ul>
         </details>
       )}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <SegmentPills e={e} />
-        <div className="flex items-center gap-1.5">
-          <EvidenceBadge evidence={ev} note={datesCheckNote(e)} />
-          <SourceLink e={e} />
-        </div>
-      </div>
     </div>
   );
 };
@@ -306,24 +298,20 @@ const NotableRow = ({ e }: { e: ImpactEvent }) => {
   const top = strongest(e);
   const ev = evidenceOf(e);
   return (
-    <div className="flex flex-col gap-1.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+    <div className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <div className="min-w-0">
         <p className="row-title line-clamp-2 break-words text-sm sm:truncate">{plainEventName(e.name)}</p>
-        <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          <span className="sm:truncate">{fmtRange(e)}{e.venue ? ` · ${e.venue}` : ""}</span>
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <InlineList className="min-w-0 sm:truncate" items={[fmtRange(e), e.venue]} />
+          <EvidenceBadge evidence={ev} note={datesCheckNote(e)} />
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-        <Attendance e={e} className="text-xs text-muted-foreground" />
-        <EvidenceBadge evidence={ev} compact note={datesCheckNote(e)} />
+      {/* The figures as plain text: the crowd, then the strongest effect (it was a tinted pill). */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+        <Attendance e={e} className="text-muted-foreground" />
         {top && (
-          <span
-            className={cn(
-              "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-              ev === "unconfirmed" ? "border border-dashed text-muted-foreground" : cn(SEGMENT_STYLE[top.key].soft, SEGMENT_STYLE[top.key].text),
-            )}
-          >
-            {SEGMENT_LABELS[top.key]} +{pctRange(top.pct)}
+          <span className={cn("font-medium tabular-nums", ev === "unconfirmed" ? "text-muted-foreground" : "text-foreground")}>
+            {SEGMENT_LABELS[top.key]} {ev === "unconfirmed" ? "if confirmed " : ""}{upliftText(top.pct)}
           </span>
         )}
       </div>
@@ -691,7 +679,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                       )}
                       {d.peak > 0 && (
                         <p className="mt-1 text-xs">
-                          {SEGMENT_KEYS.filter((k) => d.uplifts[k] > 0.005).map((k) => `${SEGMENT_LABELS[k]} +${pctRange(Math.round(d.uplifts[k] * 100))}`).join(" · ")}
+                          {SEGMENT_KEYS.filter((k) => d.uplifts[k] > 0.005).map((k) => `${SEGMENT_LABELS[k]} ${upliftText(Math.round(d.uplifts[k] * 100))}`).join(" · ")}
                         </p>
                       )}
                       {d.people > 0 && <p className="mt-1 text-xs">About {compactNumber(d.people)} people at events (estimate)</p>}

@@ -136,8 +136,23 @@ export const evidenceOf = (e: ImpactEvent): Evidence =>
 export function pctRange(p: number): string {
   if (p < 3) return '<3%';
   if (p < 5) return '3–5%';
+  // The model caps every uplift at MAX_UPLIFT, so a capped figure is that one number, never "35–40%":
+  // a range above the ceiling contradicted the page's own "capped at +35%" (round 5, opus-B R5-1).
+  if (isCappedPct(p)) return `${capPct()}%`;
   const lo = Math.floor(p / 5) * 5;
   return `${lo}–${lo + 5}%`;
+}
+
+const capPct = () => Math.round(MAX_UPLIFT * 100);
+/** True when a whole-number percent is at the model's ceiling (it cannot be higher). */
+export const isCappedPct = (p: number) => p >= capPct();
+
+/**
+ * A modeled uplift as the page prints it: "+15–20%", or "up to +35%" at the model's ceiling.
+ * Use this, not `+${pctRange(p)}`, wherever a lift is shown.
+ */
+export function upliftText(p: number): string {
+  return isCappedPct(p) ? `up to +${capPct()}%` : `+${pctRange(p)}`;
 }
 
 export interface ImpactEvent {
@@ -231,12 +246,14 @@ export function buildHeadline(segments: SegmentMap | null, events: ImpactEvent[]
   // The range is said once: "for every car group" when all four share it, "for exotics and sports cars"
   // when the top two do. It read "+35–40% for exotics and +35–40% for sports cars" over four meters that
   // repeated "+35–40%" again (round 4, R4-8).
+  // At the model's ceiling the figure is "up to +35%", not "roughly +35–40%" (round 5, opus-B R5-1).
+  const lift = (p: number) => (isCappedPct(p) ? upliftText(p) : `roughly ${upliftText(p)}`);
   const top = pctRange(a.p);
   const text = !segmentRangesDiffer(segments)
-    ? `Events can support roughly +${top} for every car group.`
+    ? `Events can support ${lift(a.p)} for every car group.`
     : b.p >= 3 && b.k !== a.k && pctRange(b.p) === top
-      ? `Events can support roughly +${top} for ${SEGMENT_PHRASE[a.k]} and ${SEGMENT_PHRASE[b.k]}.`
-      : `Events can support roughly +${top} for ${SEGMENT_PHRASE[a.k]}${b.p >= 3 && b.k !== a.k ? ` and +${pctRange(b.p)} for ${SEGMENT_PHRASE[b.k]}` : ''}.`;
+      ? `Events can support ${lift(a.p)} for ${SEGMENT_PHRASE[a.k]} and ${SEGMENT_PHRASE[b.k]}.`
+      : `Events can support ${lift(a.p)} for ${SEGMENT_PHRASE[a.k]}${b.p >= 3 && b.k !== a.k ? ` and ${upliftText(b.p)} for ${SEGMENT_PHRASE[b.k]}` : ''}.`;
   return {
     tone: 'lift',
     text,

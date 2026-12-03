@@ -4,6 +4,23 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTeam } from '@/contexts/TeamContext';
 import { toast } from 'sonner';
 import { buildMessageAttachmentPath } from './teamMessagingPaths';
+import { describeError } from '@/lib/describeError';
+
+/** How many messages a thread loads: the newest ones. */
+const MESSAGE_PAGE = 100;
+
+// One listener list per page: when any copy of the hook marks a conversation read, every copy (the chat panel's
+// list and the header's unread badge) clears that conversation's count.
+const readListeners = new Set<(conversationId: string) => void>();
+function announceConversationRead(conversationId: string) {
+  readListeners.forEach((listener) => listener(conversationId));
+}
+function subscribeConversationRead(listener: (conversationId: string) => void) {
+  readListeners.add(listener);
+  return () => {
+    readListeners.delete(listener);
+  };
+}
 
 export interface Conversation {
   id: string;
@@ -73,6 +90,7 @@ export const useTeamMessaging = () => {
   const [messages, setMessages] = useState<TeamMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
   const [teamMembers, setTeamMembers] = useState<{ id: string; name: string; email: string; avatar_url: string | null; handle: string | null; role: string | null; is_active: boolean }[]>([]);
   const { user } = useAuth();
   const { currentTeam } = useTeam();
@@ -257,31 +275,46 @@ export const useTeamMessaging = () => {
     }
   }, [user?.id, currentTeamId]);
 
-  // Fetch messages for a conversation
-  const fetchMessages = useCallback(async (conversationId: string) => {
-    if (!user) return;
+  // The conversation on screen. A read that comes back after the operator has moved to another chat is dropped,
+  // so one chat's messages never show under another's name.
+  const activeIdRef = useRef<string | null>(null);
+  const userId = user?.id ?? null;
 
-    setMessagesLoading(true);
+  // Fetch messages for a conversation: the NEWEST 100 (descending, then shown oldest first). `silent` is the
+  // realtime refresh: it keeps the thread on screen instead of showing the loading state.
+  const fetchMessages = useCallback(async (conversationId: string, { silent = false }: { silent?: boolean } = {}) => {
+    if (!userId) return;
+
+    if (!silent) {
+      setMessagesLoading(true);
+      setMessagesError(null);
+    }
     try {
       const { data, error } = await supabase
         .from('team_messages')
         .select('*')
         .eq('conversation_id', conversationId)
-        .order('created_at', { ascending: true })
-        .limit(100);
+        .order('created_at', { ascending: false })
+        .limit(MESSAGE_PAGE);
 
       if (error) throw error;
+      if (activeIdRef.current !== conversationId) return;
+
+      const newestFirst = data || [];
 
       // Get sender profiles
-      const senderIds = [...new Set(data?.map(m => m.sender_id) || [])];
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, full_name, avatar_url')
-        .in('id', senderIds);
+      const senderIds = [...new Set(newestFirst.map(m => m.sender_id))];
+      const { data: profiles } = senderIds.length > 0
+        ? await supabase
+            .from('profiles')
+            .select('id, full_name, avatar_url')
+            .in('id', senderIds)
+        : { data: [] as { id: string; full_name: string | null; avatar_url: string | null }[] };
+      if (activeIdRef.current !== conversationId) return;
 
       const profileMap = new Map(profiles?.map(p => [p.id, p]) || []);
 
-      const enrichedMessages: TeamMessage[] = (data || []).map(msg => ({
+      const enrichedMessages: TeamMessage[] = [...newestFirst].reverse().map(msg => ({
         ...msg,
         message_type: msg.message_type as 'text' | 'image' | 'file' | 'system',
         attachments: (msg.attachments as unknown as Attachment[]) || [],
@@ -292,47 +325,80 @@ export const useTeamMessaging = () => {
       }));
 
       setMessages(enrichedMessages);
+      setMessagesError(null);
+      setMessagesLoading(false);
 
-      // Mark as read
-      await supabase
+      // Mark as read, and clear the unread count here and in every other copy of this hook (the header badge).
+      const { error: readError } = await supabase
         .from('conversation_members')
         .update({ last_read_at: new Date().toISOString() })
         .eq('conversation_id', conversationId)
-        .eq('user_id', user.id);
-
+        .eq('user_id', userId);
+      if (readError) {
+        console.error('Error marking conversation read:', readError);
+      } else {
+        announceConversationRead(conversationId);
+      }
     } catch (error) {
+      if (activeIdRef.current !== conversationId) return;
       console.error('Error fetching messages:', error);
+      // A refresh that fails keeps what is on screen; a first load that fails says so (never "No messages yet").
+      if (!silent) {
+        setMessages([]);
+        setMessagesError(describeError(error, "Couldn't reach the server. Check your connection and try again."));
+      }
     } finally {
-      setMessagesLoading(false);
+      if (!silent && activeIdRef.current === conversationId) setMessagesLoading(false);
     }
-  }, [user]);
+  }, [userId]);
 
-  // Subscribe to message updates
+  // Opening a conversation loads it. A switch clears the previous thread first and shows the loading state.
+  const activeConversationId = activeConversation?.id ?? null;
   useEffect(() => {
-    if (!activeConversation) return;
+    activeIdRef.current = activeConversationId;
+    setMessages([]);
+    setMessagesError(null);
+    if (!activeConversationId || !userId) {
+      setMessagesLoading(false);
+      return;
+    }
+    setMessagesLoading(true);
+    void fetchMessages(activeConversationId);
+  }, [activeConversationId, userId, fetchMessages]);
 
-    channelRef.current = supabase
-      .channel(`messages-${activeConversation.id}`)
+  // Every copy of the hook zeroes a conversation's unread count when any copy marks it read.
+  useEffect(() => subscribeConversationRead((conversationId) => {
+    setConversations(prev => prev.some(c => c.id === conversationId && (c.unread_count ?? 0) > 0)
+      ? prev.map(c => (c.id === conversationId ? { ...c, unread_count: 0 } : c))
+      : prev);
+  }), []);
+
+  // Subscribe to message updates (a new, edited or deleted message refreshes the open thread in place)
+  useEffect(() => {
+    if (!activeConversationId) return;
+
+    const channel = supabase
+      .channel(`messages-${activeConversationId}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'team_messages',
-          filter: `conversation_id=eq.${activeConversation.id}`
+          filter: `conversation_id=eq.${activeConversationId}`
         },
         () => {
-          fetchMessages(activeConversation.id);
+          void fetchMessages(activeConversationId, { silent: true });
         }
       )
       .subscribe();
+    channelRef.current = channel;
 
     return () => {
-      if (channelRef.current) {
-        supabase.removeChannel(channelRef.current);
-      }
+      supabase.removeChannel(channel);
+      if (channelRef.current === channel) channelRef.current = null;
     };
-  }, [activeConversation, fetchMessages]);
+  }, [activeConversationId, fetchMessages]);
 
   // Initial load - fetch conversations and members when user/team are known
   useEffect(() => {
@@ -386,7 +452,7 @@ export const useTeamMessaging = () => {
 
     } catch (error) {
       console.error('Error sending message:', error);
-      toast.error('Failed to send message');
+      toast.error(`Couldn't send your message: ${describeError(error)}`);
     }
   }, [user, activeConversation, teamMembers]);
 
@@ -456,7 +522,7 @@ export const useTeamMessaging = () => {
 
     } catch (error) {
       console.error('Error creating conversation:', error);
-      toast.error('Failed to create conversation');
+      toast.error(`Couldn't start the conversation: ${describeError(error)}`);
       return null;
     }
   }, [user, conversations, fetchConversations, currentTeamId]);
@@ -516,7 +582,7 @@ export const useTeamMessaging = () => {
       };
     } catch (error) {
       console.error('Error uploading attachment:', error);
-      toast.error('Failed to upload file');
+      toast.error(`Couldn't upload the file: ${describeError(error)}`);
       return null;
     }
   }, [activeConversation, user]);
@@ -528,12 +594,16 @@ export const useTeamMessaging = () => {
     messages,
     loading,
     messagesLoading,
+    messagesError,
     teamMembers,
     sendMessage,
     createConversation,
     addReaction,
     uploadAttachment,
     refresh: fetchConversations,
-    refreshMessages: () => activeConversation && fetchMessages(activeConversation.id),
+    refreshMessages: () => activeConversation && fetchMessages(activeConversation.id, { silent: true }),
+    retryMessages: async () => {
+      if (activeConversationId) await fetchMessages(activeConversationId);
+    },
   };
 };

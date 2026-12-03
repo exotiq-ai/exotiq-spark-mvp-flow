@@ -55,7 +55,8 @@ describe('task count', () => {
 
   it('is red when a task is overdue or urgent', () => {
     render(<FleetVehicleCard vehicle={vehicle} {...handlers()} viewMode="grid" taskCount={2} taskNeedsAttention />);
-    expect(screen.getByText('2 tasks').className).toMatch(/bg-destructive\b/);
+    // Red words on an opaque ground over the photo (round 6: the 10 % tint vanished on dark photos).
+    expect(screen.getByText('2 tasks').className).toMatch(/text-destructive-text/);
   });
 });
 

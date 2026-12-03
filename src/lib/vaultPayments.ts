@@ -126,3 +126,17 @@ export function filterPaymentHistory<T extends PaymentRequestLike>(rows: readonl
   if (filter === 'requests') return unpaidPaymentRequests(rows);
   return rows.filter((p) => String(p.payment_status ?? '').trim().toLowerCase() === filter);
 }
+
+/**
+ * The line under an open booking's amount owed in "Awaiting payment": "of $5,000" only when part is already
+ * paid, else "Nothing paid yet". "$112,020 of $112,020" said the same figure twice (round 5, opus-B R5-8).
+ */
+export function owedOfTotalLine(
+  amountDue: number,
+  totalValue: number,
+  money: (n: number) => string,
+): string {
+  const due = Number.isFinite(amountDue) ? amountDue : 0;
+  const total = Number.isFinite(totalValue) ? totalValue : 0;
+  return total - due > 0.005 ? `of ${money(total)}` : 'Nothing paid yet';
+}

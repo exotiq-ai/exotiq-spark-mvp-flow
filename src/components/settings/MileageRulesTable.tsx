@@ -230,15 +230,17 @@ export const MileageRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: s
                 </div>
               </label>
 
-              <div className="flex items-center gap-2">
+              {/* A label around the switch and its phone caption: on touch widths the 44 px cell is the target,
+                  not the 24 px switch alone. */}
+              <label className={cn("flex min-h-[44px] items-center gap-2 lg:min-h-0", canEdit && "cursor-pointer")}>
                 <Switch
                   checked={row.unlimited}
                   disabled={!canEdit}
                   onCheckedChange={(checked) => setRow(v.id, { unlimited: checked })}
                   aria-label={`Unlimited miles for ${v.name}`}
                 />
-                <span className="text-xs text-muted-foreground md:hidden">Unlimited miles</span>
-              </div>
+                <span className="text-xs text-muted-foreground md:hidden" aria-hidden="true">Unlimited miles</span>
+              </label>
 
               <div className="flex justify-end md:justify-start">
                 <Badge variant="outline" className={cn("whitespace-nowrap", label.className)}>

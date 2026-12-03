@@ -200,7 +200,8 @@ export const CoreEnhanced = () => {
 
         <TabsContent value="insights" className="space-y-6">
           {/* Fleet numbers: the same split Pulse shows, as one rail */}
-          <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border/60" />
+          {/* The same 16 px under the figures as every other module's summary row (round 5, fable-B R5-4). */}
+          <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border/60 pb-4" />
 
           {/* items-start: an empty insights card is one line, not stretched to the alerts' height. */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { SettingsBlock, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
+import { SettingSwitchRow } from "./SettingSwitchRow";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -124,42 +124,37 @@ export const RetentionSweepsPanel = () => {
               )}
               {policies.map((p) => {
                 const latest = sweeps.find((s) => s.entity_type === p.entity_type);
+                // One switch row like every other setting: the whole row is the target on touch widths.
                 return (
-                  <div
+                  <SettingSwitchRow
                     key={p.id}
-                    className="flex items-center justify-between gap-3 py-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium text-sm">{p.entity_type}</p>
+                    id={`retention-${p.id}`}
+                    className="py-3"
+                    checked={p.enabled}
+                    disabled={savingId === p.id}
+                    onCheckedChange={(v) => togglePolicy(p, v)}
+                    label={
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span>{p.entity_type}</span>
                         <Badge variant="neutral" className="text-xs tabular-nums">
                           {p.retention_days}d
                         </Badge>
-                        <Badge
-                          variant={p.enabled ? "success" : "neutral"}
-                          className="text-xs"
-                        >
-                          {p.enabled ? "enforcing" : "dry-run"}
+                        <Badge variant={p.enabled ? "success" : "neutral"} className="text-xs">
+                          {p.enabled ? "Enforcing" : "Dry run"}
                         </Badge>
-                      </div>
-                      {latest && (
-                        <p className="text-xs text-muted-foreground mt-1 tabular-nums">
+                      </span>
+                    }
+                    description={
+                      latest ? (
+                        <span className="block text-xs tabular-nums">
                           Last sweep {formatTeamDateTime(latest.ran_at)}:{" "}
                           {latest.would_delete_count} rows past window
-                          {latest.deleted_count > 0
-                            ? ` · ${latest.deleted_count} deleted`
-                            : ""}
+                          {latest.deleted_count > 0 ? ` · ${latest.deleted_count} deleted` : ""}
                           {latest.error ? ` · error: ${latest.error}` : ""}
-                        </p>
-                      )}
-                    </div>
-                    <Switch
-                      checked={p.enabled}
-                      disabled={savingId === p.id}
-                      onCheckedChange={(v) => togglePolicy(p, v)}
-                      aria-label={`Toggle enforcement for ${p.entity_type}`}
-                    />
-                  </div>
+                        </span>
+                      ) : undefined
+                    }
+                  />
                 );
               })}
           </>

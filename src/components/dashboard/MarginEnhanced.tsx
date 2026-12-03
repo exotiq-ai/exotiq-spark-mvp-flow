@@ -18,6 +18,7 @@ import { ReviewTab } from "@/components/margin/ReviewTab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
+import { showsPeriodSummary } from "@/lib/marginSummary";
 
 type MarginTab = "vehicles" | "expenses" | "review" | "partners" | "payouts" | "deposits";
 
@@ -93,7 +94,9 @@ export default function MarginEnhanced() {
 
         <MarginActionStrip onNavigate={goToTab} activeTab={tab} />
 
-        <MarginPeriodSummary />
+        {/* The period's figures sit over the tabs they describe. Partners and Payouts are all-time ledgers with
+            their own summary, so the period headline is not drawn over them (round 5, sonnet-B R5-3). */}
+        {showsPeriodSummary(tab) && <MarginPeriodSummary />}
 
         <ModuleTabs
           id="margin-tabs"

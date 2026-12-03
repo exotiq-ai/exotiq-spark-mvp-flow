@@ -293,7 +293,7 @@ export const PhotoReviewQueue = ({ vehicles }: PhotoReviewQueueProps) => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-semibold">Review queue</h2>
+          <h2 className="text-base font-semibold">Review queue</h2>
           <p className="text-sm text-muted-foreground">
             {queue.length} photo{queue.length !== 1 ? 's' : ''} pending review
           </p>

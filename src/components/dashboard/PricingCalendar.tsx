@@ -545,20 +545,14 @@ export const PricingCalendar = () => {
                       {hasEvents && (
                         <>
                           {/* The calendar's one orange mark: a thin stripe, only on a day whose events move demand
-                              noticeably (isNotableEventDay); any other event day gets a neutral dot. The count
-                              is neutral, and below sm it is not drawn at all: on a 40 px cell it sat on the
-                              date's second digit ("21" read as "2 1"). The day panel lists the events. */}
+                              noticeably (isNotableEventDay); any other event day gets a neutral dot. No per-day
+                              count: it was in no legend and read as events, bookings or cars (round 5, sonnet-B
+                              R5-2). The day's name, its tooltip and the day panel say how many events. */}
                           {notableDay ? (
                             <div className="absolute bottom-0 left-0 right-0 h-1 bg-accent" aria-hidden="true" />
                           ) : (
                             <div className="absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-muted-foreground/50" aria-hidden="true" />
                           )}
-                          <span
-                            aria-hidden="true"
-                            className="absolute right-0.5 top-0.5 z-10 hidden min-w-[1.125rem] rounded-full bg-muted px-1 text-center text-xs font-medium leading-tight tabular-nums text-foreground sm:block"
-                          >
-                            {dayEvents.length}
-                          </span>
                         </>
                       )}
                     </button>

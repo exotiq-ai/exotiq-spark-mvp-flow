@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import {
   Calendar,
   Car,
-  Activity,
+  BarChart3,
   TrendingUp,
   ChevronRight,
 } from "lucide-react";
@@ -54,7 +54,7 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
       id: "pulse",
       label: "Pulse",
       meta: "Live ops",
-      icon: Activity,
+      icon: BarChart3, // the sidebar and More sheet mark Pulse with BarChart3
       badge: null,
     },
     {

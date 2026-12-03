@@ -3,7 +3,9 @@ import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonStatsRow } from "@/components/ui/skeleton-specialized";
+import { EmptyState } from "@/components/common/EmptyState";
+import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 import { 
   Download, 
   Search, 
@@ -37,6 +39,7 @@ import {
   paymentHistoryFilterFromUrl,
   paymentStatusBadge,
   paymentTypeLabel,
+  owedOfTotalLine,
   readStripeBalance,
   type PaymentHistoryFilter,
   type StripeBalanceResponse,
@@ -114,7 +117,10 @@ const PAGE_SIZE = 50;
 const VISIBLE_OUTSTANDING = 6;
 
 export const PaymentsSection = () => {
-  const [loading, setLoading] = useState(true);
+  // Each part loads on its own: the history does not wait for the Stripe balance, nor the other way round
+  // (round 5, fable-B R5-1). Both requests start together.
+  const [balanceLoading, setBalanceLoading] = useState(true);
+  const [historyLoading, setHistoryLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searching, setSearching] = useState(false);
   const [stripePayments, setStripePayments] = useState<StripePayment[]>([]);
@@ -185,6 +191,17 @@ export const PaymentsSection = () => {
     setLocalTotal(data.local_total ?? (data.local_payments?.length || 0));
   };
 
+  const fetchBalance = async () => {
+    const { data: balData, error: balError } = await supabase.functions.invoke("stripe-get-balance");
+    if (balError) {
+      console.error("Balance error:", balError);
+      setBalanceError(await describeFunctionError(balError, "Could not load your balances."));
+    } else if (balData) {
+      setBalanceError(null);
+      setBalanceData(balData);
+    }
+  };
+
   const fetchPaymentData = async (search = debouncedQuery) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -192,26 +209,24 @@ export const PaymentsSection = () => {
         toast.error("Please log in to view payments");
         return;
       }
-
-      await fetchHistory({ search, offset: 0, append: false });
-
-      // Fetch balance data
-      const { data: balData, error: balError } = await supabase.functions.invoke(
-        "stripe-get-balance"
-      );
-
-      if (balError) {
-        console.error("Balance error:", balError);
-        setBalanceError(await describeFunctionError(balError, "Could not load your balances."));
-      } else if (balData) {
-        setBalanceError(null);
-        setBalanceData(balData);
-      }
+      // Started together; each part is drawn as soon as its own answer is in.
+      const settle = (work: Promise<void>, done: () => void) =>
+        work
+          .catch((error) => {
+            console.error("Error fetching payment data:", error);
+            toast.error(describeError(error, "Could not load payment data"));
+          })
+          .finally(done);
+      await Promise.all([
+        settle(fetchHistory({ search, offset: 0, append: false }), () => setHistoryLoading(false)),
+        settle(fetchBalance(), () => setBalanceLoading(false)),
+      ]);
     } catch (error) {
       console.error("Error fetching payment data:", error);
       toast.error(describeError(error, "Could not load payment data"));
     } finally {
-      setLoading(false);
+      setBalanceLoading(false);
+      setHistoryLoading(false);
       setRefreshing(false);
       setSearching(false);
     }
@@ -272,19 +287,8 @@ export const PaymentsSection = () => {
   // The Stripe balance is shown only when Stripe answered. It is never estimated.
   const stripeBalance = readStripeBalance(balanceData?.balance);
   const summaryLoaded = !!balanceData;
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-16" />
-          ))}
-        </div>
-        <Skeleton className="h-96" />
-      </div>
-    );
-  }
+  // The rail and "Awaiting payment" wait for the balance call; the history for its own.
+  const balancePending = balanceLoading && !balanceData && !balanceError;
 
   return (
     <div className="space-y-6">
@@ -309,6 +313,11 @@ export const PaymentsSection = () => {
 
       {/* Balances and totals: one rail. A Stripe balance that could not be read shows a dash, never a number. */}
       <div className="border-b border-border/60 pb-4">
+        {balancePending ? (
+          <div role="status" aria-label="Loading payment totals">
+            <SkeletonStatsRow count={4} />
+          </div>
+        ) : (
         <KpiRail
           label="Payment totals"
           items={[
@@ -344,7 +353,8 @@ export const PaymentsSection = () => {
             },
           ]}
         />
-        {stripeBalance.unavailable && !balanceError && (
+        )}
+        {!balancePending && stripeBalance.unavailable && !balanceError && (
           <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span>Stripe did not answer, so no balance is shown. Nothing here is estimated.</span>
             <Button
@@ -372,16 +382,26 @@ export const PaymentsSection = () => {
             </Button>
           )}
         </div>
-        {!summaryLoaded ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <AlertCircle className="h-10 w-10 mx-auto mb-2 opacity-50" aria-hidden="true" />
-            <p className="text-sm">Open balances could not be loaded.</p>
+        {balancePending ? (
+          <div className="mt-3">
+            <TabBodySkeleton figures={0} rows={3} label="Loading open balances" />
           </div>
+        ) : !summaryLoaded ? (
+          // When the call failed, the reason and "Try again" are in the alert at the top of the tab.
+          <EmptyState
+            variant="inline"
+            icon={AlertCircle}
+            title="Open balances could not be loaded"
+            description="Nothing is shown rather than a guess."
+            action={balanceError ? undefined : { label: "Try again", onClick: handleRefresh, variant: "outline" }}
+          />
         ) : outstanding.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            <CheckCircle2 className="h-10 w-10 mx-auto mb-2 opacity-50 text-success-text" aria-hidden="true" />
-            <p className="text-sm">Every open booking is paid up.</p>
-          </div>
+          <EmptyState
+            variant="inline"
+            icon={CheckCircle2}
+            title="Nothing awaiting payment"
+            description="Every open booking is paid up."
+          />
         ) : (
           <ul className="mt-3 divide-y divide-border/60 border-y border-border/60">
             {outstanding.slice(0, VISIBLE_OUTSTANDING).map((b) => {
@@ -414,7 +434,7 @@ export const PaymentsSection = () => {
                   <div className="flex flex-wrap items-center gap-3 md:justify-end">
                     <div className="md:text-right">
                       <div className="text-base font-semibold tabular-nums">{money(b.amount_due)}</div>
-                      <div className="text-xs text-muted-foreground tabular-nums">of {money(b.total_value)}</div>
+                      <div className="text-xs text-muted-foreground tabular-nums">{owedOfTotalLine(b.amount_due, b.total_value, money)}</div>
                     </div>
                     {isMarketplace ? (
                       <Button
@@ -466,12 +486,13 @@ export const PaymentsSection = () => {
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <h2 id="vault-history-heading" className="whitespace-nowrap text-lg font-semibold">Payment history</h2>
           <div className="flex flex-wrap gap-2">
-            {/* Full width on a phone: beside the filter and two buttons the placeholder was cut to "Search na". */}
+            {/* Full width on a phone. The placeholder is short ("Search payments"; the field's name says what it
+                searches), so it is never cut beside the filter and buttons (round 5, sonnet-B R5-1, opus-B R5-10). */}
             <div className="relative basis-full sm:w-64 sm:flex-1 sm:basis-auto">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
                 aria-label="Search payment history"
-                placeholder="Search name, email, booking or vehicle"
+                placeholder="Search payments"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
@@ -507,26 +528,29 @@ export const PaymentsSection = () => {
           </div>
         </div>
         <div className="mt-4">
-          {historyError ? (
-            <div role="alert" className="text-center py-12 px-4">
-              <AlertCircle className="h-12 w-12 mx-auto mb-4 text-destructive-text opacity-70" aria-hidden="true" />
-              <p className="font-medium">The payment history could not be loaded</p>
-              <p className="text-sm text-muted-foreground">{historyError}</p>
-              <Button variant="outline" className="mt-4 min-h-10" onClick={handleRefresh} disabled={refreshing}>
-                <RefreshCw className={cn("mr-2 h-4 w-4", refreshing && "animate-spin")} aria-hidden="true" />
-                Try again
-              </Button>
+          {historyLoading ? (
+            <TabBodySkeleton figures={0} rows={6} label="Loading payment history" />
+          ) : historyError ? (
+            <div role="alert">
+              <EmptyState
+                variant="inline"
+                icon={AlertCircle}
+                title="The payment history could not be loaded"
+                description={historyError}
+                action={{ label: "Try again", onClick: handleRefresh, variant: "outline" }}
+              />
             </div>
           ) : filteredLocalPayments.length === 0 ? (
-            <div className="text-center py-12 px-4 text-muted-foreground">
-              <CreditCard className="h-12 w-12 mx-auto mb-4 opacity-50" aria-hidden="true" />
-              <p>No payments found</p>
-              <p className="text-sm">
-                {debouncedQuery || statusFilter !== "all"
-                  ? "Nothing matches this search or filter"
-                  : "Payments will appear here once you start collecting"}
-              </p>
-            </div>
+            <EmptyState
+              variant="inline"
+              icon={CreditCard}
+              title="No payments found"
+              description={
+                debouncedQuery || statusFilter !== "all"
+                  ? "Nothing matches this search or filter."
+                  : "Payments will appear here once you start collecting."
+              }
+            />
           ) : (
             <ul className="divide-y divide-border/60 border-y border-border/60">
               {filteredLocalPayments.map((payment) => {
@@ -548,14 +572,14 @@ export const PaymentsSection = () => {
                         on one or two lines); the amount, date and status sit on a second line. From sm the
                         two blocks share one line again. */}
                     <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                      <p className={cn("[overflow-wrap:anywhere] sm:truncate", type.exotiqFee ? "font-normal" : "font-medium")}>
+                      <p className={cn("row-title text-sm [overflow-wrap:anywhere] sm:truncate", type.exotiqFee && "font-normal")}>
                         {payment.bookings?.customer_name || "Unknown customer"}
                       </p>
                       <InlineList className="text-sm text-muted-foreground" items={[vehicle, type.label]} />
                     </div>
                     <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-4">
                       <div className="flex items-baseline gap-2 sm:block sm:text-right">
-                        <p className={cn("tabular-nums", type.exotiqFee ? "font-normal" : "font-semibold")}>
+                        <p className={cn("text-sm tabular-nums", type.exotiqFee ? "font-normal" : "font-semibold")}>
                           {money(payment.amount || 0)}
                         </p>
                         <p className="text-xs text-muted-foreground tabular-nums">
@@ -569,7 +593,7 @@ export const PaymentsSection = () => {
               })}
             </ul>
           )}
-          {hasMore && !historyError && (
+          {hasMore && !historyError && !historyLoading && (
             <div className="flex justify-center border-t border-border/60 py-4">
               <Button variant="outline" className="min-h-10" onClick={handleLoadMore} disabled={searching}>
                 {searching ? "Loading..." : `Load more (${localTotal - localPayments.length} left)`}

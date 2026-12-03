@@ -5,7 +5,6 @@ import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -34,9 +33,13 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { toast } from "sonner";
-import { format, differenceInDays } from "date-fns";
+import { differenceInDays } from "date-fns";
 import { InsuranceUploadDialog } from "@/components/dialogs/InsuranceUploadDialog";
 import { verificationRows, type VerificationFilter } from "@/lib/vaultVerification";
+import { expiryBadge, identityStatusBadge } from "@/lib/statusLabels";
+import { FilterChips } from "@/components/dashboard/settings/FilterChips";
+import { EmptyState } from "@/components/common/EmptyState";
+import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 import { cn } from "@/lib/utils";
 
 interface CustomerVerification {
@@ -60,14 +63,16 @@ interface CustomerVerification {
   identity_session_id: string | null;
 }
 
-type IdentityStatus =
-  | "created"
-  | "processing"
-  | "verified"
-  | "requires_input"
-  | "manual_review"
-  | "canceled"
-  | "redacted";
+/** The icon beside each ID-check state; the word and colour come from identityStatusBadge(). */
+const IDENTITY_ICON: Record<string, typeof CheckCircle2> = {
+  verified: CheckCircle2,
+  created: Clock,
+  processing: Clock,
+  requires_input: AlertTriangle,
+  manual_review: AlertTriangle,
+  canceled: XCircle,
+  redacted: XCircle,
+};
 
 export const VerificationSection = () => {
   const { customers, loading: fleetLoading, refreshCustomers } = useLocationFilteredFleet();
@@ -145,20 +150,12 @@ export const VerificationSection = () => {
   const getVerificationStatus = (customer: CustomerVerification) => {
     const idOk = customer.identity_status === "verified";
     if (idOk && customer.insurance_verified) {
-      return { label: "ID verified · Doc on file", variant: "default" as const, icon: CheckCircle2 };
+      return { label: "ID verified · Doc on file", tone: "text-success-text", icon: CheckCircle2 };
     }
     if (idOk || customer.insurance_verified) {
-      return { label: "Partial", variant: "secondary" as const, icon: Clock };
+      return { label: "Partly verified", tone: "text-warning-text", icon: Clock };
     }
-    return { label: "Unverified", variant: "outline" as const, icon: XCircle };
-  };
-
-  const getExpiryStatus = (expiryDate: string | null) => {
-    if (!expiryDate) return null;
-    const days = differenceInDays(new Date(expiryDate), new Date());
-    if (days < 0) return { label: "Expired", variant: "destructive" as const };
-    if (days <= 30) return { label: `${days}d left`, variant: "secondary" as const };
-    return { label: "Valid", variant: "default" as const };
+    return { label: "Unverified", tone: "text-muted-foreground", icon: XCircle };
   };
 
   const handleUploadComplete = async () => {
@@ -166,60 +163,6 @@ export const VerificationSection = () => {
     setInsuranceUploadOpen(false);
     setSelectedCustomer(null);
     toast.success("Document uploaded successfully");
-  };
-
-  const getIdentityBadge = (
-    status: string | null,
-    idVerifiedAt: string | null,
-  ): { label: string; className: string; Icon: typeof CheckCircle2 } | null => {
-    switch (status as IdentityStatus | null) {
-      case "verified":
-        return {
-          label: idVerifiedAt
-            ? `ID verified · ${format(new Date(idVerifiedAt), "MMM d, yyyy")}`
-            : "ID verified",
-          className: "bg-success/10 text-success-text border-success/30 hover:bg-success/10",
-          Icon: CheckCircle2,
-        };
-      case "created":
-        return {
-          label: "Link sent",
-          className: "bg-muted text-muted-foreground border-border hover:bg-muted",
-          Icon: Clock,
-        };
-      case "processing":
-        return {
-          label: "Processing",
-          className: "bg-muted text-muted-foreground border-border hover:bg-muted",
-          Icon: Clock,
-        };
-      case "requires_input":
-        return {
-          label: "Action needed",
-          className: "bg-warning/10 text-warning-text border-warning/30 hover:bg-warning/10",
-          Icon: AlertTriangle,
-        };
-      case "manual_review":
-        return {
-          label: "Needs review",
-          className: "bg-destructive/10 text-destructive-text border-destructive/30 hover:bg-destructive/10",
-          Icon: AlertTriangle,
-        };
-      case "canceled":
-        return {
-          label: "Canceled",
-          className: "bg-muted text-muted-foreground border-border hover:bg-muted",
-          Icon: XCircle,
-        };
-      case "redacted":
-        return {
-          label: "Expired / redacted",
-          className: "bg-muted text-muted-foreground border-border hover:bg-muted",
-          Icon: XCircle,
-        };
-      default:
-        return null;
-    }
   };
 
   const handleVerifyId = async (customer: CustomerVerification) => {
@@ -290,16 +233,9 @@ export const VerificationSection = () => {
 
 
   if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          {[...Array(4)].map((_, i) => (
-            <Skeleton key={i} className="h-16" />
-          ))}
-        </div>
-        <Skeleton className="h-96" />
-      </div>
-    );
+    // The tab's own shape while it loads: the hairline summary row over flat rows (no stat-card boxes;
+    // round 5, fable-B R5-2, opus-B R5-2).
+    return <TabBodySkeleton figures={4} rows={6} label="Loading customer verification" />;
   }
 
   return (
@@ -356,53 +292,35 @@ export const VerificationSection = () => {
               </Button>
             </div>
           </div>
-          <div role="group" aria-label="Which customers to list" className="flex flex-wrap gap-2">
-            {([
-              { id: "needs_action", label: "Needs action", count: needsActionTotal },
-              { id: "all", label: "All customers", count: filteredCustomers.length },
-            ] as { id: VerificationFilter; label: string; count: number }[]).map((f) => (
-              <Button
-                key={f.id}
-                type="button"
-                size="sm"
-                variant="outline"
-                aria-pressed={listFilter === f.id}
-                className={cn("min-h-10 lg:min-h-9", listFilter === f.id && "border-primary bg-primary/10 hover:bg-primary/10")}
-                onClick={() => { setListFilter(f.id); setPagesShown(1); }}
-              >
-                {f.label} <span className="ml-1.5 tabular-nums text-muted-foreground">{f.count}</span>
-              </Button>
-            ))}
-          </div>
+          {/* The shared filter chips (as Pricing and Team Hub's Directory), not a third hand-built set. */}
+          <FilterChips
+            label="Which customers to list"
+            options={[
+              { value: "needs_action" as VerificationFilter, label: "Needs action", count: needsActionTotal },
+              { value: "all" as VerificationFilter, label: "All customers", count: filteredCustomers.length },
+            ]}
+            value={listFilter}
+            onChange={(id) => { setListFilter(id); setPagesShown(1); }}
+          />
         </div>
         <div className="mt-4">
           {matchingCount === 0 ? (
-            <div className="text-center py-12 px-4 text-muted-foreground">
-              <Users className="h-12 w-12 mx-auto mb-4 opacity-50" aria-hidden="true" />
-              {filteredCustomers.length > 0 ? (
-                <>
-                  <p>No one needs action</p>
-                  <p className="text-sm">Everyone listed is verified with valid documents. Choose "All customers" to see them.</p>
-                </>
-              ) : searchQuery.trim() ? (
-                <>
-                  <p>No customers match your search</p>
-                  <p className="text-sm">Try a different name, email or licence number.</p>
-                </>
-              ) : (
-                <>
-                  <p>No customers found</p>
-                  <p className="text-sm">Add customers to start verification</p>
-                </>
-              )}
-            </div>
+            <EmptyState
+              variant="inline"
+              icon={Users}
+              {...(filteredCustomers.length > 0
+                ? { title: "No one needs action", description: 'Everyone listed is verified with valid documents. Choose "All customers" to see them.' }
+                : searchQuery.trim()
+                  ? { title: "No customers match your search", description: "Try a different name, email or licence number." }
+                  : { title: "No customers yet", description: "Customers appear here once they book, ready to verify." })}
+            />
           ) : (
             <ul className="divide-y divide-border/60 border-y border-border/60">
               {visibleCustomers.map((customer) => {
                 const status = getVerificationStatus(customer);
                 const StatusIcon = status.icon;
-                const licenseStatus = getExpiryStatus(customer.license_expiry);
-                const insuranceStatus = getExpiryStatus(customer.insurance_expiry);
+                const licenseStatus = expiryBadge(customer.license_expiry);
+                const insuranceStatus = expiryBadge(customer.insurance_expiry);
 
                 return (
                   // From xl the row is a grid: the name takes the spare width, and the ID group, the insurance
@@ -416,17 +334,12 @@ export const VerificationSection = () => {
                       <span
                         role="img"
                         aria-label={status.label}
-                        className={cn(
-                          "shrink-0",
-                          status.variant === "default" ? "text-success-text" :
-                          status.variant === "secondary" ? "text-warning-text" :
-                          "text-muted-foreground",
-                        )}
+                        className={cn("shrink-0", status.tone)}
                       >
                         <StatusIcon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <div className="min-w-0">
-                        <p className="font-medium truncate">{customer.full_name}</p>
+                        <p className="row-title truncate text-sm">{customer.full_name}</p>
                         <p className="text-sm text-muted-foreground truncate">{customer.email}</p>
                       </div>
                     </div>
@@ -438,24 +351,15 @@ export const VerificationSection = () => {
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <IdCard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         {(() => {
-                          const badge = getIdentityBadge(
-                            customer.identity_status,
-                            customer.id_verified_at,
-                          );
-                          const isVerified = customer.identity_status === "verified";
-
-                          if (isVerified) {
-                            const Icon = badge?.Icon ?? CheckCircle2;
+                          // The house state badges (one family across Vault): "Link sent" and "Processing" were
+                          // grey words on a grey outlined pill, under the contrast floor (round 5, fable-B R5-5).
+                          const badge = identityStatusBadge(customer.identity_status, customer.id_verified_at);
+                          const Icon = IDENTITY_ICON[customer.identity_status ?? ""] ?? Clock;
+                          if (customer.identity_status === "verified" && badge) {
                             return (
-                              <Badge
-                                variant="outline"
-                                className={
-                                  badge?.className ??
-                                  "bg-success/10 text-success-text border-success/30 hover:bg-success/10"
-                                }
-                              >
-                                <Icon className="h-3 w-3 mr-1" />
-                                {badge?.label ?? "ID verified"}
+                              <Badge variant={badge.variant} className="gap-1">
+                                <Icon className="h-3 w-3" aria-hidden="true" />
+                                {badge.label}
                               </Badge>
                             );
                           }
@@ -463,8 +367,8 @@ export const VerificationSection = () => {
                           return (
                             <>
                               {badge && (
-                                <Badge variant="outline" className={badge.className}>
-                                  <badge.Icon className="h-3 w-3 mr-1" />
+                                <Badge variant={badge.variant} className="gap-1">
+                                  <Icon className="h-3 w-3" aria-hidden="true" />
                                   {badge.label}
                                 </Badge>
                               )}
@@ -503,7 +407,7 @@ export const VerificationSection = () => {
                           );
                         })()}
                         {licenseStatus && (
-                          <Badge variant={licenseStatus.variant} className="text-xs">
+                          <Badge variant={licenseStatus.variant}>
                             {licenseStatus.label}
                           </Badge>
                         )}
@@ -514,8 +418,8 @@ export const VerificationSection = () => {
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <FileCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         {customer.insurance_verified ? (
-                          <Badge variant="outline" className="gap-1 bg-muted text-muted-foreground">
-                            <FileCheck className="h-3 w-3" />
+                          <Badge variant="success" className="gap-1">
+                            <FileCheck className="h-3 w-3" aria-hidden="true" />
                             Insurance on file
                           </Badge>
                         ) : (
@@ -533,7 +437,7 @@ export const VerificationSection = () => {
                           </Button>
                         )}
                         {insuranceStatus && (
-                          <Badge variant={insuranceStatus.variant} className="text-xs">
+                          <Badge variant={insuranceStatus.variant}>
                             {insuranceStatus.label}
                           </Badge>
                         )}

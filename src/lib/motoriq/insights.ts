@@ -3,7 +3,7 @@
  * came from, how sure we are, and what to do. Built only from facts and recommendations (see facts.ts, pricingEngine.ts).
  * If nothing deserves attention the list says so instead of padding.
  */
-import { SEGMENT_PHRASE, agreeOnAttendance, compactNumber, evidenceOf, formatAttendance, pctRange, pct as impactPct, type ImpactEvent, type SegmentKey } from "../eventImpact";
+import { SEGMENT_PHRASE, agreeOnAttendance, compactNumber, evidenceOf, formatAttendance, upliftText, pct as impactPct, type ImpactEvent, type SegmentKey } from "../eventImpact";
 import { addDays } from "./facts";
 import { niceRange } from "./format";
 import { formatDayRange } from "@/lib/statusLabels";
@@ -128,10 +128,10 @@ export function buildInsights(input: {
       // On screen the house range ("Dec 1 – 8, 2026"); the spoken line keeps "Dec 1 to 8".
       headline: `${e.name} in ${where}: ${evidenceOf(e) === "verified" ? "confirmed" : "on the calendar"} (${formatDayRange(e.date, e.endDate ?? e.date)})`,
       // On screen the shared wording ("180K expected", "Up to 9.6K"); the spoken line keeps the full number.
-      body: `${e.attendance > 0 ? `${formatAttendance(e).charAt(0).toUpperCase()}${formatAttendance(e).slice(1)}. ` : ""}Modeled to lift ${list(segs.slice(0, 3).map((s) => `${SEGMENT_PHRASE[s.k]} +${pctRange(s.p)}`), 3)}. These are modeled ranges, not yet measured on your results.${quoteLine}`,
+      body: `${e.attendance > 0 ? `${formatAttendance(e).charAt(0).toUpperCase()}${formatAttendance(e).slice(1)}. ` : ""}Modeled to lift ${list(segs.slice(0, 3).map((s) => `${SEGMENT_PHRASE[s.k]} ${upliftText(s.p)}`), 3)}. These are modeled ranges, not yet measured on your results.${quoteLine}`,
       metrics: [
         ...(attendance ? [{ label: "People", value: compactNumber(e.attendance) }] : []),
-        { label: "Strongest effect", value: `${SEGMENT_PHRASE[segs[0].k]} +${pctRange(segs[0].p)}` },
+        { label: "Strongest effect", value: `${SEGMENT_PHRASE[segs[0].k]} ${upliftText(segs[0].p)}` },
         ...(quoted.length ? [{ label: "Suggested quote", value: `+${quoteAvg}% on ${quoted.length} cars` }] : []),
       ],
       provenance: [{ source: evidenceOf(e) === "verified" ? "the event's own cited page, checked by us" : "our curated event calendar", n: 1, asOf: today }],

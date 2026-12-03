@@ -5,7 +5,6 @@ import { useFleetPricingAccess } from '@/hooks/useFleetPricingAccess';
 import { FleetPricingTab } from '@/components/fleet/FleetPricingTab';
 import { AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -600,13 +599,16 @@ export const FleetPageEnhanced = () => {
           {/* View switch - only on the Fleet tab. Two labelled options at every width (the old
               icon-only switch had no words on phones). */}
           {activeTab === 'fleet' && (
-            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-muted/50 border" role="group" aria-label="Fleet view">
+            // 40 px overall at every width, the height of the buttons beside it, so the title and the tab
+            // bar do not step down on this tab: no frame on touch widths (40 px options), a 3 px frame
+            // around 32 px options from lg.
+            <div className="inline-flex items-center gap-1 rounded-lg bg-muted/50 lg:border lg:p-[3px]" role="group" aria-label="Fleet view">
               <button
                 type="button"
                 aria-pressed={!isOpsMode}
                 onClick={() => setIsOpsMode(false)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 min-h-[40px] lg:min-h-[32px] text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  'inline-flex items-center gap-1.5 rounded-md px-3 h-10 lg:h-8 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   !isOpsMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -618,7 +620,7 @@ export const FleetPageEnhanced = () => {
                 aria-pressed={isOpsMode}
                 onClick={() => setIsOpsMode(true)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 min-h-[40px] lg:min-h-[32px] text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                  'inline-flex items-center gap-1.5 rounded-md px-3 h-10 lg:h-8 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
                   isOpsMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
@@ -708,6 +710,21 @@ export const FleetPageEnhanced = () => {
               title="My tasks"
               emptyMessage="No tasks assigned to you"
               compact
+            />
+          )}
+
+          {/* Admin view: tasks nobody has claimed come before the cars, as "My tasks" does in Ops mode;
+              below a 54-car grid the manager who assigns them never reached them. */}
+          {!isOpsMode && unassignedTasks.length > 0 && (
+            <TaskQueue
+              tasks={unassignedTasks}
+              vehicleMap={vehicleMap}
+              onCompleteTask={handleCompleteTask}
+              onClaimTask={claimTask}
+              onViewTask={(task) => setSelectedTask(task)}
+              showClaimButton
+              title="Unassigned tasks"
+              emptyMessage="All tasks are assigned"
             />
           )}
 
@@ -815,22 +832,6 @@ export const FleetPageEnhanced = () => {
             </>
           )}
 
-          {/* Unassigned Tasks (Admin View) */}
-          {!isOpsMode && unassignedTasks.length > 0 && (
-            <>
-              <Separator />
-              <TaskQueue
-                tasks={unassignedTasks}
-                vehicleMap={vehicleMap}
-                onCompleteTask={handleCompleteTask}
-                onClaimTask={claimTask}
-                onViewTask={(task) => setSelectedTask(task)}
-                showClaimButton
-                title="Unassigned tasks"
-                emptyMessage="All tasks are assigned"
-              />
-            </>
-          )}
           </>
           )}
         </TabsContent>

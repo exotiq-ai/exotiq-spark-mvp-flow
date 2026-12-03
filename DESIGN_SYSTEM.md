@@ -57,8 +57,10 @@ glass / blur surfaces and no glow.
 - **Page title (h1):** `text-xl md:text-2xl font-semibold` (20 px on a phone, 24 px from 768). Always
   through `<ModuleHeader>` (`src/components/dashboard/ModuleHeader.tsx`), whose title is the page's
   sidebar name. One h1 per page.
-- **Section title (h2):** `text-base font-semibold` (16 px); a card or list heading may be `text-sm` or
-  `text-lg`.
+- **Section title (h2):** one size for the role in every module: the `.section-title` class
+  (`src/index.css`), which is `text-base font-semibold` (16 px). The section heading above a list or
+  table inside a module tab ("Outstanding payments", "Recent inspections", "Today's schedule",
+  "Recent activity") is always this class, never a hand-picked `text-sm` or `text-lg`.
 - **Summary figure:** `<KpiRail>` sets it (24 px, 28 px from `lg`). Do not hand-size figures.
 - **Body:** `text-sm` (14 px) in the app, `text-base` for long prose.
 - **Small:** `text-xs` (12 px) for labels, hints and metadata. Nothing in page content is under 12 px.
@@ -157,11 +159,18 @@ A 768 px tablet is a touch device, so the compact pointer sizes start at `lg:`, 
 - A link inside a sentence gets the `.link-hit` utility (`src/index.css`): an invisible 40 px box
   centred on the link takes the touches below `lg`, and the line keeps its normal height. Never put
   `min-h-10` on a link inside a paragraph.
+- The shared `Switch` is 24 px tall but takes touches across 40 px below `lg` (an invisible box above
+  and below); its off track is the `switch-off` token, a mid-grey at least 3:1 on any surface, so off
+  never reads as disabled. Never restyle a switch's track per screen.
 - Icon-only buttons are 40 px (`size="icon"`) and always have an `aria-label`.
 - Primary navigation targets (phone bar, More sheet rows) are at least 44 px.
 
 ## Badges
 
+- **Over a photo**, a state badge needs an opaque ground: the 10 % tints vanish on a dark car photo.
+  Use `variant="destructiveOnPhoto"` for the attention / overdue case (an opaque page-colour pill,
+  `destructive-text` words, a 40 % red hairline) and `variant="neutral"` (already opaque `bg-muted`)
+  for the quiet case. Never put `destructive`, `warning` or `success` straight on an image.
 - A state uses `success`, `warning`, `destructive` or `neutral`, with a sentence-case label from a
   label map; never the stored key ("pending_review"). The four are one family: a 10 % tint of the state
   colour with its `-text` colour for the words. No state badge is a solid fill.

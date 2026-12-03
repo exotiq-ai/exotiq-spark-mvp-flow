@@ -6,6 +6,7 @@ import { TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MarginHealthTone, MarginSummary } from "@/lib/marginSummary";
 import { InfoPopover } from "./InfoPopover";
+import { InlineList } from "@/components/common/InlineList";
 
 export interface MarginSummaryProps {
   loading: boolean;
@@ -96,6 +97,24 @@ export function MarginOverview({ loading, summary, empty = false }: MarginSummar
     { key: "refunds", label: "Refunds", value: part(formatCurrency(refunds)) },
   ];
 
+  // An empty period is one plain line, not a 40 px "$0.00" hero with a "No activity" pill over smaller
+  // dashes (round 5, opus-B). The open tab below says what to do about it.
+  if (!loading && empty) {
+    return (
+      <div className="border-b border-border/60 pb-4" data-testid="margin-empty-period">
+        <InlineList
+          className="text-sm text-muted-foreground"
+          items={[
+            <span>
+              Operator net <span className="font-medium text-foreground tabular-nums">{formatCurrency(operatorNet)}</span>
+            </span>,
+            health.label,
+          ]}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* items-baseline: the three figures sit on one line whatever their size. */}
@@ -144,11 +163,8 @@ export function MarginOverview({ loading, summary, empty = false }: MarginSummar
         <KpiRail label="Margin and gross booked" items={headline} />
       </div>
 
-      {/* What the net is made of: the shared rail. Six columns only from lg; three per row on a tablet.
-          An empty period draws nothing here: "No activity" above and the open tab's own empty line already
-          say it (it was said three times; round 4, R4-3). */}
-      {!loading && empty ? null : (
-        <div className="border-b border-border/60 pb-4">
+      {/* What the net is made of: the shared rail. Six columns only from lg; three per row on a tablet. */}
+      <div className="border-b border-border/60 pb-4">
           <button
             type="button"
             aria-expanded={partsOpen}
@@ -162,8 +178,7 @@ export function MarginOverview({ loading, summary, empty = false }: MarginSummar
           <div id={partsId} className={cn(partsOpen ? "mt-3 block" : "hidden", "lg:mt-0 lg:block")}>
             <KpiRail label="What the net is made of" items={parts} />
           </div>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

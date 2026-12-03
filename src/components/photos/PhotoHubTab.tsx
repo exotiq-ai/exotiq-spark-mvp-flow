@@ -309,7 +309,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                   <CollapsibleTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="w-full justify-between gap-3 rounded-none hover:bg-muted/50 h-auto min-h-10 py-3 px-0 sm:px-2 whitespace-normal"
+                      className="w-full justify-between gap-3 rounded-none hover:bg-muted/50 h-auto min-h-10 py-3 px-0 whitespace-normal"
                     >
                       <span className="text-left min-w-0">
                         {/* The name wraps rather than being cut; the second line only shows what the

@@ -40,7 +40,7 @@ import { NewBookingDialog } from "@/components/dialogs/NewBookingDialog";
 import { formatCurrency } from "@/lib/utils";
 import {
   splitCustomerBookingDates,
-  lastBookingText,
+  customerBookingFacts,
   initialCustomerView,
   CUSTOMER_VIEW_STORAGE_KEY,
   type CustomerViewMode,
@@ -348,23 +348,24 @@ export const CRMSection = () => {
                     <div className="text-muted-foreground text-xs">Lifetime value</div>
                     <div className="font-medium tabular-nums">{formatCurrency(customer.lifetime_value || 0)}</div>
                   </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <div className="text-muted-foreground text-xs">Last booking</div>
-                    <div className="font-medium">
-                      {lastBookingText(
-                        lastBooking,
-                        nextBooking,
-                        customer,
-                        (iso) => formatDistanceToNow(new Date(iso), { addSuffix: true }),
-                        (iso) => format(new Date(iso), 'MMM d, yyyy'),
-                      )}
-                    </div>
-                    {nextBooking && lastBooking && (
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        Next {formatDistanceToNow(new Date(nextBooking), { addSuffix: true })}
+                  {(() => {
+                    const dates = customerBookingFacts(
+                      lastBooking,
+                      nextBooking,
+                      customer,
+                      (iso) => formatDistanceToNow(new Date(iso), { addSuffix: true }),
+                      (iso) => format(new Date(iso), 'MMM d, yyyy'),
+                    );
+                    return (
+                      <div className="col-span-2 sm:col-span-1">
+                        <div className="text-muted-foreground text-xs">Last booking</div>
+                        <div className="font-medium">{dates.last}</div>
+                        {dates.next && (
+                          <div className="text-xs text-muted-foreground mt-0.5 tabular-nums">Next booking {dates.next}</div>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Quick Actions */}

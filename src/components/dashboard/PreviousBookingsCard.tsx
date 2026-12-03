@@ -1,9 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { VehicleThumbnail } from "@/components/common/VehicleThumbnail";
 import { Tables } from "@/integrations/supabase/types";
 import { formatCurrency } from "@/lib/utils";
+import { bookingVehicleName } from "@/lib/vehicleDisplayName";
+import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
 import { bookingListSummary } from "@/lib/bookingListSummary";
 
 type Booking = Tables<"bookings">;
@@ -15,7 +17,7 @@ interface PreviousBookingsCardProps {
   onBookingClick: (booking: Booking) => void;
 }
 
-/** Rows listed before "+N more". */
+/** Rows listed before "Show N more", which then lists the rest. */
 const LISTED = 10;
 
 /** Bookings overview: rentals completed in the last 30 days, as flat rows. */
@@ -38,16 +40,14 @@ export const PreviousBookingsCard = ({ bookings, vehicles, onBookingClick }: Pre
     [previousBookings]
   );
 
-  const getVehicleDisplay = (booking: Booking) => {
-    const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
-    if (vehicle) return [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ');
-    return booking.vehicle_name || 'Unknown vehicle';
-  };
+  // One name per car, as on Home and Fleet (src/lib/vehicleDisplayName.ts).
+  const getVehicleDisplay = (booking: Booking) => bookingVehicleName(booking, vehicles);
 
   const formatDateRange = (start: string, end: string) =>
     `${format(new Date(start), 'MMM d')} – ${format(new Date(end), 'MMM d, yyyy')}`;
 
-  const displayed = previousBookings.slice(0, LISTED);
+  const [showAll, setShowAll] = useState(false);
+  const displayed = showAll ? previousBookings : previousBookings.slice(0, LISTED);
   const remaining = previousBookings.length - displayed.length;
   // Nothing beside the title when there is nothing to count: no "0" badge.
   const summary = bookingListSummary(previousBookings.length, totalValue > 0 ? `${formatCurrency(totalValue)} in rentals` : null);
@@ -56,6 +56,9 @@ export const PreviousBookingsCard = ({ bookings, vehicles, onBookingClick }: Pre
     // Flat: it sits in the Overview's one surface, under a hairline, not in a box of its own.
     <CollapsibleSection
       className="rounded-none border-0"
+      // Section titles are one size across the module tabs (text-base, DESIGN_SYSTEM.md); the shared
+      // section sets its title at text-sm, so the title span is raised here.
+      headerClassName="[&>div>span:first-child]:text-base"
       title="Completed bookings"
       defaultOpen={false}
       badge={summary ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{summary}</span> : undefined}
@@ -94,9 +97,14 @@ export const PreviousBookingsCard = ({ bookings, vehicles, onBookingClick }: Pre
               );
             })}
           </ul>
-          {remaining > 0 && (
-            <p className="text-xs text-muted-foreground text-center pt-3 tabular-nums">+{remaining} more completed</p>
-          )}
+          <ShowMoreRow
+            className="border-t border-border/60"
+            nextStep={remaining}
+            shown={displayed.length}
+            total={previousBookings.length}
+            noun="completed bookings"
+            onShowMore={() => setShowAll(true)}
+          />
         </>
       )}
     </CollapsibleSection>

@@ -136,3 +136,17 @@ export const PAYOUT_PAGE_SIZE = 25;
 export function defaultPayoutStatusFilter(payouts: readonly PayoutRow[]): 'pending' | 'all' {
   return payouts.some((p) => p.status === 'pending') ? 'pending' : 'all';
 }
+
+/**
+ * Whether Margin draws the period headline over a tab. Partners and Payouts are all-time ledgers with their
+ * own summary row; the period figures over them stacked two summaries in two scopes (round 5, sonnet-B R5-3).
+ */
+export function showsPeriodSummary(tab: string): boolean {
+  return tab !== 'partners' && tab !== 'payouts';
+}
+
+/** Why a payout is flagged for a check, in words (shown in the row's details beside "Check amount"). */
+export function reconcileNote(note: string | null | undefined): string {
+  const text = (note ?? '').trim();
+  return text || 'The booking changed after this payout was worked out. Check the amount before paying it.';
+}

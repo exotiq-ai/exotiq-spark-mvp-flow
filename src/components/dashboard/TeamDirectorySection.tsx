@@ -266,6 +266,10 @@ export const TeamDirectorySection = () => {
                     {config.label}
                   </Badge>
 
+                  {/* Your own row has no actions menu: keep its 40 px so the role badges line up as one column. */}
+                  {isAdmin && member.isCurrentUser && (
+                    <span className="hidden h-10 w-10 sm:block" aria-hidden="true" data-testid="directory-actions-spacer" />
+                  )}
                   {isAdmin && !member.isCurrentUser && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

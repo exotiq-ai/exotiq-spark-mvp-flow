@@ -84,7 +84,7 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
   return (
     <section className="space-y-4" aria-labelledby="team-defaults-heading">
       <div>
-        <h2 id="team-defaults-heading" className="text-sm font-semibold">Team defaults</h2>
+        <h2 id="team-defaults-heading" className="text-base font-semibold">Team defaults</h2>
         <p className="text-xs text-muted-foreground">
           {canEdit
             ? "The same for everyone on the team."

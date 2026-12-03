@@ -433,7 +433,7 @@ export const RecordPaymentDialog = ({
                         setGasFeeWaived(!checked);
                         setManualOverride(false);
                       }}
-                      className="h-4 w-8 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input [&>span]:h-3 [&>span]:w-3 [&>span]:data-[state=checked]:translate-x-4"
+                      className="h-4 w-8 data-[state=checked]:bg-primary [&>span]:h-3 [&>span]:w-3 [&>span]:data-[state=checked]:translate-x-4"
                     />
                   </div>
                   <span className={cn("font-medium", gasFeeWaived && "line-through text-muted-foreground")}>

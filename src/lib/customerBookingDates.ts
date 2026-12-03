@@ -59,24 +59,29 @@ export function initialCustomerView(stored: string | null | undefined): Customer
   return stored === 'cards' ? 'cards' : 'list';
 }
 
+export interface CustomerBookingFacts {
+  /** "3 days ago", "—" when no past booking is on record, or "No bookings yet". */
+  last: string;
+  /** The next booking's day ("Dec 9, 2026"), or null when none is ahead. */
+  next: string | null;
+  /** No booking on record and no stored history: one fact, "No bookings yet". */
+  none: boolean;
+}
+
 /**
- * The "Last booking" figure. The dates come from the bookings on record, while lifetime value and the
- * booking count are the customer's stored totals (they include history imported without its bookings),
- * so the line says which case it is instead of "Never" beside a lifetime value:
- *  - a past booking on record: "3 days ago";
- *  - only a future one: "Next Dec 9, 2026";
- *  - none on record but stored history: "Not on record";
- *  - no history at all: "Never".
+ * The customer's booking dates as two labelled facts (council round 6): "Last booking" and "Next
+ * booking". A future date under "Last booking" ("Next Dec 9") and "Not on record" read as errors.
+ * Lifetime value and the booking count are stored totals (they can include history imported without
+ * its bookings), so a customer with that history and no linked booking shows "—", not "No bookings yet".
  */
-export function lastBookingText(
+export function customerBookingFacts(
   last: string | undefined,
   next: string | undefined,
   stored: { total_bookings?: number | null; lifetime_value?: number | null },
   formatRelative: (iso: string) => string,
   formatDay: (iso: string) => string,
-): string {
-  if (last) return formatRelative(last);
-  if (next) return `Next ${formatDay(next)}`;
-  if ((stored.total_bookings ?? 0) > 0 || (stored.lifetime_value ?? 0) > 0) return 'Not on record';
-  return 'Never';
+): CustomerBookingFacts {
+  const hasHistory = (stored.total_bookings ?? 0) > 0 || (stored.lifetime_value ?? 0) > 0;
+  if (!last && !next && !hasHistory) return { last: 'No bookings yet', next: null, none: true };
+  return { last: last ? formatRelative(last) : '—', next: next ? formatDay(next) : null, none: false };
 }

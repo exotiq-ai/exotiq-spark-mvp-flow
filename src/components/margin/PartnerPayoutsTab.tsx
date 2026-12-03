@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { describeError } from "@/lib/describeError";
 import { useConfirmDialog } from "./useConfirmDialog";
 import { useIsDesktop } from "@/hooks/use-mobile";
-import { PAYOUT_PAGE_SIZE, defaultPayoutStatusFilter } from "@/lib/marginSummary";
+import { PAYOUT_PAGE_SIZE, defaultPayoutStatusFilter, reconcileNote } from "@/lib/marginSummary";
 import { formatDay, formatDayRange, payoutMethodLabel, payoutStatusBadge } from "@/lib/statusLabels";
 import { InlineList } from "@/components/common/InlineList";
 import { MarginLoadError } from "./MarginLoadError";
@@ -335,13 +335,15 @@ export function PartnerPayoutsTab() {
 
   const statusCell = (r: Payout) => {
     const badge = payoutStatusBadge(r.status);
-    const note = r.reconcile_note || "Booking changed after payout — review required";
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Badge variant={badge.variant} className="whitespace-nowrap">{badge.label}</Badge>
+        {/* A warning on a money row is a visible word, not a hover-only icon; the reason is in the row's
+            details (round 5, opus-B R5-7). */}
         {r.reconcile_flag && (
-          <span role="img" aria-label={note} title={note}>
-            <AlertTriangle className="h-3.5 w-3.5 text-warning-text" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-warning-text">
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            Check amount
           </span>
         )}
       </div>
@@ -364,6 +366,13 @@ export function PartnerPayoutsTab() {
   const payoutDetail = (r: Payout) => {
     const bk = bookings[r.booking_id];
     return (
+      <>
+      {r.reconcile_flag && (
+        <p className="mb-3 flex items-start gap-1.5 text-sm text-warning-text">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{reconcileNote(r.reconcile_note)}</span>
+        </p>
+      )}
       <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
         <Stat label="Gross base" value={formatCurrency(r.gross_rental_base)} />
         <Stat label="Platform fee" value={formatCurrency(r.platform_fee_amount)} />
@@ -377,6 +386,7 @@ export function PartnerPayoutsTab() {
         {r.status === "voided" && r.void_reason && <Stat label="Void reason" value={r.void_reason} />}
         {bk?.start_date && <Stat label="Booking dates" value={formatDayRange(bk.start_date.slice(0, 10), bk.end_date ? bk.end_date.slice(0, 10) : null)} />}
       </dl>
+      </>
     );
   };
   const partnerOptions = Object.entries(partners).sort((a, b) => a[1].localeCompare(b[1]));

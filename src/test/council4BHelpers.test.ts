@@ -51,7 +51,9 @@ describe('house date ranges', () => {
   });
 
   it('percent ranges use the en dash, and the voice still reads them as words', () => {
-    expect(pctRange(37)).toBe('35–40%');
+    // Round 6: at the model's +35% cap the figure is the cap itself, never "35–40%" (opus-B R5-1).
+    expect(pctRange(37)).toBe('35%');
+    expect(pctRange(22)).toBe('20–25%');
     expect(pctRange(4)).toBe('3–5%');
     expect(forVoice(`modeled +${pctRange(27)} for exotics`)).toBe('modeled up 25 to 30 percent for exotics');
   });

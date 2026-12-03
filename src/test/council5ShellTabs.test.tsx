@@ -79,8 +79,9 @@ describe("scroll tab bar edge cue (fable-A R4-8)", () => {
   it("is a 40 px solid ground with at most a 4 px fade, so no half-faded tab sits beside the chevron", () => {
     const src = readFileSync("src/components/common/ModuleTabs.tsx", "utf8");
     expect(src).not.toContain(" w-14 ");
-    expect(src.match(/flex w-11 items-center/g)).toHaveLength(2);
-    expect(src).toContain("hsl(var(--background))_40px");
+    // Round 6: the solid part is at least TAB_EDGE_CUE (44 px) and grows over a cut tab (edgeCovers).
+    expect(src).toContain("Math.max(width, TAB_EDGE_CUE)");
+    expect(src).toContain("width: solid + 4");
   });
 });
 

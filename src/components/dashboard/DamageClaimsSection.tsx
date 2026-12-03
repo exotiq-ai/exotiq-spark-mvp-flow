@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { KpiRail } from "@/components/common/KpiRail";
+import { KpiMoney, KpiRail } from "@/components/common/KpiRail";
+import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,6 @@ import {
   MessageSquare,
   ChevronDown,
 } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
 import { useMoney } from "@/hooks/useMoney";
 import { EntityCommentThread } from "@/components/comments/EntityCommentThread";
 import { claimSeverityBadge, claimStatusBadge, formatDay, sentenceCase } from "@/lib/statusLabels";
@@ -97,6 +97,13 @@ export const DamageClaimsSection = () => {
     totalCost: damageClaims.reduce((sum, c) => sum + (Number(c.actual_cost) || Number(c.estimated_cost) || 0), 0)
   };
 
+  // A rail cell that filters the list below (pressed when it is the filter that is on).
+  const filterCell = (status: string, what: string) => ({
+    pressed: statusFilter === status,
+    onClick: () => setStatusFilter(status),
+    actionLabel: `Show ${what}`,
+  });
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'open': return <Clock className="h-4 w-4" aria-hidden="true" />;
@@ -127,15 +134,18 @@ export const DamageClaimsSection = () => {
       )}
 
       <div className="space-y-6">
-        {/* Summary: one rail. Open and pending are coloured only when there is something to do. */}
+        {/* Summary: one rail, and it is also the filter (the pressed cells). A second row of status chips
+            under it showed the same four states twice (round 5, opus-B R5-3). Open is coloured only when there
+            is something to do. */}
         <div className="border-b border-border/60 pb-4">
           <KpiRail
             label="Claim totals"
             items={[
-              { key: "open", label: "Open", value: claimStats.open, tone: claimStats.open > 0 ? "warning" : "default" },
-              { key: "pending", label: "Pending review", value: claimStats.pending },
-              { key: "total", label: "Total claims", value: claimStats.total, hint: `${claimStats.resolved} resolved` },
-              { key: "cost", label: "Total cost", value: formatCurrency(claimStats.totalCost), hint: "Actual, or estimated where not final" },
+              { key: "open", label: "Open", value: claimStats.open, tone: claimStats.open > 0 ? "warning" : "default", ...filterCell("open", "open claims") },
+              { key: "pending", label: "Pending review", value: claimStats.pending, ...filterCell("pending_review", "claims pending review") },
+              { key: "resolved", label: "Resolved", value: claimStats.resolved, ...filterCell("resolved", "resolved claims") },
+              { key: "total", label: "All claims", value: claimStats.total, ...filterCell("all", "every claim") },
+              { key: "cost", label: "Total cost", value: <KpiMoney amount={claimStats.totalCost} format={money} />, hint: "Actual, or estimated where not final" },
             ]}
           />
         </div>
@@ -150,8 +160,8 @@ export const DamageClaimsSection = () => {
             </Button>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 mb-4">
-            <div className="relative flex-1">
+          <div className="mb-4">
+            <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
                 aria-label="Search claims"
@@ -161,29 +171,21 @@ export const DamageClaimsSection = () => {
                 className="pl-10"
               />
             </div>
-            <div className="flex flex-wrap gap-2">
-              {['all', 'open', 'pending_review', 'resolved'].map((status) => (
-                <Button
-                  key={status}
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={statusFilter === status}
-                  className={`min-h-10 lg:min-h-9 ${statusFilter === status ? "border-primary bg-primary/10 hover:bg-primary/10" : ""}`}
-                  onClick={() => setStatusFilter(status)}
-                >
-                  {status === 'all' ? 'All' : claimStatusBadge(status).label}
-                </Button>
-              ))}
-            </div>
           </div>
 
           {/* Claims List */}
           <div className="divide-y divide-border/60 border-y border-border/60">
             {filteredClaims.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                <AlertTriangle className="w-12 h-12 mx-auto mb-3 opacity-50" aria-hidden="true" />
-                <p>No damage claims found</p>
-              </div>
+              <EmptyState
+                variant="inline"
+                icon={AlertTriangle}
+                title={damageClaims.length === 0 ? "No damage claims" : "No claims match"}
+                description={
+                  damageClaims.length === 0
+                    ? "A claim you report appears here with its costs and status."
+                    : "Nothing in this view matches. Choose \"All claims\" or clear the search."
+                }
+              />
             ) : (
               filteredClaims.map((claim) => {
                 const vehicle = vehicles.find(v => v.id === claim.vehicle_id);

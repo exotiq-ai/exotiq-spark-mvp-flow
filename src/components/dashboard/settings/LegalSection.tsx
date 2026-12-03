@@ -382,10 +382,18 @@ export const LegalSection = () => {
           }
         >
           {phase === "loading" ? (
-            <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Loading…
-            </SettingsBlock>
+            // The same flat skeleton rows as the lists above: one loading style on the page.
+            <ul className="divide-y divide-border" aria-busy="true" aria-label="Loading acceptance history" data-testid="acceptance-history-loading">
+              {[0, 1].map((i) => (
+                <li key={i} className="space-y-2 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-3 w-28" />
+                  </div>
+                  <Skeleton className="h-3 w-48" />
+                </li>
+              ))}
+            </ul>
           ) : phase === "error" ? (
             <SettingsBlock className="py-4 text-sm text-muted-foreground">
               Shown once your acceptance record has loaded. Use Retry above.
@@ -407,7 +415,7 @@ export const LegalSection = () => {
                       <div key={i} className="text-xs text-muted-foreground tabular-nums">
                         {/* The document's name, as the list above gives it; never the database key ("Aup"). */}
                         <span className="font-medium text-foreground">{legalDocumentLabel(d.document_type)}</span>
-                        {" "}· v{d.version}
+                        {" "}· <span className="whitespace-nowrap">v{d.version}</span>
                       </div>
                     ))}
                   </div>

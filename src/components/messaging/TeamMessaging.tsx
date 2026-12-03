@@ -40,6 +40,8 @@ export const TeamMessaging = ({
     messages,
     loading,
     messagesLoading,
+    messagesError,
+    retryMessages,
     teamMembers,
     sendMessage,
     createConversation,
@@ -256,6 +258,8 @@ export const TeamMessaging = ({
                     conversation={activeConversation}
                     messages={messages}
                     loading={messagesLoading}
+                    error={messagesError}
+                    onRetry={() => void retryMessages()}
                     onSendMessage={sendMessage}
                     onReaction={addReaction}
                     onUploadAttachment={uploadAttachment}

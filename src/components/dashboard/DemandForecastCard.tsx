@@ -382,15 +382,19 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
 
         <Popover>
           <PopoverTrigger asChild>
+            {/* On a phone the dates are in the button's name only: the window select beside it already says
+                the range, and with the dates written out the refresh and info buttons took a row of their own
+                (round 5, opus-B R5-12). */}
             <Button 
               variant="outline"
-              className={cn("gap-2", quickRange === 'custom' && "border-primary bg-primary/10 hover:bg-primary/10")}
+              aria-label={dateRange?.from ? `Pick dates (${formatDayRange(dateRange.from, dateRange.to)})` : "Pick dates"}
+              className={cn("w-10 gap-2 px-0 sm:w-auto sm:px-4", quickRange === 'custom' && "border-primary bg-primary/10 hover:bg-primary/10")}
             >
               <CalendarIcon className="h-4 w-4" aria-hidden="true" />
               {dateRange?.from ? (
-                <span className="text-xs tabular-nums">{formatDayRange(dateRange.from, dateRange.to)}</span>
+                <span className="hidden text-xs tabular-nums sm:inline">{formatDayRange(dateRange.from, dateRange.to)}</span>
               ) : (
-                <span>Pick dates</span>
+                <span className="hidden sm:inline">Pick dates</span>
               )}
             </Button>
           </PopoverTrigger>
@@ -412,7 +416,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
           </PopoverContent>
         </Popover>
 
-        {/* The two icon buttons wrap as a pair: on a phone the info button used to drop to a row of its own. */}
+        {/* The two icon buttons stay together, on the window select's row on a phone. */}
         <div className="flex gap-3">
         <Button 
           variant="outline" 

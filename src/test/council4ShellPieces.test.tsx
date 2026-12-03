@@ -49,7 +49,7 @@ describe("ModuleTabs", () => {
   it("has no stale 'beside the sidebar a tablet has little more room' rule left", () => {
     const src = readFileSync("src/components/common/ModuleTabs.tsx", "utf8");
     expect(src).not.toContain("little more room");
-    expect(src).toContain("hsl(var(--background))_40px");
+    expect(src).toContain("hsl(var(--background)) ${solid}px");
   });
 });
 

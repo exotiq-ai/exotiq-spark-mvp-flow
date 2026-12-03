@@ -8,7 +8,6 @@ import { bookingsForToday, countActiveRentals, isLateReturn } from "@/lib/todays
 import { fleetStatusCounts } from "@/lib/fleetMetrics";
 import { vehicleSubtitle } from "@/lib/fleetCardStatus";
 import { photoQualityHint } from "@/lib/fleetTabKpis";
-import { lastBookingText } from "@/lib/customerBookingDates";
 
 const read = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
 const now = new Date(2026, 11, 2, 12, 0, 0);
@@ -71,18 +70,7 @@ describe("photo quality speaks of the photos, not the fleet (fable R4-15)", () =
   });
 });
 
-describe("customer last booking is honest (opus R4-7)", () => {
-  const rel = () => "3 days ago";
-  const day = () => "Dec 9, 2026";
-  it("shows the next booking when only a future one exists", () => {
-    expect(lastBookingText(undefined, "2026-12-09", {}, rel, day)).toBe("Next Dec 9, 2026");
-  });
-  it("says 'Not on record' beside stored history, never 'Never'", () => {
-    expect(lastBookingText(undefined, undefined, { lifetime_value: 19200 }, rel, day)).toBe("Not on record");
-    expect(lastBookingText(undefined, undefined, { lifetime_value: 0, total_bookings: 0 }, rel, day)).toBe("Never");
-    expect(lastBookingText("2026-11-29", undefined, {}, rel, day)).toBe("3 days ago");
-  });
-});
+// The customer booking-date rule moved to customerBookingFacts (round 6): src/test/council6A2Bookings.test.ts.
 
 describe("Fleet screens (sonnet R4-2, fable R4-11/13/14, opus R4-3/R4-10, sonnet R4-6)", () => {
   it("lets a card name wrap to two lines instead of hiding it behind a tooltip", () => {

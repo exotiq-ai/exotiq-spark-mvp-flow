@@ -57,19 +57,20 @@ describe('the forecast headline says the range once (opus-B R4-8)', () => {
     const same = { exotic: 1.37, sports: 1.36, luxury: 1.35, suv: 1.38 };
     expect(segmentRangesDiffer(same)).toBe(false);
     const { text } = buildHeadline(same, [event], null);
-    expect(text).toBe('Events can support roughly +35–40% for every car group.');
-    expect(text.match(/35–40%/g)).toHaveLength(1);
+    // Round 6: at the cap it is "up to +35%" (opus-B R5-1), still said once.
+    expect(text).toBe('Events can support up to +35% for every car group.');
+    expect(text.match(/35%/g)).toHaveLength(1);
   });
 
   it('names the two groups once when they share the top range', () => {
     const top2 = { exotic: 1.36, sports: 1.37, luxury: 1.1, suv: 1.05 };
     expect(segmentRangesDiffer(top2)).toBe(true);
-    expect(buildHeadline(top2, [event], null).text).toBe('Events can support roughly +35–40% for sports cars and exotics.');
+    expect(buildHeadline(top2, [event], null).text).toBe('Events can support up to +35% for sports cars and exotics.');
   });
 
   it('keeps two ranges when they differ', () => {
     expect(buildHeadline({ exotic: 1.36, sports: 1.2, luxury: 1.1, suv: 1.05 }, [event], null).text).toBe(
-      'Events can support roughly +35–40% for exotics and +20–25% for sports cars.',
+      'Events can support up to +35% for exotics and +20–25% for sports cars.',
     );
   });
 });

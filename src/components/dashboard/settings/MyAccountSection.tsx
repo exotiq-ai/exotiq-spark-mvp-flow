@@ -424,7 +424,6 @@ export const MyAccountSection = () => {
               type="password"
               value={passwordData.currentPassword}
               onChange={(e) => setPasswordData(prev => ({ ...prev, currentPassword: e.target.value }))}
-              placeholder="••••••••"
             />
           </div>
 
@@ -436,7 +435,8 @@ export const MyAccountSection = () => {
               type="password"
               value={passwordData.newPassword}
               onChange={(e) => setPasswordData(prev => ({ ...prev, newPassword: e.target.value }))}
-              placeholder="••••••••"
+              // A real hint, not bullets: bullets in an empty field read as a stored password.
+              placeholder="At least 8 characters"
             />
           </div>
 
@@ -448,7 +448,6 @@ export const MyAccountSection = () => {
               type="password"
               value={passwordData.confirmPassword}
               onChange={(e) => setPasswordData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-              placeholder="••••••••"
             />
           </div>
         </div>

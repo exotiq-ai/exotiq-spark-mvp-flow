@@ -51,10 +51,12 @@ describe('Demand forecast (opus-B R4-5, R4-8; fable-B R4-6, R4-9)', () => {
 
   it('says a shared range once: no four repeated figures under the headline', () => {
     const { container } = renderForecast();
-    expect(screen.getByText('Events can support roughly +35–40% for every car group.')).toBeInTheDocument();
+    // Round 6: at the model's cap the figure is "up to +35%", never "+35–40%" (opus-B R5-1).
+    expect(screen.getByText('Events can support up to +35% for every car group.')).toBeInTheDocument();
     expect(screen.queryAllByRole('term')).toHaveLength(0);
-    // The range appears in the headline only (the event row says "+35–40%" for its own strongest class).
-    expect(container.textContent?.match(/\+35–40% for/g)).toHaveLength(1);
+    // The range appears in the headline only (the event row says "up to +35%" for its own strongest class).
+    expect(container.textContent?.match(/\+35% for/g)).toHaveLength(1);
+    expect(container.textContent).not.toContain('35–40%');
   });
 
   it('"Confirmed only" is the shared switch with its label', () => {

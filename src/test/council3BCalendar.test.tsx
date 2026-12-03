@@ -39,7 +39,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 }));
 
 describe('MotorIQ → Calendar day cells', () => {
-  it('marks an event day once in orange, with a neutral count that is hidden below sm', async () => {
+  it('marks an event day once in orange, with no unexplained count on the cell', async () => {
     render(<PricingCalendar />);
     const cell = await screen.findByRole('button', { name: new RegExp(`^${format(eventDay, 'EEEE, MMMM d')}, 2 events`) });
 
@@ -48,12 +48,9 @@ describe('MotorIQ → Calendar day cells', () => {
     expect(orange[0].className).toContain('bottom-0');
     expect(orange[0].className).toContain('h-1');
 
+    // Round 6: the per-day count was in no legend (sonnet-B R5-2); the day's name says how many events.
     const count = Array.from(cell.querySelectorAll('span')).find((el) => el.textContent === '2' && el.className.includes('absolute'));
-    expect(count).toBeDefined();
-    expect(count?.className).toContain('hidden');
-    expect(count?.className).toContain('sm:block');
-    expect(count?.className).toContain('bg-muted');
-    expect(count?.className).not.toContain('bg-accent');
+    expect(count).toBeUndefined();
   });
 
   it('names every day, so a cell with no visible marks still says what it holds', async () => {
