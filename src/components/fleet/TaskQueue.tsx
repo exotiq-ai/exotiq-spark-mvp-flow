@@ -268,7 +268,7 @@ export const TaskQueue = ({
       ) : null}
 
       {open && (
-      <div id={listId} className="overflow-hidden rounded-lg border bg-card shadow-card">
+      <div id={listId} className="overflow-hidden rounded-lg border bg-card">
         <div className="divide-y divide-border/60">
           <AnimatePresence mode="popLayout">
             {shown.map(renderTask)}

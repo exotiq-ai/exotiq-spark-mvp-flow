@@ -392,7 +392,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
       <div className="relative">
         {/* Full content width, like every other module (it used to stop at 1024 px, left-aligned,
             so the page edge jumped when moving between Dashboard and Bookings). */}
-        <div className="space-y-8 sm:space-y-10 pb-6 md:pb-24">
+        <div className="space-y-6 pb-6 md:pb-24">
           {/* Setup readiness — hides itself once everything is in place */}
           <SetupReadinessPanel />
 

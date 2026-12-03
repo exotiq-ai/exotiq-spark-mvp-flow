@@ -47,10 +47,9 @@ describe("Home: the attention list's footer and the week row (sonnet-A R6-2, own
     expect(button).toContain("border-t");
     expect(button).toContain("px-4 sm:px-5");
   });
-  it("the summarize row is its own card, in the brief's 20 px rhythm", () => {
-    expect(brief).toMatch(/<div className=\{HOME_CARD\} data-testid="brief-digest-strip">/);
-    expect(brief).toContain('<section className="space-y-5" aria-label="Daily brief">');
-    expect(read("src/components/dashboard/DashboardOverviewEnhanced.tsx")).toContain("space-y-8 sm:space-y-10");
+  it("the summarize row is the needs-you card's last row, on the rows' inset", () => {
+    expect(brief).toContain('<div data-testid="brief-digest-strip">');
+    expect(brief).toContain('stripClassName={cn("px-4 sm:px-5"');
   });
 });
 

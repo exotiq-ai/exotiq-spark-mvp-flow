@@ -252,7 +252,7 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
           running 24 px past it on both sides. */}
       <div
         className={cn(
-          "bg-background -mx-4 sm:-mx-6 lg:mx-0",
+          "bg-page -mx-4 sm:-mx-6 lg:mx-0",
           variant === "scroll"
             ? // The hairline is an inset shadow here: the row is a scroll box, and a tab pulled 1 px
               // over a real border would be clipped by it.
@@ -307,14 +307,14 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                 <span
                   aria-hidden="true"
                   data-testid="module-tabs-fade-start"
-                  className="pointer-events-none absolute left-0 top-0 bottom-px w-5 bg-gradient-to-r from-background to-transparent lg:hidden"
+                  className="pointer-events-none absolute left-0 top-0 bottom-px w-5 bg-gradient-to-r from-page to-transparent lg:hidden"
                 />
               )}
               {edges.end && (
                 <span
                   aria-hidden="true"
                   data-testid="module-tabs-fade-end"
-                  className="pointer-events-none absolute right-0 top-0 bottom-px w-5 bg-gradient-to-l from-background to-transparent lg:hidden"
+                  className="pointer-events-none absolute right-0 top-0 bottom-px w-5 bg-gradient-to-l from-page to-transparent lg:hidden"
                 />
               )}
 

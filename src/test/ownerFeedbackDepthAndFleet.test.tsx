@@ -29,21 +29,26 @@ describe("light theme depth", () => {
     expect(lightness(":root", "input")).toBeLessThanOrEqual(82);
   });
 
-  it("sets white cards on a faintly toned page", () => {
+  it("sets white surfaces on a faintly grey page in the light theme, unchanged in the dark", () => {
+    expect(lightness(":root", "background")).toBe(100);
     expect(lightness(":root", "card")).toBe(100);
-    const page = lightness(":root", "background");
+    const page = lightness(":root", "page");
     expect(page).toBeLessThan(99);
     expect(page).toBeGreaterThanOrEqual(96);
+    expect(lightness(".dark", "page")).toBe(lightness(".dark", "background"));
+    const shell = readFileSync(resolve(__dirname, "../pages/Dashboard.tsx"), "utf8");
+    expect(shell).toContain('<div className="min-h-screen bg-page mobile-friendly flex">');
   });
 
-  it("gives a card a soft shadow in the light theme and none in the dark one", () => {
-    expect(block(":root")).toMatch(/--shadow-card:\s*0 1px/);
-    expect(block(".dark")).toMatch(/--shadow-card:\s*none/);
+  it("gives a card one elevation device: an edge, no shadow", () => {
+    expect(css).not.toContain("--shadow-card");
     render(<Card data-testid="card">x</Card>);
-    expect(screen.getByTestId("card").className.split(/\s+/)).toContain("shadow-card");
+    const classes = screen.getByTestId("card").className.split(/\s+/);
+    expect(classes).toContain("border");
+    expect(classes.some((c) => c.startsWith("shadow"))).toBe(false);
   });
 
-  it("keeps fields white on the toned page", () => {
+  it("keeps fields white", () => {
     render(
       <>
         <Input aria-label="field" />
@@ -51,9 +56,7 @@ describe("light theme depth", () => {
       </>,
     );
     for (const el of [screen.getByLabelText("field"), screen.getByLabelText("notes")]) {
-      const classes = el.className.split(/\s+/);
-      expect(classes).toContain("bg-card");
-      expect(classes).not.toContain("bg-background");
+      expect(el.className.split(/\s+/)).toContain("bg-background");
     }
   });
 });
@@ -144,14 +147,3 @@ describe("booking-site summary can be hidden", () => {
   });
 });
 
-describe("card shadow merging", () => {
-  it("lets a caller's shadow replace the card's own", async () => {
-    const { cn } = await import("@/lib/utils");
-    expect(cn("shadow-card", "shadow-none")).toBe("shadow-none");
-    expect(cn("shadow-card", "shadow-md")).toBe("shadow-md");
-    render(<Card data-testid="flat" variant="flat">x</Card>);
-    const classes = screen.getByTestId("flat").className.split(/\s+/);
-    expect(classes).toContain("shadow-none");
-    expect(classes).not.toContain("shadow-card");
-  });
-});

@@ -33,6 +33,8 @@ export default {
 				'switch-off': 'hsl(var(--switch-off))',
 				ring: 'hsl(var(--ring))',
 				background: 'hsl(var(--background))',
+				// The operator app's canvas (src/index.css --page): grey in the light theme, the background in the dark.
+				page: 'hsl(var(--page))',
 				foreground: 'hsl(var(--foreground))',
 				primary: {
 					DEFAULT: 'hsl(var(--primary))',
@@ -143,10 +145,6 @@ export default {
 				body: ['Montserrat', 'system-ui', '-apple-system', 'sans-serif'],
 				sans: ['Montserrat', 'system-ui', '-apple-system', 'sans-serif'],
 				inter: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-			},
-			// The soft lift under a card in the light theme (none in the dark theme): src/index.css --shadow-card.
-			boxShadow: {
-				card: 'var(--shadow-card)',
 			},
 			borderRadius: {
 				lg: 'var(--radius)',

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -82,7 +82,7 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
   // ----- Loading -----
   if (facts.loading) {
     return (
-      <section className="space-y-5">
+      <section className="space-y-6">
         <div className="space-y-1.5">
           <Skeleton className="h-6 md:h-7 w-56" />
           <Skeleton className="h-3 w-72" />
@@ -100,7 +100,7 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
   // ----- This Week -----
   if (mode === "week") {
     return (
-      <section className="space-y-5">
+      <section className="space-y-6">
         <BriefHeader
           greeting={greeting}
           name={facts.greetingName}
@@ -116,8 +116,22 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
   }
 
   // ----- Today -----
+  // Last week's line: tap to open the full digest. It is the last row of the "needs you" card (its own rule
+  // above it), or the card itself when nothing needs you.
+  const weekRow = showWeekToggle ? (
+    <div data-testid="brief-digest-strip">
+      <WeeklyDigestCard
+        bookings={fleet.bookings}
+        vehicles={fleet.vehicles}
+        variant="strip"
+        onExpand={() => setMode("week")}
+        stripClassName={cn("px-4 sm:px-5", facts.isClear && "border-t-0 rounded-xl")}
+      />
+    </div>
+  ) : null;
+
   return (
-    <section className="space-y-5" aria-label="Daily brief">
+    <section className="space-y-6" aria-label="Daily brief">
       <BriefHeader
         greeting={greeting}
         name={facts.greetingName}
@@ -128,22 +142,24 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
         showWeekToggle={showWeekToggle}
       />
 
-      {/* KPI rail — large tabular numerals, delta chips, hairline dividers — on its own card. */}
-      <div className={cn(HOME_CARD, "p-4 sm:p-5")}>
-        <HeroKpiRail
-          out={facts.out}
-          pickupsToday={facts.pickupsToday}
-          returnsToday={facts.returnsToday}
-          collectedToday={facts.collectedToday}
-          utilization={facts.utilization}
-        />
-      </div>
+      {/* KPI rail — large tabular numerals, delta chips, hairline dividers — on the page, not boxed:
+          the figures are the page's headline, and a card around them is the hero-metric template. */}
+      <HeroKpiRail
+        out={facts.out}
+        pickupsToday={facts.pickupsToday}
+        returnsToday={facts.returnsToday}
+        collectedToday={facts.collectedToday}
+        utilization={facts.utilization}
+      />
 
       {/* Punch list first — the reason the user opened the app */}
+      {/* What needs you, and last week's line under it, on one card. When nothing needs you, "All clear"
+          sits on the page and last week's line is the card. */}
       {facts.isClear ? (
-        <div className={cn(HOME_CARD, "px-4 py-3 sm:px-5")}>
+        <>
           <AllClear />
-        </div>
+          {weekRow && <div className={HOME_CARD}>{weekRow}</div>}
+        </>
       ) : (
         <TieredPunchList
           issues={rankedIssues}
@@ -151,24 +167,10 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
           showAllIssues={showAllIssues}
           onToggleShowAll={() => setShowAllIssues((s) => !s)}
           onIssueClick={handleIssueClick}
+          footer={weekRow}
         />
       )}
 
-      {/* Week-in-review glance — tap to expand the full digest. Set off from the list above by the
-          page's band gap (32 px, 40 px from sm: 20 px of space-y-5 plus this padding), the same gap
-          that follows it, so the row sits evenly between the list and the next band. */}
-      {showWeekToggle && (
-        <div className={HOME_CARD} data-testid="brief-digest-strip">
-          <WeeklyDigestCard
-            bookings={fleet.bookings}
-            vehicles={fleet.vehicles}
-            variant="strip"
-            onExpand={() => setMode("week")}
-            // On its own card: no rule above, the card's inset on both sides.
-            stripClassName="border-t-0 rounded-xl px-4 sm:px-5"
-          />
-        </div>
-      )}
     </section>
   );
 };
@@ -181,12 +183,15 @@ const TieredPunchList = ({
   showAllIssues,
   onToggleShowAll,
   onIssueClick,
+  footer,
 }: {
   issues: DailyBriefIssue[];
   visibleIssues: DailyBriefIssue[];
   showAllIssues: boolean;
   onToggleShowAll: () => void;
   onIssueClick: (issue: DailyBriefIssue) => void;
+  /** The card's last row (last week's line). */
+  footer?: ReactNode;
 }) => {
   // One list, one style: hairlines between every row, the critical tier first. (Two lists, one with
   // rules and one without, left a single rule between the tiers that looked accidental.) The list is a
@@ -220,6 +225,7 @@ const TieredPunchList = ({
           {showAllIssues ? "Show top 5" : `See ${issues.length - 5} more`}
         </button>
       )}
+      {footer}
     </div>
   );
 };

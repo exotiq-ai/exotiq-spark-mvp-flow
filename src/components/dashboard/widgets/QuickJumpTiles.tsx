@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { HOME_CARD, HOME_CARD_BUTTON } from "@/lib/homeSurface";
+import { HOME_CARD } from "@/lib/homeSurface";
 import {
   Calendar,
   Car,
@@ -79,42 +79,26 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
   return (
     <section className="space-y-3" aria-label="Quick jump">
       <h2 className="section-title text-foreground">Jump to</h2>
-      <div className="grid grid-cols-2 gap-3">
+      {/* One card of rows (icon, name, what is there, chevron), not four same-size tiles. */}
+      <ul className={cn(HOME_CARD, "overflow-hidden divide-y divide-border/60")}>
         {tiles.map((tile) => (
-          <button
-            key={tile.id}
-            type="button"
-            onClick={() => onModuleClick(tile.id)}
-            className={cn(
-              "group relative text-left p-4",
-              HOME_CARD,
-              HOME_CARD_BUTTON,
-              "min-h-[88px] flex flex-col justify-between",
-            )}
-          >
-            <tile.icon
-              className="absolute top-3 right-3 h-4 w-4 text-muted-foreground/40 group-hover:text-foreground/70 transition-colors"
-              strokeWidth={1.75}
-            />
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium text-foreground">{tile.label}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {tile.meta}
+          <li key={tile.id}>
+            <button
+              type="button"
+              onClick={() => onModuleClick(tile.id)}
+              className="group flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <tile.icon className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                <span className="text-sm font-medium text-foreground">{tile.label}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{tile.meta}</span>
               </span>
-            </div>
-            <div className="flex items-center justify-between">
-              {tile.badge ? (
-                <span className="text-xs font-medium text-warning-text">
-                  {tile.badge}
-                </span>
-              ) : (
-                <span />
-              )}
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50 group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-            </div>
-          </button>
+              {tile.badge && <span className="shrink-0 text-xs font-medium text-warning-text">{tile.badge}</span>}
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60 group-hover:text-foreground" aria-hidden="true" />
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 };

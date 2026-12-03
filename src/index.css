@@ -23,9 +23,11 @@
        ============================================ */
 
     /* Core Surfaces */
-    /* The page is a faint cool grey so white cards and fields stand off it (owner, 2026-12-03: the
-       hairlines on an all-white page were too faint to see on three displays). */
-    --background: 220 16% 97%;
+    --background: 0 0% 100%;
+    /* The operator app's canvas (bg-page on the shell): a faint cool grey so white cards, fields and the
+       sidebar stand off it (owner, 2026-12-03: hairlines on an all-white page were too faint to see on
+       three displays). Every surface that is meant to be white keeps bg-background or bg-card. */
+    --page: 220 16% 97%;
     --foreground: 220 13% 9%;
 
     /* Primary — Gulf Blue #0B3D91. White on it: 9.99:1. */
@@ -135,8 +137,6 @@
     --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
     --shadow-premium: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
     --shadow-glass: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    /* A card's lift: a tight contact shadow and a soft one under it. Neutral, no colour. */
-    --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.05), 0 1px 3px 0 rgb(16 24 40 / 0.07);
 
     /* Animations */
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -170,6 +170,8 @@
   .dark {
     /* Dark mode - High contrast for better visibility */
     --background: 220 15% 8%;
+    /* Dark cards already stand off the page by tone (12% on 8%): the canvas is the page colour. */
+    --page: 220 15% 8%;
     --foreground: 210 40% 98%;
 
     --card: 220 15% 12%;
@@ -251,8 +253,6 @@
 
     --shadow-premium: 0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.4);
     --shadow-glass: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-    /* Dark cards stand off the page by tone (12% on 8%); a shadow would not show. */
-    --shadow-card: none;
 
     /* Chart series (dark): same order as the light theme */
     --chart-1: 216 88% 62%;
