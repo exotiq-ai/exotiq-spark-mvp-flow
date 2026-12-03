@@ -405,7 +405,7 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
       >
         <Search className="w-4 h-4" />
         <span className="flex-1 text-left">Search...</span>
-        <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-semibold bg-muted rounded">⌘K</kbd>
+        <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs font-medium bg-muted rounded">⌘K</kbd>
       </button>
 
       <CommandDialog open={open} onOpenChange={setOpen}>

@@ -365,13 +365,13 @@ export const PricingCalendar = () => {
             vehicle filter off-screen, where the page clips it. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-4 sm:mb-6">
           <div className="flex items-center gap-2 sm:gap-4">
-            <Button variant="ghost" size="icon" aria-label="Previous month" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
+            <Button variant="ghost" size="icon" className="shrink-0" aria-label="Previous month" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <h2 className="text-lg font-semibold whitespace-nowrap tabular-nums" aria-live="polite">
               {format(currentMonth, 'MMMM yyyy')}
             </h2>
-            <Button variant="ghost" size="icon" aria-label="Next month" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>
+            <Button variant="ghost" size="icon" className="shrink-0" aria-label="Next month" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
             {eventsLoading && (

@@ -52,3 +52,24 @@ describe("the chat's unread badge matches the bell's (fable taste note)", () => 
     expect(src).toContain("totalUnread > 9 ? '9+' : totalUnread");
   });
 });
+
+// Found in the round-9 captures: the "⌘K" an operator actually sees at 1440 is the header search's own hint,
+// and MotorIQ's month arrows were squeezed to 32 px on a phone while "Loading events…" shared their row.
+describe('leftovers the round-9 captures measured', () => {
+  it('the header search hint is 12 px too', () => {
+    const src = read('components/common/EnhancedGlobalSearch.tsx');
+    const at = src.indexOf('data-testid="global-search-trigger"');
+    const kbd = src.slice(src.indexOf('<kbd', at), src.indexOf('>', src.indexOf('<kbd', at)));
+    expect(kbd).toContain('text-xs');
+    expect(kbd).not.toContain('text-[10px]');
+  });
+
+  it("the pricing calendar's month arrows never shrink below their 40 px", () => {
+    const src = read('components/dashboard/PricingCalendar.tsx');
+    for (const name of ['Previous month', 'Next month']) {
+      const at = src.indexOf(`aria-label="${name}"`);
+      const tag = src.slice(src.lastIndexOf('<Button', at), src.indexOf('>', at));
+      expect(tag).toContain('shrink-0');
+    }
+  });
+});
