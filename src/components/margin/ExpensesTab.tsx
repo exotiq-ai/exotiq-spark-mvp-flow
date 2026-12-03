@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { AddExpenseDialog } from "@/components/margin/AddExpenseDialog";
 import { RecurringTemplatesTab } from "@/components/margin/RecurringTemplatesTab";
@@ -24,12 +25,13 @@ interface Expense {
   vehicle_id: string | null;
   location_id: string | null;
   source_module: string;
+  status: string;
 }
 
 import { useMarginFilters } from "./MarginFiltersContext";
 import { MarginLoadError } from "./MarginLoadError";
 import { describeError } from "@/lib/describeError";
-import { expenseInScope } from "@/lib/marginSummary";
+import { expenseCounts, expenseInScope, uncountedExpenseBadge, uncountedExpenseNote } from "@/lib/marginSummary";
 
 const ALL: string[] = [];
 
@@ -44,6 +46,10 @@ export function ExpensesTab() {
     () => periodRows.filter((r) => expenseInScope(r, { locationIds, vehicleIds }, vehicleLocations)),
     [periodRows, locationIds, vehicleIds, vehicleLocations],
   );
+  // Every expense of the period stays listed, but the count beside the title is the summary's: confirmed only.
+  // The others carry their status and one line says what is not counted (round 10, fable-B R10-2, sonnet-B R10-1).
+  const countedCount = rows.filter(expenseCounts).length;
+  const uncountedNote = uncountedExpenseNote(rows);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   // A failed read is an error with Retry, never an empty list.
@@ -60,7 +66,7 @@ export function ExpensesTab() {
     const [{ data: exps, error: expsError }, { data: vehs, error: vehsError }] = await Promise.all([
       supabase
         .from("vehicle_expenses")
-        .select("id, expense_type, amount, expense_date, vendor, notes, vehicle_id, location_id, source_module")
+        .select("id, expense_type, amount, expense_date, vendor, notes, vehicle_id, location_id, source_module, status")
         .eq("team_id", currentTeam.id)
         .gte("expense_date", start.toISOString().slice(0, 10))
         .lte("expense_date", end.toISOString().slice(0, 10))
@@ -102,6 +108,11 @@ export function ExpensesTab() {
   const typeLabel = (r: Expense) => sentenceCase(r.expense_type);
   const vehicleLabel = (r: Expense) => (r.vehicle_id ? vehicleMap[r.vehicle_id] || "—" : "Overhead");
   const highlightClass = (r: Expense) => (r.id === highlight ? "bg-primary/10 ring-2 ring-inset ring-primary/40 transition-all" : "");
+  const statusBadge = (r: Expense) => {
+    const b = uncountedExpenseBadge(r.status);
+    return b ? <Badge variant={b.variant} className="whitespace-nowrap">{b.label}</Badge> : null;
+  };
+  const amountClass = (r: Expense) => (expenseCounts(r) ? "" : "font-normal text-muted-foreground");
   const highlightRef = (r: Expense) => (el: HTMLElement | null) => { if (r.id === highlight) highlightRowRef.current = el; };
 
   if (loadError) return <MarginLoadError title="Expenses could not load" message={loadError} onRetry={refresh} />;
@@ -117,10 +128,15 @@ export function ExpensesTab() {
       <TabsContent value="expenses" className="mt-3">
         <Card variant="flat" className="overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between gap-3">
-            <div className="flex min-w-0 items-baseline gap-2">
-              <CardTitle as="h2" className="text-base">Logged in this period</CardTitle>
-              {!loading && rows.length > 0 && (
-                <span className="text-sm text-muted-foreground tabular-nums">{rows.length}</span>
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-baseline gap-2">
+                <CardTitle as="h2" className="text-base">Logged in this period</CardTitle>
+                {!loading && rows.length > 0 && (
+                  <span className="text-sm text-muted-foreground tabular-nums" data-testid="expenses-count">{countedCount}</span>
+                )}
+              </div>
+              {!loading && uncountedNote && (
+                <p className="mt-0.5 text-xs text-muted-foreground">{uncountedNote}</p>
               )}
             </div>
             <Button size="sm" className="min-h-10 shrink-0 lg:min-h-9" onClick={() => setOpen(true)}>
@@ -133,7 +149,7 @@ export function ExpensesTab() {
               <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
             ) : rows.length === 0 ? (
               <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
-                No expenses in this period.
+                {periodRows.length > 0 ? "No expenses match these filters." : "No expenses in this period."}
               </p>
             ) : isDesktop ? (
               <div className="overflow-x-auto border-t border-border/60">
@@ -152,11 +168,16 @@ export function ExpensesTab() {
                     {rows.map((r) => (
                       <TableRow key={r.id} ref={highlightRef(r)} className={highlightClass(r)}>
                         <TableCell className="whitespace-nowrap tabular-nums">{formatDay(r.expense_date)}</TableCell>
-                        <TableCell>{typeLabel(r)}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span>{typeLabel(r)}</span>
+                            {statusBadge(r)}
+                          </div>
+                        </TableCell>
                         <TableCell className={cn(!r.vehicle_id && "text-muted-foreground")}>{vehicleLabel(r)}</TableCell>
                         <TableCell>{r.vendor || "—"}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">{expenseSourceLabel(r.source_module)}</TableCell>
-                        <TableCell className="text-right font-medium tabular-nums">{formatCurrency(r.amount)}</TableCell>
+                        <TableCell className={cn("text-right font-medium tabular-nums", amountClass(r))}>{formatCurrency(r.amount)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -176,7 +197,10 @@ export function ExpensesTab() {
                         {r.vendor ? ` · ${r.vendor}` : ""} · {expenseSourceLabel(r.source_module)}
                       </p>
                     </div>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(r.amount)}</span>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className={cn("text-sm font-semibold tabular-nums", amountClass(r))}>{formatCurrency(r.amount)}</span>
+                      {statusBadge(r)}
+                    </div>
                   </li>
                 ))}
               </ul>

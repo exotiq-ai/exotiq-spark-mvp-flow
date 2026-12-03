@@ -128,7 +128,8 @@ describe("the bell's panel (fable R9-2, R9-5, sonnet R9-3)", () => {
   });
 
   it("the AI type label is 12 px", () => {
-    const at = src.indexOf('{notification.type.toUpperCase()}');
+    // Round 11: the label is a sentence-case word from AI_LEVEL_LABEL, no longer the upper-cased key.
+    const at = src.indexOf('{AI_LEVEL_LABEL[notification.type]}');
     expect(src.slice(src.lastIndexOf('<Badge', at), at)).toContain('text-xs');
   });
 });

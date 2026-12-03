@@ -96,7 +96,7 @@ export const NotificationPreferences = ({
                 type="time"
                 value={prefs.quietHoursStart}
                 onChange={(e) => handleTimeChange("quietHoursStart", e.target.value)}
-                className="px-3 py-1.5 text-sm border rounded-md bg-background"
+                className="px-3 py-1.5 text-base md:text-sm border rounded-md bg-background"
               />
             </div>
             <div className="flex items-center justify-between">
@@ -106,7 +106,7 @@ export const NotificationPreferences = ({
                 type="time"
                 value={prefs.quietHoursEnd}
                 onChange={(e) => handleTimeChange("quietHoursEnd", e.target.value)}
-                className="px-3 py-1.5 text-sm border rounded-md bg-background"
+                className="px-3 py-1.5 text-base md:text-sm border rounded-md bg-background"
               />
             </div>
           </div>

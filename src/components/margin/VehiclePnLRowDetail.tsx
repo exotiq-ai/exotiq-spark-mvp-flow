@@ -129,7 +129,7 @@ export function VehiclePnLRowDetail({
           <Stat label="Gross" value={formatCurrency(totals.gross)} />
           <Stat label="Net after fees" value={formatCurrency(totals.net)} />
           <Stat label="Operator net" value={formatCurrency(totals.operator_net)} tone={totals.operator_net < 0 ? "text-destructive-text font-semibold" : "font-semibold"} />
-          <Stat label="Margin" value={formatPercent(totals.margin_pct)} tone={cn("font-semibold", marginTone)} />
+          <Stat label="Margin" value={totals.gross > 0 ? formatPercent(totals.margin_pct) : "—"} tone={cn("font-semibold", marginTone)} />
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" className="min-h-10 lg:min-h-9" onClick={exportVehicleCsv}>

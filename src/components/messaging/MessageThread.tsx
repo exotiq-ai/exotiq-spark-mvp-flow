@@ -625,6 +625,18 @@ export const MessageThread = ({
   // attachments and the reply target, and says so beside the composer (the hook's toast says why).
   // The composer stays editable while a send is in flight; once it worked, only what was sent is taken out of it
   // (text typed meanwhile, an attachment added or another reply target chosen stay).
+  // Focus back in the composer after a send: only when it was lost to nothing or to the Send button (which is
+  // disabled while sending), never taken from a field or dialog the operator chose meanwhile.
+  const sendButtonRef = useRef<HTMLButtonElement>(null);
+  const refocusComposer = () => {
+    const box = textareaRef.current;
+    if (!box || !mountedRef.current) return;
+    const active = document.activeElement;
+    if (active === box) return;
+    if (active && active !== document.body && active !== sendButtonRef.current) return;
+    box.focus();
+  };
+
   const performSend = async (recipientIds: string[]) => {
     if (sendingRef.current) return;
     sendingRef.current = true;
@@ -646,6 +658,7 @@ export const MessageThread = ({
     if (sent === false) {
       // A thread that was left keeps the text in the stored draft (the hook's toast says it was not sent).
       setSendFailed(true);
+      refocusComposer();
       return;
     }
     const sentDraft = { text: sentText, attachments: sentAttachments, replyToId: sentReplyId };
@@ -666,6 +679,7 @@ export const MessageThread = ({
     else setNewMessage((current) => composerAfterSend(current, sentText));
     setAttachments((current) => current.filter((a) => !sentUrls.has(a.url)));
     setReplyTo((current) => (current?.id === sentReplyId ? null : current));
+    refocusComposer();
   };
 
   // Saving or cancelling an edit puts the set-aside draft back in the composer.
@@ -1268,8 +1282,14 @@ export const MessageThread = ({
           <Button
             size="icon"
             className={cn("h-10 w-10 lg:h-9 lg:w-9 flex-shrink-0", editingMessage && "bg-warning hover:bg-warning/90")}
+            ref={sendButtonRef}
             aria-label={editingMessage ? "Save edit" : "Send message"}
-            onClick={handleSend}
+            // Pressing Send does not take focus out of the composer, so a phone keyboard stays up.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              refocusComposer();
+              void handleSend();
+            }}
             disabled={(!newMessage.trim() && attachments.length === 0) || isEditing || isDeleting || isSending}
             aria-busy={isSending || undefined}
           >

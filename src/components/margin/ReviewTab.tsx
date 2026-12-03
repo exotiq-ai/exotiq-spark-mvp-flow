@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sparkles, Check, X, Upload, FileText, AlertCircle, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -52,6 +54,10 @@ export function ReviewTab() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<Record<string, Partial<ReviewExpense>>>({});
   const [bookingOptions, setBookingOptions] = useState<Record<string, BookingOption[]>>({});
+  // Reject asks in the app's own dialog: Cancel and Escape do nothing (round 10, fable-B R10-1).
+  const [rejectTarget, setRejectTarget] = useState<ReviewExpense | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejecting, setRejecting] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!currentTeam?.id) return;
@@ -140,14 +146,22 @@ export function ReviewTab() {
     refresh();
   };
 
-  const reject = async (row: ReviewExpense) => {
-    const reason = window.prompt("Reason for rejecting? (optional)") || null;
+  const openReject = (row: ReviewExpense) => {
+    setRejectReason("");
+    setRejectTarget(row);
+  };
+
+  const reject = async () => {
+    if (!rejectTarget) return;
+    setRejecting(true);
     const { error } = await supabase.rpc("review_expense", {
-      p_expense_id: row.id,
+      p_expense_id: rejectTarget.id,
       p_action: "reject",
-      p_notes: reason,
+      p_notes: rejectReason.trim() || null,
     });
+    setRejecting(false);
     if (error) return toast.error(describeError(error, "Could not reject the expense"));
+    setRejectTarget(null);
     toast.success("Expense rejected");
     refresh();
   };
@@ -307,7 +321,7 @@ export function ReviewTab() {
                   </div>
 
                   <div className="flex gap-2 justify-end">
-                    <Button size="sm" variant="ghost" className="min-h-10 lg:min-h-9" onClick={() => reject(row)}>
+                    <Button size="sm" variant="ghost" className="min-h-10 lg:min-h-9" onClick={() => openReject(row)}>
                       <X className="h-4 w-4 mr-1" aria-hidden="true" /> Reject
                     </Button>
                     {/* Outline: every row has an Approve, so none of them is the screen's one filled button. */}
@@ -322,6 +336,29 @@ export function ReviewTab() {
         </CardContent>
       </Card>
       <ReceiptUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} onComplete={refresh} />
+      <Dialog open={rejectTarget !== null} onOpenChange={(open) => { if (!open && !rejecting) setRejectTarget(null); }}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>Reject this expense?</DialogTitle>
+            <DialogDescription>
+              It leaves the queue and never counts toward P&L. A rejected expense cannot be approved later.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="reject-expense-reason">Reason (optional)</Label>
+            <Textarea
+              id="reject-expense-reason"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectTarget(null)} disabled={rejecting}>Cancel</Button>
+            <Button variant="destructive" onClick={reject} disabled={rejecting}>Reject expense</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

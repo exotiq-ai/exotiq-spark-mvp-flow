@@ -625,7 +625,7 @@ export const RecordPaymentDialog = ({
                           placeholder="Description..."
                           value={adj.description}
                           onChange={(e) => updateAdjustment(adj.id, "description", e.target.value)}
-                          className="h-8 text-xs"
+                          className="h-8 text-base md:text-xs"
                         />
                       </div>
                       <div className="flex items-center gap-1">
@@ -637,7 +637,7 @@ export const RecordPaymentDialog = ({
                           value={adj.amount || ""}
                           onChange={(e) => updateAdjustment(adj.id, "amount", parseFloat(e.target.value) || 0)}
                           onWheel={(e) => e.currentTarget.blur()}
-                          className="h-8 w-20 text-xs"
+                          className="h-8 w-20 text-base md:text-xs"
                         />
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeAdjustment(adj.id)}>
                           <Trash2 className="h-3 w-3 text-destructive-text" />
@@ -670,7 +670,7 @@ export const RecordPaymentDialog = ({
                       value={discountAmount || ""}
                       onChange={(e) => handleDiscountChange(parseFloat(e.target.value) || 0)}
                       onWheel={(e) => e.currentTarget.blur()}
-                      className="h-8 pl-7 text-xs"
+                      className="h-8 pl-7 text-base md:text-xs"
                       placeholder="0.00"
                     />
                   </div>

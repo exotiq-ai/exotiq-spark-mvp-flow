@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
+import { describeError } from "@/lib/describeError";
 
 export interface Notification {
   id: string;
@@ -99,6 +100,7 @@ export const useNotifications = () => {
       toast({ title: "All notifications marked as read" });
     } catch (error) {
       console.error("Error marking all as read:", error);
+      toast({ title: "Couldn't mark notifications as read", description: describeError(error), variant: "destructive" });
     }
   }, [user, toast]);
 
@@ -115,6 +117,7 @@ export const useNotifications = () => {
       toast({ title: "Notification deleted" });
     } catch (error) {
       console.error("Error deleting notification:", error);
+      toast({ title: "Couldn't delete the notification", description: describeError(error), variant: "destructive" });
     }
   }, [toast]);
 
@@ -133,6 +136,7 @@ export const useNotifications = () => {
       toast({ title: "All notifications cleared" });
     } catch (error) {
       console.error("Error clearing notifications:", error);
+      toast({ title: "Couldn't clear notifications", description: describeError(error), variant: "destructive" });
     }
   }, [user, toast]);
 

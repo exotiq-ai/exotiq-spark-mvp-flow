@@ -182,7 +182,7 @@ export const EntityCommentComposer = ({
           onChange={handleChange}
           onKeyDown={handleKey}
           placeholder={placeholder || "Comment… type @ to mention"}
-          className="flex-1 resize-none border-0 bg-transparent focus-visible:ring-0 min-h-[36px] px-1 py-1.5 text-sm"
+          className="flex-1 resize-none border-0 bg-transparent focus-visible:ring-0 min-h-[36px] px-1 py-1.5 text-base md:text-sm"
           rows={1}
         />
         <div className="flex items-center gap-1">

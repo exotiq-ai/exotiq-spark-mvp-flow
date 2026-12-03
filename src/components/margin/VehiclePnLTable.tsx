@@ -27,8 +27,14 @@ interface Row {
 
 type SortKey = keyof Row;
 
+/** Shown as columns from xl only. */
+const XL_ONLY = "hidden xl:table-cell";
+
 const zeroOr = (value: number, formatted: string) =>
   value === 0 ? <span className="text-muted-foreground/50">—</span> : formatted;
+
+/** A margin is a share of gross: with nothing booked there is none to show (a car with costs only). */
+const marginText = (pct: number, gross: number) => (gross > 0 ? formatPercent(pct) : "—");
 
 const marginTone = (pct: number, hasCosts: boolean) => {
   if (!hasCosts) return "text-muted-foreground/60";
@@ -58,29 +64,33 @@ export function VehiclePnLTable() {
 
   const rows = useMemo<Row[]>(() => {
     const map = new Map<string, Row>();
+    // A car with costs but no booking in the period is a row too: the Total row then counts every vehicle
+    // expense and payout the summary above it counts (round 11 sweep, class d).
+    const rowFor = (id: string) => {
+      const r =
+        map.get(id) ||
+        { vehicle_id: id, vehicle_name: vehicleNames[id] || "Vehicle", bookings: 0, gross: 0, fees: 0, net: 0, expenses: 0, payouts: 0, operator_net: 0, margin_pct: 0 };
+      map.set(id, r);
+      return r;
+    };
     bookings
       .filter((b) => countsForRevenue(b.status) && b.vehicle_id)
       .forEach((b) => {
         const id = b.vehicle_id!;
-        const r =
-          map.get(id) ||
-          { vehicle_id: id, vehicle_name: vehicleNames[id] || "Vehicle", bookings: 0, gross: 0, fees: 0, net: 0, expenses: 0, payouts: 0, operator_net: 0, margin_pct: 0 };
+        const r = rowFor(id);
         r.bookings += 1;
         r.gross += Number(b.total_value || 0);
         r.fees += Number(b.platform_fee_amount || 0);
-        map.set(id, r);
       });
     expenses
       .filter((e) => e.vehicle_id)
       .forEach((e) => {
-        const r = map.get(e.vehicle_id!);
-        if (r) r.expenses += Number(e.amount || 0) - Number(e.reimbursed_amount || 0);
+        rowFor(e.vehicle_id!).expenses += Number(e.amount || 0) - Number(e.reimbursed_amount || 0);
       });
     payouts
       .filter((p) => p.vehicle_id && p.status !== "voided" && p.status !== "cancelled")
       .forEach((p) => {
-        const r = map.get(p.vehicle_id!);
-        if (r) r.payouts += Number(p.net_to_partner || 0);
+        rowFor(p.vehicle_id!).payouts += Number(p.net_to_partner || 0);
       });
     const out = Array.from(map.values()).map((r) => {
       r.net = r.gross - r.fees;
@@ -220,11 +230,13 @@ export function VehiclePnLTable() {
             <Table>
               <TableHeader className="sticky top-0 bg-card z-20 shadow-[0_1px_0_0_hsl(var(--border))] group/thead">
                 <TableRow>
-                  <SortHead k="vehicle_name" align="left" className="sticky left-0 bg-card z-30 min-w-[200px]" />
+                  <SortHead k="vehicle_name" align="left" className="sticky left-0 bg-card z-30 min-w-[160px] xl:min-w-[200px]" />
                   <SortHead k="bookings" />
                   <SortHead k="gross" />
-                  <SortHead k="fees" />
-                  <SortHead k="net" />
+                  {/* Fees and Net are columns from xl; below it Gross, costs and the answer fit beside the sidebar
+                      (page 720 px) and both figures are in the vehicle's detail (round 11 sweep, class b). */}
+                  <SortHead k="fees" className={XL_ONLY} />
+                  <SortHead k="net" className={XL_ONLY} />
                   <SortHead k="expenses" />
                   <SortHead k="payouts" />
                   <SortHead k="operator_net" className="border-l border-border/60" />
@@ -242,7 +254,7 @@ export function VehiclePnLTable() {
                         className={cn("cursor-pointer hover:bg-muted/50 group", isOpen && "bg-muted/40")}
                         onClick={() => toggleRow(r.vehicle_id)}
                       >
-                        <TableCell className={cn("font-medium sticky left-0 z-10 min-w-[200px] whitespace-nowrap group-hover:bg-muted/50", rowBg)} title={r.vehicle_name}>
+                        <TableCell className={cn("font-medium sticky left-0 z-10 min-w-[160px] whitespace-nowrap group-hover:bg-muted/50 xl:min-w-[200px]", rowBg)} title={r.vehicle_name}>
                           {/* The row click is a mouse shortcut; this button is the keyboard and screen-reader control. */}
                           <button
                             type="button"
@@ -257,12 +269,12 @@ export function VehiclePnLTable() {
                         </TableCell>
                         <TableCell className="text-right tabular-nums px-2">{r.bookings}</TableCell>
                         <TableCell className="text-right tabular-nums px-2" title={formatCurrency(r.gross)}>{fmt(r.gross)}</TableCell>
-                        <TableCell className="text-right tabular-nums text-muted-foreground px-2" title={formatCurrency(r.fees)}>{zeroOr(r.fees, fmt(r.fees))}</TableCell>
-                        <TableCell className="text-right tabular-nums px-2" title={formatCurrency(r.net)}>{fmt(r.net)}</TableCell>
+                        <TableCell className={cn(XL_ONLY, "text-right tabular-nums text-muted-foreground px-2")} title={formatCurrency(r.fees)}>{zeroOr(r.fees, fmt(r.fees))}</TableCell>
+                        <TableCell className={cn(XL_ONLY, "text-right tabular-nums px-2")} title={formatCurrency(r.net)}>{fmt(r.net)}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground px-2" title={formatCurrency(r.expenses)}>{zeroOr(r.expenses, fmt(r.expenses))}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground px-2" title={formatCurrency(r.payouts)}>{zeroOr(r.payouts, fmt(r.payouts))}</TableCell>
                         <TableCell className={cn("text-right tabular-nums font-semibold border-l border-border/60 px-2", r.operator_net < 0 && "text-destructive-text")} title={formatCurrency(r.operator_net)}>{fmt(r.operator_net)}</TableCell>
-                        <TableCell className={cn("text-right tabular-nums font-medium px-2", marginTone(r.margin_pct, hasCosts))}>{formatPercent(r.margin_pct)}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums font-medium px-2", marginTone(r.margin_pct, hasCosts && r.gross > 0))}>{marginText(r.margin_pct, r.gross)}</TableCell>
                       </TableRow>
                       {isOpen && (
                         <TableRow key={`${r.vehicle_id}-detail`} className="hover:bg-transparent">
@@ -278,12 +290,12 @@ export function VehiclePnLTable() {
                   <td className="p-2 font-semibold sticky left-0 bg-muted z-10 whitespace-nowrap">Total ({rows.length})</td>
                   <td className="p-2 text-right tabular-nums font-medium">{totals.bookings}</td>
                   <td className="p-2 text-right tabular-nums font-medium" title={formatCurrency(totals.gross)}>{fmt(totals.gross)}</td>
-                  <td className="p-2 text-right tabular-nums text-muted-foreground" title={formatCurrency(totals.fees)}>{zeroOr(totals.fees, fmt(totals.fees))}</td>
-                  <td className="p-2 text-right tabular-nums font-medium" title={formatCurrency(totals.net)}>{fmt(totals.net)}</td>
+                  <td className={cn(XL_ONLY, "p-2 text-right tabular-nums text-muted-foreground")} title={formatCurrency(totals.fees)}>{zeroOr(totals.fees, fmt(totals.fees))}</td>
+                  <td className={cn(XL_ONLY, "p-2 text-right tabular-nums font-medium")} title={formatCurrency(totals.net)}>{fmt(totals.net)}</td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground" title={formatCurrency(totals.expenses)}>{zeroOr(totals.expenses, fmt(totals.expenses))}</td>
                   <td className="p-2 text-right tabular-nums text-muted-foreground" title={formatCurrency(totals.payouts)}>{zeroOr(totals.payouts, fmt(totals.payouts))}</td>
                   <td className={cn("p-2 text-right tabular-nums font-bold border-l border-border/60", totals.operator_net < 0 && "text-destructive-text")} title={formatCurrency(totals.operator_net)}>{fmt(totals.operator_net)}</td>
-                  <td className={cn("p-2 text-right tabular-nums font-semibold", marginTone(totalMarginPct, totalHasCosts))}>{formatPercent(totalMarginPct)}</td>
+                  <td className={cn("p-2 text-right tabular-nums font-semibold", marginTone(totalMarginPct, totalHasCosts && totals.gross > 0))}>{marginText(totalMarginPct, totals.gross)}</td>
                 </tr>
               </tfoot>
             </Table>
@@ -330,7 +342,7 @@ export function VehiclePnLTable() {
                       </span>
                       <span className="shrink-0 text-right">
                         <span className={cn("block text-sm font-semibold tabular-nums", r.operator_net < 0 && "text-destructive-text")}>{fmt(r.operator_net)}</span>
-                        <span className={cn("block text-xs font-medium tabular-nums", marginTone(r.margin_pct, hasCosts))}>{formatPercent(r.margin_pct)}</span>
+                        <span className={cn("block text-xs font-medium tabular-nums", marginTone(r.margin_pct, hasCosts && r.gross > 0))}>{marginText(r.margin_pct, r.gross)}</span>
                       </span>
                     </button>
                     {isOpen && detail(r)}
@@ -347,7 +359,7 @@ export function VehiclePnLTable() {
               </div>
               <div className="shrink-0 text-right">
                 <p className={cn("font-bold tabular-nums", totals.operator_net < 0 && "text-destructive-text")}>{fmt(totals.operator_net)}</p>
-                <p className={cn("text-xs font-semibold tabular-nums", marginTone(totalMarginPct, totalHasCosts))}>{formatPercent(totalMarginPct)}</p>
+                <p className={cn("text-xs font-semibold tabular-nums", marginTone(totalMarginPct, totalHasCosts && totals.gross > 0))}>{marginText(totalMarginPct, totals.gross)}</p>
               </div>
             </div>
           </div>

@@ -183,7 +183,8 @@ describe('Margin → Deposits: the ledger follows the booking rule of the summar
     filters.vehicleIds = ['car-9'];
     setUp();
     render(<DepositLedgerTab />);
-    expect(await screen.findByText('No deposits tracked in this period.')).toBeInTheDocument();
+    // Round 11 (opus-B R10-2): the period has deposits, so the line names the filters, not the period.
+    expect(await screen.findByText('No deposits match these filters.')).toBeInTheDocument();
   });
 });
 

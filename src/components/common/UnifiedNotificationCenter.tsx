@@ -42,6 +42,19 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { NotificationPreferences, useNotificationPreferences } from "./NotificationPreferences";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useSearchParams } from "react-router-dom";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { formatMoneyInText } from "@/lib/alertText";
+import { AI_LEVEL_LABEL, clearAllDescription } from "@/lib/notificationPanel";
+import { useMoney } from "@/hooks/useMoney";
 
 interface SystemNotification {
   id: string;
@@ -72,6 +85,9 @@ const isAIAlert = (notification: UnifiedNotification): notification is AIAlert =
   return 'category' in notification && notification.category !== 'system';
 };
 
+// The header's actions: a 40 px icon square below sm, a text button from sm, 40 px until lg, compact from lg.
+const HEADER_ACTION = "h-10 w-10 px-0 sm:w-auto sm:px-3 lg:h-8 text-xs";
+
 export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module: string) => void }) => {
   const { toast } = useToast();
   const isMobile = useIsMobile();
@@ -79,6 +95,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
   const { prefs, isInQuietHours } = useNotificationPreferences();
   const { notifications: dbNotifications, markAsRead: markDbRead, markAllAsRead: markAllDbRead, deleteNotification: deleteDbNotification, clearAll: clearAllDb } = useNotifications();
   const [, setNotifSearchParams] = useSearchParams();
+  const { money } = useMoney();
   
   const systemNotifications = useMemo<SystemNotification[]>(() => {
     const tone = (t: string): SystemNotification['type'] => {
@@ -106,6 +123,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
   const [activeTab, setActiveTab] = useState<string>("all");
   const [open, setOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   // Haptic feedback when opening/closing
   useEffect(() => {
@@ -153,7 +171,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
         id: 'unresolved-claims',
         type: 'high',
         category: 'damage',
-        title: 'Unresolved Damage Claims',
+        title: 'Unresolved damage claims',
         description: `${unresolvedClaims} damage claim${unresolvedClaims > 1 ? 's' : ''} require attention`,
         action: 'vault',
         timestamp: now,
@@ -169,8 +187,8 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
         id: 'pricing-opportunity',
         type: 'high',
         category: 'pricing',
-        title: 'Dynamic Pricing Opportunity',
-        description: `${highValueVehicles.length} premium vehicles could benefit from AI pricing optimization (+$${potentialRevenue}/week)`,
+        title: 'Dynamic pricing opportunity',
+        description: `${highValueVehicles.length} premium vehicles could benefit from AI pricing optimization (+${money(potentialRevenue)}/week)`,
         action: 'motoriq',
         timestamp: now,
         read: false
@@ -184,7 +202,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
         id: 'low-utilization',
         type: 'medium',
         category: 'utilization',
-        title: 'Fleet Utilization Below Target',
+        title: 'Fleet utilization below target',
         description: `${availableVehicles.length} vehicles available - consider promotional pricing`,
         action: 'pulse',
         timestamp: now,
@@ -193,7 +211,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     }
 
     return alerts.filter(a => !dismissedAlerts.has(a.id));
-  }, [vehicles, damageClaims, dismissedAlerts]);
+  }, [vehicles, damageClaims, dismissedAlerts, money]);
 
   // Combine all notifications
   const allNotifications = useMemo(() => {
@@ -403,11 +421,11 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center space-x-2">
                       <h4 className="text-sm font-medium">
-                        {notification.title}
+                        {formatMoneyInText(notification.title)}
                       </h4>
                       {isAI && (
                         <Badge variant="outline" className={`text-xs px-1.5 py-0 ${getTypeColor(notification.type)}`}>
-                          {notification.type.toUpperCase()}
+                          {AI_LEVEL_LABEL[notification.type]}
                         </Badge>
                       )}
                       {!notification.read && (
@@ -415,7 +433,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {isAI ? notification.description : notification.message}
+                      {formatMoneyInText(isAI ? notification.description : notification.message)}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
                       {formatTimestamp(isAI ? notification.timestamp : notification.timestamp)}
@@ -486,41 +504,46 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
 
   const contentComponent = (
     <div className="flex flex-col h-full">
+      {/* Below sm the three actions are 40 px icon buttons (the label stays as their name), so the row fits a
+          320 px phone; from sm they are text buttons, 40 px until lg. */}
       <div className="flex items-center justify-between p-4 border-b">
-        <h3 className="font-semibold">Notifications</h3>
+        <h3 className="shrink-0 font-semibold">Notifications</h3>
         <div className="flex items-center space-x-2">
           <Button
             variant="ghost"
             size="sm"
+            title="Settings"
             onClick={() => {
               if (navigator.vibrate) navigator.vibrate(5);
               setPrefsOpen(true);
             }}
-            className="text-xs"
+            className={HEADER_ACTION}
           >
-            <Settings className="w-3 h-3 mr-1" />
-            Settings
+            <Settings className="w-3 h-3 sm:mr-1" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Settings</span>
           </Button>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
               size="sm"
+              title="Mark all read"
               onClick={markAllAsRead}
-              className="text-xs"
+              className={HEADER_ACTION}
             >
-              <Check className="w-3 h-3 mr-1" />
-              Mark all read
+              <Check className="w-3 h-3 sm:mr-1" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Mark all read</span>
             </Button>
           )}
           {allNotifications.filter(shouldShowNotification).length > 0 && (
             <Button
               variant="ghost"
               size="sm"
-              onClick={clearAll}
-              className="text-xs"
+              title="Clear all"
+              onClick={() => setConfirmClearOpen(true)}
+              className={HEADER_ACTION}
             >
-              <Trash2 className="w-3 h-3 mr-1" />
-              Clear all
+              <Trash2 className="w-3 h-3 sm:mr-1" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Clear all</span>
             </Button>
           )}
         </div>
@@ -564,6 +587,34 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     </div>
   );
 
+  // "Clear all" deletes every stored notification (useNotifications.clearAll) and only hides the AI insights,
+  // so it asks first and says which.
+  const clearConfirm = (
+    <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Clear all notifications?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {clearAllDescription({
+              stored: systemNotifications.length,
+              storedUnread: systemNotifications.filter((n) => !n.read).length,
+              insights: aiAlerts.filter(shouldShowNotification).length,
+            })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={clearAll}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
+            Clear all
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
   const triggerButton = (
     <Button
       variant="ghost"
@@ -592,6 +643,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
           </DrawerContent>
         </Drawer>
         <NotificationPreferences open={prefsOpen} onOpenChange={setPrefsOpen} />
+        {clearConfirm}
       </>
     );
   }
@@ -602,11 +654,19 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
         <PopoverTrigger asChild>
           {triggerButton}
         </PopoverTrigger>
-        <PopoverContent className="w-[480px] p-0" align="end">
+        <PopoverContent
+          className="w-[480px] p-0"
+          align="end"
+          // The confirm step opens over the panel; moving focus into it must not close the panel behind it.
+          onFocusOutside={(e) => {
+            if (confirmClearOpen) e.preventDefault();
+          }}
+        >
           {contentComponent}
         </PopoverContent>
       </Popover>
       <NotificationPreferences open={prefsOpen} onOpenChange={setPrefsOpen} />
+      {clearConfirm}
     </>
   );
 };

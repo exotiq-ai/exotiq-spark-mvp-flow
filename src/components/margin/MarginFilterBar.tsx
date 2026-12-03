@@ -57,8 +57,10 @@ export function MarginFilterBar({ vertical = false }: { vertical?: boolean } = {
   // shows it only where its widest state fits (marginFilterFit.ts; elsewhere the "Filters" sheet), so it
   // never needs to scroll; no scrollbar is drawn inside the 44 px row even if a large text setting makes it
   // (round 8, fable-B R8-1). The 4 px padding, taken back by the negative margin, keeps focus rings inside.
+  // In the sheet every button is full width; only the three menus spread label and chevron to the two edges.
+  // Reset stays centred and the From / To buttons read icon then date from the left (round 10, opus-B R10-1).
   const containerClass = vertical
-    ? "flex flex-col gap-3 [&>button]:w-full [&>button]:justify-between"
+    ? "flex flex-col gap-3 [&>button]:w-full"
     : "-m-1 flex flex-nowrap items-center gap-2 overflow-x-auto p-1 scrollbar-hide [&>*]:shrink-0";
 
   return (
@@ -147,7 +149,7 @@ function DatePopover({
     <Popover>
       <PopoverTrigger asChild>
         {/* 40 px in the sheet, like the other rows there (round 9, opus-B R9-4). */}
-        <Button variant="outline" size="sm" className={cn(vertical ? "h-10" : "h-9", "font-normal")}>
+        <Button variant="outline" size="sm" className={cn(vertical ? "h-10 justify-start" : "h-9", "font-normal")}>
           <CalendarIcon className="h-3.5 w-3.5 mr-1.5" />
           {label}: {format(value, "MMM d, yyyy")}
         </Button>
@@ -173,7 +175,7 @@ function MultiSelectMenu({
       <DropdownMenuTrigger asChild>
         {/* The same chevron as the period select, so the three read as menus, not text fields (round 9,
             opus-B R9-2). Label and count stay together at the left of a full-width button in the sheet. */}
-        <Button variant="outline" size="sm" className={vertical ? "h-10 font-normal" : "h-9 font-normal"}>
+        <Button variant="outline" size="sm" className={vertical ? "h-10 justify-between font-normal" : "h-9 font-normal"}>
           <span className="inline-flex items-center">
             {label}
             {selected.length > 0 && (

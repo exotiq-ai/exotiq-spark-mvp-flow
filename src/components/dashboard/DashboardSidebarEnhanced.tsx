@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ import { useIsTablet } from "@/hooks/use-mobile";
 import { sidebarLayout } from "@/lib/sidebarLayout";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { trapTabKey } from "@/lib/focusTrap";
+import { scrollEdges } from "@/lib/moduleTabParam";
 
 interface DashboardSidebarEnhancedProps {
   activeModule: string;
@@ -305,6 +306,26 @@ export const DashboardSidebarEnhanced = ({
 
   const isGroupExpanded = (groupId: string) => expandedGroups.includes(groupId);
 
+  // "More below" cue for the nav: measured on scroll and whenever the nav or a group changes size (the window
+  // height, a group opening or closing, the rail collapsing).
+  const navRef = useRef<HTMLElement>(null);
+  const [navHasMore, setNavHasMore] = useState(false);
+  const measureNavMore = useCallback(() => {
+    const el = navRef.current;
+    if (!el) return;
+    const { end } = scrollEdges({ scrollLeft: el.scrollTop, scrollWidth: el.scrollHeight, clientWidth: el.clientHeight });
+    setNavHasMore((prev) => (prev === end ? prev : end));
+  }, []);
+  useEffect(() => {
+    const el = navRef.current;
+    measureNavMore();
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measureNavMore);
+    ro.observe(el);
+    Array.from(el.children).forEach((child) => ro.observe(child));
+    return () => ro.disconnect();
+  }, [measureNavMore, collapsed, navGroups.length]);
+
   const renderItems = (items: NavItem[]) =>
     items.map((item) => {
       const isActive = activeModule === item.id || 
@@ -390,8 +411,15 @@ export const DashboardSidebarEnhanced = ({
         {collapsed ? <Logo size="md" iconOnly /> : <Logo size="lg" className="h-10" />}
       </div>
 
-      {/* Navigation Groups */}
-      <nav className="flex-1 p-3 space-y-2 overflow-y-auto" aria-label="Main">
+      {/* Navigation Groups. On a short window (768-820 px tall) the last group is below the fold, so the nav
+          shows the scrolling tab row's 20 px end fade while there is more below. */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <nav
+        ref={navRef}
+        onScroll={measureNavMore}
+        className="flex-1 p-3 space-y-2 overflow-y-auto"
+        aria-label="Main"
+      >
         {navGroups.map((group) => {
           const isExpanded = isGroupExpanded(group.id);
           const hasActiveItem = group.items.some(
@@ -453,6 +481,14 @@ export const DashboardSidebarEnhanced = ({
           );
         })}
       </nav>
+      {navHasMore && (
+        <span
+          aria-hidden="true"
+          data-testid="sidebar-nav-fade-end"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-background to-transparent"
+        />
+      )}
+      </div>
 
       {/* Rari Quick Access - Above User Profile */}
       <RariQuickAccess

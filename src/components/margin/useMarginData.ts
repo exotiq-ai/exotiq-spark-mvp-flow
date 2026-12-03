@@ -4,7 +4,7 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useMarginFilters } from "./MarginFiltersContext";
 import { operatorPayments } from "@/lib/paymentLegs";
 import { describeError } from "@/lib/describeError";
-import { bookingInScope, expenseInScope, payoutInScope } from "@/lib/marginSummary";
+import { COUNTED_EXPENSE_STATUS, bookingInScope, expenseInScope, payoutInScope } from "@/lib/marginSummary";
 
 export interface FilteredBooking {
   id: string;
@@ -131,7 +131,7 @@ function useMarginDataFetch(enabled: boolean): State {
           .from("vehicle_expenses")
           .select("id, vehicle_id, location_id, expense_type, amount, expense_date, source_module, is_reimbursable, reimbursed_amount, status")
           .eq("team_id", currentTeam.id)
-          .eq("status", "confirmed")
+          .eq("status", COUNTED_EXPENSE_STATUS)
           .gte("expense_date", startDay)
           .lte("expense_date", endDay),
         // Payouts created within the window (the only ones that count against this period's net)

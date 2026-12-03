@@ -10,7 +10,8 @@ import { useIsDesktop } from "@/hooks/use-mobile";
 import { depositStatusBadge, formatDay, recordStatusBadge } from "@/lib/statusLabels";
 import { describeError } from "@/lib/describeError";
 import { MarginLoadError } from "./MarginLoadError";
-import { bookingInScope } from "@/lib/marginSummary";
+import { InlineList } from "@/components/common/InlineList";
+import { bookingInScope, staleDepositBookingIds, staleDepositCutoff, STALE_DEPOSIT_DAYS } from "@/lib/marginSummary";
 
 const ALL: string[] = [];
 
@@ -34,6 +35,9 @@ export function DepositLedgerTab() {
   const { currentTeam } = useTeam();
   const { start, end, locationIds = ALL, vehicleIds = ALL, sources = ALL } = useMarginFilters();
   const [periodRows, setPeriodRows] = useState<DepositRow[]>([]);
+  // Deposits held over a week, whatever the period and filters: the attention strip counts these, so the tab it
+  // opens lists them above the period's ledger (round 10, sonnet-B R10-2). A held deposit is a state, not an event.
+  const [staleRows, setStaleRows] = useState<DepositRow[]>([]);
   const [bookingsById, setBookingsById] = useState<Record<string, DepositBooking>>({});
   const [vehicleLocations, setVehicleLocations] = useState<Record<string, string | null>>({});
   const [loading, setLoading] = useState(true);
@@ -47,14 +51,34 @@ export function DepositLedgerTab() {
     let cancelled = false;
     setLoading(true);
     (async () => {
-      // Overlap-based: any deposit whose booking window intersects the filter range
-      const { data, error } = await supabase
-        .from("deposit_ledger" as any)
-        .select("*")
-        .eq("team_id", currentTeam.id)
-        .lte("start_date", end.toISOString())
-        .gte("end_date", start.toISOString())
-        .order("start_date", { ascending: false });
+      // Overlap-based: any deposit whose booking window intersects the filter range. Beside it, the held deposit
+      // payments the attention strip counts (the same query and cutoff).
+      // The view is not in the generated types; one cast, shared by both reads of it.
+      const ledgerView = () => supabase.from("deposit_ledger" as any);
+      const [{ data, error }, staleRes] = await Promise.all([
+        ledgerView()
+          .select("*")
+          .eq("team_id", currentTeam.id)
+          .lte("start_date", end.toISOString())
+          .gte("end_date", start.toISOString())
+          .order("start_date", { ascending: false }),
+        supabase
+          .from("payments")
+          .select("booking_id")
+          .eq("team_id", currentTeam.id)
+          .eq("payment_type", "deposit")
+          .eq("payment_status", "held")
+          .lte("transaction_date", staleDepositCutoff()),
+      ]);
+      if (cancelled) return;
+      const staleIds = staleRes.error ? [] : staleDepositBookingIds((staleRes.data ?? []) as { booking_id: string | null }[]);
+      const staleLedger = staleIds.length
+        ? await ledgerView()
+            .select("*")
+            .eq("team_id", currentTeam.id)
+            .in("booking_id", staleIds)
+            .order("start_date", { ascending: true })
+        : { data: [], error: null };
       if (cancelled) return;
       const ledger = error ? [] : ((data ?? []) as unknown as DepositRow[]);
       // The ledger view has no car or source, so the rows' bookings are read for the filters (round 9,
@@ -66,10 +90,11 @@ export function DepositLedgerTab() {
           ])
         : [{ data: [], error: null }, { data: [], error: null }];
       if (cancelled) return;
-      const failure = error ?? bookingRes.error ?? vehicleRes.error;
+      const failure = error ?? staleRes.error ?? staleLedger.error ?? bookingRes.error ?? vehicleRes.error;
       if (failure) {
         setLoadError(describeError(failure, "The deposit ledger could not be read."));
         setPeriodRows([]);
+        setStaleRows([]);
       } else {
         const byId: Record<string, DepositBooking> = {};
         ((bookingRes.data ?? []) as ({ id: string } & DepositBooking)[]).forEach((b) => {
@@ -83,6 +108,7 @@ export function DepositLedgerTab() {
         setBookingsById(byId);
         setVehicleLocations(locations);
         setPeriodRows(ledger);
+        setStaleRows((staleLedger.data ?? []) as unknown as DepositRow[]);
       }
       setLoading(false);
     })();
@@ -111,26 +137,9 @@ export function DepositLedgerTab() {
     return <Badge variant={b.variant} className="whitespace-nowrap">{b.label}</Badge>;
   };
 
-  return (
-    <Card variant="flat" className="overflow-hidden">
-      <CardHeader>
-        <CardTitle as="h2" className="text-base">Deposit ledger</CardTitle>
-        <p className="text-xs text-muted-foreground">Deposits are held funds, never counted as revenue. Returns to the customer do not affect margin. Withholdings flow to the operator only.</p>
-      </CardHeader>
-
-      <CardContent className="p-0">
-        {/* Loading and empty states sit outside the table, so they centre in the visible card. */}
-        {loading ? (
-          <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
-        ) : loadError ? (
-          <div className="border-t border-border/60 px-4 pt-4">
-            <MarginLoadError title="Deposits could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
-          </div>
-        ) : rows.length === 0 ? (
-          <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
-            No deposits tracked in this period.
-          </p>
-        ) : isDesktop ? (
+  // One deposit list, used for the held group and for the period's ledger.
+  const ledgerRows = (list: DepositRow[]) =>
+    isDesktop ? (
           <div className="overflow-x-auto border-t border-border/60">
             <Table>
               <TableHeader>
@@ -143,7 +152,7 @@ export function DepositLedgerTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((r) => (
+                {list.map((r) => (
                   <TableRow key={r.booking_id}>
                     <TableCell>{r.customer_name}</TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">{period(r)}</TableCell>
@@ -158,7 +167,7 @@ export function DepositLedgerTab() {
         ) : (
           // Phone and tablet: one stacked row per deposit; the held amount and its status stay in view.
           <ul className="divide-y divide-border/60 border-t border-border/60">
-            {rows.map((r) => (
+            {list.map((r) => (
               <li key={r.booking_id} className="flex items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium [overflow-wrap:anywhere]">{r.customer_name}</p>
@@ -174,6 +183,44 @@ export function DepositLedgerTab() {
               </li>
             ))}
           </ul>
+    );
+
+  return (
+    <Card variant="flat" className="overflow-hidden">
+      <CardHeader>
+        <CardTitle as="h2" className="text-base">Deposit ledger</CardTitle>
+        <p className="text-xs text-muted-foreground">Deposits are held funds, never counted as revenue. Returns to the customer do not affect margin. Withholdings flow to the operator only.</p>
+      </CardHeader>
+
+      <CardContent className="p-0">
+        {/* Loading and empty states sit outside the table, so they centre in the visible card. */}
+        {loading ? (
+          <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : loadError ? (
+          <div className="border-t border-border/60 px-4 pt-4">
+            <MarginLoadError title="Deposits could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+          </div>
+        ) : (
+          <>
+            {staleRows.length > 0 && (
+              <section aria-labelledby="deposits-held-over">
+                <h3 id="deposits-held-over" className="px-6 pb-2 text-sm font-medium">
+                  <InlineList items={[`Held over ${STALE_DEPOSIT_DAYS} days`, <span className="font-normal text-muted-foreground">all periods</span>]} />
+                </h3>
+                {ledgerRows(staleRows)}
+              </section>
+            )}
+            {staleRows.length > 0 && (
+              <h3 className="border-t border-border/60 px-6 pb-2 pt-3 text-sm font-medium">In this period</h3>
+            )}
+            {rows.length === 0 ? (
+              <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
+                {periodRows.length > 0 ? "No deposits match these filters." : "No deposits tracked in this period."}
+              </p>
+            ) : (
+              ledgerRows(rows)
+            )}
+          </>
         )}
       </CardContent>
     </Card>

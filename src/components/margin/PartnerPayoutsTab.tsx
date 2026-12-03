@@ -24,6 +24,7 @@ import { useIsDesktop } from "@/hooks/use-mobile";
 import { PAYOUT_PAGE_SIZE, defaultPayoutStatusFilter, reconcileNote } from "@/lib/marginSummary";
 import { formatDay, formatDayRange, payoutMethodLabel, payoutStatusBadge } from "@/lib/statusLabels";
 import { InlineList } from "@/components/common/InlineList";
+import { cn } from "@/lib/utils";
 import { MarginLoadError } from "./MarginLoadError";
 
 const PAYOUT_METHODS = ["ACH", "Check", "Wire", "Stripe", "Cash", "Other"];
@@ -54,6 +55,12 @@ interface Payout {
 /** Compact control sizes start at lg: a 768 px tablet is a touch device. */
 const TOUCH_ICON = "h-10 w-10 lg:h-8 lg:w-8";
 const TOUCH_CONTROL = "min-h-10 lg:min-h-9";
+/** The desktop table's row menu: pinned to the right edge, so it is in view whatever the names are. */
+const ACTIONS_CELL = "sticky right-0 w-10 bg-card px-1";
+/** Vehicle and Booking are columns from 2xl; below it they are a muted second line under the partner. */
+const WIDE_ONLY = "hidden 2xl:table-cell";
+/** Created and Net are columns from xl; below it Created is a line under the partner, Net is in the details. */
+const XL_ONLY = "hidden xl:table-cell";
 
 const startOfMonth = () => { const d = new Date(); d.setDate(1); d.setHours(0,0,0,0); return d; };
 const startOfYear = () => { const d = new Date(); d.setMonth(0,1); d.setHours(0,0,0,0); return d; };
@@ -139,8 +146,19 @@ export function PartnerPayoutsTab() {
 
   // A year of payouts is one row each; mount a page at a time.
   useEffect(() => { setVisibleCount(PAYOUT_PAGE_SIZE); }, [filterPartner, filterStatus]);
-  const visible = filtered.slice(0, visibleCount);
+  const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
   const remaining = filtered.length - visible.length;
+
+  // Money action: "Mark N paid" acts only on ticked rows the operator can see. A filter change (or a smaller
+  // page) drops hidden rows from the selection, so N is always the ticked rows in view (round 10, fable-B R10-4).
+  const visibleIds = useMemo(() => new Set(visible.map((r) => r.id)), [visible]);
+  useEffect(() => {
+    setSelected((prev) => {
+      const kept = Array.from(prev).filter((id) => visibleIds.has(id));
+      return kept.length === prev.size ? prev : new Set(kept);
+    });
+  }, [visibleIds]);
+  const selectedIds = Array.from(selected).filter((id) => visibleIds.has(id));
 
   const summary = useMemo(() => {
     const som = startOfMonth().getTime();
@@ -166,7 +184,7 @@ export function PartnerPayoutsTab() {
   };
 
   const togglePending = () => {
-    const pendingIds = filtered.filter((r) => r.status === "pending").map((r) => r.id);
+    const pendingIds = visible.filter((r) => r.status === "pending").map((r) => r.id);
     const allSelected = pendingIds.every((id) => selected.has(id));
     const next = new Set(selected);
     pendingIds.forEach((id) => allSelected ? next.delete(id) : next.add(id));
@@ -303,8 +321,8 @@ export function PartnerPayoutsTab() {
     downloadCsv(`partner-payouts-${Date.now()}.csv`, csv);
   };
 
-  const selectedCount = selected.size;
-  const pendingInView = filtered.filter((r) => r.status === "pending");
+  const selectedCount = selectedIds.length;
+  const pendingInView = visible.filter((r) => r.status === "pending");
   const allPendingSelected = pendingInView.length > 0 && pendingInView.every((r) => selected.has(r.id));
   const bookingRef = (r: Payout) => bookings[r.booking_id]?.reference || r.booking_id.slice(0, 8);
 
@@ -466,7 +484,11 @@ export function PartnerPayoutsTab() {
               {rows.length === 0 ? "No partner payouts yet." : "No partner payouts match these filters."}
             </p>
           ) : isDesktop ? (
-            <div className="overflow-x-auto border-t border-border/60">
+            // The table never needs to scroll beside the sidebar (round 10, fable-B R10-3): below 2xl Vehicle and
+            // Booking are a muted line under the partner, below xl Created is a line there too and Net is in the
+            // row's details; the partner takes the width that is left and wraps, never widening the table; the
+            // row menu is pinned to the right edge. Page widths 720 / 976 / 1062 / 1136 all fit the card.
+            <div className="overflow-x-auto border-t border-border/60" data-testid="payouts-table">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -482,32 +504,42 @@ export function PartnerPayoutsTab() {
                       )}
                     </TableHead>
                     <TableHead className="w-10 px-1"><span className="sr-only">Details</span></TableHead>
-                    <TableHead className="whitespace-nowrap">Created</TableHead>
+                    <TableHead className={cn(XL_ONLY, "whitespace-nowrap")}>Created</TableHead>
                     <TableHead className="whitespace-nowrap">Partner</TableHead>
-                    <TableHead className="whitespace-nowrap">Vehicle</TableHead>
-                    <TableHead className="whitespace-nowrap">Booking</TableHead>
-                    <TableHead className="whitespace-nowrap text-right">Net</TableHead>
+                    <TableHead className={cn(WIDE_ONLY, "whitespace-nowrap")}>Vehicle</TableHead>
+                    <TableHead className={cn(WIDE_ONLY, "whitespace-nowrap")}>Booking</TableHead>
+                    <TableHead className={cn(XL_ONLY, "whitespace-nowrap text-right")}>Net</TableHead>
                     <TableHead className="whitespace-nowrap text-right">To partner</TableHead>
                     <TableHead className="w-px whitespace-nowrap">Status</TableHead>
-                    <TableHead className="w-10 px-1"><span className="sr-only">Actions</span></TableHead>
+                    <TableHead className={ACTIONS_CELL}><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {visible.flatMap((r) => {
                     const isOpen = expanded.has(r.id);
                     const nodes = [
-                      <TableRow key={`${r.id}-row`}>
+                      <TableRow key={`${r.id}-row`} className="group">
                         <TableCell className="px-1">{selectBox(r)}</TableCell>
                         <TableCell className="px-1">{detailToggle(r, isOpen)}</TableCell>
-                        <TableCell className="whitespace-nowrap text-sm tabular-nums">{formatDay(r.created_at)}</TableCell>
-                        {/* Names stay on one line at desktop width; the table scrolls sideways if it must. */}
-                        <TableCell className="whitespace-nowrap">{partners[r.partner_id] || "—"}</TableCell>
-                        <TableCell className="whitespace-nowrap text-sm">{vehicles[r.vehicle_id] || "—"}</TableCell>
-                        <TableCell className="whitespace-nowrap font-mono text-sm">{bookingRef(r)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatCurrency(r.net_after_fee)}</TableCell>
+                        <TableCell className={cn(XL_ONLY, "whitespace-nowrap text-sm tabular-nums")}>{formatDay(r.created_at)}</TableCell>
+                        {/* The partner takes the width the other columns leave (w-full, with max-w-0 so its text
+                            never widens the table) and wraps between words. */}
+                        <TableCell className="w-full min-w-[10rem] max-w-0 break-words">
+                          {partners[r.partner_id] || "—"}
+                          <InlineList
+                            className="mt-0.5 text-xs text-muted-foreground 2xl:hidden"
+                            items={[vehicles[r.vehicle_id] || "—", <span className="whitespace-nowrap font-mono">{bookingRef(r)}</span>]}
+                          />
+                          <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums xl:hidden">Created {formatDay(r.created_at)}</span>
+                        </TableCell>
+                        <TableCell className={cn(WIDE_ONLY, "whitespace-nowrap text-sm")}>{vehicles[r.vehicle_id] || "—"}</TableCell>
+                        <TableCell className={cn(WIDE_ONLY, "whitespace-nowrap font-mono text-sm")}>{bookingRef(r)}</TableCell>
+                        <TableCell className={cn(XL_ONLY, "text-right tabular-nums")}>{formatCurrency(r.net_after_fee)}</TableCell>
                         <TableCell className="text-right font-semibold tabular-nums">{formatCurrency(r.net_to_partner)}</TableCell>
                         <TableCell>{statusCell(r)}</TableCell>
-                        <TableCell className="px-1">{rowActions(r)}</TableCell>
+                        <TableCell className={cn(ACTIONS_CELL, "group-hover:bg-[linear-gradient(hsl(var(--muted)/0.5),hsl(var(--muted)/0.5))]")}>
+                          {rowActions(r)}
+                        </TableCell>
                       </TableRow>,
                     ];
                     if (isOpen) {
@@ -626,7 +658,7 @@ export function PartnerPayoutsTab() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setBulkOpen(false)} disabled={busy}>Cancel</Button>
-            <Button onClick={() => markPaid(Array.from(selected), bulkDate, bulkRef, bulkMethod)} disabled={busy}>Confirm</Button>
+            <Button onClick={() => markPaid(selectedIds, bulkDate, bulkRef, bulkMethod)} disabled={busy || selectedCount === 0}>Confirm</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

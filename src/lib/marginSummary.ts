@@ -209,3 +209,51 @@ export function reconcileNote(note: string | null | undefined): string {
   const text = (note ?? '').trim();
   return text || 'The booking changed after this payout was worked out. Check the amount before paying it.';
 }
+
+/**
+ * Expense status: only a confirmed expense counts toward P&L. The period summary reads confirmed rows only, and
+ * the Expenses list counts by the same rule, so the figure over the list and the list never disagree
+ * (round 10, fable-B R10-2, sonnet-B R10-1). The other stored values are 'pending_review' and 'rejected'.
+ */
+export const COUNTED_EXPENSE_STATUS = 'confirmed';
+export const expenseCounts = (e: { status?: string | null }) => e.status === COUNTED_EXPENSE_STATUS;
+
+const UNCOUNTED_EXPENSE_BADGE: Record<string, { label: string; variant: 'warning' | 'neutral' }> = {
+  pending_review: { label: 'Pending review', variant: 'warning' },
+  rejected: { label: 'Rejected', variant: 'neutral' },
+};
+
+/** The badge of an expense the summary does not count; null for a counted one. */
+export function uncountedExpenseBadge(status: string | null | undefined): { label: string; variant: 'warning' | 'neutral' } | null {
+  if (status === COUNTED_EXPENSE_STATUS) return null;
+  return UNCOUNTED_EXPENSE_BADGE[status ?? ''] ?? { label: 'Not confirmed', variant: 'neutral' };
+}
+
+/** One quiet line under "Logged in this period" naming what is listed but not counted, or null when nothing is. */
+export function uncountedExpenseNote(rows: readonly { status?: string | null }[]): string | null {
+  const pending = rows.filter((r) => r.status === 'pending_review').length;
+  const rejected = rows.filter((r) => r.status === 'rejected').length;
+  const other = rows.filter((r) => !expenseCounts(r) && r.status !== 'pending_review' && r.status !== 'rejected').length;
+  const parts = [
+    pending ? `${pending} pending review` : null,
+    rejected ? `${rejected} rejected` : null,
+    other ? `${other} not confirmed` : null,
+  ].filter((p): p is string => p !== null);
+  if (parts.length === 0) return null;
+  const total = pending + rejected + other;
+  const joined = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `${joined} ${total === 1 ? 'is' : 'are'} listed but not counted.`;
+}
+
+/**
+ * A deposit held this long needs releasing or applying. The attention strip counts these (all periods) and the
+ * Deposits tab lists the same ones above the period's ledger, so following the strip always shows what it
+ * counted (round 10, sonnet-B R10-2).
+ */
+export const STALE_DEPOSIT_DAYS = 7;
+export const staleDepositCutoff = (now: number = Date.now()) =>
+  new Date(now - STALE_DEPOSIT_DAYS * 24 * 3600 * 1000).toISOString();
+
+/** The distinct bookings behind held deposit payments: one deposit per booking. */
+export const staleDepositBookingIds = (payments: readonly { booking_id?: string | null }[]) =>
+  Array.from(new Set(payments.map((p) => p.booking_id).filter((id): id is string => !!id)));

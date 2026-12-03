@@ -673,7 +673,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search customer, vehicle..."
                   aria-label="Search bookings by customer or vehicle"
-                  className="h-10 lg:h-8 pl-8 text-sm"
+                  className="h-10 lg:h-8 pl-8 text-base md:text-sm"
                 />
                 {searchQuery && (
                   <Button variant="ghost" size="icon" className="absolute right-0 lg:right-1 top-1/2 -translate-y-1/2 h-10 w-10 lg:h-6 lg:w-6" onClick={() => setSearchQuery('')} aria-label="Clear search">

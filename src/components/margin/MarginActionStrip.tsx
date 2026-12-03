@@ -8,6 +8,7 @@ import { describeError } from "@/lib/describeError";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/marginCsv";
 import { useMarginData, sumPendingPayouts } from "./useMarginData";
+import { staleDepositBookingIds, staleDepositCutoff, STALE_DEPOSIT_DAYS } from "@/lib/marginSummary";
 
 interface Props {
   onNavigate: (tab: "review" | "payouts" | "deposits") => void;
@@ -49,17 +50,18 @@ export function MarginActionStrip({ onNavigate, activeTab }: Props) {
           .eq("status", "pending_review"),
         supabase
           .from("payments")
-          .select("id, transaction_date, payment_status, payment_type", { count: "exact", head: false })
+          .select("booking_id")
           .eq("team_id", currentTeam.id)
           .eq("payment_type", "deposit")
           .eq("payment_status", "held")
-          .lte("transaction_date", new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString()),
+          .lte("transaction_date", staleDepositCutoff()),
       ]);
       if (cancelled) return;
       const failure = reviewRes.error ?? depRes.error;
       setCheckError(failure ? describeError(failure, "The checks could not run.") : null);
       setReviewCount(reviewRes.error ? 0 : reviewRes.count || 0);
-      setStaleDeposits(depRes.error ? 0 : depRes.count || 0);
+      // One deposit per booking: the Deposits tab lists the same bookings under "Held over 7 days".
+      setStaleDeposits(depRes.error ? 0 : staleDepositBookingIds((depRes.data ?? []) as { booking_id: string | null }[]).length);
     })();
     return () => { cancelled = true; };
   }, [currentTeam?.id, attempt]);
@@ -102,8 +104,9 @@ export function MarginActionStrip({ onNavigate, activeTab }: Props) {
     items.push({
       key: "deposits",
       icon: Clock,
-      label: `${staleDeposits} ${staleDeposits === 1 ? "deposit" : "deposits"} held over 7 days`,
-      detail: "Release or apply",
+      label: `${staleDeposits} ${staleDeposits === 1 ? "deposit" : "deposits"} held over ${STALE_DEPOSIT_DAYS} days`,
+      // All periods, as the payouts item says: the Deposits tab lists them above the period's ledger.
+      detail: "Release or apply, all periods",
       tone: "warn",
       tab: "deposits",
     });
