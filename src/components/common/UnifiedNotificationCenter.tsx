@@ -53,8 +53,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { formatMoneyInText } from "@/lib/alertText";
-import { AI_LEVEL_LABEL, clearAllDescription } from "@/lib/notificationPanel";
-import { useMoney } from "@/hooks/useMoney";
+import { AI_LEVEL_LABEL, clearAllDescription, notificationRoute } from "@/lib/notificationPanel";
 
 interface SystemNotification {
   id: string;
@@ -95,7 +94,6 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
   const { prefs, isInQuietHours } = useNotificationPreferences();
   const { notifications: dbNotifications, markAsRead: markDbRead, markAllAsRead: markAllDbRead, deleteNotification: deleteDbNotification, clearAll: clearAllDb } = useNotifications();
   const [, setNotifSearchParams] = useSearchParams();
-  const { money } = useMoney();
   
   const systemNotifications = useMemo<SystemNotification[]>(() => {
     const tone = (t: string): SystemNotification['type'] => {
@@ -183,17 +181,16 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
       });
     }
 
-    // High: Pricing opportunities
+    // High: Pricing opportunities (no amount: nothing here knows what a better rate would earn)
     const highValueVehicles = vehicles.filter(v => v.current_rate && v.current_rate > 1000);
     if (highValueVehicles.length > 0) {
-      const potentialRevenue = Math.floor(highValueVehicles.length * 150);
       const id = 'pricing-opportunity';
       alerts.push({
         id,
         type: 'high',
         category: 'pricing',
         title: 'Dynamic pricing opportunity',
-        description: `${highValueVehicles.length} premium vehicles could benefit from AI pricing optimization (+${money(potentialRevenue)}/week)`,
+        description: `${highValueVehicles.length} premium vehicles could benefit from AI pricing optimization`,
         action: 'motoriq',
         timestamp: now,
         read: readAlerts.has(id)
@@ -217,7 +214,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     }
 
     return alerts.filter(a => !dismissedAlerts.has(a.id));
-  }, [vehicles, damageClaims, dismissedAlerts, readAlerts, money]);
+  }, [vehicles, damageClaims, dismissedAlerts, readAlerts]);
 
   // Combine all notifications
   const allNotifications = useMemo(() => {
@@ -330,37 +327,11 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     }
   };
 
+  // Where each stored type lands is decided in notificationRoute (src/lib/notificationPanel.ts); a type with
+  // nowhere to land gets no details button.
   const handleSystemAction = (notification: SystemNotification) => {
-    const data = notification.data;
-    if (!data) return;
-    const nType = notification.notificationType;
-    const params: Record<string, string> = {};
-
-    if (nType === 'booking' || nType === 'booking_update') {
-      params.module = 'book';
-      if (data.booking_id) params.bookingId = data.booking_id;
-    } else if (nType === 'payment') {
-      params.module = 'book';
-      params.view = 'payments';
-      if (data.booking_id) params.bookingId = data.booking_id;
-    } else if (nType === 'damage' || nType === 'damage_claim') {
-      params.module = 'vault';
-      params.view = 'claims';
-      if (data.claim_id) params.damageClaimId = data.claim_id;
-    } else if (nType === 'maintenance') {
-      params.module = 'fleet';
-      params.tab = 'maintenance';
-    } else if (nType === 'tenant_document_sent' || nType === 'tenant_document_signed') {
-      params.module = 'vault';
-      if (data.tenant_document_id) params.sign = String(data.tenant_document_id);
-    } else if (nType === 'identity_manual_review' || nType === 'identity_verified' || nType === 'identity_requires_input') {
-      params.module = 'vault';
-      params.view = 'verification';
-      if (data.customer_id) params.customerId = String(data.customer_id);
-    } else {
-
-      return;
-    }
+    const params = notificationRoute(notification.notificationType, notification.data);
+    if (!params) return;
 
     setNotifSearchParams(params);
     setOpen(false);
@@ -387,13 +358,15 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     const velocity = info.velocity.x;
     const offset = info.offset.x;
 
-    // Dismiss if swiped more than threshold or with high velocity
+    // A swipe past the threshold (or a fast one) marks a stored notification read and hides an AI insight; it
+    // never deletes a stored row (that is the named X button, and "Clear all" asks first).
     if (Math.abs(offset) > swipeThreshold || Math.abs(velocity) > 500) {
       // Haptic feedback
       if (navigator.vibrate) {
         navigator.vibrate(10);
       }
-      deleteNotification(notification);
+      if (isAIAlert(notification)) setDismissedAlerts(prev => new Set([...prev, notification.id]));
+      else if (!notification.read) markAsRead(notification);
     }
   };
 
@@ -467,7 +440,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                         View details
                       </Button>
                     )}
-                    {!isAI && (notification as SystemNotification).data && (
+                    {!isAI && notificationRoute((notification as SystemNotification).notificationType, (notification as SystemNotification).data) && (
                       <Button
                         variant="outline"
                         size="sm"

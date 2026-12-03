@@ -561,21 +561,40 @@ export const MessageThread = ({
   }, [messages, showSearch, user?.id, loading]);
 
   // The composer grows with its text up to 120 px (about five lines), then scrolls inside; it shrinks back when
-  // the text is deleted or sent. A restored draft or an edit opens at its own height. scrollHeight leaves out the
-  // border, so it is added back (a one-line box stays 42 px at 16 px type). If the thread was at its newest
-  // message, it stays there while the composer takes the room.
+  // the text is deleted or sent. A restored draft or an edit opens at its own height: the composer is drawn after
+  // the thread's loading state, so it is sized again when loading ends, and again when its width changes (a turned
+  // phone, a resized panel). scrollHeight leaves out the border, so it is added back (a one-line box stays 42 px
+  // at 16 px type). If the thread was at its newest message, it stays there while the composer takes the room.
   useLayoutEffect(() => {
     const box = textareaRef.current;
     if (!box) return;
-    const before = box.style.height;
-    box.style.height = 'auto';
-    const border = box.offsetHeight - box.clientHeight;
-    box.style.height = `${Math.min(box.scrollHeight + border, 120)}px`;
-    if (box.style.height !== before && nearBottomRef.current) {
-      const el = viewport();
-      if (el) el.scrollTop = el.scrollHeight;
-    }
-  }, [newMessage]);
+    const fit = () => {
+      const before = box.style.height;
+      box.style.height = 'auto';
+      const border = box.offsetHeight - box.clientHeight;
+      box.style.height = `${Math.min(box.scrollHeight + border, 120)}px`;
+      if (box.style.height !== before && nearBottomRef.current) {
+        const el = viewport();
+        if (el) el.scrollTop = el.scrollHeight;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    let width = box.clientWidth;
+    let frame = 0;
+    // Sized in the next frame, so changing the box inside the observer's own callback never loops.
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth === width) return; // its own growth changes the height only
+      width = box.clientWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [newMessage, loading]);
 
   const jumpToNewest = () => {
     const el = viewport();

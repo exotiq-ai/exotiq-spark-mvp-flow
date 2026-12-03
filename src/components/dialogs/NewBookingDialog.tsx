@@ -872,7 +872,7 @@ export const NewBookingDialog = ({
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="dropoff">Drop-off Location (optional)</Label>
+                <Label htmlFor="dropoff">Drop-off location (optional)</Label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input

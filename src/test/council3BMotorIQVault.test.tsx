@@ -303,7 +303,7 @@ describe('FleetCopilot → Rari transcript header', () => {
         onClear={() => undefined}
       />,
     );
-    for (const name of ['Search the transcript', 'Export the transcript', 'Clear the transcript']) {
+    for (const name of ['Search conversations', 'Export the transcript', 'Clear the transcript']) {
       const button = screen.getByRole('button', { name });
       expect(button.className).toContain('h-10');
       expect(button.className).toContain('lg:h-9');

@@ -565,7 +565,7 @@ export const CheckInOutDialog = ({
               <div className="space-y-2">
                 <Label htmlFor={`${fieldId}-odometer`} className="flex items-center gap-2">
                   <Gauge className="h-4 w-4" />
-                  Odometer Reading (miles) *
+                  Odometer reading (miles) *
                 </Label>
                 <Input
                   id={`${fieldId}-odometer`}

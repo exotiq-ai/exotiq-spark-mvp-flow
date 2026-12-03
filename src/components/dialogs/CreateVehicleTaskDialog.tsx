@@ -270,7 +270,7 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Notes */}
           <div className="space-y-2">
-            <Label htmlFor="notes" className="text-foreground">Notes (Optional)</Label>
+            <Label htmlFor="notes" className="text-foreground">Notes (optional)</Label>
             <Textarea
               id="notes"
               value={notes}

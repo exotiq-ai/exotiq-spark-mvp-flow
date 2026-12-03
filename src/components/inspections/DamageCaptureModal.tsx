@@ -168,7 +168,7 @@ export const DamageCaptureModal = ({
 
               {/* Vehicle Location */}
               <div className="space-y-2">
-                <Label htmlFor={`${fieldId}-location`}>Location on Vehicle *</Label>
+                <Label htmlFor={`${fieldId}-location`}>Location on vehicle *</Label>
                 <Select value={vehicleLocation} onValueChange={(v) => setVehicleLocation(v as VehicleLocation)}>
                   <SelectTrigger id={`${fieldId}-location`}>
                     <SelectValue />

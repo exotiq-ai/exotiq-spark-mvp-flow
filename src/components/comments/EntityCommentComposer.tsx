@@ -186,14 +186,14 @@ export const EntityCommentComposer = ({
           rows={1}
         />
         <div className="flex items-center gap-1">
-          <span className="text-[10px] text-muted-foreground hidden sm:inline">
+          <span className="text-xs text-muted-foreground hidden sm:inline">
             ⌘↵
           </span>
           <Button
             size="icon"
             onClick={submit}
             disabled={!content.trim() || posting}
-            className="h-8 w-8"
+            className="h-10 w-10 lg:h-8 lg:w-8"
             aria-label="Send comment"
           >
             <Send className="h-3.5 w-3.5" />
@@ -202,7 +202,7 @@ export const EntityCommentComposer = ({
       </div>
 
       {content.length === 0 && (
-        <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+        <div className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
           <AtSign className="h-3 w-3" /> Tag a teammate to notify them
         </div>
       )}

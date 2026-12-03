@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +14,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 
 import { Slider } from '@/components/ui/slider';
@@ -137,15 +136,17 @@ const rangeEqual = (
 
 interface SectionHeaderProps {
   title: string;
+  /** The section's wrapper is a group labelled by this title (role="group" aria-labelledby={id}). */
+  id: string;
   activeCount?: number;
   onClear?: () => void;
 }
-const SectionHeader = ({ title, activeCount = 0, onClear }: SectionHeaderProps) => (
+const SectionHeader = ({ title, id, activeCount = 0, onClear }: SectionHeaderProps) => (
   <div className="flex items-center justify-between">
     <div className="flex items-center gap-2">
-      <Label className="text-xs font-semibold text-muted-foreground">
+      <span id={id} className="text-xs font-semibold leading-none text-muted-foreground">
         {title}
-      </Label>
+      </span>
       {activeCount > 0 && (
         <Badge variant="neutral" className="h-5 px-1.5 text-xs">
           {activeCount}
@@ -157,6 +158,7 @@ const SectionHeader = ({ title, activeCount = 0, onClear }: SectionHeaderProps) 
         variant="ghost"
         size="sm"
         className="h-10 lg:h-6 text-xs text-muted-foreground hover:text-foreground"
+        aria-label={`Clear ${title}`}
         onClick={onClear}
       >
         Clear
@@ -201,6 +203,7 @@ export const FleetFilters = ({
   showCount = true,
 }: FleetFiltersProps) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const sectionId = useId();
   const filterBodyRef = useRef<HTMLDivElement>(null);
 
   // The nested Make/Location command lists auto-scroll their first item into
@@ -353,8 +356,8 @@ export const FleetFilters = ({
               <div className="p-4 space-y-5">
 
                 {/* Quick toggles */}
-                <div className="space-y-2">
-                  <SectionHeader title="Quick filters" />
+                <div className="space-y-2" role="group" aria-labelledby={`${sectionId}-quick`}>
+                  <SectionHeader title="Quick filters" id={`${sectionId}-quick`} />
                   <div className="space-y-2">
                     <label className="flex items-center justify-between rounded-lg border px-3 py-2 cursor-pointer hover:bg-muted/40">
                       <div>
@@ -398,8 +401,9 @@ export const FleetFilters = ({
                 <Separator />
 
                 {/* Booking Status */}
-                <div className="space-y-2">
+                <div className="space-y-2" role="group" aria-labelledby={`${sectionId}-booking`}>
                   <SectionHeader
+                    id={`${sectionId}-booking`}
                     title="Booking status"
                     activeCount={filters.bookingStatus.length}
                     onClear={() => updateFilter('bookingStatus', [])}
@@ -420,8 +424,9 @@ export const FleetFilters = ({
                 <Separator />
 
                 {/* Ops Status */}
-                <div className="space-y-2">
+                <div className="space-y-2" role="group" aria-labelledby={`${sectionId}-ops`}>
                   <SectionHeader
+                    id={`${sectionId}-ops`}
                     title="Ops status"
                     activeCount={filters.opsStatus.length}
                     onClear={() => updateFilter('opsStatus', [])}
@@ -447,8 +452,9 @@ export const FleetFilters = ({
                 {facets.locations.length > 0 && (
                   <>
                     <Separator />
-                    <div className="space-y-2">
+                    <div className="space-y-2" role="group" aria-labelledby={`${sectionId}-location`}>
                       <SectionHeader
+                        id={`${sectionId}-location`}
                         title="Location"
                         activeCount={filters.locations.length}
                         onClear={() => updateFilter('locations', [])}
@@ -472,8 +478,9 @@ export const FleetFilters = ({
                 {facets.makes.length > 0 && (
                   <>
                     <Separator />
-                    <div className="space-y-2">
+                    <div className="space-y-2" role="group" aria-labelledby={`${sectionId}-make`}>
                       <SectionHeader
+                        id={`${sectionId}-make`}
                         title="Make"
                         activeCount={filters.makes.length}
                         onClear={() => updateFilter('makes', [])}
@@ -589,8 +596,9 @@ export const FleetFilters = ({
                 {facets.ownership.length > 1 && (
                   <>
                     <Separator />
-                    <div className="space-y-2">
+                    <div className="space-y-2" role="group" aria-labelledby={`${sectionId}-ownership`}>
                       <SectionHeader
+                        id={`${sectionId}-ownership`}
                         title="Ownership"
                         activeCount={filters.ownership.length}
                         onClear={() => updateFilter('ownership', [])}
@@ -788,11 +796,13 @@ const RangeSection = ({
   onChange,
   onClear,
 }: RangeSectionProps) => {
+  const id = useId();
   const current = value ?? bounds;
   const active = value !== null;
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" role="group" aria-labelledby={id}>
       <SectionHeader
+        id={id}
         title={title}
         activeCount={active ? 1 : 0}
         onClear={onClear}

@@ -13,6 +13,7 @@ import { Search, MessageSquare, Clock, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useRariSearch } from '@/hooks/useRariSearch';
 import { useDebounce } from '@/hooks/useDebounce';
+import { escapeRegExp } from '@/lib/teamChatThread';
 
 interface RariSearchDialogProps {
   open: boolean;
@@ -43,7 +44,8 @@ export const RariSearchDialog = ({ open, onOpenChange }: RariSearchDialogProps) 
   const highlightMatch = (text: string, query: string) => {
     if (!query.trim()) return text;
     
-    const parts = text.split(new RegExp(`(${query})`, 'gi'));
+    // The text is matched literally, as the server matches it: "(" or "a+b" must not become a pattern (R12-5).
+    const parts = text.split(new RegExp(`(${escapeRegExp(query)})`, 'gi'));
     return parts.map((part, idx) => 
       part.toLowerCase() === query.toLowerCase() ? (
         <mark key={idx} className="bg-warning/25 text-foreground rounded px-0.5">
@@ -57,7 +59,7 @@ export const RariSearchDialog = ({ open, onOpenChange }: RariSearchDialogProps) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Search Conversations</DialogTitle>
+          <DialogTitle>Search conversations</DialogTitle>
           <DialogDescription>
             Search across all your Rari conversation history
           </DialogDescription>
@@ -94,7 +96,7 @@ export const RariSearchDialog = ({ open, onOpenChange }: RariSearchDialogProps) 
               {searchResults.map((result) => (
                 <div
                   key={result.message_id}
-                  className="p-4 rounded-lg border bg-card hover:bg-muted/60 transition-colors cursor-pointer"
+                  className="p-4 rounded-lg border bg-card"
                 >
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div className="flex items-center gap-2">

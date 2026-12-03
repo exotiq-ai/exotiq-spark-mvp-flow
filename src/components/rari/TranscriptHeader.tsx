@@ -72,7 +72,7 @@ export const TranscriptHeader = ({
             variant="ghost"
             size="sm"
             onClick={() => setSearchOpen(true)}
-            aria-label="Search the transcript"
+            aria-label="Search conversations"
             className="h-10 min-w-10 lg:h-9 lg:min-w-0"
           >
             <Search className="h-3.5 w-3.5 md:mr-1" aria-hidden="true" />

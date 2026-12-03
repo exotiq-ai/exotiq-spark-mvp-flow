@@ -107,7 +107,7 @@ export const SendMessageDialog = ({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="booking">Link to Booking (Optional)</Label>
+            <Label htmlFor="booking">Link to booking (optional)</Label>
             <Select value={bookingId} onValueChange={handleBookingChange}>
               <SelectTrigger id="booking">
                 <SelectValue placeholder="Select booking" />

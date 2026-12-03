@@ -72,8 +72,8 @@ describe('Rari transcript header', () => {
 
   it('offers Search only once there is a message', () => {
     const { rerender } = render(<TranscriptHeader messageCount={0} {...props} />);
-    expect(screen.queryByRole('button', { name: 'Search the transcript' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search conversations' })).not.toBeInTheDocument();
     rerender(<TranscriptHeader messageCount={2} {...props} />);
-    expect(screen.getByRole('button', { name: 'Search the transcript' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Search conversations' })).toBeInTheDocument();
   });
 });

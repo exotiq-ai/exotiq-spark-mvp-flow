@@ -745,7 +745,7 @@ export const RecordPaymentDialog = ({
 
             {/* Notes */}
             <div className="space-y-2">
-              <Label htmlFor={`${fieldId}-notes`}>Notes / Description</Label>
+              <Label htmlFor={`${fieldId}-notes`}>Notes / description</Label>
               <Textarea
                 id={`${fieldId}-notes`}
                 value={formData.notes}

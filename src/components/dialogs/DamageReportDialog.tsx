@@ -262,10 +262,10 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
                 <SelectValue placeholder="Select severity" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="minor">Minor - Cosmetic only</SelectItem>
-                <SelectItem value="moderate">Moderate - Requires repair</SelectItem>
-                <SelectItem value="severe">Severe - Vehicle out of service</SelectItem>
-                <SelectItem value="total_loss">Total Loss - Unrepairable</SelectItem>
+                <SelectItem value="minor">Minor, cosmetic only</SelectItem>
+                <SelectItem value="moderate">Moderate, requires repair</SelectItem>
+                <SelectItem value="severe">Severe, vehicle out of service</SelectItem>
+                <SelectItem value="total_loss">Total loss, unrepairable</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -301,9 +301,11 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
                 id="damage-photo-upload"
                 aria-labelledby="damage-photos-label"
               />
-              <label
-                htmlFor="damage-photo-upload"
-                className="cursor-pointer flex flex-col items-center gap-2"
+              {/* A real button, so Tab reaches the picker and Enter / Space open it (R12-10). */}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full cursor-pointer flex flex-col items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 {isUploading ? (
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -316,25 +318,30 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
                 <span className="text-xs text-muted-foreground">
                   JPG, PNG up to 10MB each
                 </span>
-              </label>
+              </button>
             </div>
 
             {/* Uploaded Photos Preview */}
             {uploadedPhotos.length > 0 && (
               <div className="grid grid-cols-3 gap-2 mt-2">
                 {uploadedPhotos.map((photo, index) => (
-                  <div key={index} className="relative group">
+                  <div key={index} className="relative">
                     <img
                       src={photo.url}
                       alt={photo.name}
                       className="w-full h-24 object-cover rounded-md border"
                     />
+                    {/* Always visible (a phone has no hover): a 40 px touch target below lg, 24 px from lg, in the
+                        corner; the red dot inside stays 20 px (R12-7). */}
                     <button
                       type="button"
                       onClick={() => removePhoto(index)}
-                      className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                      aria-label={`Remove photo ${index + 1}`}
+                      className="absolute top-0 right-0 flex h-10 w-10 items-center justify-center rounded-full lg:h-6 lg:w-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <X className="h-3 w-3" />
+                      <span className="rounded-full bg-destructive p-1 text-destructive-foreground">
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </span>
                     </button>
                   </div>
                 ))}

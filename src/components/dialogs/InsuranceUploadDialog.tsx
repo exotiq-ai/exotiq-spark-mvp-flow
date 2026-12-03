@@ -157,11 +157,12 @@ export const InsuranceUploadDialog = ({
 
         <div className="space-y-6 py-4">
           {/* File Upload Area */}
+          {/* The picker is a real button, so Tab reaches it and Enter / Space open it; the preview's remove button
+              sits beside it, not inside it (R12-10). */}
           <div
-            className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
+            className={`relative border-2 border-dashed rounded-lg transition-colors ${
               file ? "border-success bg-success/10" : "border-muted-foreground/25 hover:border-primary/50"
             }`}
-            onClick={() => fileInputRef.current?.click()}
           >
             <input
               ref={fileInputRef}
@@ -170,34 +171,41 @@ export const InsuranceUploadDialog = ({
               onChange={handleFileChange}
               className="hidden"
             />
-            
-            {preview ? (
-              <div className="relative">
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="block w-full p-6 text-center cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              {preview ? (
                 <img src={preview} alt="Insurance preview" className="max-h-40 mx-auto rounded" />
-                <Button
-                  size="icon"
-                  variant="destructive"
-                  className="absolute -top-2 -right-2 h-6 w-6"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setFile(null);
-                    setPreview(null);
-                  }}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            ) : file ? (
-              <div className="flex items-center justify-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-success-text" />
-                <span className="font-medium">{file.name}</span>
-              </div>
-            ) : (
-              <>
-                <Upload className="h-10 w-10 mx-auto mb-2 text-muted-foreground" />
-                <p className="font-medium">Click to upload or drag and drop</p>
-                <p className="text-sm text-muted-foreground">JPG, PNG, WebP, or PDF (max 10MB)</p>
-              </>
+              ) : file ? (
+                <span className="flex items-center justify-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-success-text" />
+                  <span className="font-medium">{file.name}</span>
+                </span>
+              ) : (
+                <>
+                  <Upload className="h-10 w-10 mx-auto mb-2 text-muted-foreground" />
+                  <span className="block font-medium">Click to upload or drag and drop</span>
+                  <span className="block text-sm text-muted-foreground">JPG, PNG, WebP, or PDF (max 10MB)</span>
+                </>
+              )}
+            </button>
+            {preview && (
+              <Button
+                type="button"
+                size="icon"
+                variant="destructive"
+                aria-label="Remove file"
+                className="absolute top-4 right-4 h-10 w-10 lg:h-6 lg:w-6"
+                onClick={() => {
+                  setFile(null);
+                  setPreview(null);
+                }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
             )}
           </div>
 

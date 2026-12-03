@@ -458,7 +458,7 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="edit-split-value" className="text-xs text-muted-foreground">
-                      {splitType === "percentage" ? "Partner Share (%)" : `Flat ${currency} / day`}
+                      {splitType === "percentage" ? "Partner share (%)" : `Flat ${currency} / day`}
                     </Label>
                     <Input
                       id="edit-split-value"

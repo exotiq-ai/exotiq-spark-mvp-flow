@@ -171,12 +171,13 @@ describe("amounts and labels in the panel (fable R10-2, sweep)", () => {
     expect(screen.queryByText(/\$5028/)).toBeNull();
   });
 
-  it("the AI insight is sentence case, its level is a word, its amount uses the team formatter", () => {
+  it("the AI insight is sentence case, its level is a word, and it states no made-up amount", () => {
     openPanel();
     expect(screen.getByText("Dynamic pricing opportunity")).toBeTruthy();
     expect(screen.getByText("High")).toBeTruthy();
     expect(screen.queryByText("HIGH")).toBeNull();
-    expect(screen.getByText(/\(\+\$1,050\/week\)/)).toBeTruthy();
+    // Round 13 (fable-A R12-1): the "(+$X/week)" figure was the car count times a constant, so it is gone.
+    expect(screen.queryByText(/\/week/)).toBeNull();
   });
 
   it("no title-case insight titles are left in the file", () => {

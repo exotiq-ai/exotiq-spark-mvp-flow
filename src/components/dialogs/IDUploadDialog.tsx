@@ -213,7 +213,7 @@ export const IDUploadDialog = ({
           {/* License Details */}
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="license-number">Driver's License Number</Label>
+              <Label htmlFor="license-number">Driver's license number</Label>
               <Input
                 id="license-number"
                 placeholder="e.g., DL123456789"

@@ -211,7 +211,7 @@ export const AddCustomerDialog = ({
                 migrating to Stripe Identity / Persona (store verification token
                 instead of raw DL number). See src/lib/featureFlags.ts. */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Driver's License</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Driver's license</h4>
               <div className={isFeatureEnabled('driversLicenseNumberField') ? "grid grid-cols-2 gap-4" : "grid grid-cols-1 gap-4"}>
                 {isFeatureEnabled('driversLicenseNumberField') && (
                   <div>

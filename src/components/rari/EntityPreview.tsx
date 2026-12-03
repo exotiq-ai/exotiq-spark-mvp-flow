@@ -152,7 +152,7 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
           </div>
 
           <div className="flex items-center justify-between pt-2 border-t">
-            <span className="text-muted-foreground">Total Value</span>
+            <span className="text-muted-foreground">Total value</span>
             <span className="font-medium text-success-text">
               {money(booking.total_value)}
             </span>
@@ -192,7 +192,7 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground flex items-center gap-1">
               <DollarSign className="h-3 w-3" />
-              Daily Rate
+              Daily rate
             </span>
             <span className="font-medium">{money(vehicle.current_rate)}</span>
           </div>

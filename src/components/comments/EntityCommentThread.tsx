@@ -67,7 +67,7 @@ export const EntityCommentThread = ({
           {recordLabel ? ` on ${recordLabel}` : ` on this ${ENTITY_LABELS[entityType]}`}
         </span>
         {immutable && (
-          <span className="ml-auto text-[10px] flex items-center gap-1">
+          <span className="ml-auto text-xs flex items-center gap-1">
             <BellOff className="h-3 w-3" /> Read-only audit log
           </span>
         )}

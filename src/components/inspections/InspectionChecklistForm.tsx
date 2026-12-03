@@ -117,7 +117,7 @@ export const InspectionChecklistForm = ({
         {/* Inspector Name */}
         <Card className="p-4">
           <Label htmlFor="inspector_name" className="text-base font-medium">
-            Inspector Name *
+            Inspector name *
           </Label>
           <Input
             id="inspector_name"
@@ -131,7 +131,7 @@ export const InspectionChecklistForm = ({
         {/* Odometer Reading */}
         <Card className="p-4">
           <Label htmlFor="odometer" className="text-base font-medium">
-            Odometer Reading (miles) *
+            Odometer reading (miles) *
           </Label>
           <div className="relative mt-2">
             <Gauge className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />

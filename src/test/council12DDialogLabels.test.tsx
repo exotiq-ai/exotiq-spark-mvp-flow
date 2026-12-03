@@ -110,7 +110,7 @@ describe('council 12 D — dialog fields have names', () => {
         onCreateTask={asyncNoop}
       />,
     );
-    expectNamed(['Title', 'Assign to (optional)', 'Due date (optional)', 'Notes (Optional)']);
+    expectNamed(['Title', 'Assign to (optional)', 'Due date (optional)', 'Notes (optional)']);
     // The label names both the quick-pick buttons (as a group) and the full list (the select).
     expect(screen.getByRole('combobox', { name: 'Task type' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Priority' })).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('council 12 D — dialog fields have names', () => {
   it('Send message: booking, recipient, type, email, template group, subject, body', () => {
     render(<SendMessageDialog open onOpenChange={noop} bookings={[]} onSubmit={asyncNoop} />);
     expectNamed([
-      'Link to Booking (Optional)',
+      'Link to booking (optional)',
       'Recipient name *',
       'Message type *',
       'Email address',

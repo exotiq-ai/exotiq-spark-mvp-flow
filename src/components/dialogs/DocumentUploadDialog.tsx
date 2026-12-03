@@ -237,7 +237,7 @@ export const DocumentUploadDialog = ({
           {/* File Upload */}
           <div className="space-y-2">
             <Label id="doc-file-label">
-              Document File *
+              Document file *
               {isRentalAgreement && <span className="text-muted-foreground text-xs ml-1">(PDF only)</span>}
             </Label>
             <input
@@ -272,22 +272,24 @@ export const DocumentUploadDialog = ({
                 </Button>
               </div>
             ) : (
-              <label
-                htmlFor="doc-file-upload"
-                className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors cursor-pointer block"
+              // A real button, so Tab reaches the picker and Enter / Space open it (R12-10).
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors cursor-pointer block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 {isUploading ? (
                   <Loader2 className="h-8 w-8 text-primary mx-auto mb-2 animate-spin" />
                 ) : (
                   <Upload className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
                 )}
-                <p className="text-sm text-muted-foreground">
+                <span className="block text-sm text-muted-foreground">
                   {isUploading ? "Uploading..." : "Click to upload or drag and drop"}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
+                </span>
+                <span className="block text-xs text-muted-foreground mt-1">
                   {isRentalAgreement ? 'PDF only, up to 10MB' : 'PDF, DOC, JPG up to 10MB'}
-                </p>
-              </label>
+                </span>
+              </button>
             )}
           </div>
 
@@ -385,7 +387,7 @@ export const DocumentUploadDialog = ({
           {/* Expiry Date (optional for Rental Agreements) */}
           <div className="space-y-2">
             <Label htmlFor="expiry-date">
-              Expiration Date {requiresExpiry ? '*' : '(optional)'}
+              Expiration date {requiresExpiry ? '*' : '(optional)'}
             </Label>
             <div className="relative">
               <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
