@@ -13,19 +13,25 @@ interface ModuleHeaderProps {
   description?: string;
   /** Controls that belong to the whole module (a period filter, a status line). */
   children?: ReactNode;
+  /**
+   * Put the controls on a row of their own under the title at every width. Without it they sit beside the
+   * title when there is room and wrap below when there is not, so a page whose controls change width (Margin's
+   * filter bar on some tabs, a one-line note on others) would change the header's height as tabs change.
+   */
+  controlsBelow?: boolean;
   className?: string;
 }
 
 export const MODULE_TITLE_CLASS = "text-xl md:text-2xl font-semibold tracking-tight text-foreground";
 
-export function ModuleHeader({ title, description, children, className }: ModuleHeaderProps) {
+export function ModuleHeader({ title, description, children, controlsBelow = false, className }: ModuleHeaderProps) {
   return (
     <header className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-3", className)}>
       <div className="min-w-0 space-y-1">
         <h1 className={MODULE_TITLE_CLASS}>{title}</h1>
         {description && <p className="hidden text-sm text-muted-foreground md:block">{description}</p>}
       </div>
-      {children && <div className="min-w-0 max-w-full">{children}</div>}
+      {children && <div className={cn("min-w-0 max-w-full", controlsBelow && "basis-full")}>{children}</div>}
     </header>
   );
 }

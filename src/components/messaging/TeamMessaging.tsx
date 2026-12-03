@@ -51,7 +51,9 @@ export const TeamMessaging = ({
     createConversation,
     addReaction,
     uploadAttachment,
-  } = useTeamMessaging();
+    // The open conversation is read only while its thread is on screen: a minimised panel keeps it loading but
+    // leaves new messages unread, so the minimised bar and the header badge show them.
+  } = useTeamMessaging({ threadVisible: isOpen && !isMinimized });
 
   const [showNewConversation, setShowNewConversation] = useState(false);
   const [showMobileThread, setShowMobileThread] = useState(false);

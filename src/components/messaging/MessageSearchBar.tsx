@@ -12,6 +12,9 @@ interface MessageSearchBarProps {
   searchQuery: string;
   searchResults: TeamMessage[];
   isSearching: boolean;
+  /** The last search failed, in words (describeError). Shown with Retry instead of "No messages found". */
+  searchError?: string | null;
+  onRetry?: () => void;
   onSearch: (query: string) => void;
   onClear: () => void;
   onResultClick: (messageId: string) => void;
@@ -21,6 +24,8 @@ export const MessageSearchBar: React.FC<MessageSearchBarProps> = ({
   searchQuery,
   searchResults,
   isSearching,
+  searchError = null,
+  onRetry,
   onSearch,
   onClear,
   onResultClick,
@@ -121,7 +126,22 @@ export const MessageSearchBar: React.FC<MessageSearchBarProps> = ({
         </div>
       )}
 
-      {isExpanded && searchQuery && searchResults.length === 0 && !isSearching && (
+      {isExpanded && searchQuery && searchError && !isSearching && (
+        <div
+          role="alert"
+          className="absolute top-full left-0 right-0 mt-2 bg-popover border border-border rounded-lg shadow-xl z-50 p-4 text-center"
+        >
+          <p className="text-sm font-medium text-foreground">Couldn't search messages</p>
+          <p className="mt-1 text-sm text-muted-foreground">{searchError}</p>
+          {onRetry && (
+            <Button type="button" variant="outline" size="sm" className="mt-3 h-10 lg:h-8" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
+
+      {isExpanded && searchQuery && !searchError && searchResults.length === 0 && !isSearching && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-popover border border-border rounded-lg shadow-xl z-50 p-4 text-center">
           <p className="text-sm text-muted-foreground">No messages found for "{searchQuery}"</p>
         </div>

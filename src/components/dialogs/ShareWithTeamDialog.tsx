@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { useTeamMessaging } from "@/hooks/useTeamMessaging";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
+import { describeError } from "@/lib/describeError";
 import { 
   MessageSquare, 
   Send, 
@@ -47,11 +48,13 @@ export function ShareWithTeamDialog({
   vehicleName,
   vehicleId,
 }: ShareWithTeamDialogProps) {
-  const { teamMembers, createConversation, sendMessage, setActiveConversation } = useTeamMessaging();
+  const { teamMembers, createConversation, sendMessageTo } = useTeamMessaging();
   const { toast } = useToast();
   const [selectedMemberId, setSelectedMemberId] = useState<string>("");
   const [additionalNote, setAdditionalNote] = useState("");
   const [isSending, setIsSending] = useState(false);
+  // Why the last share was not sent, in words; the dialog stays open with what was entered.
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
@@ -62,27 +65,7 @@ export function ShareWithTeamDialog({
     }
   };
 
-  const handleSend = async () => {
-    if (!selectedMemberId) {
-      toast({
-        title: "Select a team member",
-        description: "Please select a team member to share with",
-        variant: "destructive"
-      });
-      return;
-    }
-
-    setIsSending(true);
-
-    try {
-      // Create or get existing conversation with this team member
-      const conversation = await createConversation('direct', [selectedMemberId]);
-      
-      if (conversation) {
-        setActiveConversation(conversation);
-        
-        // Compose the message
-        const message = `🚗 **${vehicleName}** - Damage Claim Update
+  const composeMessage = () => `🚗 **${vehicleName}** - Damage Claim Update
 
 📋 **Type:** ${claim.claim_type.replace('_', ' ')}
 ⚠️ **Severity:** ${claim.severity}
@@ -96,24 +79,50 @@ ${additionalNote ? `\n💬 **Note:**\n${additionalNote}` : ''}
 
 🔗 [View Claim](/dashboard?module=vault&tab=claims&claimId=${claim.id})`;
 
-        await sendMessage(message);
-
-        toast({
-          title: "Message sent",
-          description: `Shared damage claim with team member`,
-        });
-
-        onOpenChange(false);
-        setAdditionalNote("");
-        setSelectedMemberId("");
-      }
-    } catch (error) {
-      console.error('Error sharing claim:', error);
+  const handleSend = async () => {
+    if (!selectedMemberId) {
       toast({
-        title: "Failed to send",
-        description: "Could not share the damage claim. Please try again.",
+        title: "Select a team member",
+        description: "Please select a team member to share with",
         variant: "destructive"
       });
+      return;
+    }
+
+    setIsSending(true);
+    setSendError(null);
+
+    try {
+      // The conversation is resolved for this share, with the teammate chosen now (an existing chat with them, or
+      // a new one), without opening it in the chat panel. The message goes to that conversation by its id.
+      const conversation = await createConversation('direct', [selectedMemberId], undefined, undefined, false, { open: false });
+      if (!conversation) {
+        // createConversation has already said why; the dialog stays open.
+        setSendError("Couldn't start a conversation with this teammate. Nothing was shared; try again.");
+        return;
+      }
+
+      const { sent, error } = await sendMessageTo(conversation.id, composeMessage());
+      if (!sent) {
+        setSendError(error);
+        toast({ title: "Couldn't share the claim", description: error ?? undefined, variant: "destructive" });
+        return;
+      }
+
+      // Only a message that was sent is reported as sent.
+      toast({
+        title: "Message sent",
+        description: `Shared damage claim with team member`,
+      });
+
+      onOpenChange(false);
+      setAdditionalNote("");
+      setSelectedMemberId("");
+    } catch (error) {
+      console.error('Error sharing claim:', error);
+      const reason = describeError(error, "Couldn't reach the server. Check your connection and try again.");
+      setSendError(reason);
+      toast({ title: "Couldn't share the claim", description: reason, variant: "destructive" });
     } finally {
       setIsSending(false);
     }
@@ -166,7 +175,7 @@ ${additionalNote ? `\n💬 **Note:**\n${additionalNote}` : ''}
           {/* Team Member Selection */}
           <div className="space-y-2">
             <Label htmlFor="team-member">Send to</Label>
-            <Select value={selectedMemberId} onValueChange={setSelectedMemberId}>
+            <Select value={selectedMemberId} onValueChange={(id) => { setSelectedMemberId(id); setSendError(null); }}>
               <SelectTrigger id="team-member">
                 <SelectValue placeholder="Select team member..." />
               </SelectTrigger>
@@ -191,6 +200,12 @@ ${additionalNote ? `\n💬 **Note:**\n${additionalNote}` : ''}
               rows={3}
             />
           </div>
+
+          {sendError && (
+            <p role="alert" className="text-sm text-destructive-text">
+              {sendError}
+            </p>
+          )}
         </div>
 
         <DialogFooter>

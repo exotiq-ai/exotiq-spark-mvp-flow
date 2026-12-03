@@ -66,3 +66,20 @@ export function missingReplyParents(page: ReadonlyArray<{ id: string; reply_to?:
   const inPage = new Set(page.map((m) => m.id));
   return Array.from(new Set(page.map((m) => m.reply_to).filter((id): id is string => !!id && !inPage.has(id))));
 }
+
+/** How close to the newest message (in px) still counts as "reading the newest". */
+export const NEAR_NEWEST_PX = 80;
+
+/** Whether a scroller is within `NEAR_NEWEST_PX` of its bottom. */
+export function isNearBottom(el: { scrollHeight: number; scrollTop: number; clientHeight: number }): boolean {
+  return el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_NEWEST_PX;
+}
+
+/**
+ * When a new newest message arrives, the thread follows it only when the operator was already at the newest
+ * message, sent it themselves, or the thread has just opened. Otherwise it stays where they are reading and
+ * offers a "New messages" jump.
+ */
+export function followsNewest({ firstShow, nearBottom, newestIsOwn }: { firstShow: boolean; nearBottom: boolean; newestIsOwn: boolean }): boolean {
+  return firstShow || nearBottom || newestIsOwn;
+}

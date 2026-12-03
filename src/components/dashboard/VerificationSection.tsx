@@ -37,6 +37,8 @@ import { InsuranceUploadDialog } from "@/components/dialogs/InsuranceUploadDialo
 import {
   offersVerificationFilter,
   verificationRows,
+  verificationLevel,
+  verificationLevelLabel,
   verificationState,
   type VerificationFilter,
   type VerificationState,
@@ -154,15 +156,13 @@ export const VerificationSection = () => {
       ? { pressed: listFilter === state, onClick: () => chooseFilter(state), actionLabel: `Show ${what}` }
       : {};
 
+  // The row status uses the same rule and the same words as the summary cell that counts it (opus-B R7-2).
   const getVerificationStatus = (customer: CustomerVerification) => {
-    const idOk = customer.identity_status === "verified";
-    if (idOk && customer.insurance_verified) {
-      return { label: "ID verified · Doc on file", tone: "text-success-text", icon: CheckCircle2 };
-    }
-    if (idOk || customer.insurance_verified) {
-      return { label: "Partly verified", tone: "text-warning-text", icon: Clock };
-    }
-    return { label: "Unverified", tone: "text-muted-foreground", icon: XCircle };
+    const level = verificationLevel(customer);
+    const label = verificationLevelLabel[level];
+    if (level === "verified") return { label, tone: "text-success-text", icon: CheckCircle2 };
+    if (level === "partial") return { label, tone: "text-warning-text", icon: Clock };
+    return { label, tone: "text-muted-foreground", icon: XCircle };
   };
 
   const handleUploadComplete = async () => {
@@ -256,21 +256,21 @@ export const VerificationSection = () => {
           items={[
             {
               key: "verified",
-              label: "ID verified · doc on file",
+              label: verificationLevelLabel.verified,
               value: verifiedCount,
-              hint: `${verificationRate}% of ${customerList.length} customers`,
-              ...filterCell("verified", verifiedCount, "verified customers"),
+              hint: `ID and insurance on file · ${verificationRate}% of ${customerList.length}`,
+              ...filterCell("verified", verifiedCount, "fully verified customers"),
             },
             {
               key: "partial",
-              label: "Partly verified",
+              label: verificationLevelLabel.partial,
               value: partialCount,
               hint: "ID or insurance missing",
               ...filterCell("partial", partialCount, "partly verified customers"),
             },
             {
               key: "unverified",
-              label: "Unverified",
+              label: verificationLevelLabel.unverified,
               value: unverifiedCount,
               hint: "No documents on file",
               tone: unverifiedCount > 0 ? "danger" : "default",

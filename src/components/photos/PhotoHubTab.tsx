@@ -30,7 +30,7 @@ import { vehicleSubtitle } from '@/lib/fleetCardStatus';
 import { showMoreSlice, SHOW_MORE_STEP } from '@/lib/showMore';
 import { ShowMoreRow } from '@/components/dashboard/ShowMoreRow';
 
-/** Cars listed under "Vehicles missing photos" before "Show all". */
+/** Cars listed under "Vehicles missing photos" before the shared "Show N more" row. */
 const MISSING_PREVIEW = 3;
 
 interface Vehicle {
@@ -58,12 +58,16 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
   const [isCleaningUp, setIsCleaningUp] = useState(false);
   const previousQueueCountRef = useRef<number>(queueCount);
 
-  const [showAllMissing, setShowAllMissing] = useState(false);
+  const [missingCount, setMissingCount] = useState(MISSING_PREVIEW);
   const [vehicleCount, setVehicleCount] = useState(SHOW_MORE_STEP);
   const vehiclePage = showMoreSlice(vehicles, vehicleCount, { keep: (v) => v.id === expandedVehicle });
   // One source for the line, the list, its button and the summary figure: the vehicles on screen.
   // (The stats query also counts archived cars, which is why the line once said 31 above "Show all 30".)
   const { missing: vehiclesMissingPhotos, withPhotos: vehiclesWithPhotos } = photoCoverage(vehicles, photoCountByVehicle);
+  // The preview ends like every other list: the shared "Show N more" row, which lists the rest in one press.
+  const missingPage = showMoreSlice(vehiclesMissingPhotos, missingCount, {
+    step: Math.max(1, vehiclesMissingPhotos.length),
+  });
 
   const loading = vehiclesLoading || statsLoading;
   const hasError = photosError || queueError;
@@ -249,7 +253,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">{missingPhotosLine(vehiclesMissingPhotos.length)}</p>
             <ul className="mt-2 divide-y divide-border/60 border-y border-border/60">
-              {(showAllMissing ? vehiclesMissingPhotos : vehiclesMissingPhotos.slice(0, MISSING_PREVIEW))
+              {missingPage.shown
                 .map(vehicle => (
                   <li
                     key={vehicle.id}
@@ -272,18 +276,13 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                   </li>
                 ))}
             </ul>
-            {vehiclesMissingPhotos.length > MISSING_PREVIEW && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-10 lg:h-9 mt-1 px-0 text-primary-text hover:text-primary-text hover:bg-transparent"
-                aria-expanded={showAllMissing}
-                onClick={() => setShowAllMissing((v) => !v)}
-              >
-                {showAllMissing ? 'Show fewer' : `Show all ${vehiclesMissingPhotos.length}`}
-              </Button>
-            )}
+            <ShowMoreRow
+              nextStep={missingPage.nextStep}
+              shown={missingPage.shown.length}
+              total={vehiclesMissingPhotos.length}
+              noun="vehicles missing photos"
+              onShowMore={() => setMissingCount(vehiclesMissingPhotos.length)}
+            />
           </section>
         )
       )}

@@ -203,8 +203,8 @@ describe('Margin page: the tab bar comes straight after the header on every tab 
     expect(screen.queryByTestId('period-summary')).toBeNull();
     expect(screen.queryByTestId('filter-bar')).toBeNull();
     expect(screen.getByTestId('margin-all-periods')).toHaveTextContent('Partners and payouts cover all periods.');
-    // The same 40 px row height as the filter row it replaces on a phone.
-    expect(screen.getByTestId('margin-all-periods').className).toContain('min-h-10');
+    // It sits in the same reserved row as the filters (round 7: one fixed row height, council8BScreens).
+    expect(screen.getByTestId('margin-controls-row').contains(screen.getByTestId('margin-all-periods'))).toBe(true);
   });
 
   it('the attention strip is mounted once, under the bar, whichever tab is open', () => {

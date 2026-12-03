@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { VehicleThumbnail } from '@/components/common/VehicleThumbnail';
 import { EmptyState } from '@/components/common/EmptyState';
+import { FilterChips, type FilterChipOption } from '@/components/dashboard/settings/FilterChips';
 import { useWorkOrders, WorkOrder, type CreateWorkOrderInput } from '@/hooks/useWorkOrders';
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
 import { useSearchParams } from 'react-router-dom';
@@ -139,33 +140,29 @@ export const MaintenanceHub = () => {
   const filterTabs: { key: StatusFilter; label: string; count: number }[] = [
     { key: 'active', label: 'Active', count: activeOrders.length },
     { key: 'blocked', label: 'Blocked', count: blockedOrders.length },
-    { key: 'completed', label: 'Completed', count: workOrders.filter(wo => wo.status === 'completed').length },
+    { key: 'completed', label: 'Done', count: workOrders.filter(wo => wo.status === 'completed').length },
     { key: 'all', label: 'All', count: workOrders.length },
   ];
+
+  const filterOptions: FilterChipOption<StatusFilter>[] = filterTabs.map(tab => ({
+    value: tab.key,
+    label: tab.label,
+    count: tab.count > 0 ? tab.count : undefined,
+  }));
 
   return (
     <div className="space-y-6">
       {/* Filters on the left, the tab's one primary action on the right. The tab bar already names
           the page, so there is no second title here. */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter work orders">
-          {filterTabs.map(tab => (
-            <Button
-              key={tab.key}
-              variant="outline"
-              size="sm"
-              aria-pressed={statusFilter === tab.key}
-              onClick={() => setStatusFilter(tab.key)}
-              className={cn(
-                'gap-1.5 h-10 lg:h-9 tabular-nums',
-                statusFilter === tab.key && 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
-              )}
-            >
-              {tab.label}
-              {tab.count > 0 && <span className="text-xs opacity-80">{tab.count}</span>}
-            </Button>
-          ))}
-        </div>
+        {/* The shared filter chips. "Done", not "Completed": the four fit one line at 375 px instead of
+            leaving the last chip alone on a second line. A count shows only when there is something. */}
+        <FilterChips
+          label="Filter work orders"
+          options={filterOptions}
+          value={statusFilter}
+          onChange={(value) => setStatusFilter(value)}
+        />
         <Button onClick={() => { setCreatePrefill(undefined); setShowCreate(true); }}>
           <Plus className="h-4 w-4 mr-2" />
           New work order

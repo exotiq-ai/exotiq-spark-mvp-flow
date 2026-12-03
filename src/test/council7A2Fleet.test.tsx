@@ -51,18 +51,19 @@ const renderQueue = (tasks: VehicleTask[]) =>
 const rows = () => screen.getAllByRole('button', { name: /^Open task:/ });
 
 describe('task list paging (R6-1, R6-2)', () => {
-  it('shows five, urgent first, then "Show 4 more", and lists the rest on a press', () => {
-    expect(TASK_QUEUE_STEP).toBe(5);
+  it('shows one step, urgent first, then "Show N more", and lists the rest on a press', () => {
+    // Round 8 (fable R6-2) took the step from five to three; the paging itself is unchanged.
     renderQueue(nine);
-    expect(rows()).toHaveLength(5);
+    expect(rows()).toHaveLength(TASK_QUEUE_STEP);
     expect(rows()[0]).toHaveAccessibleName(/Task 3/);
     expect(rows()[1]).toHaveAccessibleName(/Task 7/);
-    expect(screen.getByText('Showing 5 of 9')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Show 4 more tasks' }));
+    expect(screen.getByText(`Showing ${TASK_QUEUE_STEP} of 9`)).toBeInTheDocument();
+    while (screen.queryByRole('button', { name: /more tasks/ })) {
+      fireEvent.click(screen.getByRole('button', { name: /more tasks/ }));
+    }
     expect(rows()).toHaveLength(9);
     // Low priority comes last.
     expect(rows()[8]).toHaveAccessibleName(/Task 4/);
-    expect(screen.queryByRole('button', { name: /more tasks/ })).toBeNull();
   });
 
   it('draws no "Show more" for a short list', () => {
@@ -81,9 +82,10 @@ describe('task list paging (R6-1, R6-2)', () => {
 
   it('marks an urgent row with the pill only, no red row wash', () => {
     renderQueue(nine);
-    const urgent = rows()[0];
+    // Round 8: the row is a container and the title is its button, so the pill sits beside the button.
+    const urgent = rows()[0].parentElement as HTMLElement;
     expect(within(urgent).getByText('Urgent')).toBeInTheDocument();
-    expect(urgent.className).not.toMatch(/bg-destructive/);
+    expect(rows()[0].closest('.relative')?.className).not.toMatch(/bg-destructive/);
   });
 
   it('titles the list with the shared section title and names its count', () => {
@@ -108,10 +110,13 @@ describe('Fleet header is the same on every tab (fable R6-4)', () => {
   });
 
   it('puts the view switch, Import and Refresh at the top of the Fleet tab, below the tab bar', () => {
+    // Round 8: the controls are drawn by one function; below lg its first call is the tab's first row.
+    const controls = src.slice(src.indexOf('const renderFleetViewControls'), src.indexOf('<ModuleHeader title="Fleet"'));
     for (const marker of ['aria-label="Fleet view"', 'aria-label="Refresh fleet"', 'aria-label="More fleet actions"']) {
-      const at = fleetTab.indexOf(marker);
-      expect(at, marker).toBeGreaterThan(-1);
-      expect(at, marker).toBeLessThan(fleetTab.indexOf('<TaskQueue'));
+      expect(controls, marker).toContain(marker);
     }
+    const at = fleetTab.indexOf("renderFleetViewControls('lg:hidden')");
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(fleetTab.indexOf('<TaskQueue'));
   });
 });

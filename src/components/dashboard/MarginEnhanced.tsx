@@ -79,10 +79,11 @@ export default function MarginEnhanced() {
   // nothing there, so the filter controls give way to one line that says so (round 6, fable-B R6-5).
   const periodFiltered = showsPeriodSummary(tab);
   const allPeriodsNote = (
-    <p className="flex min-h-10 items-center text-sm text-muted-foreground" data-testid="margin-all-periods">
+    <p className="truncate text-sm text-muted-foreground" data-testid="margin-all-periods">
       Partners and payouts cover all periods.
     </p>
   );
+  const controls = periodFiltered ? (isMobile ? <MarginMobileFilterSheet /> : <MarginFilterBar />) : allPeriodsNote;
 
   // The period's figures sit at the top of the tabs they describe (P&L, Expenses, Review, Deposits), under
   // the tab bar. Above the bar, with the attention strip, they made it jump between three heights as tabs
@@ -96,15 +97,19 @@ export default function MarginEnhanced() {
       {/* No padding, width cap or centring of its own: the dashboard shell insets every module the same way, so
           the title starts at the same place here as in Pulse, MotorIQ, FleetCopilot and Vault. */}
       <div className="space-y-4 md:space-y-6">
-        {/* The same header as every module; the period filter sits beside the title where there is room. */}
-        <ModuleHeader
-          title="Margin"
-          description="Where the money went this period. Filter by date, location, vehicle or source."
-        >
-          {!isMobile && (periodFiltered ? <MarginFilterBar /> : allPeriodsNote)}
+        {/* The same header as every module. Its controls take one reserved row under the title on every tab
+            and at every width: the filters on the period tabs, the "all periods" line on Partners and Payouts.
+            The row has one fixed height and never wraps (the filter bar scrolls sideways if it must), so the
+            tab bar below sits at the same height whichever tab is open (round 7, fable-B R7-1). The description
+            is true on every tab (fable-B R7-2, sonnet-B R7-1). */}
+        <ModuleHeader title="Margin" description="Where the money went." controlsBelow>
+          <div
+            className="flex h-10 min-w-0 items-center md:h-11 [&>*]:min-w-0 [&>*]:flex-1"
+            data-testid="margin-controls-row"
+          >
+            {controls}
+          </div>
         </ModuleHeader>
-
-        {isMobile && (periodFiltered ? <MarginMobileFilterSheet /> : allPeriodsNote)}
 
         {/* The tab bar comes straight after the header and filters on every tab. */}
         <ModuleTabs

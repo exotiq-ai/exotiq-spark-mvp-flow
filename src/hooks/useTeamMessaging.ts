@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { buildMessageAttachmentPath } from './teamMessagingPaths';
 import { describeError } from '@/lib/describeError';
 import { mergeNewestPage, missingReplyParents, prependOlderPage } from '@/lib/teamChatThread';
+import { LIST_MESSAGE_WINDOW, needsOwnCount, summarizeListWindow } from '@/lib/teamChatListWindow';
 
 /** How many messages a thread loads at a time: the newest ones first, then older pages on request. */
 export const MESSAGE_PAGE = 100;
@@ -90,7 +91,15 @@ export interface Attachment {
   size: number;
 }
 
-export const useTeamMessaging = () => {
+export interface UseTeamMessagingOptions {
+  /**
+   * The open thread is on screen (the panel is open and not minimised). While false the open conversation keeps
+   * loading but is not marked read, so its new messages raise the unread badge. Default true.
+   */
+  threadVisible?: boolean;
+}
+
+export const useTeamMessaging = ({ threadVisible = true }: UseTeamMessagingOptions = {}) => {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   // The open conversation is kept as chosen, but shown from the list whenever the list has it: a conversation
   // that was just created (a raw row, no names yet) takes its people's names as soon as the list is refreshed.
@@ -218,23 +227,6 @@ export const useTeamMessaging = () => {
 
       const profileMap = new Map((allProfiles || []).map(p => [p.id, p]));
 
-      // Batch: fetch recent messages for all conversations (capped) for last-message + unread calc
-      // Pull up to 200 recent messages across these conversations; sufficient for badge + last-message preview.
-      const { data: recentMsgs } = await supabase
-        .from('team_messages')
-        .select('*')
-        .in('conversation_id', allConvIds)
-        .order('created_at', { ascending: false })
-        .limit(200);
-
-      // Build per-conversation last message map
-      const lastMsgByConv = new Map<string, TeamMessage>();
-      for (const m of ((recentMsgs || []) as unknown as TeamMessage[])) {
-        if (!lastMsgByConv.has(m.conversation_id)) {
-          lastMsgByConv.set(m.conversation_id, m);
-        }
-      }
-
       // Group members per conversation
       const membersByConv = new Map<string, typeof allMembers>();
       for (const m of allMembers || []) {
@@ -242,6 +234,47 @@ export const useTeamMessaging = () => {
         list.push(m);
         membersByConv.set(m.conversation_id, list);
       }
+      const lastReadAtOf = (convId: string) =>
+        (membersByConv.get(convId) || []).find(m => m.user_id === user.id)?.last_read_at ?? null;
+
+      // Previews and unread counts: one window of the newest messages across these conversations answers for most
+      // of them. When a busy conversation fills the window, the ones it pushed out (or whose unread messages reach
+      // past it) are asked about on their own, so a quiet chat never loses its preview, order or unread count.
+      const { data: recentMsgs } = await supabase
+        .from('team_messages')
+        .select('*')
+        .in('conversation_id', allConvIds)
+        .order('created_at', { ascending: false })
+        .limit(LIST_MESSAGE_WINDOW);
+      const summary = summarizeListWindow(
+        (recentMsgs || []) as unknown as TeamMessage[],
+        allConvIds.map(id => ({ id, lastReadAt: lastReadAtOf(id) })),
+        user.id,
+      );
+      const lastMsgByConv = summary.latest;
+      const unreadByConv = summary.unread;
+      const needCount = [...summary.needCount];
+      await Promise.all(summary.needLatest.map(async (convId) => {
+        const { data } = await supabase
+          .from('team_messages')
+          .select('*')
+          .eq('conversation_id', convId)
+          .order('created_at', { ascending: false })
+          .limit(1);
+        const newest = (data?.[0] ?? undefined) as unknown as TeamMessage | undefined;
+        if (newest) lastMsgByConv.set(convId, newest);
+        if (needsOwnCount(newest?.created_at, lastReadAtOf(convId))) needCount.push(convId);
+        else unreadByConv.set(convId, 0);
+      }));
+      await Promise.all(needCount.map(async (convId) => {
+        const { count } = await supabase
+          .from('team_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('conversation_id', convId)
+          .gt('created_at', lastReadAtOf(convId) as string)
+          .neq('sender_id', user.id);
+        unreadByConv.set(convId, count ?? 0);
+      }));
 
       const enrichedConvs: Conversation[] = allConvs.map((conv) => {
         const members = membersByConv.get(conv.id) || [];
@@ -265,14 +298,7 @@ export const useTeamMessaging = () => {
           }
         }
 
-        // Approximate unread from the recent-messages window, using this user's last_read_at
-        const myMembership = members.find(m => m.user_id === user?.id);
-        const lastReadAt = myMembership?.last_read_at;
-        const unreadCount = lastReadAt
-          ? (recentMsgs || []).filter(
-              m => m.conversation_id === conv.id && m.created_at > lastReadAt && m.sender_id !== user?.id
-            ).length
-          : 0;
+        const unreadCount = unreadByConv.get(conv.id) ?? 0;
 
         return {
           ...conv,
@@ -314,6 +340,9 @@ export const useTeamMessaging = () => {
   // so one chat's messages never show under another's name.
   const activeIdRef = useRef<string | null>(null);
   const userId = user?.id ?? null;
+  // Messages are marked read only while the thread is on screen.
+  const threadVisibleRef = useRef(threadVisible);
+  threadVisibleRef.current = threadVisible;
 
   // Turns database rows into thread messages: sender names, and for a reply the message it answers (looked up in
   // the page, or fetched when it is older than the page).
@@ -389,6 +418,8 @@ export const useTeamMessaging = () => {
       setMessagesLoading(false);
 
       // Mark as read, and clear the unread count here and in every other copy of this hook (the header badge).
+      // A minimised panel keeps the thread up to date but leaves it unread: the badge has to show the reply.
+      if (!threadVisibleRef.current) return;
       const { error: readError } = await supabase
         .from('conversation_members')
         .update({ last_read_at: new Date().toISOString() })
@@ -458,6 +489,14 @@ export const useTeamMessaging = () => {
     setMessagesLoading(true);
     void fetchMessages(activeConversationId);
   }, [activeConversationId, userId, fetchMessages]);
+
+  // Showing the thread again (the panel expanded) reads what arrived while it was minimised.
+  const wasVisibleRef = useRef(threadVisible);
+  useEffect(() => {
+    const becameVisible = threadVisible && !wasVisibleRef.current;
+    wasVisibleRef.current = threadVisible;
+    if (becameVisible && activeIdRef.current) void fetchMessages(activeIdRef.current, { silent: true });
+  }, [threadVisible, fetchMessages]);
 
   // Every copy of the hook zeroes a conversation's unread count when any copy marks it read.
   useEffect(() => subscribeConversationRead((conversationId) => {
@@ -532,18 +571,20 @@ export const useTeamMessaging = () => {
     };
   }, [userId, currentTeamId, scheduleListRefresh]);
 
-  // Send message
-  const sendMessage = useCallback(async (
+  // Send a message to a given conversation, whichever one is open (the "Share with team" dialog sends to the
+  // teammate it just resolved, never to a conversation captured earlier). Says whether it was sent, and why not.
+  const sendMessageTo = useCallback(async (
+    conversationId: string,
     content: string,
     attachments: Attachment[] = [],
     mentions: string[] = [],
     replyTo?: string
-  ): Promise<boolean> => {
-    if (!user || !activeConversation) return false;
+  ): Promise<{ sent: boolean; error: string | null }> => {
+    if (!user) return { sent: false, error: 'You are signed out. Sign in and try again.' };
 
     try {
       const { data: insertedMsg, error } = await supabase.from('team_messages').insert([{
-        conversation_id: activeConversation.id,
+        conversation_id: conversationId,
         sender_id: user.id,
         content,
         message_type: attachments.some(a => a.type.startsWith('image/')) ? 'image' : attachments.length > 0 ? 'file' : 'text',
@@ -558,7 +599,7 @@ export const useTeamMessaging = () => {
       await supabase
         .from('team_conversations')
         .update({ updated_at: new Date().toISOString() })
-        .eq('id', activeConversation.id);
+        .eq('id', conversationId);
 
       // Send email notifications for mentions
       if (mentions.length > 0 && insertedMsg) {
@@ -569,21 +610,36 @@ export const useTeamMessaging = () => {
             senderId: user.id,
             senderName: senderProfile?.name || user.email || 'Someone',
             messageContent: content,
-            conversationId: activeConversation.id,
+            conversationId,
             messageId: insertedMsg.id,
           }
         }).catch(err => console.error('Failed to send mention notifications:', err));
       }
 
-      // The list beside the thread shows the new preview, time and order at once.
+      // The list beside the thread shows the new preview, time and order at once, and an open thread shows the
+      // message even when its realtime event is late.
       void fetchConversations();
-      return true;
+      if (activeIdRef.current === conversationId) void fetchMessages(conversationId, { silent: true });
+      return { sent: true, error: null };
     } catch (error) {
       console.error('Error sending message:', error);
-      toast.error(`Couldn't send your message: ${describeError(error)}`);
-      return false;
+      return { sent: false, error: describeError(error, "Couldn't reach the server. Check your connection and try again.") };
     }
-  }, [user, activeConversation, teamMembers, fetchConversations]);
+  }, [user, teamMembers, fetchConversations, fetchMessages]);
+
+  // Send a message to the open conversation. A failure says why; the caller keeps what was typed.
+  const sendMessage = useCallback(async (
+    content: string,
+    attachments: Attachment[] = [],
+    mentions: string[] = [],
+    replyTo?: string
+  ): Promise<boolean> => {
+    const conversationId = activeIdRef.current;
+    if (!conversationId) return false;
+    const { sent, error } = await sendMessageTo(conversationId, content, attachments, mentions, replyTo);
+    if (!sent) toast.error(`Couldn't send your message: ${error}`);
+    return sent;
+  }, [sendMessageTo]);
 
   // Create new conversation
   const createConversation = useCallback(async (
@@ -591,19 +647,21 @@ export const useTeamMessaging = () => {
     memberIds: string[],
     name?: string,
     description?: string,
-    isCompanyWide = false
+    isCompanyWide = false,
+    { open = true }: { open?: boolean } = {}
   ) => {
     if (!user) return null;
 
     try {
-      // For direct messages, check if conversation already exists
+      // For direct messages, reuse the conversation with that person if there is one: looked up in the list as it
+      // is now, and in a fresh read when the list does not have it yet (a copy of the hook that mounted a moment
+      // ago, or a chat started on another device), so a share never opens a second chat with the same person.
       if (type === 'direct' && memberIds.length === 1) {
-        const existingConv = conversations.find(c => 
-          c.type === 'direct' && 
-          c.members?.some(m => m.user_id === memberIds[0])
-        );
+        const isWith = (c: Conversation) =>
+          c.type === 'direct' && c.members?.some(m => m.user_id === memberIds[0]);
+        const existingConv = conversations.find(isWith) ?? (await fetchConversations())?.find(isWith);
         if (existingConv) {
-          setActiveConversation(existingConv);
+          if (open) setActiveConversation(existingConv);
           return existingConv;
         }
       }
@@ -646,7 +704,7 @@ export const useTeamMessaging = () => {
       // held by this callback is the one from before the refresh.
       const refreshed = await fetchConversations();
       const newConv = refreshed?.find(c => c.id === conv.id) || conv as Conversation;
-      setActiveConversation(newConv);
+      if (open) setActiveConversation(newConv);
       return newConv;
 
     } catch (error) {
@@ -739,6 +797,7 @@ export const useTeamMessaging = () => {
     loadOlderMessages,
     teamMembers,
     sendMessage,
+    sendMessageTo,
     createConversation,
     addReaction,
     uploadAttachment,

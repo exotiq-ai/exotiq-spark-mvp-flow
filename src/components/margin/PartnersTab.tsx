@@ -25,6 +25,9 @@ interface PartnerStats {
   outstanding: number;
 }
 
+/** The desktop table's actions column: as narrow as its two buttons, and pinned to the right edge. */
+const ACTIONS_CELL = "sticky right-0 w-px whitespace-nowrap bg-card";
+
 export function PartnersTab() {
   const { partners, loading, deactivate } = usePartners();
   const { currentTeam } = useTeam();
@@ -147,8 +150,11 @@ export function PartnersTab() {
               No partners yet. Add one to start tracking vehicle splits.
             </p>
           ) : isDesktop ? (
-            <div className="overflow-x-auto border-t border-border/60">
-              <Table>
+            // The actions column never clips (round 7, opus-B R7-1): cells are a little narrower, long names and
+            // contacts truncate (the full text is in the title), and the actions cell is pinned to the right edge
+            // so Edit and Deactivate stay in view even when a narrow desktop makes the table scroll sideways.
+            <div className="overflow-x-auto border-t border-border/60" data-testid="partners-table">
+              <Table className="[&_td]:px-3 [&_th]:px-3">
                 <TableHeader>
                   <TableRow>
                     <TableHead className="whitespace-nowrap">Name</TableHead>
@@ -158,26 +164,29 @@ export function PartnersTab() {
                     <TableHead className="whitespace-nowrap text-right">Lifetime paid</TableHead>
                     <TableHead className="whitespace-nowrap text-right">Outstanding</TableHead>
                     <TableHead className="w-px whitespace-nowrap">Status</TableHead>
-                    <TableHead><span className="sr-only">Actions</span></TableHead>
+                    <TableHead className={ACTIONS_CELL}><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {sorted.map((p) => {
                     const s = statsFor(p);
                     return (
-                      <TableRow key={p.id} className="cursor-pointer hover:bg-muted/40" onClick={() => openStatement(p)}>
-                        <TableCell className="whitespace-nowrap font-medium">
+                      <TableRow key={p.id} className="group cursor-pointer hover:bg-muted/40" onClick={() => openStatement(p)}>
+                        <TableCell className="max-w-[14rem] whitespace-nowrap font-medium">
                           {/* The row click is a mouse shortcut; this button is the keyboard and screen-reader way in. */}
                           <button
                             type="button"
-                            className="rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="block max-w-full truncate rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             aria-label={`Open statement for ${p.name}`}
+                            title={p.name}
                             onClick={(e) => { e.stopPropagation(); openStatement(p); }}
                           >
                             {p.name}
                           </button>
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{p.email || p.phone || "—"}</TableCell>
+                        <TableCell className="max-w-[13rem] truncate text-sm text-muted-foreground" title={p.email || p.phone || undefined}>
+                          {p.email || p.phone || "—"}
+                        </TableCell>
                         <TableCell className="text-sm">{payoutMethodLabel(p.payout_method)}</TableCell>
                         <TableCell className="text-right tabular-nums">{s.activeVehicles}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatCurrency(s.lifetimePaid)}</TableCell>
@@ -186,7 +195,10 @@ export function PartnersTab() {
                           {formatCurrency(s.outstanding)}
                         </TableCell>
                         <TableCell>{statusBadge(p)}</TableCell>
-                        <TableCell className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <TableCell
+                          className={cn(ACTIONS_CELL, "text-right group-hover:bg-[linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))]")}
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           {rowActions(p)}
                         </TableCell>
                       </TableRow>

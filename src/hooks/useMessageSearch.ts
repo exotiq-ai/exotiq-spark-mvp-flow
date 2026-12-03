@@ -2,20 +2,25 @@ import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { TeamMessage, Attachment } from './useTeamMessaging';
 import { escapeLikePattern } from '@/lib/teamChatThread';
+import { describeError } from '@/lib/describeError';
 
 export const useMessageSearch = (conversationId?: string | null) => {
   const [searchResults, setSearchResults] = useState<TeamMessage[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  // A search that failed, in words: shown with Retry, never as "No messages found".
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   const searchMessages = useCallback(async (query: string) => {
     if (!conversationId || !query.trim()) {
       setSearchResults([]);
+      setSearchError(null);
       return;
     }
 
     setIsSearching(true);
     setSearchQuery(query);
+    setSearchError(null);
 
     try {
       const { data, error } = await supabase
@@ -52,6 +57,7 @@ export const useMessageSearch = (conversationId?: string | null) => {
     } catch (error) {
       console.error('Error searching messages:', error);
       setSearchResults([]);
+      setSearchError(describeError(error, "Couldn't reach the server. Check your connection and try again."));
     } finally {
       setIsSearching(false);
     }
@@ -60,13 +66,18 @@ export const useMessageSearch = (conversationId?: string | null) => {
   const clearSearch = useCallback(() => {
     setSearchResults([]);
     setSearchQuery('');
+    setSearchError(null);
   }, []);
+
+  const retrySearch = useCallback(() => searchMessages(searchQuery), [searchMessages, searchQuery]);
 
   return {
     searchResults,
     isSearching,
     searchQuery,
+    searchError,
     searchMessages,
+    retrySearch,
     clearSearch,
   };
 };

@@ -48,8 +48,11 @@ const TASK_TYPE_CONFIG: Record<TaskType, { icon: React.ComponentType<{ className
   other: { icon: AlertCircle, color: 'text-muted-foreground' },
 };
 
-/** Rows listed at first and added per "Show N more": five keep the first row of cars on a desktop's first screen. */
-export const TASK_QUEUE_STEP = 5;
+/**
+ * Rows listed at first and added per "Show N more". Three (about 200 px), with the view switch on the
+ * search row from lg, put the first row of cars at y ≈ 785 at 1440 × 900; five pushed it below the fold.
+ */
+export const TASK_QUEUE_STEP = 3;
 
 const PRIORITY_CONFIG: Record<TaskPriority, { label: string; color: string; bg: string }> = {
   low: { label: 'Low', color: 'text-muted-foreground', bg: 'bg-muted' },
@@ -105,24 +108,16 @@ export const TaskQueue = ({
         initial={false}
         exit={{ opacity: 0 }}
       >
-        {/* A flat row in the queue's one surface, not a card per task. */}
+        {/* A flat row in the queue's one surface, not a card per task. The row is a container, not a
+            button: the title is the button, its ::after stretched over the row, and Claim and Done sit
+            beside it above that area (a button may not hold another button). */}
         <div
-          role="button"
-          tabIndex={0}
-          aria-label={`Open task: ${task.title}, ${vehicleName}`}
           // One emphasis per row: an urgent task carries the "Urgent" pill, not a red wash as well.
           className={cn(
-            'p-3 cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary',
+            'relative p-3 cursor-pointer transition-colors hover:bg-muted/40',
             compact && 'p-2'
           )}
           onClick={() => onViewTask(task)}
-          onKeyDown={(e) => {
-            if (e.target !== e.currentTarget) return;
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onViewTask(task);
-            }
-          }}
         >
           <div className="flex items-center gap-3">
             {/* Task Type Icon */}
@@ -136,13 +131,22 @@ export const TaskQueue = ({
             {/* Task Info */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                {/* A row title, not a heading: the row's own name already announces it. */}
-                <p className={cn(
-                  'font-medium text-foreground truncate',
-                  compact && 'text-sm'
-                )}>
+                {/* The row's button: named for the task and its car, it covers the whole row. */}
+                <button
+                  type="button"
+                  aria-label={`Open task: ${task.title}, ${vehicleName}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onViewTask(task);
+                  }}
+                  className={cn(
+                    'row-title min-w-0 truncate text-left text-foreground focus-visible:outline-none',
+                    "after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary",
+                    compact && 'text-sm'
+                  )}
+                >
                   {task.title}
-                </p>
+                </button>
                 {task.priority === 'urgent' && (
                   <Badge variant="destructive" className="text-xs px-1.5">
                     Urgent
@@ -164,8 +168,8 @@ export const TaskQueue = ({
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-2 flex-shrink-0">
+            {/* Actions: siblings of the row's button, raised above its stretched area. */}
+            <div className="relative z-10 flex items-center gap-2 flex-shrink-0">
               {showClaimButton && !task.assigned_to && (
                 <Button
                   variant="outline"
@@ -196,7 +200,7 @@ export const TaskQueue = ({
                 </Button>
               )}
 
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             </div>
           </div>
         </div>

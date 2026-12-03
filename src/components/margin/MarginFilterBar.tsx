@@ -52,9 +52,13 @@ export function MarginFilterBar({ vertical = false }: { vertical?: boolean } = {
 
   const hasFilters = f.locationIds.length || f.vehicleIds.length || f.sources.length || f.preset !== "this_month";
 
+  // In the page header the bar is one row that never wraps: it sits in Margin's reserved controls row,
+  // whose height must not change with the filters chosen or the tab open (round 7, fable-B R7-1). If the
+  // controls are wider than the page (a custom range at tablet width) the row scrolls sideways; the 4 px
+  // padding, taken back by the negative margin, keeps focus rings inside the scroll box.
   const containerClass = vertical
     ? "flex flex-col gap-3 [&>button]:w-full [&>button]:justify-between"
-    : "flex flex-wrap items-center gap-2";
+    : "-m-1 flex flex-nowrap items-center gap-2 overflow-x-auto p-1 [&>*]:shrink-0";
 
   return (
     <div className={containerClass}>
@@ -75,7 +79,7 @@ export function MarginFilterBar({ vertical = false }: { vertical?: boolean } = {
       )}
 
       {f.preset !== "custom" && !vertical && (
-        <span className="text-xs text-muted-foreground hidden md:inline">
+        <span className="hidden whitespace-nowrap text-xs text-muted-foreground md:inline">
           {formatDayRange(f.start, f.end)}
         </span>
       )}

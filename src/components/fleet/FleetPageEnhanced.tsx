@@ -589,6 +589,69 @@ export const FleetPageEnhanced = () => {
     { id: 'photos', label: 'Photos', icon: Camera },
   ];
 
+  // The Fleet tab's own controls: the view switch, and Import and Refresh, which act on the vehicle list.
+  // Below lg they are the tab's first row (in the header they wrapped onto extra lines on a phone and
+  // moved the tab bar down on this tab only). From lg they share the search-and-filters row, so the
+  // first row of cars is on a desktop's first screen. Drawn in one place at a time, never twice on screen.
+  const renderFleetViewControls = (className?: string) => (
+    <div className={cn('flex items-center justify-between gap-2', className)}>
+      {/* Two labelled options, 40 px on touch widths; a 3 px frame around 32 px options from lg. */}
+      <div className="inline-flex items-center gap-1 rounded-lg bg-muted/50 lg:border lg:p-[3px]" role="group" aria-label="Fleet view">
+        <button
+          type="button"
+          aria-pressed={!isOpsMode}
+          onClick={() => setIsOpsMode(false)}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-md px-3 h-10 lg:h-8 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+            !isOpsMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <Monitor className="h-4 w-4" />
+          Admin view
+        </button>
+        <button
+          type="button"
+          aria-pressed={isOpsMode}
+          onClick={() => setIsOpsMode(true)}
+          className={cn(
+            'inline-flex items-center gap-1.5 rounded-md px-3 h-10 lg:h-8 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+            isOpsMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <Smartphone className="h-4 w-4" />
+          Ops mode
+        </button>
+      </div>
+      <div className="flex items-center gap-2">
+        {/* Desk jobs: buttons from md; on a phone they wait in one menu. */}
+        <Button variant="outline" className="hidden md:inline-flex" onClick={() => setShowImportWizard(true)}>
+          <Upload className="h-4 w-4 mr-2" />
+          Import
+        </Button>
+        <Button variant="outline" size="icon" className="hidden md:inline-flex" onClick={() => refreshData()} aria-label="Refresh fleet">
+          <RefreshCw className="h-4 w-4" />
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" className="h-10 w-10 md:hidden" aria-label="More fleet actions">
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48 bg-popover">
+            <DropdownMenuItem className="min-h-10" onClick={() => setShowImportWizard(true)}>
+              <Upload className="h-4 w-4 mr-2" />
+              Import vehicles
+            </DropdownMenuItem>
+            <DropdownMenuItem className="min-h-10" onClick={() => refreshData()}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Refresh
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       {/* The shared page header: the sidebar name as the title and Add vehicle, the same on every tab, so
@@ -613,66 +676,12 @@ export const FleetPageEnhanced = () => {
         onValueChange={setActiveTab}
       >
         {/* Fleet Tab Content */}
-        <TabsContent value="fleet" className="space-y-6 mt-0">
-          {/* The Fleet tab's own controls, below the tab bar: the view switch, and Import and Refresh,
-              which act on the vehicle list. In the header they wrapped onto extra lines on a phone
-              and moved the tab bar 88 px down on this tab only. */}
-          <div className="flex items-center justify-between gap-2">
-            {/* Two labelled options, 40 px on touch widths; a 3 px frame around 32 px options from lg. */}
-            <div className="inline-flex items-center gap-1 rounded-lg bg-muted/50 lg:border lg:p-[3px]" role="group" aria-label="Fleet view">
-              <button
-                type="button"
-                aria-pressed={!isOpsMode}
-                onClick={() => setIsOpsMode(false)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 h-10 lg:h-8 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                  !isOpsMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                <Monitor className="h-4 w-4" />
-                Admin view
-              </button>
-              <button
-                type="button"
-                aria-pressed={isOpsMode}
-                onClick={() => setIsOpsMode(true)}
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md px-3 h-10 lg:h-8 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
-                  isOpsMode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                <Smartphone className="h-4 w-4" />
-                Ops mode
-              </button>
-            </div>
-            <div className="flex items-center gap-2">
-              {/* Desk jobs: buttons from md; on a phone they wait in one menu. */}
-              <Button variant="outline" className="hidden md:inline-flex" onClick={() => setShowImportWizard(true)}>
-                <Upload className="h-4 w-4 mr-2" />
-                Import
-              </Button>
-              <Button variant="outline" size="icon" className="hidden md:inline-flex" onClick={() => refreshData()} aria-label="Refresh fleet">
-                <RefreshCw className="h-4 w-4" />
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-10 w-10 md:hidden" aria-label="More fleet actions">
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 bg-popover">
-                  <DropdownMenuItem className="min-h-10" onClick={() => setShowImportWizard(true)}>
-                    <Upload className="h-4 w-4 mr-2" />
-                    Import vehicles
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="min-h-10" onClick={() => refreshData()}>
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    Refresh
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
+        {/* A column with gaps (not space-y) so the row that is hidden from lg leaves no gap above the next one.
+            The flex display applies only while the tab is open; a closed tab keeps its hidden attribute. */}
+        <TabsContent value="fleet" className="mt-0 data-[state=active]:flex flex-col gap-6">
+          {/* Below lg the view switch, Import and Refresh are the tab's first row; from lg they sit on the
+              search-and-filters row further down. */}
+          {renderFleetViewControls('lg:hidden')}
 
           {loading ? (
             // Cards in the shape that replaces them: a photo on top, the name and price below.
@@ -733,6 +742,9 @@ export const FleetPageEnhanced = () => {
               facets={facets}
               isOpsMode={isOpsMode}
             />
+
+            {/* From lg the view switch, Import and Refresh share this row, level with the search field. */}
+            {renderFleetViewControls('hidden lg:flex shrink-0 self-start')}
             
             {/* Batch Actions - show when vehicles are selected */}
             {!isOpsMode && selectedVehicleIds.size > 0 && (

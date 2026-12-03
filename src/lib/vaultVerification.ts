@@ -50,6 +50,26 @@ export function verificationState(c: VerificationCustomer, state: VerificationSt
   }
 }
 
+/** Where a customer stands on documents: the row status and the summary cell that counts it. */
+export type VerificationLevel = Exclude<VerificationState, 'expiring'>;
+
+export function verificationLevel(c: VerificationCustomer): VerificationLevel {
+  if (verificationState(c, 'verified')) return 'verified';
+  if (verificationState(c, 'partial')) return 'partial';
+  return 'unverified';
+}
+
+/**
+ * One name per level for the rail cell and the row (round 7, opus-B R7-2). "Fully verified", not "ID verified ·
+ * doc on file": that began with the words of the per-row ID pill, so a 0 above rows reading "ID verified" looked
+ * like a counting bug.
+ */
+export const verificationLevelLabel: Record<VerificationLevel, string> = {
+  verified: 'Fully verified',
+  partial: 'Partly verified',
+  unverified: 'Unverified',
+};
+
 export type VerificationFilter = 'needs_action' | 'all' | VerificationState;
 
 /**

@@ -192,9 +192,12 @@ export function VehiclePnLTable() {
             Ranked by operator net. Open a vehicle to see the bookings, expenses and payouts behind the number.
           </p>
         </div>
-        <Button size="sm" variant="outline" className="min-h-10 shrink-0 lg:min-h-9" onClick={handleExport} disabled={!rows.length}>
-          <Download className="h-4 w-4 mr-2" aria-hidden="true" /> CSV
-        </Button>
+        {/* Shown only when there is something to export: no disabled button on an empty period. */}
+        {rows.length > 0 && (
+          <Button size="sm" variant="outline" className="min-h-10 shrink-0 lg:min-h-9" onClick={handleExport}>
+            <Download className="h-4 w-4 mr-2" aria-hidden="true" /> CSV
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="p-0">
         {/* Loading and empty states sit outside the table: as a cell they were as wide as the table, so on a

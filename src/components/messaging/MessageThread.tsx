@@ -60,11 +60,13 @@ import {
   CheckCheck,
   AlertCircle,
   MessageSquare,
+  ArrowDown,
 } from 'lucide-react';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { cn } from '@/lib/utils';
 import { chatInitials, directConversationName } from '@/lib/teamChatDisplay';
+import { followsNewest, isNearBottom } from '@/lib/teamChatThread';
 
 interface MessageThreadProps {
   conversation: Conversation;
@@ -77,6 +79,7 @@ interface MessageThreadProps {
   hasOlder?: boolean;
   loadingOlder?: boolean;
   onLoadOlder?: () => void;
+  /** Resolves false when the message was not sent (the composer then keeps it); anything else counts as sent. */
   onSendMessage: (content: string, attachments?: Attachment[], mentions?: string[], replyTo?: string) => unknown;
   onReaction: (messageId: string, emoji: string) => void;
   onUploadAttachment: (file: File) => Promise<Attachment | null>;
@@ -433,6 +436,11 @@ export const MessageThread = ({
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [replyTo, setReplyTo] = useState<TeamMessage | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  // The last send failed: what was typed, the attachments and the reply target are still in the composer.
+  const [sendFailed, setSendFailed] = useState(false);
+  // Newer messages arrived below while the operator was reading older ones.
+  const [newBelow, setNewBelow] = useState(false);
   const [showMentionPopup, setShowMentionPopup] = useState(false);
   const [mentionSearch, setMentionSearch] = useState('');
   const [mentionIndex, setMentionIndex] = useState(0);
@@ -451,7 +459,7 @@ export const MessageThread = ({
   const { setTyping, getTypingUsers, onlineUsers } = usePresence(conversation.id);
   const { getReaders, markAsRead } = useReadReceipts(conversation.id);
   const { pinnedMessages, pinMessage, unpinMessage } = usePinnedMessages(conversation.id);
-  const { searchResults, isSearching, searchQuery, searchMessages, clearSearch } = useMessageSearch(conversation.id);
+  const { searchResults, isSearching, searchQuery, searchError, searchMessages, retrySearch, clearSearch } = useMessageSearch(conversation.id);
   const { editMessage, deleteMessage, isEditing, isDeleting } = useMessageActions();
   const { groups } = useTeamGroups();
   const { role: currentUserRole } = useUserRole();
@@ -498,8 +506,23 @@ export const MessageThread = ({
   const viewport = () =>
     scrollRef.current?.querySelector<HTMLElement>('[data-radix-scroll-area-viewport]') ?? scrollRef.current;
 
-  // Scroll to the newest message when one arrives (or the thread opens). When older messages are added above,
-  // keep the operator where they were instead.
+  // Whether the operator is at the newest message, kept as they scroll (read before new content changes it).
+  const nearBottomRef = useRef(true);
+  useEffect(() => {
+    const el = viewport();
+    if (!el) return;
+    const onScroll = () => {
+      nearBottomRef.current = isNearBottom(el);
+      if (nearBottomRef.current) setNewBelow(false);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+    // The scroller exists once the thread has loaded (the loading state draws skeletons instead).
+  }, [loading]);
+
+  // The thread opens on the newest message, and follows a new one only when the operator was already there (or
+  // sent it). Reading older messages, they stay where they are and a "New messages" jump appears. When older
+  // messages are added above, the operator stays where they were.
   const lastShownRef = useRef<{ first?: string; last?: string; fromBottom: number }>({ fromBottom: 0 });
   useLayoutEffect(() => {
     const el = viewport();
@@ -509,11 +532,29 @@ export const MessageThread = ({
     const previous = lastShownRef.current;
     if (last === previous.last && first !== previous.first && previous.last !== undefined) {
       el.scrollTop = el.scrollHeight - previous.fromBottom;
-    } else if (last !== previous.last) {
-      el.scrollTop = el.scrollHeight;
+    } else if (last !== previous.last && last !== undefined) {
+      const follow = followsNewest({
+        firstShow: previous.last === undefined,
+        nearBottom: nearBottomRef.current,
+        newestIsOwn: messages[messages.length - 1]?.sender_id === user?.id,
+      });
+      if (follow) {
+        el.scrollTop = el.scrollHeight;
+        nearBottomRef.current = true;
+        setNewBelow(false);
+      } else {
+        setNewBelow(true);
+      }
     }
     lastShownRef.current = { first, last, fromBottom: el.scrollHeight - el.scrollTop };
-  }, [messages, showSearch]);
+  }, [messages, showSearch, user?.id, loading]);
+
+  const jumpToNewest = () => {
+    const el = viewport();
+    if (el) el.scrollTop = el.scrollHeight;
+    nearBottomRef.current = true;
+    setNewBelow(false);
+  };
 
   const loadOlder = () => {
     const el = viewport();
@@ -540,12 +581,27 @@ export const MessageThread = ({
     }
   }, [newMessage, setTyping]);
 
-  const performSend = (recipientIds: string[]) => {
-    onSendMessage(newMessage.trim(), attachments, recipientIds, replyTo?.id);
+  // The composer is cleared only once the message was sent. A refused or offline send keeps the text, the
+  // attachments and the reply target, and says so beside the composer (the hook's toast says why).
+  const performSend = async (recipientIds: string[]) => {
+    setIsSending(true);
+    setSendFailed(false);
+    setShowMentionPopup(false);
+    let sent: unknown;
+    try {
+      sent = await onSendMessage(newMessage.trim(), attachments, recipientIds, replyTo?.id);
+    } catch {
+      sent = false;
+    } finally {
+      setIsSending(false);
+    }
+    if (sent === false) {
+      setSendFailed(true);
+      return;
+    }
     setNewMessage('');
     setAttachments([]);
     setReplyTo(null);
-    setShowMentionPopup(false);
     setTyping(false);
   };
 
@@ -586,13 +642,14 @@ export const MessageThread = ({
       return;
     }
 
-    performSend(recipientIds);
+    void performSend(recipientIds);
   };
 
   const handleMessageChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
     const cursor = e.target.selectionStart || 0;
     setNewMessage(value);
+    setSendFailed(false);
     setCursorPosition(cursor);
 
     const textBeforeCursor = value.slice(0, cursor);
@@ -864,6 +921,8 @@ export const MessageThread = ({
             searchQuery={searchQuery}
             searchResults={searchResults}
             isSearching={isSearching}
+            searchError={searchError}
+            onRetry={() => void retrySearch()}
             onSearch={searchMessages}
             onClear={clearSearch}
             onResultClick={jumpToMessage}
@@ -944,6 +1003,17 @@ export const MessageThread = ({
                   variant="inline"
                 />
               </div>
+            ) : showSearch && searchQuery && searchError ? (
+              // A search that failed says so with Retry; it never reads as "No messages found".
+              <div role="alert">
+                <EmptyState
+                  icon={AlertCircle}
+                  title="Couldn't search messages"
+                  description={searchError}
+                  action={{ label: 'Retry', onClick: () => void retrySearch(), variant: 'outline' }}
+                  variant="inline"
+                />
+              </div>
             ) : showSearch && searchQuery ? (
               <EmptyState icon={Search} title="No messages found" description="Try a different word." variant="inline" />
             ) : (
@@ -952,6 +1022,21 @@ export const MessageThread = ({
           )}
         </div>
       </ScrollArea>
+
+      {/* Newer messages arrived while the operator was reading older ones: one tap goes to them. */}
+      {newBelow && !showSearch && (
+        <div className="relative h-0 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            className="absolute bottom-3 left-1/2 h-10 -translate-x-1/2 gap-1.5 rounded-full bg-background shadow-md lg:h-8"
+            onClick={jumpToNewest}
+          >
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            New messages
+          </Button>
+        </div>
+      )}
 
       {/* Typing Indicator */}
       <AnimatePresence>
@@ -1103,11 +1188,18 @@ export const MessageThread = ({
             className={cn("h-10 w-10 lg:h-9 lg:w-9 flex-shrink-0", editingMessage && "bg-warning hover:bg-warning/90")}
             aria-label={editingMessage ? "Save edit" : "Send message"}
             onClick={handleSend}
-            disabled={(!newMessage.trim() && attachments.length === 0) || isEditing || isDeleting}
+            disabled={(!newMessage.trim() && attachments.length === 0) || isEditing || isDeleting || isSending}
+            aria-busy={isSending || undefined}
           >
             {editingMessage ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
           </Button>
         </div>
+        {sendFailed && (
+          <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-destructive-text">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Not sent. Your message is still here, so you can try again.
+          </p>
+        )}
       </div>
 
       <ConfirmationDialog
@@ -1132,7 +1224,7 @@ export const MessageThread = ({
           const ids = (pendingSendRecipients || []).map((r) => r.id);
           setPendingSendRecipients(null);
           setPendingHasGroupMention(false);
-          performSend(ids);
+          void performSend(ids);
         }}
         onCancel={() => {
           setPendingSendRecipients(null);
