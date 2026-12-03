@@ -16,6 +16,7 @@ import { useConfirmDialog } from "./useConfirmDialog";
 import { useIsDesktop } from "@/hooks/use-mobile";
 import { payoutMethodLabel } from "@/lib/statusLabels";
 import { cn } from "@/lib/utils";
+import { MarginLoadError } from "./MarginLoadError";
 
 interface PartnerStats {
   activeVehicles: number;
@@ -33,17 +34,25 @@ export function PartnersTab() {
   const [statementPartner, setStatementPartner] = useState<VehiclePartner | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const isDesktop = useIsDesktop();
+  // A failed read is an error with Retry, never "$0.00 paid".
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!currentTeam?.id) return;
     (async () => {
-      const [{ data: vehs }, { data: payouts }] = await Promise.all([
+      setLoadError(null);
+      const [{ data: vehs, error: vehsError }, { data: payouts, error: payoutsError }] = await Promise.all([
         supabase.from("vehicles").select("id, partner_id").eq("team_id", currentTeam.id),
         supabase
           .from("partner_payouts")
           .select("partner_id, net_to_partner, status")
           .eq("team_id", currentTeam.id),
       ]);
+      if (vehsError || payoutsError) {
+        setLoadError(describeError(vehsError || payoutsError, "Partner totals could not be loaded. Try again."));
+        return;
+      }
       const m: Record<string, PartnerStats> = {};
       (vehs || []).forEach((v: any) => {
         if (!v.partner_id) return;
@@ -58,7 +67,7 @@ export function PartnersTab() {
       });
       setStats(m);
     })();
-  }, [currentTeam?.id, partners]);
+  }, [currentTeam?.id, partners, attempt]);
 
   const sorted = useMemo(
     () => [...partners].sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name)),
@@ -117,6 +126,8 @@ export function PartnersTab() {
     </>
   );
 
+  if (loadError) return <MarginLoadError title="Partners could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
+
   return (
     <>
       <Card variant="flat" className="overflow-hidden">
@@ -139,13 +150,13 @@ export function PartnersTab() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Payout method</TableHead>
-                    <TableHead className="text-right">Vehicles</TableHead>
-                    <TableHead className="text-right">Lifetime paid</TableHead>
-                    <TableHead className="text-right">Outstanding</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead className="whitespace-nowrap">Name</TableHead>
+                    <TableHead className="whitespace-nowrap">Contact</TableHead>
+                    <TableHead className="whitespace-nowrap">Payout method</TableHead>
+                    <TableHead className="whitespace-nowrap text-right">Vehicles</TableHead>
+                    <TableHead className="whitespace-nowrap text-right">Lifetime paid</TableHead>
+                    <TableHead className="whitespace-nowrap text-right">Outstanding</TableHead>
+                    <TableHead className="w-px whitespace-nowrap">Status</TableHead>
                     <TableHead><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>

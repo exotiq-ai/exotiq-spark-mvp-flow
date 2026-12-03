@@ -515,7 +515,7 @@ export const BulkUploadModal = ({
                   onReviewQueue?.();
                   handleClose();
                 }}>
-                  Review Queue ({unmatchedCount})
+                  Review queue ({unmatchedCount})
                 </Button>
               )}
               <Button onClick={handleClose}>

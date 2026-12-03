@@ -82,3 +82,11 @@ export function groupEventQuotes<T, Q extends QuoteLike>(
     })
     .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.eventName.localeCompare(b.eventName));
 }
+
+/**
+ * MotorIQ's tabs, in order. "Rate Tiers" (a tab that only said the tiers had moved) was removed by the
+ * owner in round 4: rate tiers live in Fleet → Pricing, linked from the Dynamic pricing header. An old
+ * `?tab=rate-tiers` link names no tab here, so the shared tab bar opens the first one (Overview).
+ */
+export const MOTORIQ_TAB_IDS = ['overview', 'calendar', 'pricing', 'forecast'] as const;
+export type MotorIQTabId = (typeof MOTORIQ_TAB_IDS)[number];

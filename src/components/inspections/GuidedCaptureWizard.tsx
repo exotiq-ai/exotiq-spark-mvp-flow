@@ -214,7 +214,7 @@ export const GuidedCaptureWizard = ({
               className="w-full bg-success text-success-foreground hover:bg-success/90"
             >
               <Check className="h-4 w-4 mr-2" />
-              Review Photos ({completedCount}/{photos.length})
+              Review photos ({completedCount}/{photos.length})
             </Button>
           </div>
         )}

@@ -5,7 +5,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useMoney } from "@/hooks/useMoney";
 import type { MotorIQState } from "@/hooks/useMotorIQ";
 import { SEGMENT_LABELS } from "@/lib/eventImpact";
-import { niceRange } from "@/lib/motoriq/format";
+import { formatDay, formatDayRange } from "@/lib/statusLabels";
 import { placeName } from "@/lib/motoriq/voice";
 import type { InsightAction, PriceRecommendation, VehicleFacts } from "@/lib/motoriq/types";
 import { cn } from "@/lib/utils";
@@ -70,7 +70,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       <section className="rounded-xl border bg-card p-4" aria-label="MotorIQ summary">
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-text" role="img" aria-label="Written by MotorIQ" />
-          <span>{snapshot.scope} · as of {niceRange(snapshot.asOf, snapshot.asOf)} ({placeName(snapshot.timeZone)} time)</span>
+          <span>{snapshot.scope} · as of {formatDay(snapshot.asOf)} ({placeName(snapshot.timeZone)} time)</span>
         </p>
         <p className="mt-1.5 text-base font-semibold leading-snug sm:text-lg">{snapshot.summary}</p>
         {(!state.eventsReady || state.blockedUnavailable) && (
@@ -124,13 +124,20 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
           )}
         </div>
         {snapshot.insights.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Nothing needs attention right now: bookings are filling at their usual pace and no confirmed event is about to change demand.
-          </div>
+          </p>
         ) : (
-          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
-            {snapshot.insights.map((i) => <InsightCard key={i.id} insight={i} onAction={handleAction} canApply={canApply} />)}
-          </div>
+          // A flat ranked list (most important first), like Pulse's Attention list: one hairline row per
+          // insight with its sentence, its actions and where it comes from. It was a grid of same-size
+          // icon cards that left a hole when four wrapped three and one.
+          <ol className="divide-y divide-border/60 border-y border-border/60">
+            {snapshot.insights.map((i) => (
+              <li key={i.id}>
+                <InsightCard insight={i} onAction={handleAction} canApply={canApply} />
+              </li>
+            ))}
+          </ol>
         )}
       </section>
 
@@ -176,30 +183,31 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
 };
 
 const CarRow = ({ v, rec, money, onOpen }: { v: VehicleFacts; rec?: PriceRecommendation; money: (n: number) => string; onOpen: () => void }) => {
-  const fwd = v.forward7.share;
+  // Five columns only from lg: at 768 they cut the car's name. Below lg the name and group take the first
+  // line and the figures sit two by two under it. The "Next 7 days" figure is a number, not a bar: an empty
+  // grey track on every row said nothing the percentage did not.
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex min-h-14 w-full flex-col gap-2 px-4 py-3 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.3fr)] sm:items-center sm:gap-3" aria-label={`${v.name}: open rate editor`}>
+      <button type="button" onClick={onOpen} className="flex min-h-14 w-full flex-col gap-2 px-4 py-3 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.4fr)] lg:items-center lg:gap-3" aria-label={`${v.name}: open rate editor`}>
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium">{v.name}</span>
+          <span className="block text-sm font-medium lg:truncate">{v.name}</span>
           <span className="block text-xs text-muted-foreground">{SEGMENT_LABELS[v.segment]}</span>
         </span>
-        <span className="min-w-0">
-          <span className="block text-xs text-muted-foreground">Next 7 days</span>
-          <span className="flex items-center gap-2">
-            <span className="h-1.5 w-full max-w-[90px] overflow-hidden rounded-full bg-muted/60"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round((fwd ?? 0) * 100)}%` }} /></span>
-            <span className="text-xs tabular-nums">{pc(fwd)}</span>
+        <span className="grid grid-cols-2 gap-x-4 gap-y-2 lg:contents">
+          <span>
+            <span className="block text-xs text-muted-foreground">Next 7 days</span>
+            <span className="text-sm tabular-nums">{pc(v.forward7.share)}</span>
           </span>
+          <span>
+            <span className="block text-xs text-muted-foreground">Last 30 days</span>
+            <span className="text-sm tabular-nums">{pc(v.trailing30.share)}</span>
+          </span>
+          <span>
+            <span className="block text-xs text-muted-foreground">Listed rate</span>
+            <span className="text-sm tabular-nums">{money(v.currentRate)}</span>
+          </span>
+          <span className="min-w-0"><Suggestion rec={rec} money={money} /></span>
         </span>
-        <span>
-          <span className="block text-xs text-muted-foreground">Last 30 days</span>
-          <span className="text-sm tabular-nums">{pc(v.trailing30.share)}</span>
-        </span>
-        <span>
-          <span className="block text-xs text-muted-foreground">Listed rate</span>
-          <span className="text-sm tabular-nums">{money(v.currentRate)}</span>
-        </span>
-        <span className="min-w-0"><Suggestion rec={rec} money={money} /></span>
       </button>
     </li>
   );
@@ -217,7 +225,7 @@ const Suggestion = ({ rec, money }: { rec?: PriceRecommendation; money: (n: numb
           {rec.action === "raise" ? "Raise" : "Lower"} to {money(rec.recommendedRate)} ({rec.changePct > 0 ? "+" : ""}{Math.round(rec.changePct * 100)}%)
         </span>
       )}
-      {quote && <span className="text-xs text-muted-foreground">{niceRange(quote.from, quote.to)}: quote {money(quote.rate)}</span>}
+      {quote && <span className="text-xs text-muted-foreground">{formatDayRange(quote.from, quote.to)}: quote {money(quote.rate)}</span>}
     </span>
   );
 };

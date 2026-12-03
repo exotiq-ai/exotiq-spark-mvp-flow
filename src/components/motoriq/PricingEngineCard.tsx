@@ -5,7 +5,10 @@ import { Button } from "@/components/ui/button";
 import { useMoney } from "@/hooks/useMoney";
 import type { MotorIQState } from "@/hooks/useMotorIQ";
 import { SEGMENT_LABELS } from "@/lib/eventImpact";
-import { niceRange } from "@/lib/motoriq/format";
+import { formatDayRange } from "@/lib/statusLabels";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { Link } from "react-router-dom";
+import { plainEventName } from "@/lib/eventImpact";
 import type { EventRate, PriceRecommendation, VehicleFacts } from "@/lib/motoriq/types";
 import { quoteState, type RateOverride } from "@/lib/motoriq/dateRates";
 import { useRateOverrideActions } from "@/hooks/useRateOverrideActions";
@@ -48,7 +51,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
     run(`${r.vehicleId}|${e.from}`, () => apply({
       vehicleId: r.vehicleId, from: e.from, to: e.to, rate: e.rate, source: "motoriq",
       reason: e.names.slice(0, 2).join(", "), eventRef: `${e.names[0] ?? "event"}|${e.from}`,
-    }).then(() => undefined), `Applied for ${niceRange(e.from, e.to)}`);
+    }).then(() => undefined), `Applied for ${formatDayRange(e.from, e.to)}`);
   const revert = (id: string) => run(id, () => revoke(id), "Date rate removed");
 
   const rows = useMemo(() => {
@@ -101,9 +104,24 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
   return (
     <div className="space-y-4">
       <section className="rounded-xl border bg-card p-4" aria-label="Rates for the next 7 days">
-        <p className="text-base font-semibold leading-snug sm:text-lg">{snapshot.summary}</p>
+        {/* Its own headline: the Overview's summary sentence is not repeated here (round 3, F14). */}
+        <p className="text-base font-semibold leading-snug sm:text-lg">
+          {counts.changes > 0
+            ? `${counts.changes} rate ${counts.changes === 1 ? "change is" : "changes are"} suggested for the next 7 days`
+            : "No rate changes are suggested for the next 7 days"}
+          {counts.quotes > 0 ? `, and ${counts.quotes} ${counts.quotes === 1 ? "car has" : "cars have"} event quotes.` : "."}
+        </p>
         <p className="mt-1 text-sm text-muted-foreground">
           Every suggestion below shows what it rests on. Base-rate changes come from how fast the week is filling compared with your usual pace; event premiums are quotes for specific dates. Apply one and it prices only those dates; your base rate never changes.
+        </p>
+        {/* Rate tiers are set per car in Fleet; MotorIQ's own tab for them only said they had moved. */}
+        <p className="mt-1 text-sm">
+          <Link
+            to={moduleIdToPath("fleet", { tab: "pricing" })}
+            className="inline-flex min-h-10 items-center text-primary-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0"
+          >
+            Rate tiers are in Fleet → Pricing
+          </Link>
         </p>
         {canApply && counts.changes > 0 && (
           <Button className="mt-3 min-h-10" onClick={() => onApplyRates(undefined)}><TrendingUp className="mr-1.5 h-4 w-4" aria-hidden="true" />Review {counts.changes} rate {counts.changes === 1 ? "change" : "changes"}</Button>
@@ -141,14 +159,15 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
             </ul>
           )}
           {quoteGroups.map((g) => (
-            <section key={g.key} aria-label={`${g.eventName}, ${niceRange(g.from, g.to)}`} className="overflow-hidden rounded-xl border bg-card">
+            <section key={g.key} aria-label={`${plainEventName(g.eventName)}, ${formatDayRange(g.from, g.to)}`} className="overflow-hidden rounded-xl border bg-card">
               <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border/60 px-4 py-3">
                 <h2 className="min-w-0 text-base font-semibold">
                   <Calendar className="mr-1.5 inline h-4 w-4 align-[-2px] text-muted-foreground" aria-hidden="true" />
-                  {g.eventName}
+                  {plainEventName(g.eventName)}
                 </h2>
                 <p className="text-sm text-muted-foreground tabular-nums">
-                  {niceRange(g.from, g.to)} · {g.premiumLabel} · {g.items.length} {g.items.length === 1 ? "car" : "cars"}
+                  {formatDayRange(g.from, g.to)} <span className="whitespace-nowrap">· {g.premiumLabel}</span>{" "}
+                  <span className="whitespace-nowrap">· {g.items.length} {g.items.length === 1 ? "car" : "cars"}</span>
                 </p>
               </header>
               <ul className="divide-y divide-border/60">
@@ -221,7 +240,7 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
               <li key={`${e.from}-${e.to}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
                 <span className="min-w-0">
                   <Calendar className="mr-1.5 inline h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                  <strong>{niceRange(e.from, e.to)}</strong>: quote {money(e.rate)} <span className="text-xs text-muted-foreground">(+{e.premiumPct}% · {e.names.slice(0, 2).join(", ")})</span>
+                  <strong>{formatDayRange(e.from, e.to)}</strong>: quote {money(e.rate)} <span className="text-xs text-muted-foreground">(+{e.premiumPct}% · {e.names.slice(0, 2).map(plainEventName).join(", ")})</span>
                   {applied && !stale && <span className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-success-text"><Check className="h-3 w-3" aria-hidden="true" />Applied</span>}
                   {stale && <span className="ml-2 text-xs text-warning-text">Applied at {money(Number(applied!.daily_rate))}; the quote has moved</span>}
                   {manual && <span className="ml-2 text-xs text-muted-foreground">You set {money(Number(manual.daily_rate))} by hand for these dates, which takes priority.</span>}
@@ -233,7 +252,7 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
                   {canApply && (!applied || stale) && !manual && (
                     <Button size="sm" variant="outline" className="h-10 px-2.5 text-xs lg:h-8" disabled={busy === key} onClick={() => onApplyQuote(e)}>{stale ? "Update" : "Apply quote"}</Button>
                   )}
-                  <Button size="sm" variant="ghost" className="h-10 w-10 px-0 lg:h-8 lg:w-8" onClick={() => onCopy(`${niceRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy quote for ${niceRange(e.from, e.to)}`}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+                  <Button size="sm" variant="ghost" className="h-10 w-10 px-0 lg:h-8 lg:w-8" onClick={() => onCopy(`${formatDayRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy quote for ${formatDayRange(e.from, e.to)}`}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button>
                 </span>
               </li>
             );
@@ -242,7 +261,7 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
             <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
               <span className="min-w-0">
                 <Tag className="mr-1.5 inline h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                <strong>{niceRange(o.start_date, o.end_date)}</strong>: {money(Number(o.daily_rate))}/day <span className="text-xs text-muted-foreground">({o.source === "manual" ? "set by hand" : "MotorIQ quote"}{o.reason ? ` · ${o.reason}` : ""})</span>
+                <strong>{formatDayRange(o.start_date, o.end_date)}</strong>: {money(Number(o.daily_rate))}/day <span className="text-xs text-muted-foreground">({o.source === "manual" ? "set by hand" : "MotorIQ quote"}{o.reason ? ` · ${o.reason}` : ""})</span>
               </span>
               {canApply && <Button size="sm" variant="ghost" className="h-10 px-2 text-xs lg:h-8" disabled={busy === o.id} onClick={() => onRevert(o.id)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Revert</Button>}
             </li>
@@ -299,7 +318,7 @@ const QuoteRow = ({ r, e, money, canApply, overrides, busy, onEdit, onCopy, onAp
         {canApply && (!applied || stale) && !manual && (
           <Button size="sm" variant="outline" className="h-10 px-2.5 text-xs lg:h-8" disabled={busy === key} onClick={onApplyQuote} aria-label={`${stale ? "Update the quote" : "Apply the quote"} on ${r.name}`}>{stale ? "Update" : "Apply quote"}</Button>
         )}
-        <Button size="sm" variant="ghost" className="h-10 w-10 px-0 lg:h-8 lg:w-8" onClick={() => onCopy(`${r.name}, ${niceRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy the quote for ${r.name}`}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+        <Button size="sm" variant="ghost" className="h-10 w-10 px-0 lg:h-8 lg:w-8" onClick={() => onCopy(`${r.name}, ${formatDayRange(e.from, e.to)}: ${money(e.rate)}/day`)} aria-label={`Copy the quote for ${r.name}`}><Copy className="h-3.5 w-3.5" aria-hidden="true" /></Button>
         <Button size="sm" variant="ghost" className="h-10 w-10 px-0 lg:h-8 lg:w-8" onClick={onEdit} aria-label={`Edit the rate of ${r.name}`}><Pencil className="h-3.5 w-3.5" aria-hidden="true" /></Button>
       </div>
     </li>

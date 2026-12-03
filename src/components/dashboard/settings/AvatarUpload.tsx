@@ -18,9 +18,11 @@ interface AvatarUploadProps {
   currentAvatarUrl: string | null;
   displayName: string;
   onAvatarChange: (url: string | null) => void;
+  /** "stack" (default): photo above its buttons. "row": photo and buttons on one line. */
+  layout?: "stack" | "row";
 }
 
-export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: AvatarUploadProps) => {
+export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange, layout = "stack" }: AvatarUploadProps) => {
   const { toast } = useToast();
   const { user } = useAuth();
   const [isUploading, setIsUploading] = useState(false);
@@ -163,15 +165,17 @@ export const AvatarUpload = ({ currentAvatarUrl, displayName, onAvatarChange }: 
 
   return (
     <>
-      <div className="flex flex-col items-center space-y-4">
-        <Avatar className="w-24 h-24">
+      {/* "row": the photo and its two buttons on one line, above a form (My Account), so the photo does not
+          take a column of its own beside the fields. */}
+      <div className={layout === "row" ? "flex items-center gap-4" : "flex flex-col items-center space-y-4"}>
+        <Avatar className={layout === "row" ? "h-16 w-16 shrink-0" : "w-24 h-24"}>
           <AvatarImage src={currentAvatarUrl || undefined} alt="" />
-          <AvatarFallback className="text-2xl bg-primary text-primary-foreground">
+          <AvatarFallback className={layout === "row" ? "text-lg bg-primary text-primary-foreground" : "text-2xl bg-primary text-primary-foreground"}>
             {initials}
           </AvatarFallback>
         </Avatar>
         
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className={layout === "row" ? "flex flex-wrap gap-2" : "flex flex-wrap justify-center gap-2"}>
           <Button
             variant="outline"
             size="sm"

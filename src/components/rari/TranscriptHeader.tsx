@@ -66,17 +66,19 @@ export const TranscriptHeader = ({
       </div>
       
       <div className="flex gap-1.5 md:gap-2 flex-shrink-0">
-        {/* Mobile: Icon only, Desktop: Icon + Text */}
-        <Button 
-          variant="ghost" 
-          size="sm"
-          onClick={() => setSearchOpen(true)}
-          aria-label="Search the transcript"
-          className="h-10 min-w-10 lg:h-9 lg:min-w-0"
-        >
-          <Search className="h-3.5 w-3.5 md:mr-1" aria-hidden="true" />
-          <span className="hidden md:inline">Search</span>
-        </Button>
+        {/* Search appears once there is a transcript, like Export: an empty transcript offers nothing to find. */}
+        {messageCount > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search the transcript"
+            className="h-10 min-w-10 lg:h-9 lg:min-w-0"
+          >
+            <Search className="h-3.5 w-3.5 md:mr-1" aria-hidden="true" />
+            <span className="hidden md:inline">Search</span>
+          </Button>
+        )}
 
         {conversationDbId && !isConnected && (
           <EmailSummaryButton

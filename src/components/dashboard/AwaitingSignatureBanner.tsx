@@ -20,7 +20,7 @@ interface PendingDoc {
  * one or more tenant_documents in 'sent' or 'viewed' status. Owners/admins
  * only — others see nothing (they can't sign anyway).
  */
-export const AwaitingSignatureBanner = () => {
+export const AwaitingSignatureBanner = ({ onPendingChange }: { onPendingChange?: (pending: boolean) => void } = {}) => {
   const { user } = useAuth();
   const { currentTeam, userRole } = useTeam();
   const [docs, setDocs] = useState<PendingDoc[]>([]);
@@ -52,6 +52,10 @@ export const AwaitingSignatureBanner = () => {
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [currentTeam?.id, load]);
+
+  // Tells the page whether this banner's filled "Review and sign" is showing, so the page keeps one primary.
+  const showing = featureFlags.tenantEsignature && canSign && docs.length > 0;
+  useEffect(() => { onPendingChange?.(showing); }, [showing, onPendingChange]);
 
   if (!featureFlags.tenantEsignature) return null;
   if (!canSign || docs.length === 0) return null;

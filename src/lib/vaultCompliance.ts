@@ -6,6 +6,8 @@
 //               including documents with no expiry date). A document is in exactly one state.
 //   • Score   — compliant ÷ tracked documents. "Expiring" is not counted as compliant and is never shown as expired.
 
+import { documentStatusBadge, formatDay, type StatusBadge } from './statusLabels';
+
 export const EXPIRING_SOON_DAYS = 30;
 
 export const COMPLIANCE_CATEGORIES = [
@@ -112,5 +114,45 @@ export function complianceSummary(
     percentage,
     status: total === 0 ? 'empty' : percentage >= 80 ? 'good' : percentage >= 50 ? 'warning' : 'critical',
     untracked,
+  };
+}
+
+// ── One document row: its badge and its date line (round 3) ─────────────────────────────────────────────
+// The row badge read the stored `status` column while the compliance block above it read `expires_at`, so a
+// licence that expired a year ago was badged "Expiring" and a registration past its date "Active", beside a
+// block counting both as expired. A row with an expiry date now takes its state from the same dated rule
+// (`documentComplianceState`); the stored status is used only for what the date cannot say (archived,
+// pending, a document with no expiry).
+
+interface DocumentRowInput extends ComplianceDocument {
+  status?: string | null;
+  signed_at?: string | Date | null;
+}
+
+export interface DocumentRowStatus {
+  badge: StatusBadge;
+  /** "Signed Nov 8, 2026", "Expired Nov 29, 2025", "Expires Dec 20, 2026" or "No expiry". */
+  dateLine: string;
+}
+
+/** Stored keys that only ever restated the date; the date decides instead. */
+const DATED_KEYS = new Set(['', 'active', 'valid', 'expiring', 'expiring_soon', 'expired']);
+
+export function documentRowStatus(doc: DocumentRowInput, now: Date = new Date()): DocumentRowStatus {
+  if (doc.signed_at) {
+    return { badge: documentStatusBadge(doc.status, { signed: true }), dateLine: `Signed ${formatDay(doc.signed_at)}` };
+  }
+  const hasExpiry = !!doc.expires_at && Number.isFinite(new Date(doc.expires_at).getTime());
+  if (!hasExpiry) {
+    return { badge: documentStatusBadge(doc.status), dateLine: 'No expiry' };
+  }
+  const state = documentComplianceState(doc, now);
+  const day = formatDay(doc.expires_at);
+  if (state === 'expired') return { badge: { label: 'Expired', variant: 'destructive' }, dateLine: `Expired ${day}` };
+  if (state === 'expiring') return { badge: { label: 'Expiring', variant: 'warning' }, dateLine: `Expires ${day}` };
+  const stored = String(doc.status ?? '').trim().toLowerCase();
+  return {
+    badge: DATED_KEYS.has(stored) ? { label: 'Active', variant: 'success' } : documentStatusBadge(doc.status),
+    dateLine: `Expires ${day}`,
   };
 }

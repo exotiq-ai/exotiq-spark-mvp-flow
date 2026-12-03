@@ -262,15 +262,19 @@ export const LegalSection = () => {
                 currentVersion: doc.version,
               });
               return (
-                <li key={t} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+                <li key={t} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
                   <div className="min-w-0">
                     <a
                       href={doc.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[40px] items-center text-sm font-medium hover:underline lg:min-h-0"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-primary-text underline-offset-2 hover:underline lg:min-h-0"
                     >
+                      {/* Looks like a link without a hover (touch): link colour and the same external-link mark
+                          as the accept dialog's "Open full document". */}
                       {doc.label}
+                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       v{doc.version} · Effective {doc.effectiveDate}
@@ -389,7 +393,7 @@ export const LegalSection = () => {
           ) : (
             <ul className="divide-y divide-border">
               {rows.map((r) => (
-                <li key={r.id} className="px-4 py-3 sm:px-5">
+                <li key={r.id} className="py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="text-sm font-medium">{humanizeKey(r.event_type)}</span>
                     <time dateTime={r.accepted_at} className="shrink-0 text-xs text-muted-foreground tabular-nums">

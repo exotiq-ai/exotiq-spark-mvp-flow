@@ -75,11 +75,13 @@ describe('Pulse: a late return is a car that went out', () => {
     expect(screen.getByRole('heading', { name: '3 items need attention' })).toBeInTheDocument();
     const late = screen.getByRole('button', { name: /^Late returns/ });
     expect(late).toHaveTextContent('1');
-    const never = screen.getByRole('button', { name: /^Never picked up — needs closing/ });
+    // Round 4: the label is short enough for a phone; what to do opens with the row.
+    const never = screen.getByRole('button', { name: /^Never picked up/ });
     expect(never).toHaveTextContent('2');
 
     fireEvent.click(never);
     expect(screen.getAllByText(/no check-out recorded/)).toHaveLength(2);
+    expect(screen.getByText(/Close or cancel these bookings/)).toBeInTheDocument();
   });
 
   it('Happening Now lists only the checked-out car as late, and says where its link goes', () => {
@@ -119,11 +121,11 @@ describe('Pulse: a late return is a car that went out', () => {
 describe('Margin: the period charts', () => {
   const cancelled = (total: number) => ({ id: `b-${total}`, vehicle_id: 'v1', total_value: total, status: 'cancelled' });
 
-  it('collapse to one note when every booking in the period is cancelled', () => {
+  it('draw nothing when every booking in the period is cancelled (the table above says it is empty)', () => {
     margin.current = { ...margin.current, bookings: [cancelled(1200), cancelled(800)], expenses: [] };
-    render(<MarginCharts />);
-    expect(screen.getByText(/nothing to chart/)).toBeInTheDocument();
+    const { container } = render(<MarginCharts />);
     expect(screen.queryByText(/^chart:/)).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('are drawn when a booking counts for revenue, or when there are expenses', () => {

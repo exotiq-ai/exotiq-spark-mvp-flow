@@ -26,6 +26,8 @@ interface Expense {
 }
 
 import { useMarginFilters } from "./MarginFiltersContext";
+import { MarginLoadError } from "./MarginLoadError";
+import { describeError } from "@/lib/describeError";
 
 export function ExpensesTab() {
   const { start, end } = useMarginFilters();
@@ -34,6 +36,8 @@ export function ExpensesTab() {
   const [vehicleMap, setVehicleMap] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  // A failed read is an error with Retry, never an empty list.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const highlight = searchParams.get("highlight");
   const highlightRowRef = useRef<HTMLElement | null>(null);
@@ -42,7 +46,8 @@ export function ExpensesTab() {
   const refresh = async () => {
     if (!currentTeam?.id) return;
     setLoading(true);
-    const [{ data: exps }, { data: vehs }] = await Promise.all([
+    setLoadError(null);
+    const [{ data: exps, error: expsError }, { data: vehs, error: vehsError }] = await Promise.all([
       supabase
         .from("vehicle_expenses")
         .select("id, expense_type, amount, expense_date, vendor, notes, vehicle_id, source_module")
@@ -52,6 +57,11 @@ export function ExpensesTab() {
         .order("expense_date", { ascending: false }),
       supabase.from("vehicles").select("id, make, model").eq("team_id", currentTeam.id),
     ]);
+    if (expsError || vehsError) {
+      setLoadError(describeError(expsError || vehsError, "Expenses could not be loaded. Try again."));
+      setLoading(false);
+      return;
+    }
     setRows((exps || []) as any);
     const map: Record<string, string> = {};
     (vehs || []).forEach((v: any) => (map[v.id] = `${v.make} ${v.model}`));
@@ -78,6 +88,8 @@ export function ExpensesTab() {
   const vehicleLabel = (r: Expense) => (r.vehicle_id ? vehicleMap[r.vehicle_id] || "—" : "Overhead");
   const highlightClass = (r: Expense) => (r.id === highlight ? "bg-primary/10 ring-2 ring-inset ring-primary/40 transition-all" : "");
   const highlightRef = (r: Expense) => (el: HTMLElement | null) => { if (r.id === highlight) highlightRowRef.current = el; };
+
+  if (loadError) return <MarginLoadError title="Expenses could not load" message={loadError} onRetry={refresh} />;
 
   return (
     <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("subtab", v); return sp; }, { replace: true })}>

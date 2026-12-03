@@ -126,16 +126,23 @@ describe('Settings → Payments: connecting Stripe', () => {
   });
 });
 
-describe('Settings → Payments: one Save placement', () => {
-  it('says "Unsaved changes" beside Save once a method is switched', async () => {
+// Round 3 (Opus F15): the methods are switches, saved the moment they move, with a toast; no Save button.
+describe('Settings → Payments: switches save on change', () => {
+  it('saves a switched method at once and says so, with no Save button on the page', async () => {
     render(<PaymentMethodsSection />);
     await waitFor(() => expect(screen.getByText('Active')).toBeInTheDocument());
-    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Save payment methods/ })).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: /Zelle/ }));
-    const save = screen.getByRole('button', { name: /Save payment methods/ });
-    expect(within(save.parentElement as HTMLElement).getByText('Unsaved changes')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('switch', { name: /Zelle/ }));
+    await waitFor(() => expect(state.toasts.some((t) => t.title === 'Payment methods saved')).toBe(true));
+    expect(screen.getByRole('switch', { name: /Zelle/ })).toBeChecked();
     expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+
+  it('says what is true once connected, not "Connect your Stripe account" (Fable M9)', async () => {
+    render(<PaymentMethodsSection />);
+    await waitFor(() => expect(screen.getByText('Active')).toBeInTheDocument());
+    expect(screen.queryByText(/Connect your Stripe account to accept/)).toBeNull();
+    expect(screen.getByText(/run through your Stripe account/)).toBeInTheDocument();
   });
 });
 

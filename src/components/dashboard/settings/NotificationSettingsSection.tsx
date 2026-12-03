@@ -1,20 +1,15 @@
 import { useState, useEffect } from "react";
 import { SettingSwitchRow } from "./SettingSwitchRow";
-import { SettingsBlock, SettingsFormActions, SettingsSection, SettingsSurface } from "./SettingsSection";
+import { SettingsActions, SettingsBlock, SettingsNotice, SettingsSection } from "./SettingsSection";
+import { useReportUnsavedChanges } from "./UnsavedChangesContext";
 import { describeError } from "@/lib/describeError";
 import { describeFunctionError } from "@/lib/functionError";
 import { canSavePreferences } from "@/lib/notificationPrefsGuard";
-import { hasUnsavedChanges } from "@/lib/unsavedChanges";
+import { withPreference } from "@/lib/notificationPrefsSave";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { 
-  Check,
-  Loader2,
-  Eye,
-  EyeOff
-} from "lucide-react";
+import { Loader2, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -53,10 +48,11 @@ export const NotificationSettingsSection = () => {
     slack_payments: false,
   });
 
-  // What is stored (or the defaults, when nothing is yet). These switches look instant but are written only
-  // by Save, so the page says "Unsaved changes" while the form differs from this.
-  const [savedPreferences, setSavedPreferences] = useState<NotificationPreferences | null>(null);
-  const unsaved = hasUnsavedChanges(savedPreferences, preferences);
+  // Each switch is saved the moment it is flipped (with a toast), like every other switch in Settings. The
+  // webhook URL is typed, so it has its own Save beside it; `webhookDraft` is what is in the field.
+  const [webhookDraft, setWebhookDraft] = useState("");
+  const savedWebhook = preferences.slack_webhook_url ?? "";
+  const webhookUnsaved = !loading && loadError === null && webhookDraft.trim() !== savedWebhook;
 
   useEffect(() => {
     if (user) {
@@ -79,12 +75,11 @@ export const NotificationSettingsSection = () => {
 
       if (data) {
         setPreferences(data as NotificationPreferences);
-        setSavedPreferences(data as NotificationPreferences);
+        setWebhookDraft((data as NotificationPreferences).slack_webhook_url ?? "");
       } else {
-        // Create default preferences
-        const defaults = { ...preferences, user_id: user.id };
-        setPreferences(defaults);
-        setSavedPreferences(defaults);
+        // Nothing stored yet: the defaults, written on the first change.
+        setPreferences({ ...preferences, user_id: user.id });
+        setWebhookDraft("");
       }
       setLoadError(null);
     } catch (error) {
@@ -97,33 +92,46 @@ export const NotificationSettingsSection = () => {
     }
   };
 
-  const savePreferences = async () => {
-    if (!user) return;
-    if (!canSavePreferences({ loading, loadFailed: loadError !== null, saving })) return;
+  // Writes the whole row with one value changed. The switch moves at once; a refused write puts it back.
+  // Resolves true when the change was stored.
+  const savePreference = async <K extends keyof NotificationPreferences>(
+    key: K,
+    value: NotificationPreferences[K],
+    successMessage: string,
+  ): Promise<boolean> => {
+    if (!user) return false;
+    if (!canSavePreferences({ loading, loadFailed: loadError !== null, saving })) return false;
 
+    const previous = preferences;
+    const next = withPreference(previous, key, value, user.id);
+    setPreferences(next);
     setSaving(true);
     try {
-      const { error } = await supabase
-        .from("notification_preferences")
-        .upsert({
-          ...preferences,
-          user_id: user.id,
-        }, { onConflict: "user_id" });
-
+      const { error } = await supabase.from("notification_preferences").upsert(next, { onConflict: "user_id" });
       if (error) throw error;
-
-      setSavedPreferences({ ...preferences, user_id: user.id });
-      toast.success("Notification preferences saved");
+      toast.success(successMessage);
+      return true;
     } catch (error) {
       console.error("Error saving preferences:", error);
+      setPreferences(previous);
       toast.error("Couldn't save your preferences", { description: describeError(error) });
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
+  const toggle = (key: Exclude<keyof NotificationPreferences, "id" | "user_id" | "slack_webhook_url">) =>
+    (checked: boolean) => void savePreference(key, checked, "Notification preferences saved");
+
+  const saveWebhook = () => savePreference("slack_webhook_url", webhookDraft.trim() || null, "Webhook URL saved");
+
+  // Leaving with a typed, unsaved webhook URL asks first.
+  useReportUnsavedChanges(webhookUnsaved, { label: "the Slack webhook URL", save: saveWebhook });
+
   const testSlackWebhook = async () => {
-    if (!preferences.slack_webhook_url) {
+    const webhookUrl = webhookDraft.trim();
+    if (!webhookUrl) {
       toast.error("Please enter a Slack webhook URL first");
       return;
     }
@@ -132,7 +140,7 @@ export const NotificationSettingsSection = () => {
     try {
       const { error } = await supabase.functions.invoke("slack-notify", {
         body: {
-          webhookUrl: preferences.slack_webhook_url,
+          webhookUrl,
           message: "🎉 exotiq Slack integration test successful!",
           test: true,
         },
@@ -151,13 +159,6 @@ export const NotificationSettingsSection = () => {
     }
   };
 
-  const updatePreference = <K extends keyof NotificationPreferences>(
-    key: K,
-    value: NotificationPreferences[K]
-  ) => {
-    setPreferences(prev => ({ ...prev, [key]: value }));
-  };
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -168,10 +169,7 @@ export const NotificationSettingsSection = () => {
 
   if (loadError) {
     return (
-      <SettingsSurface
-        role="alert"
-        className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
-      >
+      <SettingsNotice role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm">
           Couldn't load your notification preferences.{" "}
           <span className="text-muted-foreground">{loadError}</span>
@@ -179,7 +177,7 @@ export const NotificationSettingsSection = () => {
         <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchPreferences}>
           Retry
         </Button>
-      </SettingsSurface>
+      </SettingsNotice>
     );
   }
 
@@ -192,40 +190,42 @@ export const NotificationSettingsSection = () => {
           label="@Mentions"
           description="Receive an email when someone mentions you in a message"
           checked={preferences.email_mentions}
-          onCheckedChange={(checked) => updatePreference("email_mentions", checked)}
+          onCheckedChange={toggle("email_mentions")}
+          disabled={saving}
         />
         <SettingSwitchRow
           id="email-dm"
           label="Direct messages"
           description="Receive an email for new direct messages when offline"
           checked={preferences.email_direct_messages}
-          onCheckedChange={(checked) => updatePreference("email_direct_messages", checked)}
+          onCheckedChange={toggle("email_direct_messages")}
+          disabled={saving}
         />
         <SettingSwitchRow
           id="email-updates"
           label="Team updates"
           description="Weekly digest of team activity and updates"
           checked={preferences.email_team_updates}
-          onCheckedChange={(checked) => updatePreference("email_team_updates", checked)}
+          onCheckedChange={toggle("email_team_updates")}
+          disabled={saving}
         />
       </SettingsSection>
 
       {/* Slack */}
-      <SettingsSection
-        title="Slack integration"
-        description="Send notifications to your Slack workspace"
-        action={
-          <Badge variant={preferences.slack_enabled ? "success" : "neutral"}>
-            {preferences.slack_enabled ? "Connected" : "Disabled"}
-          </Badge>
-        }
-      >
+      {/* No "Connected" badge: the switch under the title says whether Slack is on, and it is stored the moment
+          it moves. When it is on with no webhook saved, the row says where the messages are missing. */}
+      <SettingsSection title="Slack integration" description="Send notifications to your Slack workspace">
         <SettingSwitchRow
           id="slack-enabled"
           label="Enable Slack notifications"
-          description="Send notifications to your connected Slack channel"
+          description={
+            preferences.slack_enabled && !savedWebhook
+              ? "On, but no webhook URL is saved yet, so nothing is sent. Add one below."
+              : "Send notifications to the Slack channel of the webhook below"
+          }
           checked={preferences.slack_enabled}
-          onCheckedChange={(checked) => updatePreference("slack_enabled", checked)}
+          onCheckedChange={toggle("slack_enabled")}
+          disabled={saving}
         />
 
         <SettingsBlock className="space-y-3">
@@ -236,8 +236,8 @@ export const NotificationSettingsSection = () => {
                 id="slack-webhook"
                 type={showWebhook ? "text" : "password"}
                 placeholder="https://hooks.slack.com/services/..."
-                value={preferences.slack_webhook_url || ""}
-                onChange={(e) => updatePreference("slack_webhook_url", e.target.value || null)}
+                value={webhookDraft}
+                onChange={(e) => setWebhookDraft(e.target.value)}
                 className="pr-10"
               />
               <Button
@@ -255,45 +255,57 @@ export const NotificationSettingsSection = () => {
             <Button
               variant="outline"
               onClick={testSlackWebhook}
-              disabled={testingSlack || !preferences.slack_webhook_url}
+              disabled={testingSlack || !webhookDraft.trim()}
             >
               {testingSlack ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Sending test" /> : "Test"}
             </Button>
           </div>
+          {/* The link's vertical padding widens its tap area on touch widths without stretching the line. */}
           <p className="text-xs text-muted-foreground">
             Create an incoming webhook in your Slack workspace settings.{" "}
             <a
               href="https://api.slack.com/messaging/webhooks"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center text-primary-text hover:underline lg:min-h-0"
+              className="py-3 text-primary-text underline-offset-2 hover:underline lg:py-0"
             >
               Learn how →
             </a>
           </p>
+          {/* The URL is typed, so it is the one thing on this page with a Save of its own. */}
+          {webhookUnsaved && (
+            <SettingsActions unsaved>
+              <Button onClick={() => void saveWebhook()} disabled={saving} className="w-full sm:w-auto">
+                {saving ? "Saving…" : "Save webhook URL"}
+              </Button>
+            </SettingsActions>
+          )}
         </SettingsBlock>
 
         {/* What goes to Slack, once it is on */}
         {preferences.slack_enabled && (
           <>
-            <h3 className="px-4 py-2.5 text-xs font-medium text-muted-foreground sm:px-5">Notification types</h3>
+            <h3 className="py-2.5 text-xs font-medium text-muted-foreground">Notification types</h3>
             <SettingSwitchRow
               id="slack-mentions"
               label="@Mentions"
               checked={preferences.slack_mentions}
-              onCheckedChange={(checked) => updatePreference("slack_mentions", checked)}
+              onCheckedChange={toggle("slack_mentions")}
+              disabled={saving}
             />
             <SettingSwitchRow
               id="slack-bookings"
               label="New bookings"
               checked={preferences.slack_bookings}
-              onCheckedChange={(checked) => updatePreference("slack_bookings", checked)}
+              onCheckedChange={toggle("slack_bookings")}
+              disabled={saving}
             />
             <SettingSwitchRow
               id="slack-payments"
               label="Payments received"
               checked={preferences.slack_payments}
-              onCheckedChange={(checked) => updatePreference("slack_payments", checked)}
+              onCheckedChange={toggle("slack_payments")}
+              disabled={saving}
             />
           </>
         )}
@@ -309,30 +321,11 @@ export const NotificationSettingsSection = () => {
           label="Enable notifications"
           description="Show real-time notifications in the app"
           checked={preferences.push_enabled}
-          onCheckedChange={(checked) => updatePreference("push_enabled", checked)}
+          onCheckedChange={toggle("push_enabled")}
+          disabled={saving}
         />
       </SettingsSection>
 
-      {/* Save: the last block of a surface, at the right, as in every Settings form. */}
-      <SettingsFormActions unsaved={unsaved}>
-        <Button
-          onClick={savePreferences}
-          disabled={!canSavePreferences({ loading, loadFailed: loadError !== null, saving })}
-          className="w-full sm:w-auto"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Check className="w-4 h-4 mr-2" aria-hidden="true" />
-              Save preferences
-            </>
-          )}
-        </Button>
-      </SettingsFormActions>
     </div>
   );
 };

@@ -584,7 +584,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 <Button variant="ghost" size="icon" className={ICON_BUTTON} onClick={navigatePrev} aria-label={viewMode === 'month' ? 'Previous month' : 'Previous week'}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <motion.h3 
+                <motion.h2 
                   key={viewMode === 'month' ? format(currentDate, 'MMMM yyyy') : `week-${format(weekStart, 'MMM d')}`}
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -595,7 +595,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     ? format(currentDate, 'MMMM yyyy')
                     : `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 6), 'MMM d, yyyy')}`
                   }
-                </motion.h3>
+                </motion.h2>
                 <Button variant="ghost" size="icon" className={ICON_BUTTON} onClick={navigateNext} aria-label={viewMode === 'month' ? 'Next month' : 'Next week'}>
                   <ChevronRight className="h-4 w-4" />
                 </Button>
@@ -841,9 +841,9 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                             ? 'bg-primary/10 ring-2 ring-inset ring-primary' 
                             : `${getDensityClass()}`}
                           ${hasConflict && !isSelected ? `bg-destructive/5 ${statusFilters.has('conflicts') ? 'ring-2 ring-inset ring-destructive/50' : ''}` : ''}
-                          ${isToday && !isSelected ? 'border-b-2 border-b-primary' : ''}
                           focus:outline-none focus:ring-2 focus:ring-primary focus:ring-inset`}
                       >
+                        {/* Today is marked once: the filled circle the legend names. */}
                         <div className="flex items-center justify-between mb-0.5">
                           {isToday ? (
                             <span className="inline-flex items-center justify-center w-6 h-6 lg:w-7 lg:h-7 rounded-full bg-primary text-primary-foreground text-xs sm:text-sm font-bold tabular-nums">
@@ -960,10 +960,11 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                   const isToday = isSameDay(day, new Date());
                   
                   return (
-                    <div key={day.toISOString()} className={`rounded-xl border overflow-hidden ${isToday ? 'border-primary/50 bg-primary/5' : 'border-border/60'}`}>
-                      <div className={`flex items-center justify-between px-4 py-2.5 ${isToday ? 'bg-primary/10' : 'bg-muted/20'}`}>
+                    // Today is marked once, by the "Today" badge; the day's box looks like the others.
+                    <div key={day.toISOString()} className="rounded-xl border border-border/60 overflow-hidden">
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-muted/20">
                         <div className="flex items-center gap-2">
-                          <span className={`text-sm font-semibold ${isToday ? 'text-primary' : ''}`}>
+                          <span className="text-sm font-semibold">
                             {format(day, 'EEEE')}
                           </span>
                           <span className="text-xs text-muted-foreground">{format(day, 'MMM d')}</span>

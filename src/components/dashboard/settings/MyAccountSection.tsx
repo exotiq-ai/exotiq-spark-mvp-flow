@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { SettingsActions, SettingsBlock, SettingsRow, SettingsSection } from "./SettingsSection";
+import { useReportUnsavedChanges } from "./UnsavedChangesContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -127,7 +128,8 @@ export const MyAccountSection = () => {
     return () => clearTimeout(t);
   }, [formData.handle, profile?.handle, user?.id]);
 
-  const handleSaveProfile = async () => {
+  // Resolves true when the profile was saved (the leave question waits on it).
+  const handleSaveProfile = async (): Promise<boolean> => {
     setIsLoading(true);
     try {
       const newHandle = formData.handle.trim().toLowerCase();
@@ -145,7 +147,7 @@ export const MyAccountSection = () => {
             variant: "destructive",
           });
           setIsLoading(false);
-          return;
+          return false;
         }
         updates.handle = newHandle;
       }
@@ -162,16 +164,21 @@ export const MyAccountSection = () => {
         title: "Profile updated",
         description: "Your account information has been saved."
       });
+      return true;
     } catch (error: unknown) {
       toast({
         title: "Couldn't save your profile",
         description: describeError(error, "Failed to update profile. Please try again."),
         variant: "destructive"
       });
+      return false;
     } finally {
       setIsLoading(false);
     }
   };
+
+  // Switching section or leaving with an unsaved profile asks first.
+  useReportUnsavedChanges(profileUnsaved, { label: "your profile", save: handleSaveProfile });
 
   const handlePasswordChange = async () => {
     if (passwordData.newPassword !== passwordData.confirmPassword) {
@@ -239,18 +246,17 @@ export const MyAccountSection = () => {
     <div className="space-y-8">
       {/* Profile */}
       <SettingsSection title="Profile information">
-        {/* The photo sits beside the fields only from `xl`. At tablet width the two shared about 590 px, which
-            left 140 px inputs that clipped the handle and the business name; at 1024 the settings rail takes
-            the same room again, so `lg` would clip too. Stacked, the fields are two columns from `sm`. */}
-        <SettingsBlock className="flex flex-col xl:flex-row gap-8">
-          {/* Avatar Section */}
-          <div className="flex flex-col items-center space-y-4 xl:self-start">
-            <AvatarUpload
-              currentAvatarUrl={profile?.avatar_url || null}
-              displayName={formData.fullName || 'User'}
-              onAvatarChange={(url) => setProfile(prev => prev ? { ...prev, avatar_url: url } : null)}
-            />
-          </div>
+        {/* The photo and its buttons are one line above the fields, at every width: beside the fields it was a
+            column of its own that left empty space under it at desktop width and squeezed the inputs on a tablet.
+            The fields pair up so each row's hints line up: name and phone, handle and email (each with a hint),
+            then the business name across the row. */}
+        <SettingsBlock className="flex flex-col gap-6">
+          <AvatarUpload
+            layout="row"
+            currentAvatarUrl={profile?.avatar_url || null}
+            displayName={formData.fullName || 'User'}
+            onAvatarChange={(url) => setProfile(prev => prev ? { ...prev, avatar_url: url } : null)}
+          />
 
           {/* Form Section */}
           <div className="flex-1 min-w-0">
@@ -263,6 +269,18 @@ export const MyAccountSection = () => {
                   value={formData.fullName}
                   onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
                   placeholder="John Doe"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="account-phone">Phone number</Label>
+                <Input
+                  id="account-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  value={formData.phone}
+                  onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                  placeholder="+1 (555) 000-0000"
                 />
               </div>
 
@@ -299,7 +317,6 @@ export const MyAccountSection = () => {
                 </p>
               </div>
 
-
               <div className="space-y-2">
                 <Label htmlFor="account-email">Email address</Label>
                 <Input
@@ -312,19 +329,7 @@ export const MyAccountSection = () => {
                 <p id="account-email-hint" className="text-xs text-muted-foreground">Email cannot be changed</p>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="account-phone">Phone number</Label>
-                <Input
-                  id="account-phone"
-                  type="tel"
-                  autoComplete="tel"
-                  value={formData.phone}
-                  onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                  placeholder="+1 (555) 000-0000"
-                />
-              </div>
-
-              <div className="space-y-2">
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="account-business-name">Business name</Label>
                 <Input
                   id="account-business-name"
@@ -460,12 +465,12 @@ export const MyAccountSection = () => {
 
       {/* Setup & tour */}
       <SettingsSection title="Setup & tour">
-        {/* Owners and admins only: the wizard writes the team's address and locations. In edit mode it shows
-            the business name read-only and leaves region and tax alone (those are edited in Business). */}
+        {/* Owners and admins only: the wizard writes the phone, website and locations. In edit mode it shows the
+            business name and address read-only, with a link to Business, and leaves region and tax alone. */}
         {business.changePath && (
           <SettingsRow
             label="Company setup"
-            description="Update your business address, contact details and locations"
+            description="Update your phone, website and locations"
           >
             <Button
               variant="outline"

@@ -53,7 +53,9 @@ export const PreviousBookingsCard = ({ bookings, vehicles, onBookingClick }: Pre
   const summary = bookingListSummary(previousBookings.length, totalValue > 0 ? `${formatCurrency(totalValue)} in rentals` : null);
 
   return (
+    // Flat: it sits in the Overview's one surface, under a hairline, not in a box of its own.
     <CollapsibleSection
+      className="rounded-none border-0"
       title="Completed bookings"
       defaultOpen={false}
       badge={summary ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{summary}</span> : undefined}

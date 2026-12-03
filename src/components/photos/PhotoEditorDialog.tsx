@@ -220,7 +220,7 @@ export function PhotoEditorDialog({ open, onOpenChange, photo, imageUrl, filenam
                   Applying…
                 </>
               ) : (
-                'Apply Changes'
+                'Apply changes'
               )}
             </Button>
           </div>

@@ -22,7 +22,9 @@ import { describeError } from "@/lib/describeError";
 import { useConfirmDialog } from "./useConfirmDialog";
 import { useIsDesktop } from "@/hooks/use-mobile";
 import { PAYOUT_PAGE_SIZE, defaultPayoutStatusFilter } from "@/lib/marginSummary";
-import { formatDay, payoutMethodLabel, payoutStatusBadge } from "@/lib/statusLabels";
+import { formatDay, formatDayRange, payoutMethodLabel, payoutStatusBadge } from "@/lib/statusLabels";
+import { MetaLine } from "@/components/dashboard/MetaLine";
+import { MarginLoadError } from "./MarginLoadError";
 
 const PAYOUT_METHODS = ["ACH", "Check", "Wire", "Stripe", "Cash", "Other"];
 
@@ -64,6 +66,8 @@ export function PartnerPayoutsTab() {
   const [vehicles, setVehicles] = useState<Record<string, string>>({});
   const [bookings, setBookings] = useState<Record<string, { reference?: string | null; start_date?: string | null; end_date?: string | null }>>({});
   const [loading, setLoading] = useState(true);
+  // A failed read is an error with Retry, never "No partner payouts yet".
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [filterPartner, setFilterPartner] = useState<string>("all");
@@ -85,11 +89,18 @@ export function PartnerPayoutsTab() {
   const refresh = async () => {
     if (!currentTeam?.id) return;
     setLoading(true);
-    const [{ data: ps }, { data: prs }, { data: vehs }] = await Promise.all([
+    setLoadError(null);
+    const [{ data: ps, error: psError }, { data: prs, error: prsError }, { data: vehs, error: vehsError }] = await Promise.all([
       supabase.from("partner_payouts").select("*").eq("team_id", currentTeam.id).order("created_at", { ascending: false }),
       supabase.from("vehicle_partners").select("id, name").eq("team_id", currentTeam.id),
       supabase.from("vehicles").select("id, make, model, name").eq("team_id", currentTeam.id),
     ]);
+    const readError = psError || prsError || vehsError;
+    if (readError) {
+      setLoadError(describeError(readError, "Partner payouts could not be loaded. Try again."));
+      setLoading(false);
+      return;
+    }
     setRows((ps || []) as any);
     const pm: Record<string, string> = {};
     (prs || []).forEach((p: any) => (pm[p.id] = p.name));
@@ -100,10 +111,15 @@ export function PartnerPayoutsTab() {
 
     const bookingIds = Array.from(new Set((ps || []).map((p: any) => p.booking_id).filter(Boolean)));
     if (bookingIds.length) {
-      const { data: bks } = await supabase
+      const { data: bks, error: bksError } = await supabase
         .from("bookings")
         .select("id, booking_ref, start_date, end_date")
         .in("id", bookingIds);
+      if (bksError) {
+        setLoadError(describeError(bksError, "Partner payouts could not be loaded. Try again."));
+        setLoading(false);
+        return;
+      }
       const bm: typeof bookings = {};
       (bks || []).forEach((b: any) => (bm[b.id] = { reference: b.booking_ref, start_date: b.start_date, end_date: b.end_date }));
       setBookings(bm);
@@ -359,11 +375,15 @@ export function PartnerPayoutsTab() {
         <Stat label="Reference" value={r.payout_reference || "—"} />
         {r.paid_at && <Stat label="Paid" value={formatDay(r.paid_at)} />}
         {r.status === "voided" && r.void_reason && <Stat label="Void reason" value={r.void_reason} />}
-        {bk?.start_date && <Stat label="Booking dates" value={`${formatDay(bk.start_date.slice(0, 10))} to ${bk.end_date ? formatDay(bk.end_date.slice(0, 10)) : "?"}`} />}
+        {bk?.start_date && <Stat label="Booking dates" value={formatDayRange(bk.start_date.slice(0, 10), bk.end_date ? bk.end_date.slice(0, 10) : null)} />}
       </dl>
     );
   };
   const partnerOptions = Object.entries(partners).sort((a, b) => a[1].localeCompare(b[1]));
+
+  if (loadError) {
+    return <MarginLoadError title="Partner payouts could not load" message={loadError} onRetry={refresh} />;
+  }
 
   return (
     <div className="space-y-4">
@@ -449,13 +469,13 @@ export function PartnerPayoutsTab() {
                       )}
                     </TableHead>
                     <TableHead className="w-10 px-1"><span className="sr-only">Details</span></TableHead>
-                    <TableHead>Created</TableHead>
-                    <TableHead>Partner</TableHead>
-                    <TableHead>Vehicle</TableHead>
-                    <TableHead>Booking</TableHead>
-                    <TableHead className="text-right">Net</TableHead>
-                    <TableHead className="text-right">To partner</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead className="whitespace-nowrap">Created</TableHead>
+                    <TableHead className="whitespace-nowrap">Partner</TableHead>
+                    <TableHead className="whitespace-nowrap">Vehicle</TableHead>
+                    <TableHead className="whitespace-nowrap">Booking</TableHead>
+                    <TableHead className="whitespace-nowrap text-right">Net</TableHead>
+                    <TableHead className="whitespace-nowrap text-right">To partner</TableHead>
+                    <TableHead className="w-px whitespace-nowrap">Status</TableHead>
                     <TableHead className="w-10 px-1"><span className="sr-only">Actions</span></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -467,7 +487,7 @@ export function PartnerPayoutsTab() {
                         <TableCell className="px-1">{selectBox(r)}</TableCell>
                         <TableCell className="px-1">{detailToggle(r, isOpen)}</TableCell>
                         <TableCell className="whitespace-nowrap text-sm tabular-nums">{formatDay(r.created_at)}</TableCell>
-                        <TableCell>{partners[r.partner_id] || "—"}</TableCell>
+                        <TableCell className="min-w-[12rem]">{partners[r.partner_id] || "—"}</TableCell>
                         <TableCell className="text-sm">{vehicles[r.vehicle_id] || "—"}</TableCell>
                         <TableCell className="whitespace-nowrap font-mono text-sm">{bookingRef(r)}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatCurrency(r.net_after_fee)}</TableCell>
@@ -513,10 +533,10 @@ export function PartnerPayoutsTab() {
                         {r.status === "pending" && <div className="-ml-2 -mt-2 shrink-0">{selectBox(r)}</div>}
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium [overflow-wrap:anywhere]">{partners[r.partner_id] || "—"}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {vehicles[r.vehicle_id] || "—"} ·{" "}
-                            <span className="whitespace-nowrap font-mono">{bookingRef(r)}</span>
-                          </p>
+                          <MetaLine
+                            className="mt-0.5 text-xs text-muted-foreground"
+                            parts={[vehicles[r.vehicle_id] || "—", <span className="font-mono">{bookingRef(r)}</span>]}
+                          />
                           <p className="text-xs text-muted-foreground tabular-nums">Created {formatDay(r.created_at)}</p>
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
@@ -525,10 +545,17 @@ export function PartnerPayoutsTab() {
                         </div>
                       </div>
                       <div className="-mb-1 -ml-2 mt-1 flex items-center justify-between gap-2">
-                        <div className="flex items-center text-xs text-muted-foreground">
-                          {detailToggle(r, isOpen)}
+                        {/* The word is part of the button: tapping "Details" opens the row, not only the chevron. */}
+                        <button
+                          type="button"
+                          onClick={() => toggleExpand(r.id)}
+                          aria-expanded={isOpen}
+                          aria-label={`${isOpen ? "Hide" : "Show"} payout details for booking ${bookingRef(r)}`}
+                          className="inline-flex h-10 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {isOpen ? <ChevronDown className="h-4 w-4" aria-hidden="true" /> : <ChevronRight className="h-4 w-4" aria-hidden="true" />}
                           <span aria-hidden="true">{isOpen ? "Hide details" : "Details"}</span>
-                        </div>
+                        </button>
                         {rowActions(r)}
                       </div>
                       {isOpen && <div className="mt-2 rounded-md bg-muted/30 p-3">{payoutDetail(r)}</div>}

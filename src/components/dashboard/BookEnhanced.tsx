@@ -54,6 +54,7 @@ import { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { pendingApprovalsStartOpen } from "@/lib/pendingApprovals";
 
 type Booking = Tables<"bookings">;
 
@@ -75,7 +76,8 @@ const PendingApprovalsBar = ({
   onDecline: (id: string) => void;
   onApprove: (id: string) => void;
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  // A short list opens at once: it is the one thing to act on here, and Home links to it.
+  const [isOpen, setIsOpen] = useState(() => pendingApprovalsStartOpen(pendingBookings.length));
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
@@ -440,7 +442,7 @@ export const BookEnhanced = () => {
               <Button
                 size="default"
                 aria-label="More booking actions"
-                className="rounded-l-none border-l border-primary-foreground/20 px-2"
+                className="rounded-l-none border-l border-primary-foreground/20 w-10 px-0 lg:w-auto lg:px-2"
                 data-testid="booking-actions-menu"
               >
                 <ChevronDown className="h-4 w-4" />
@@ -488,11 +490,13 @@ export const BookEnhanced = () => {
 
         <KpiRail label="Bookings today" items={overviewKpis} />
 
-        {/* Today's schedule: flat rows with hairlines in one surface */}
-        <Card variant="flat" className="p-4 sm:p-6">
+        {/* Today's schedule, Upcoming and Completed: one flat surface, the three lists separated by
+            hairlines and padded alike (they were three boxes, the first with twice the padding). */}
+        <Card variant="flat" className="divide-y divide-border/60 overflow-hidden">
+        <section className="p-4">
           <div className="flex items-center justify-between gap-3 mb-2">
             <div className="flex items-center gap-1">
-              <h2 className="text-base sm:text-lg font-semibold">Today's schedule</h2>
+              <h2 className="text-sm font-semibold">Today's schedule</h2>
               {/* The one Rari entry point on this screen. */}
               <AskRariQuickAction
                 variant="icon"
@@ -566,7 +570,7 @@ export const BookEnhanced = () => {
               ))}
             </ul>
           )}
-        </Card>
+        </section>
 
         {/* Upcoming Bookings - Next 15 Days */}
         <UpcomingBookingsCard bookings={bookings} vehicles={vehicles}
@@ -577,6 +581,7 @@ export const BookEnhanced = () => {
         <PreviousBookingsCard bookings={bookings} vehicles={vehicles}
           onBookingClick={(booking) => { setSelectedBooking(booking); setShowBookingDetails(true); }}
         />
+        </Card>
         </TabsContent>
 
         <TabsContent value="calendar">

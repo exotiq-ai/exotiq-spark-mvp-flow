@@ -16,7 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { feedTime } from "@/lib/teamDateTime";
 import { humanizeKey } from "@/lib/teamHubLabels";
 
-const ROW = "px-4 sm:px-5";
+// Rows sit on the page surface, so they carry no horizontal padding: their text lines up with the title.
+const ROW = "";
 
 interface PendingInvitation {
   id: string;
@@ -149,7 +150,8 @@ export const TeamInvitationsSection = ({ refreshKey = 0 }: TeamInvitationsSectio
     <SettingsSection
       title="Pending invitations"
       description={
-        loadError ? undefined : (
+        // The count only when there is something to count: with none, the empty state below says it once.
+        loadError || invitations.length === 0 ? undefined : (
           <span className="tabular-nums">
             {invitations.length} pending invitation{invitations.length !== 1 ? "s" : ""}
           </span>

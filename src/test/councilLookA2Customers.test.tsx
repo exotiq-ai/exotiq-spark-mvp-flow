@@ -28,15 +28,17 @@ describe("customer list row", () => {
   });
 
   it("is a flat row, not a card that lifts on hover", () => {
-    render(<CustomerListRow customer={customer} onClick={() => {}} />);
-    const row = screen.getByRole("button", { name: "Open Test Customer profile" });
+    const { container } = render(<CustomerListRow customer={customer} onClick={() => {}} />);
+    const row = container.firstElementChild as HTMLElement;
     expect(row.className).not.toMatch(/hover-scale|shadow|rounded-lg|border-primary/);
   });
 
-  it("still opens the profile from the keyboard", () => {
+  it("still opens the profile from the keyboard: the name is a native button", () => {
     const onClick = vi.fn();
     render(<CustomerListRow customer={customer} onClick={onClick} />);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Open Test Customer profile" }), { key: "Enter" });
+    const [button] = screen.getAllByRole("button", { name: "Open Test Customer profile" });
+    expect(button.tagName).toBe("BUTTON");
+    fireEvent.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

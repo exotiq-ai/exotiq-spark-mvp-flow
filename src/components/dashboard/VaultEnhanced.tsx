@@ -19,7 +19,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { useToast } from "@/hooks/use-toast";
 import { DocumentPreviewDialog } from "@/components/common/DocumentPreviewDialog";
-import { SkeletonCard, SkeletonMetric } from "@/components/ui/skeleton-card";
+import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
 import { EmptyState } from "@/components/common/EmptyState";
 import { AwaitingSignatureBanner } from "@/components/dashboard/AwaitingSignatureBanner";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
@@ -38,8 +38,9 @@ import {
   Search
 } from "lucide-react";
 
-import { EXPIRING_SOON_DAYS } from "@/lib/vaultCompliance";
-import { documentStatusBadge, formatDay, sentenceCase } from "@/lib/statusLabels";
+import { EXPIRING_SOON_DAYS, documentRowStatus } from "@/lib/vaultCompliance";
+import { formatDay, sentenceCase } from "@/lib/statusLabels";
+import { MetaLine } from "@/components/dashboard/MetaLine";
 
 /** Documents mounted per step; "Show more" adds the next step. */
 const DOCUMENT_PAGE_SIZE = 20;
@@ -65,6 +66,8 @@ export const VaultEnhanced = () => {
   const [previewDoc, setPreviewDoc] = useState<{ url: string; name: string } | null>(null);
   const [signDocId, setSignDocId] = useState<string | null>(null);
   const [docsShown, setDocsShown] = useState(DOCUMENT_PAGE_SIZE);
+  // While a signature request is waiting, "Review and sign" is the one filled button; Upload steps down.
+  const [signaturePending, setSignaturePending] = useState(false);
 
   // Deep-link: ?sign=<tenantDocId> opens the signing ceremony
   useEffect(() => {
@@ -136,6 +139,7 @@ export const VaultEnhanced = () => {
 
   useEffect(() => { setDocsShown(DOCUMENT_PAGE_SIZE); }, [searchQuery]);
   const shownDocuments = filteredDocuments.slice(0, docsShown);
+  const now = new Date();
   const documentsLeft = filteredDocuments.length - shownDocuments.length;
 
   const handleDownload = async (doc: any) => {
@@ -169,16 +173,10 @@ export const VaultEnhanced = () => {
 
   if (loading) {
     return (
-      <div className="space-y-4 sm:space-y-6" aria-busy="true">
+      <div className="space-y-4" aria-busy="true">
         <ModuleHeader title="Vault" />
-        <div className="h-12 bg-muted/50 rounded-lg animate-pulse" />
-        <SkeletonCard />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-        </div>
+        {/* The loaded Documents tab has no summary figures: tab bar, then rows. */}
+        <SkeletonModuleBody figures={0} rows={6} />
       </div>
     );
   }
@@ -226,7 +224,7 @@ export const VaultEnhanced = () => {
         data-tour="vault-tabs"
       >
         <TabsContent value="documents" className="space-y-4 sm:space-y-6">
-      <AwaitingSignatureBanner />
+      <AwaitingSignatureBanner onPendingChange={setSignaturePending} />
 
       {/* Compact Urgent Alert */}
       {urgentAlert && !alertDismissed && (
@@ -303,7 +301,11 @@ export const VaultEnhanced = () => {
               </span>
             )}
           </h2>
-          <Button className="min-h-10" onClick={() => setShowUploadDialog(true)}>
+          <Button
+            variant={signaturePending ? "outline" : "default"}
+            className="min-h-10 lg:min-h-9"
+            onClick={() => setShowUploadDialog(true)}
+          >
             <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
             Upload
           </Button>
@@ -344,8 +346,8 @@ export const VaultEnhanced = () => {
                 doc_ref?: string | null;
                 is_default?: boolean | null;
               };
-              const signedAt = doc.signed_at;
-              const status = documentStatusBadge(doc.status, { signed: !!signedAt });
+              // Badge and date line from one dated rule, the one the compliance block above counts with.
+              const { badge: status, dateLine } = documentRowStatus(doc, now);
               return (
                 // Phone: the name gets the full width and two lines; the status and the two actions sit on
                 // their own row underneath. From sm they move back beside the name.
@@ -358,18 +360,19 @@ export const VaultEnhanced = () => {
                         <Badge variant="neutral" className="text-xs px-1.5 py-0 flex-shrink-0">Default</Badge>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {doc.doc_ref && <span className="whitespace-nowrap font-mono">{doc.doc_ref} · </span>}
-                      {doc.type ? `${sentenceCase(doc.type)} · ` : ""}
-                      <span className="tabular-nums">{formatDay(doc.created_at, "No date")}</span>
-                      {doc.signed_by_name && ` · Signed by ${doc.signed_by_name}`}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                      {signedAt
-                        ? `Signed ${formatDay(signedAt)}`
-                        : doc.expires_at
-                          ? `Expires ${formatDay(doc.expires_at)}`
-                          : "No expiry"}
+                    <MetaLine
+                      className="text-xs text-muted-foreground"
+                      parts={[
+                        doc.doc_ref && <span className="font-mono">{doc.doc_ref}</span>,
+                        doc.type && sentenceCase(doc.type),
+                        <span className="tabular-nums">{formatDay(doc.created_at, "No date")}</span>,
+                        doc.signed_by_name && `Signed by ${doc.signed_by_name}`,
+                      ]}
+                    />
+                    <p
+                      className={`mt-0.5 text-xs tabular-nums ${status.variant === "destructive" ? "text-destructive-text" : "text-muted-foreground"}`}
+                    >
+                      {dateLine}
                     </p>
                   </div>
                   <Badge variant={status.variant} className="flex-shrink-0 whitespace-nowrap text-xs">

@@ -91,7 +91,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
       if (refreshError) {
         // Session is truly expired, redirect to login
         toast({
-          title: 'Session Expired',
+          title: 'Session expired',
           description: 'Redirecting to login...',
           variant: 'destructive',
         });
@@ -165,7 +165,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
                 className="gap-2"
               >
                 <RefreshCw className={`h-4 w-4 ${isRetrying ? 'animate-spin' : ''}`} />
-                {isRetrying ? 'Refreshing...' : 'Refresh & Retry'}
+                {isRetrying ? 'Refreshing...' : 'Refresh and retry'}
               </Button>
               {/* Clear Cache - nuclear option */}
               <Button
@@ -227,7 +227,8 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
         <div className="h-16 w-16 rounded-full bg-destructive/10 flex items-center justify-center">
           <AlertCircle className="h-8 w-8 text-destructive" />
         </div>
-        <h2 className="text-xl font-semibold text-foreground">Unable to Load Data</h2>
+        {/* The page's only heading in this state, so it is the h1 (levels never skip). */}
+        <h1 className="text-xl font-semibold text-foreground">Unable to load data</h1>
         <p className="text-muted-foreground text-center max-w-md">
           {isSessionError
             ? "Your session may have expired. Try refreshing your session or sign in again."
@@ -245,7 +246,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
             className="gap-2"
           >
             <RefreshCw className={`h-4 w-4 ${isRetrying ? 'animate-spin' : ''}`} />
-            {isRetrying ? 'Refreshing...' : 'Refresh & Retry'}
+            {isRetrying ? 'Refreshing...' : 'Refresh and retry'}
           </Button>
           
           {/* Hard Reload - most reliable fix for stale assets */}
@@ -313,9 +314,9 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
           >
             <Sparkles className="h-8 w-8 text-primary" />
           </motion.div>
-          <h2 className="text-xl font-semibold text-foreground">
+          <h1 className="text-xl font-semibold text-foreground">
             Welcome, {firstName}.
-          </h2>
+          </h1>
           <p className="text-muted-foreground text-center max-w-md">
             Let's get {companyName ? <span className="font-medium text-foreground">{companyName}</span> : 'your fleet'} set up and running.
           </p>
@@ -361,7 +362,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
         <Dialog open={showImportWizard} onOpenChange={setShowImportWizard}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
             <DialogHeader>
-              <DialogTitle>Import Fleet</DialogTitle>
+              <DialogTitle>Import fleet</DialogTitle>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto">
               <ImportWizard 
@@ -401,17 +402,17 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
           {/* Band 2 — Today at a glance */}
           <PulseStrip onModuleClick={onModuleClick} />
 
-          {/* Band 3 — Live activity + module jumps */}
+          {/* Band 3 — Live activity (+ module jumps on the phone) */}
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.15 }}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-6"
+            className="space-y-6"
           >
-            <div className="lg:col-span-2">
-              <LiveActivityStrip />
-            </div>
-            <div className="lg:col-span-1">
+            <LiveActivityStrip />
+            {/* Jump-to tiles on the phone only: from 768 px the sidebar rail already lists every
+                destination (owner decision, council round 4). */}
+            <div className="md:hidden" data-testid="quick-jump-phone-only">
               <QuickJumpTiles onModuleClick={onModuleClick} />
             </div>
           </motion.div>

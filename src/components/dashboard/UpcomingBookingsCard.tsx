@@ -53,7 +53,9 @@ export const UpcomingBookingsCard = ({ bookings, vehicles, onBookingClick }: Upc
   const summary = bookingListSummary(upcomingBookings.length, totalValue > 0 ? `${formatCurrency(totalValue)} booked` : null);
 
   return (
+    // Flat: it sits in the Overview's one surface, under a hairline, not in a box of its own.
     <CollapsibleSection
+      className="rounded-none border-0"
       title="Upcoming bookings"
       defaultOpen={true}
       badge={summary ? <span className="text-xs font-normal text-muted-foreground tabular-nums">{summary}</span> : undefined}

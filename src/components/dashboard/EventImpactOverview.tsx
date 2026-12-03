@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import {
   Briefcase, CalendarCheck, ChevronDown, ChevronRight, CircleDot, CircleHelp, ExternalLink, Gauge, MapPin, PartyPopper, ShieldCheck,
@@ -27,6 +27,7 @@ import {
   maxUplift,
   pct,
   pctRange,
+  plainEventName,
   windowPeaks,
   type Evidence,
   type ImpactEvent,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/eventImpact";
 import type { EventHistory } from "@/hooks/useEventHistory";
 import type { LiftResult } from "@/lib/eventLift";
+import { formatDayRange } from "@/lib/statusLabels";
 
 interface DayInfo {
   /** yyyy-MM-dd */
@@ -65,7 +67,7 @@ const dayDate = (iso: string) => {
 };
 const fmtDay = (iso: string, f = "EEE, MMM d") => format(dayDate(iso), f);
 const fmtRange = (e: { date: string; endDate?: string }) =>
-  !e.endDate || e.endDate === e.date ? fmtDay(e.date) : `${fmtDay(e.date, "MMM d")} – ${fmtDay(e.endDate, "MMM d")}`;
+  !e.endDate || e.endDate === e.date ? fmtDay(e.date) : formatDayRange(e.date, e.endDate);
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}%`;
 
 const GROUP_ICONS: Record<string, typeof Users> = {
@@ -239,7 +241,7 @@ const SourceLink = ({ e }: { e: ImpactEvent }) => {
       target="_blank"
       rel="noopener noreferrer"
       className="inline-flex min-h-10 items-center gap-0.5 px-1 text-xs text-muted-foreground hover:text-foreground lg:min-h-8"
-      aria-label={`Source page for ${e.name}`}
+      aria-label={`Source page for ${plainEventName(e.name)}`}
     >
       source <ExternalLink className="h-3 w-3" aria-hidden="true" />
     </a>
@@ -253,7 +255,7 @@ const MajorCard = ({ e }: { e: ImpactEvent }) => {
     <div className={cn("rounded-xl border p-3.5", ev === "unconfirmed" ? "border-dashed" : "bg-card")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="break-words font-semibold leading-tight">{e.name}</div>
+          <div className="break-words font-semibold leading-tight">{plainEventName(e.name)}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             <span>{fmtRange(e)}</span>
             {e.venue && (
@@ -300,7 +302,7 @@ const NotableRow = ({ e }: { e: ImpactEvent }) => {
   return (
     <div className="flex flex-col gap-1.5 rounded-lg px-2.5 py-2 hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <div className="min-w-0">
-        <div className="line-clamp-2 break-words text-sm font-medium sm:truncate">{e.name}</div>
+        <div className="line-clamp-2 break-words text-sm font-medium sm:truncate">{plainEventName(e.name)}</div>
         <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
           <span className="sm:truncate">{fmtRange(e)}{e.venue ? ` · ${e.venue}` : ""}</span>
         </div>
@@ -481,10 +483,12 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
 
   const today = format(new Date(), "yyyy-MM-dd");
   // "Scroll" is said only when the day row really is wider than its box (15 days fit on a desktop).
-  const timelineRef = useRef<HTMLDivElement>(null);
+  // A callback ref: the row mounts only after loading, so a plain ref was still empty when the effect ran and
+  // the phone hint never learned that the row scrolls (round 3, F49).
+  const [timelineEl, setTimelineEl] = useState<HTMLDivElement | null>(null);
   const [timelineScrolls, setTimelineScrolls] = useState(false);
   useEffect(() => {
-    const box = timelineRef.current;
+    const box = timelineEl;
     if (!box) return;
     const measure = () => setTimelineScrolls(box.scrollWidth > box.clientWidth + 1);
     measure();
@@ -492,7 +496,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
-  }, [timeline.length]);
+  }, [timelineEl, timeline.length]);
 
   if (loading && allEvents.length === 0) {
     return (
@@ -531,7 +535,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
             const biggest = [...events].sort((a, b) => b.attendance - a.attendance)[0];
             return (
               <p className="[overflow-wrap:anywhere]">
-                Biggest draw: <span className="font-medium text-foreground">{biggest.name}</span>,{" "}
+                Biggest draw: <span className="font-medium text-foreground">{plainEventName(biggest.name)}</span>,{" "}
                 <span className="tabular-nums">{biggest.attendance.toLocaleString("en-US")} {biggest.attendanceBasis === "capacity" ? "venue capacity" : "expected"} · {fmtRange(biggest)}</span>
               </p>
             );
@@ -615,12 +619,13 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
           <h3 className="text-sm font-semibold">Day by day</h3>
           <span className="text-xs text-muted-foreground">{selectedDay ? "Showing one day" : timelineScrolls ? "Scroll, then pick a day" : "Pick a day to see what is on"}</span>
         </div>
-        <div ref={timelineRef} className="-mx-1 overflow-x-auto px-1 pb-1">
+        <div ref={setTimelineEl} className="-mx-1 overflow-x-auto px-1 pb-1">
           <div
             className="grid items-end gap-1"
             style={{
-              gridTemplateColumns: `repeat(${timeline.length}, minmax(32px, 1fr))`,
-              minWidth: `${timeline.length * 34}px`,
+              // Each day is at least 40 px wide: a touch target, not a 32 px sliver beside its neighbour.
+              gridTemplateColumns: `repeat(${timeline.length}, minmax(40px, 1fr))`,
+              minWidth: `${timeline.length * 44}px`,
             }}
           >
             {timeline.map((d) => {
@@ -640,7 +645,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                         aria-pressed={selected}
                         aria-label={`${fmtDay(d.date)}: ${d.events.length} events`}
                         className={cn(
-                          "group flex min-h-[88px] flex-col items-center gap-1 rounded-md px-0.5 pb-1.5 pt-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
+                          "group flex min-h-[88px] min-w-10 flex-col items-center gap-1 rounded-md px-0.5 pb-1.5 pt-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
                           selected ? "bg-primary/10" : "hover:bg-muted/60",
                         )}
                       >
@@ -664,7 +669,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                       ) : (
                         <ul className="mt-1 space-y-0.5">
                           {d.events.slice(0, 4).map((e) => (
-                            <li key={e.id} className="truncate text-xs text-muted-foreground">• {e.name}{evidenceOf(e) === "unconfirmed" ? " (unconfirmed)" : ""}</li>
+                            <li key={e.id} className="truncate text-xs text-muted-foreground">• {plainEventName(e.name)}{evidenceOf(e) === "unconfirmed" ? " (unconfirmed)" : ""}</li>
                           ))}
                           {d.events.length > 4 && <li className="text-xs text-muted-foreground">+{d.events.length - 4} more</li>}
                         </ul>

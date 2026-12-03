@@ -1,11 +1,12 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 import { Button } from "@/components/ui/button";
 import { SettingSwitchRow } from "./SettingSwitchRow";
-import { SettingsBlock, SettingsFormActions, SettingsSection, SettingsSurface } from "./SettingsSection";
+import { SettingsBlock, SettingsNotice, SettingsSaveBar, SettingsSection } from "./SettingsSection";
+import { useReportUnsavedChanges } from "./UnsavedChangesContext";
 import {
   Select,
   SelectContent,
@@ -23,7 +24,6 @@ import {
 } from "@/lib/countryDefaults";
 import { formatMoney } from "@/lib/format";
 import { Link } from "react-router-dom";
-import { Save } from "lucide-react";
 import { describeError } from '@/lib/describeError';
 import { CompanyLogoUpload } from "@/components/shared/CompanyLogoUpload";
 import { currencyOptions, localeOptions } from "@/lib/businessRegionOptions";
@@ -83,7 +83,8 @@ export const BusinessProfileSection = () => {
     };
   }, [currentTeam]);
 
-  useEffect(() => {
+  // Puts the form back to what is stored: on load, after a save, and on "Discard".
+  const resetForm = useCallback(() => {
     if (!savedForm) return;
     setBusinessName(savedForm.businessName);
     setCountry(savedForm.country);
@@ -100,6 +101,10 @@ export const BusinessProfileSection = () => {
     setPickupInstructions(savedForm.pickupInstructions);
     setMarketplaceListed(savedForm.marketplaceListed);
   }, [savedForm]);
+
+  useEffect(() => {
+    resetForm();
+  }, [resetForm]);
 
   const unsaved = hasUnsavedChanges(savedForm, {
     businessName,
@@ -132,8 +137,9 @@ export const BusinessProfileSection = () => {
     setTaxInclusive(def.tax_inclusive);
   };
 
-  const handleSave = async () => {
-    if (!currentTeam || !canEdit) return;
+  // Resolves true when the profile was saved (the leave question waits on it).
+  const handleSave = async (): Promise<boolean> => {
+    if (!currentTeam || !canEdit) return false;
 
     const trimmedName = businessName.trim();
     if (trimmedName.length < 2) {
@@ -142,7 +148,7 @@ export const BusinessProfileSection = () => {
         description: "Please enter your business name (at least 2 characters).",
         variant: "destructive",
       });
-      return;
+      return false;
     }
 
     const rate = parseFloat(taxRate);
@@ -152,7 +158,7 @@ export const BusinessProfileSection = () => {
         description: "Tax rate must be between 0 and 100.",
         variant: "destructive",
       });
-      return;
+      return false;
     }
 
     const trimmedSupport = supportEmail.trim();
@@ -164,7 +170,7 @@ export const BusinessProfileSection = () => {
           description: "Enter a valid email address, or leave blank to use exotiq support.",
           variant: "destructive",
         });
-        return;
+        return false;
       }
     }
 
@@ -220,6 +226,7 @@ export const BusinessProfileSection = () => {
         title: "Business profile saved",
         description: `Business name, currency, ${taxLabel.toLowerCase()} settings, and address updated.`,
       });
+      return true;
     } catch (err) {
       const msg = describeError(err);
       toast({
@@ -227,10 +234,14 @@ export const BusinessProfileSection = () => {
         description: msg,
         variant: "destructive",
       });
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  // Switching section or leaving with edits on the form asks first (Save / Discard / Keep editing).
+  useReportUnsavedChanges(unsaved, { label: "Business", save: handleSave });
 
 
   const previewAmount = useMemo(
@@ -240,38 +251,22 @@ export const BusinessProfileSection = () => {
 
   if (!canEdit) {
     return (
-      <SettingsSurface className="p-5">
+      <SettingsNotice>
         <div className="text-sm text-muted-foreground">
           Only team owners or admins can change business profile settings.
         </div>
-      </SettingsSurface>
+      </SettingsNotice>
     );
   }
 
   return (
-    <div className="space-y-8">
-      {/* Name and logo: what customers see. The section is not titled with the name of its own field. While
-          there are unsaved changes a second Save sits here, so the top of this long form has one too; the
-          filled Save is the last block of the page. */}
+    // While the form is dirty the save bar is fixed over the bottom of the screen: the padding keeps the last
+    // field clear of it.
+    <div className={unsaved ? "space-y-8 pb-40 md:pb-24" : "space-y-8"}>
+      {/* Name and logo: what customers see. The section is not titled with the name of its own field. */}
       <SettingsSection
         title="Name and logo"
         description="Shown to customers on receipts, invoices, and your public marketplace listing."
-        action={
-          unsaved ? (
-            <>
-              <span className="text-sm text-muted-foreground">Unsaved changes</span>
-              <Button
-                variant="outline"
-                size="sm"
-                className="min-h-[40px] lg:min-h-0"
-                onClick={handleSave}
-                disabled={saving}
-              >
-                {saving ? "Saving…" : "Save"}
-              </Button>
-            </>
-          ) : undefined
-        }
       >
         <SettingsBlock className="space-y-2">
           <Label htmlFor="business-name">Business name</Label>
@@ -541,7 +536,7 @@ export const BusinessProfileSection = () => {
         Deposits are set in{" "}
         <Link
           to="/dashboard/fleet?tab=pricing"
-          className="inline-flex min-h-[40px] items-center text-primary-text underline underline-offset-2 lg:min-h-0"
+          className="py-3 text-primary-text underline underline-offset-2 lg:py-0"
         >
           Fleet → Pricing
         </Link>
@@ -559,13 +554,15 @@ export const BusinessProfileSection = () => {
         />
       </SettingsSection>
 
-      {/* Save: the last block of a surface, at the right, as in every Settings form. */}
-      <SettingsFormActions unsaved={unsaved}>
-        <Button onClick={handleSave} disabled={saving} className="w-full gap-2 sm:w-auto">
-          <Save className="h-4 w-4" aria-hidden="true" />
-          {saving ? "Saving…" : "Save business profile"}
-        </Button>
-      </SettingsFormActions>
+      {/* Save: in view only while something differs from what is stored, wherever the operator is in this long
+          form. Nothing to save, no button. */}
+      <SettingsSaveBar
+        unsaved={unsaved}
+        saving={saving}
+        onSave={() => void handleSave()}
+        onDiscard={resetForm}
+        saveLabel="Save business profile"
+      />
     </div>
   );
 };

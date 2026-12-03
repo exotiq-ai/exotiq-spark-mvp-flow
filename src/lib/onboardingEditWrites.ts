@@ -7,7 +7,8 @@
 // settings, and they have one home, Settings → Business. Saving step 1 used to rename the team and reset
 // currency, locale, tax label, tax rate and "rates include tax" to the country's defaults, so an operator who
 // opened Edit Setup to change a phone number lost the tax rate set in Business, without being told. In edit mode
-// the wizard now writes only what it actually edits: contact details, the business address and locations.
+// the wizard now writes only what it actually edits: the phone, the website and locations. The business address,
+// like the name, is shown read-only there with a link to Settings → Business, its one editor.
 
 import type { CountryDefaults } from '@/lib/countryDefaults';
 
@@ -62,9 +63,12 @@ export function onboardingStep1Writes(input: Step1WriteInput): Step1Writes {
   };
 
   if (input.isEditMode) {
+    // No address: in edit mode it is not a field of the wizard (Settings → Business edits it).
+    const profileEdit: Record<string, unknown> = { phone: input.phone, website: input.website };
+    const teamEdit: Record<string, unknown> = phone && !(input.currentSupportPhone ?? '').trim() ? { support_phone: phone } : {};
     return {
-      profile: profileContact,
-      team: Object.keys(teamContact).length > 0 ? teamContact : null,
+      profile: profileEdit,
+      team: Object.keys(teamEdit).length > 0 ? teamEdit : null,
       renameTeamTo: null,
     };
   }
@@ -116,7 +120,8 @@ export function onboardingTaxWrite(input: TaxWriteInput): TaxWrite | null {
   };
 }
 
-/** Step 1 can be saved. In edit mode the business name is not a field of this form, so it is not required. */
+/** Step 1 can be saved. In edit mode the business name and address are not fields of this form, so neither is
+ *  required. */
 export function onboardingStep1Valid(input: {
   isEditMode: boolean;
   companyName: string;
@@ -127,8 +132,17 @@ export function onboardingStep1Valid(input: {
   const website = input.website ?? '';
   return (
     (input.isEditMode || (input.companyName ?? '').trim().length >= 2) &&
-    input.hasBusinessAddress &&
+    (input.isEditMode || input.hasBusinessAddress) &&
     (input.phone ?? '').trim().length >= 7 &&
     (website.trim() === '' || /^https?:\/\/.+/.test(website))
   );
+}
+
+/** The team's business address as one line, for the read-only copy in edit mode. Null when none is stored. */
+export function teamAddressLine(address: TeamBusinessAddressWrite | null | undefined): string | null {
+  if (!address) return null;
+  const parts = [address.line1, address.line2, address.city, [address.region, address.postal_code].filter((p) => (p ?? '').trim()).join(' ')]
+    .map((part) => (part ?? '').trim())
+    .filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
 }

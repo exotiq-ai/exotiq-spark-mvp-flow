@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
-import { KpiRail } from "@/components/common/KpiRail";
+import { KpiMoney, KpiRail } from "@/components/common/KpiRail";
+import { EmptyState } from "@/components/common/EmptyState";
 import { VehicleImageDialog } from "@/components/dialogs/VehicleImageDialog";
 import { 
   DollarSign, 
@@ -18,18 +19,21 @@ import {
   ShieldX,
   Undo2,
   Mail,
-  ExternalLink
+  ExternalLink,
+  SearchX,
 } from "lucide-react";
 import { RecordPaymentDialog } from "@/components/dialogs/RecordPaymentDialog";
 import { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { formatCurrency, formatCurrencyCompact } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
 import {
   getPaymentDueStatus,
+  groupLapsedPayments,
   isPaymentOverdue,
+  isPaymentWindowLapsed,
   sortOutstandingPayments,
   PAYMENT_FILTER_ACTION,
   PAYMENT_FILTER_HEADING,
@@ -206,22 +210,20 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
       })
     : dueFiltered;
 
-  // Only a step of rows is mounted at a time; "Show more" adds the next step.
-  const { shown: visiblePendingPayments, nextStep } = showMoreSlice(matchingPendingPayments, visibleCount, { step: PAGE_SIZE });
+  // Lapsed payment windows are gathered at the end under one heading that says it once.
+  const { ordered: orderedPendingPayments, firstLapsedIndex, lapsedCount } = groupLapsedPayments(matchingPendingPayments);
 
-  // The three summary figures are the filter: pressing one lists those bookings.
+  // Only a step of rows is mounted at a time; "Show more" adds the next step.
+  const { shown: visiblePendingPayments, nextStep } = showMoreSlice(orderedPendingPayments, visibleCount, { step: PAGE_SIZE });
+
+  // The three summary figures are the filter: pressing one lists those bookings, and the rail marks
+  // the one that is on (pressed).
   const chooseFilter = (next: DueFilter) => { setDueFilter(next); setVisibleCount(PAGE_SIZE); };
-  const filterHint = (key: DueFilter, count: number) => (
-    <>
-      {bookingCount(count)}
-      {dueFilter === key && dueFilter !== 'all' && <span className="text-primary-text"> · listed below</span>}
-    </>
-  );
 
   // Deep-link from a booking card: scroll to the row and flag it briefly.
   useEffect(() => {
     if (!focusBookingId || bookings.length === 0) return;
-    const targetIndex = pendingPayments.findIndex((b) => b.id === focusBookingId);
+    const targetIndex = groupLapsedPayments(pendingPayments).ordered.findIndex((b) => b.id === focusBookingId);
     if (targetIndex >= 0) {
       setHighlightedBookingId(focusBookingId);
       setPendingSearch("");
@@ -252,14 +254,6 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
   const totalOverdue = overduePayments.reduce((sum, b) => sum + b.amountDue, 0);
   
   const bookingCount = (n: number) => `${n} ${n === 1 ? 'booking' : 'bookings'}`;
-  // A summary figure is never cut: the full amount on phones (two columns) and on desktop, the
-  // short form ($2.31M) on tablets, where three columns share the space beside the sidebar.
-  const summaryMoney = (amount: number) => (
-    <span title={formatCurrency(amount)}>
-      <span className="sm:hidden lg:inline">{formatCurrency(amount)}</span>
-      <span className="hidden sm:inline lg:hidden">{formatCurrencyCompact(amount)}</span>
-    </span>
-  );
 
   const handleRecordPayment = (booking: Booking) => {
     setSelectedBooking(booking);
@@ -446,16 +440,18 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
             {
               key: "outstanding",
               label: "Outstanding",
-              value: summaryMoney(totalPending),
-              hint: filterHint('all', pendingPayments.length),
+              value: <KpiMoney amount={totalPending} />,
+              hint: bookingCount(pendingPayments.length),
+              pressed: dueFilter === 'all',
               onClick: () => chooseFilter('all'),
               actionLabel: PAYMENT_FILTER_ACTION.all,
             },
             {
               key: "overdue",
               label: "Overdue",
-              value: summaryMoney(totalOverdue),
-              hint: filterHint('overdue', overduePayments.length),
+              value: <KpiMoney amount={totalOverdue} />,
+              hint: bookingCount(overduePayments.length),
+              pressed: dueFilter === 'overdue',
               tone: overduePayments.length > 0 ? "danger" : "default",
               onClick: () => chooseFilter('overdue'),
               actionLabel: PAYMENT_FILTER_ACTION.overdue,
@@ -463,8 +459,9 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
             {
               key: "not-due",
               label: "Not yet due",
-              value: summaryMoney(Math.max(0, totalPending - totalOverdue)),
-              hint: filterHint('not_due', notDueCount),
+              value: <KpiMoney amount={Math.max(0, totalPending - totalOverdue)} />,
+              hint: bookingCount(notDueCount),
+              pressed: dueFilter === 'not_due',
               onClick: () => chooseFilter('not_due'),
               actionLabel: PAYMENT_FILTER_ACTION.not_due,
             },
@@ -501,23 +498,51 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
           </div>
 
           {visiblePendingPayments.length === 0 ? (
-            <div className="text-center py-12 px-4 border-t border-border/60 text-muted-foreground">
-              <CheckCircle className={`w-12 h-12 mx-auto mb-3 opacity-50 ${pendingPayments.length === 0 ? 'text-success-text' : ''}`} />
-              <p>
-                {pendingPayments.length === 0
-                  ? "All payments are up to date."
+            <EmptyState
+              variant="inline"
+              className="border-t border-border/60"
+              icon={pendingSearch && pendingPayments.length > 0 ? SearchX : CheckCircle}
+              title={
+                pendingPayments.length === 0
+                  ? "All payments are up to date"
                   : pendingSearch
                     ? "No matching payments"
                     : dueFilter === 'overdue'
-                      ? "Nothing is overdue."
-                      : "Nothing else is outstanding."}
-              </p>
-            </div>
+                      ? "Nothing is overdue"
+                      : "Nothing else is outstanding"
+              }
+              description={
+                pendingPayments.length > 0 && pendingSearch
+                  ? "Try another customer, booking reference or vehicle."
+                  : "Nothing to collect in this list right now."
+              }
+              action={
+                pendingPayments.length > 0 && (pendingSearch || dueFilter !== 'all')
+                  ? {
+                      label: "Show all outstanding",
+                      variant: "outline",
+                      onClick: () => { setPendingSearch(""); chooseFilter('all'); },
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <div>
-              {visiblePendingPayments.map((booking) => (
+              {visiblePendingPayments.map((booking, index) => (
+                <div key={booking.id}>
+                {index === firstLapsedIndex && (
+                  // Said once for the whole group, not under every booking in it.
+                  <div className="px-4 sm:px-6 pt-5 pb-3 border-t border-border/60 bg-muted/30">
+                    <h3 className="text-sm font-semibold">
+                      Payment window lapsed{' '}
+                      <span className="font-normal text-muted-foreground tabular-nums">{lapsedCount}</span>
+                    </h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      The renter can no longer pay these. Re-approve one to set a new deadline and email a new link.
+                    </p>
+                  </div>
+                )}
                 <div
-                  key={booking.id}
                   ref={(el) => { rowRefs.current[booking.id] = el; }}
                   className={`px-4 sm:px-6 py-4 border-t border-border/60 transition-colors ${
                     highlightedBookingId === booking.id
@@ -533,8 +558,9 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                         {booking.vehicle?.name || booking.vehicle_name || booking.booking_ref}
                         {booking.booking_ref && (booking.vehicle?.name || booking.vehicle_name) && (
                           <>
-                            {' '}
-                            <span className="text-muted-foreground font-normal whitespace-nowrap">· {booking.booking_ref}</span>
+                            {/* Phone: the reference is its own line by design, with no dot to open it. */}
+                            <span className="hidden sm:inline" aria-hidden="true"> · </span>
+                            <span className="block sm:inline text-muted-foreground font-normal text-sm sm:text-base whitespace-nowrap">{booking.booking_ref}</span>
                           </>
                         )}
                       </p>
@@ -725,15 +751,15 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                     )}
                     </div>
                   </div>
-                  {booking.isMarketplace && !booking.balancePaid && (
+                  {/* A lapsed window is explained once, in the group heading above. */}
+                  {booking.isMarketplace && !booking.balancePaid && !isPaymentWindowLapsed(booking) && (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {booking.status === 'payment_expired'
-                        ? 'Payment window lapsed — re-approve to set a new deadline.'
-                        : booking.status === 'pending_payment'
-                          ? `Renter has the payment link${booking.payment_due_at ? ` · due ${formatDayTime(booking.payment_due_at)}` : ''}`
-                          : 'Awaiting your approval — approving emails the renter their payment link.'}
+                      {booking.status === 'pending_payment'
+                        ? `Renter has the payment link${booking.payment_due_at ? ` · due ${formatDayTime(booking.payment_due_at)}` : ''}`
+                        : 'Awaiting your approval — approving emails the renter their payment link.'}
                     </p>
                   )}
+                </div>
                 </div>
 
               ))}
@@ -741,7 +767,7 @@ export const PaymentTracker = ({ focusBookingId, onFocusHandled }: PaymentTracke
                 className="border-t border-border/60"
                 nextStep={nextStep}
                 shown={visiblePendingPayments.length}
-                total={matchingPendingPayments.length}
+                total={orderedPendingPayments.length}
                 noun="payments"
                 onShowMore={() => setVisibleCount((c) => c + PAGE_SIZE)}
               />

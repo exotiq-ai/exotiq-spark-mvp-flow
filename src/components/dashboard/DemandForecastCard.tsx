@@ -1,15 +1,14 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { describeError } from "@/lib/describeError";
+import { formatDayRange } from "@/lib/statusLabels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { supabase } from "@/integrations/supabase/client";
-import { cn, formatCurrency, formatCurrencyCompact } from "@/lib/utils";
-import { KpiRail } from "@/components/common/KpiRail";
+import { cn } from "@/lib/utils";
 import { Tables } from "@/integrations/supabase/types";
 import {
   Calendar as CalendarIcon,
-  Sparkles,
   RefreshCw,
   MapPin,
   CalendarDays,
@@ -24,7 +23,6 @@ import {
   BarChart3,
   Zap,
   Target,
-  Brain,
   AlertCircle,
 } from "lucide-react";
 import {
@@ -45,11 +43,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { format, addDays, differenceInDays, startOfDay, subMonths, subYears } from "date-fns";
 import { DateRange } from "react-day-picker";
-import { useAIDemandForecast, type DemandForecast, type PricingAdjustment, type Opportunity } from "@/hooks/useAIDemandForecast";
 import { DEMAND_CITIES, DEFAULT_DEMAND_CITY } from "@/lib/demandCities";
 import { EventImpactOverview } from "@/components/dashboard/EventImpactOverview";
 import { useEventHistory } from "@/hooks/useEventHistory";
@@ -129,15 +124,6 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
     to: addDays(new Date(), 14),
   });
   const [showLegend, setShowLegend] = useState(false);
-  const [activeTab, setActiveTab] = useState('forecast');
-  
-  // AI Demand Forecast hook
-  const { 
-    forecast: aiForecast, 
-    loading: aiLoading, 
-    generateForecast,
-    error: aiError 
-  } = useAIDemandForecast();
 
   // Compute real booking metrics
   const bookingMetrics = useMemo(() => {
@@ -226,7 +212,6 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
       setPeakDate(response.data?.summary?.peakDate || null);
     } catch (err) {
       if (seq !== requestSeq.current) return;
-      console.error('Failed to fetch events:', err);
       setEvents([]);
       setDemandMultiplier(1.0);
       setSegmentMultipliers(null);
@@ -241,29 +226,6 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
     fetchEvents();
   }, [fetchEvents]);
 
-
-  // Generate AI forecast when events are loaded
-  const handleGenerateAIForecast = useCallback(() => {
-    if (!dateRange?.from || !dateRange?.to) return;
-    
-    const cityLabel = CITIES.find(c => c.value === selectedCity)?.label || selectedCity;
-    
-    const eventData = events.map(e => ({
-      name: e.name,
-      date: e.date,
-      attendance: e.attendance,
-      impactScore: e.impactScore,
-      category: e.category,
-    }));
-    
-    generateForecast(
-      cityLabel,
-      { from: dateRange.from, to: dateRange.to },
-      undefined,
-      undefined,
-      eventData
-    );
-  }, [dateRange, selectedCity, events, generateForecast]);
 
   const handleQuickRangeChange = (value: string) => {
     setQuickRange(value);
@@ -425,13 +387,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
             >
               <CalendarIcon className="h-4 w-4" aria-hidden="true" />
               {dateRange?.from ? (
-                dateRange.to ? (
-                  <span className="text-xs tabular-nums">
-                    {format(dateRange.from, 'MMM d')} - {format(dateRange.to, 'MMM d')}
-                  </span>
-                ) : (
-                  format(dateRange.from, 'MMM d, yyyy')
-                )
+                <span className="text-xs tabular-nums">{formatDayRange(dateRange.from, dateRange.to)}</span>
               ) : (
                 <span>Pick dates</span>
               )}
@@ -529,227 +485,20 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
         </div>
       )}
 
-      {/* Tabs: Forecast + AI Pricing (Impact Analysis merged into Forecast) */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-4">
-        <TabsList className="grid h-auto w-full grid-cols-2">
-          {/* Named for what they show, so the first one does not repeat the page tab "Demand Forecast". */}
-          <TabsTrigger value="forecast" className="gap-2 min-h-10 lg:min-h-0">
-            <BarChart3 className="h-4 w-4" aria-hidden="true" />
-            <span>Event outlook</span>
-          </TabsTrigger>
-          <TabsTrigger value="ai-pricing" className="gap-2 min-h-10 lg:min-h-0">
-            <Brain className="h-4 w-4" aria-hidden="true" />
-            <span>AI pricing</span>
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="forecast" className="mt-4">
-          <EventImpactOverview
-            events={filteredEvents}
-            segmentMultipliers={segmentMultipliers}
-            days={forecastData.map(d => ({ date: d.date, demand: d.demand }))}
-            loading={loading}
-            history={eventHistory}
-            facts={{
-              yoyChange: bookingMetrics.yoyChange,
-              momChange: bookingMetrics.momChange,
-              avgBookingDuration: bookingMetrics.avgBookingDuration,
-            }}
-          />
-        </TabsContent>
-
-        {/* AI Pricing & Predictions Tab */}
-        <TabsContent value="ai-pricing" className="mt-4 space-y-4">
-          {/* Ask for a forecast: a plain surface, with the one orange mark that says "this part is AI" */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border bg-card">
-            <div className="flex min-w-0 items-start gap-3">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden="true" />
-              <div className="min-w-0">
-                <h3 className="font-medium">AI demand predictions</h3>
-                <p className="text-sm text-muted-foreground">
-                  Pricing suggestions based on {events.length} upcoming events
-                </p>
-              </div>
-            </div>
-            <Button
-              onClick={handleGenerateAIForecast}
-              disabled={aiLoading || events.length === 0}
-              className="gap-2 min-h-10"
-            >
-              {aiLoading && <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {aiLoading ? 'Analyzing...' : 'Generate forecast'}
-            </Button>
-          </div>
-
-          {/* AI Error State */}
-          {aiError && (
-            <div role="alert" className="p-4 rounded-lg border border-destructive/30 bg-destructive/5">
-              <div className="flex items-center gap-2 text-destructive-text">
-                <AlertCircle className="h-5 w-5" aria-hidden="true" />
-                <span className="font-medium">The forecast could not be generated</span>
-              </div>
-              <p className="text-sm text-muted-foreground mt-1">{aiError}</p>
-            </div>
-          )}
-
-          {/* AI Forecast Results */}
-          {aiForecast && (
-            <>
-              {/* Summary: one rail. The trend is a word, coloured only when demand is falling. */}
-              <KpiRail
-                label="Forecast summary"
-                className="border-b border-border/60 pb-4"
-                items={[
-                  {
-                    key: "bookings",
-                    label: "Predicted bookings",
-                    value: aiForecast.summary.totalPredictedBookings,
-                    hint: `next ${aiForecast.dailyPredictions.length} days`,
-                  },
-                  {
-                    key: "revenue",
-                    label: "Projected revenue",
-                    value: formatCurrencyCompact(aiForecast.summary.projectedRevenue),
-                    hint: `${aiForecast.summary.comparedToLastPeriod > 0 ? '+' : ''}${aiForecast.summary.comparedToLastPeriod}% vs last period`,
-                  },
-                  {
-                    key: "confidence",
-                    label: "AI confidence",
-                    value: `${aiForecast.summary.averageConfidence}%`,
-                    hint: "prediction accuracy",
-                  },
-                  {
-                    key: "trend",
-                    label: "Demand trend",
-                    value: <span className="capitalize">{aiForecast.summary.demandTrend}</span>,
-                    hint: "market direction",
-                    tone: aiForecast.summary.demandTrend === 'decreasing' ? "warning" : "default",
-                  },
-                ]}
-              />
-
-              {/* Pricing suggestions: one surface, one flat row per category */}
-              <div className="rounded-xl border bg-card">
-                <div className="flex items-center justify-between gap-2 px-4 pt-4">
-                  <h3 className="font-medium">AI pricing suggestions</h3>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {aiForecast.pricingAdjustments.length} categories
-                  </span>
-                </div>
-                <ul className="mt-3 divide-y divide-border/60 border-t border-border/60">
-                  {aiForecast.pricingAdjustments.map((adj, idx) => {
-                    // Find events that are relevant to this pricing adjustment
-                    const relevantEvents = filteredEvents.filter(e => 
-                      e.impactScore >= 50 && (
-                        adj.reason.toLowerCase().includes(e.category.toLowerCase()) ||
-                        adj.reason.toLowerCase().includes('event') ||
-                        e.impactScore >= 70
-                      )
-                    ).slice(0, 2);
-
-                    return (
-                      <li key={idx} className="px-4 py-3 space-y-2">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{adj.category}</span>
-                              <span className="text-xs text-muted-foreground tabular-nums">
-                                {adj.changePercent > 0 ? `+${adj.changePercent}%` : adj.changePercent < 0 ? `${adj.changePercent}%` : 'No change'}
-                              </span>
-                            </div>
-                            <p className="text-sm text-muted-foreground mt-1">{adj.reason}</p>
-                          </div>
-                          <div className="shrink-0 text-right tabular-nums">
-                            <div className="text-xs text-muted-foreground line-through">
-                              {formatCurrency(adj.currentRate)}/day
-                            </div>
-                            <div className="text-base font-semibold">
-                              {formatCurrency(adj.suggestedRate)}/day
-                            </div>
-                          </div>
-                        </div>
-                        {/* Inline relevant events */}
-                        {relevantEvents.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {relevantEvents.map(event => (
-                              <div key={event.id} className="flex items-center gap-1.5 text-xs bg-muted rounded-full px-2 py-1">
-                                {getCategoryIcon(event.category)}
-                                <span className="font-medium truncate max-w-[120px]">{event.name}</span>
-                                <span className="tabular-nums text-muted-foreground" title="Impact score, 0 to 100">
-                                  {event.impactScore}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-
-              {/* Revenue opportunities: ranked rows, no medals */}
-              <div className="rounded-xl border bg-card">
-                <h3 className="px-4 pt-4 font-medium">Top revenue opportunities</h3>
-                <ol className="mt-3 divide-y divide-border/60 border-t border-border/60">
-                  {aiForecast.opportunities.slice(0, 3).map((opp, idx) => (
-                    <li key={idx} className="flex items-start gap-3 px-4 py-3">
-                      <span className="w-5 shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">{idx + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm">{opp.reason}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                          {safeFormat(opp.date, 'MMM d')}
-                          {opp.eventName ? ` · ${opp.eventName}` : ''}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-base font-semibold tabular-nums">
-                        +{formatCurrencyCompact(opp.potentialRevenue)}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              {/* Daily predictions: seven columns on hairlines */}
-              <div className="rounded-xl border bg-card p-4">
-                <h3 className="mb-3 font-medium">Daily booking predictions</h3>
-                <div className="grid grid-cols-7 divide-x divide-border/60">
-                  {aiForecast.dailyPredictions.slice(0, 7).map((pred, idx) => (
-                    <div key={idx} className="flex min-w-0 flex-col items-center gap-0.5 px-1 tabular-nums">
-                      <span className="text-xs text-muted-foreground">
-                        {safeFormat(pred.date, 'EEE')}
-                      </span>
-                      {/* The busiest days are marked by weight, not by a status colour: demand is not a state. */}
-                      <span
-                        className={cn(
-                          "text-lg",
-                          pred.demandLevel === 'peak' || pred.demandLevel === 'high' ? "font-bold text-foreground" : "font-medium text-muted-foreground",
-                        )}
-                        title={`${pred.demandLevel} demand`}
-                      >
-                        {pred.predictedBookings}
-                      </span>
-                      <span className="text-xs text-muted-foreground" title="Confidence">
-                        {pred.confidence}%
-                      </span>
-                      <span className="hidden text-xs text-muted-foreground sm:block">
-                        {formatCurrencyCompact(pred.projectedRevenue)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Empty state: one line. The button that makes a forecast is the one above. */}
-          {!aiForecast && !aiLoading && !aiError && (
-            <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-              No forecast yet. Generate one to see predicted bookings and pricing suggestions for the dates above.
-            </p>
-          )}
-        </TabsContent>
-      </Tabs>
+      {/* One view: the event outlook. The inner "Event outlook / AI pricing" switch was removed by the owner
+          (round 4); the page tab already names this view. */}
+      <EventImpactOverview
+        events={filteredEvents}
+        segmentMultipliers={segmentMultipliers}
+        days={forecastData.map(d => ({ date: d.date, demand: d.demand }))}
+        loading={loading}
+        history={eventHistory}
+        facts={{
+          yoyChange: bookingMetrics.yoyChange,
+          momChange: bookingMetrics.momChange,
+          avgBookingDuration: bookingMetrics.avgBookingDuration,
+        }}
+      />
 
     </section>
   );

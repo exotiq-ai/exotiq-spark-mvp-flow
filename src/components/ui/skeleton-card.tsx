@@ -28,17 +28,14 @@ export const SkeletonTable = ({ rows = 5 }: { rows?: number }) => (
   </div>
 );
 
+// One summary figure while it loads: a figure over its label, flat, with no card. The loaded page
+// shows a hairline summary row (<KpiRail>), not stat cards; for a whole row use SkeletonStatsRow
+// from ./skeleton-specialized, which draws the rail's hairlines too.
 export const SkeletonMetric = () => (
-  <Card className="overflow-hidden">
-    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-      <Skeleton className="h-4 w-24 animate-shimmer bg-gradient-to-r from-muted via-muted-foreground/10 to-muted bg-[length:1000px_100%]" />
-      <Skeleton className="h-4 w-4 rounded animate-pulse-soft" />
-    </CardHeader>
-    <CardContent>
-      <Skeleton className="h-8 w-32 mb-2 animate-shimmer bg-gradient-to-r from-muted via-muted-foreground/10 to-muted bg-[length:1000px_100%]" style={{ animationDelay: '0.1s' }} />
-      <Skeleton className="h-3 w-40 animate-shimmer bg-gradient-to-r from-muted via-muted-foreground/10 to-muted bg-[length:1000px_100%]" style={{ animationDelay: '0.2s' }} />
-    </CardContent>
-  </Card>
+  <div aria-hidden="true" data-testid="skeleton-metric" className="flex flex-col items-start py-2">
+    <Skeleton className="h-7 w-24 animate-pulse-soft" />
+    <Skeleton className="mt-2 h-3 w-16 animate-pulse-soft" style={{ animationDelay: '0.1s' }} />
+  </div>
 );
 
 // Chart-shaped skeleton for line/area charts

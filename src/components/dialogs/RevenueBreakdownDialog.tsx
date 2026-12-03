@@ -28,7 +28,7 @@ export const RevenueBreakdownDialog = ({
   // Calculate breakdown by vehicle
   const vehicleBreakdown = bookings.reduce((acc, booking) => {
     const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
-    const vehicleName = vehicle?.name || 'Unknown Vehicle';
+    const vehicleName = vehicle?.name || 'Unknown vehicle';
     
     if (!acc[vehicleName]) {
       acc[vehicleName] = {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -15,11 +15,12 @@ import {
 } from "@/hooks/useDailyBrief";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { WeeklyDigestCard } from "./WeeklyDigestCard";
-import { supabase } from "@/integrations/supabase/client";
 import { useModuleNavigation } from "@/hooks/useModuleNavigation";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { HeroKpiRail } from "./widgets/HeroKpiRail";
+import { MODULE_TITLE_CLASS } from "./ModuleHeader";
+import { briefIssueTier, orderBriefIssues } from "@/lib/dashboardHome";
 
 interface DailyBriefCardProps {
   onModuleClick: (moduleId: string) => void;
@@ -49,24 +50,6 @@ const roleBoost = (role: string | null) => (issue: DailyBriefIssue): number => {
   return base;
 };
 
-interface NarrativePayload {
-  role: string | null;
-  counts: {
-    onRent: number;
-    pickupsToday: number;
-    returnsToday: number;
-    overdueReturns: number;
-    newBookings24h: number;
-    pendingConfirmations: number;
-    openTasks: number;
-    overdueTasks: number;
-    utilization: number;
-    bookedToday: number;
-    collectedToday: number;
-  };
-  issueTitles: string[]; // counts/categories only — NO customer names, NO vehicle names
-}
-
 export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
   const facts = useDailyBrief();
   const fleet = useLocationFilteredFleet();
@@ -74,7 +57,6 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
   const navigate = useNavigate();
   const [mode, setMode] = useState<Mode>("today");
   const [showAllIssues, setShowAllIssues] = useState(false);
-  const [narrative, setNarrative] = useState<string | null>(null);
 
   const greeting = useMemo(() => greetingFor(new Date().getHours()), []);
 
@@ -89,6 +71,10 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
       case "overdue-returns":
       case "pending-confirmations":
         if (bookingId) return nav.goToBookingDetails(bookingId);
+        break;
+      case "never-picked-up":
+        // One booking opens it; several go to Bookings, as Pulse's "Never picked up" row does.
+        if (bookingId && meta.count === 1) return nav.goToBookingDetails(bookingId);
         break;
       case "outstanding-balance":
         return nav.goToPayments(bookingId);
@@ -122,78 +108,12 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
 
   const visibleIssues = showAllIssues ? rankedIssues : rankedIssues.slice(0, 5);
 
-  // ----- AI narrative (DPA §3.8 safe: counts + non-PII titles only) -----
-  useEffect(() => {
-    if (facts.loading) return;
-    if (!facts.role) return;
-
-    const today = new Date().toISOString().slice(0, 10);
-    // Include material-state hash so the narrative regenerates when the fleet
-    // shifts (new overdue, cleared task, etc.) — not just once per calendar day.
-    const stateHash = `${facts.issues.length}:${facts.overdueReturns}:${facts.overdueTasks}:${facts.pendingConfirmations}`;
-    const cacheKey = `daily-brief-narrative:${today}:${facts.role}:${stateHash}`;
-    try {
-      const cached = localStorage.getItem(cacheKey);
-      if (cached) {
-        setNarrative(cached);
-        return;
-      }
-    } catch {
-      /* ignore */
-    }
-
-    const sanitizedTitles = facts.issues
-      .slice(0, 8)
-      .map((i) => i.title.replace(/\(([^)]+)\)/g, "").trim());
-
-    const payload: NarrativePayload = {
-      role: facts.role,
-      counts: {
-        onRent: facts.onRent,
-        pickupsToday: facts.pickupsToday,
-        returnsToday: facts.returnsToday,
-        overdueReturns: facts.overdueReturns,
-        newBookings24h: facts.newBookings24h,
-        pendingConfirmations: facts.pendingConfirmations,
-        openTasks: facts.openTasks,
-        overdueTasks: facts.overdueTasks,
-        utilization: facts.utilization,
-        bookedToday: facts.bookedToday,
-        collectedToday: facts.collectedToday,
-      },
-      issueTitles: sanitizedTitles,
-    };
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const { data, error } = await supabase.functions.invoke("daily-brief-narrative", {
-          body: payload,
-        });
-        if (cancelled) return;
-        if (error || !data?.narrative) return;
-        setNarrative(data.narrative);
-        try {
-          localStorage.setItem(cacheKey, data.narrative);
-        } catch {
-          /* ignore */
-        }
-      } catch {
-        /* silent */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [facts.loading, facts.role, facts.issues.length, facts.overdueReturns, facts.overdueTasks, facts.pendingConfirmations]);
-
   // ----- Loading -----
   if (facts.loading) {
     return (
       <section className="space-y-5">
         <div className="space-y-1.5">
-          <Skeleton className="h-[19px] w-56" />
+          <Skeleton className="h-6 md:h-7 w-56" />
           <Skeleton className="h-3 w-72" />
         </div>
         <Skeleton className="h-16 w-full rounded-md" />
@@ -239,7 +159,7 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
 
       {/* KPI rail — large tabular numerals, delta chips, hairline dividers */}
       <HeroKpiRail
-        onRent={facts.onRent}
+        out={facts.out}
         pickupsToday={facts.pickupsToday}
         returnsToday={facts.returnsToday}
         collectedToday={facts.collectedToday}
@@ -259,18 +179,6 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
         />
       )}
 
-      {/* Rari's read — single-sentence lede, quiet under the punch list */}
-      {narrative && (
-        <motion.div
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.25 }}
-          className="max-w-[68ch]"
-        >
-          <NarrativeLede text={narrative} />
-        </motion.div>
-      )}
-
       {/* Week-in-review glance — tap to expand the full digest */}
       {showWeekToggle && (
         <WeeklyDigestCard
@@ -286,15 +194,6 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Editorial lede: first sentence only — the rail already covers the counts. */
-const NarrativeLede = ({ text }: { text: string }) => {
-  const splitAt = text.search(/[.!?]\s/);
-  const lede = splitAt === -1 ? text : text.slice(0, splitAt + 1);
-  return (
-    <p className="text-sm leading-[1.6] text-foreground">{lede}</p>
-  );
-};
-
 const TieredPunchList = ({
   issues,
   visibleIssues,
@@ -308,33 +207,20 @@ const TieredPunchList = ({
   onToggleShowAll: () => void;
   onIssueClick: (issue: DailyBriefIssue) => void;
 }) => {
-  const critical = visibleIssues.filter((i) => i.severity === "high");
-  const headsUp = visibleIssues.filter((i) => i.severity !== "high");
+  // One list, one style: hairlines between every row, the critical tier first. (Two lists, one with
+  // rules and one without, left a single rule between the tiers that looked accidental.)
+  const ordered = orderBriefIssues(visibleIssues);
 
   return (
     <div className="space-y-2">
-      {critical.length > 0 && (
-        <ul className="space-y-0.5">
-          {critical.map((issue, i) => (
+      {ordered.length > 0 && (
+        <ul className="divide-y divide-border/40" data-testid="brief-issues">
+          {ordered.map((issue, i) => (
             <IssueRow
               key={issue.id}
               issue={issue}
-              tier="critical"
+              tier={briefIssueTier(issue)}
               index={i}
-              onClick={() => onIssueClick(issue)}
-            />
-          ))}
-        </ul>
-      )}
-
-      {headsUp.length > 0 && (
-        <ul className="divide-y divide-border/40">
-          {headsUp.map((issue, i) => (
-            <IssueRow
-              key={issue.id}
-              issue={issue}
-              tier="headsup"
-              index={critical.length + i}
               onClick={() => onIssueClick(issue)}
             />
           ))}
@@ -446,7 +332,8 @@ const BriefHeader = ({
   <header className="flex items-start justify-between gap-3 flex-wrap">
     <div className="min-w-0">
       {/* Word spacing and tracking come from the heading rule in index.css (keyed to size). */}
-      <h1 className="text-lg sm:text-xl font-semibold text-foreground leading-tight truncate">
+      {/* The same size as every other page title (ModuleHeader). */}
+      <h1 className={cn(MODULE_TITLE_CLASS, "leading-tight truncate")}>
         {greeting}, {name}.
       </h1>
       <p className="mt-0.5 text-xs text-muted-foreground truncate">

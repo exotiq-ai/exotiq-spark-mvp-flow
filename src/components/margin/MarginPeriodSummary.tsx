@@ -1,4 +1,4 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { MarginLoadError } from "./MarginLoadError";
 import { marginNothingToChart, marginSummary } from "@/lib/marginSummary";
 import { useMarginData } from "./useMarginData";
 import { MarginOverview } from "./MarginOverview";
@@ -15,33 +15,26 @@ import { TenantOverheadCard } from "./TenantOverheadCard";
  * so Expenses, Review, Partners, Payouts and Deposits are never two screens below the fold.
  */
 export function MarginPeriodSummary() {
-  const { loading, bookings, payments, expenses, payouts, pendingPayouts } = useMarginData();
+  const { loading, error, reload, bookings, payments, expenses, payouts, pendingPayouts } = useMarginData();
   const summary = marginSummary({ bookings, payments, expenses, payouts, pendingPayouts });
 
-  return <MarginOverview loading={loading} summary={summary} />;
+  // A failed read is an error with Retry, never "$0.00 · No activity".
+  if (error) return <MarginLoadError message={error} onRetry={reload} />;
+  return <MarginOverview loading={loading} summary={summary} empty={marginNothingToChart(summary, expenses.length)} />;
 }
 
 /**
- * The period's charts. With nothing to draw the five chart cards would each show their own empty state,
- * so they collapse to one compact note. "Nothing to draw" is read from the summary's own counts
+ * The period's charts. With nothing to draw, nothing is drawn: the table above already says the period is
+ * empty (round 3: a second dashed note under it said the same thing again). "Nothing to draw" is read from the summary's own counts
  * (`marginNothingToChart`): a period holding only cancelled bookings or quotes is as empty as one with
  * no rows at all, and the summary above already says "0 bookings".
  */
 export function MarginCharts() {
-  const { loading, bookings, payments, expenses, payouts, pendingPayouts } = useMarginData();
+  const { loading, error, bookings, payments, expenses, payouts, pendingPayouts } = useMarginData();
   const summary = marginSummary({ bookings, payments, expenses, payouts, pendingPayouts });
   const nothingToChart = !loading && marginNothingToChart(summary, expenses.length);
 
-  if (nothingToChart) {
-    return (
-      <Card variant="flat" className="border-dashed">
-        <CardContent className="p-4 text-center text-sm text-muted-foreground">
-          No revenue or expenses in this period, so there is nothing to chart. Change the period or the
-          filters, or record activity, to see revenue, expenses and vehicle rankings here.
-        </CardContent>
-      </Card>
-    );
-  }
+  if (error || nothingToChart) return null;
 
   return (
     <div className="space-y-4">

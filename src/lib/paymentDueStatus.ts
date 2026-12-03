@@ -63,3 +63,34 @@ export const PAYMENT_FILTER_ACTION: Record<PaymentDueFilter, string> = {
   overdue: 'Show only overdue payments',
   not_due: 'Show only payments not yet due',
 };
+
+export interface LapsedInput {
+  isMarketplace?: boolean | null;
+  status?: string | null;
+  balancePaid?: boolean | null;
+}
+
+/** A marketplace booking whose payment window ran out before the renter paid. */
+export function isPaymentWindowLapsed(b: LapsedInput): boolean {
+  return !!b.isMarketplace && b.status === 'payment_expired' && !b.balancePaid;
+}
+
+/**
+ * The outstanding list with the lapsed bookings gathered at the end, so the list can say "payment
+ * window lapsed" once above them instead of under each one. Order inside each group is kept.
+ */
+export function groupLapsedPayments<T extends LapsedInput>(rows: readonly T[]): {
+  ordered: T[];
+  /** Index in `ordered` of the first lapsed booking, or -1. */
+  firstLapsedIndex: number;
+  lapsedCount: number;
+} {
+  const open: T[] = [];
+  const lapsed: T[] = [];
+  for (const r of rows) (isPaymentWindowLapsed(r) ? lapsed : open).push(r);
+  return {
+    ordered: [...open, ...lapsed],
+    firstLapsedIndex: lapsed.length > 0 ? open.length : -1,
+    lapsedCount: lapsed.length,
+  };
+}

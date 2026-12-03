@@ -112,8 +112,16 @@ describe('showPhoneFab (where the floating "+" is drawn)', () => {
     expect(showPhoneFab('core')).toBe(false);
   });
 
+  it('is hidden on Home (owner decision, council round 4)', () => {
+    expect(showPhoneFab('dashboard')).toBe(false);
+  });
+
+  it('is hidden on Team Hub, whose own action is "Invite member" (council round 4)', () => {
+    expect(showPhoneFab('team-hub')).toBe(false);
+  });
+
   it('stays on the other pages', () => {
-    for (const id of ['dashboard', 'pulse', 'motoriq', 'vault', 'margin', 'team-hub']) {
+    for (const id of ['pulse', 'motoriq', 'vault', 'margin']) {
       expect(showPhoneFab(id)).toBe(true);
     }
   });

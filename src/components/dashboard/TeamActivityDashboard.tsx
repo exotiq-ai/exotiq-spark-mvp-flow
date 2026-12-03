@@ -11,12 +11,13 @@ import {
   activityCategory,
   activityDetailParts,
   activityLabel,
+  activitySystemText,
   latestWindowNote,
   type ActivityCategory,
 } from '@/lib/teamHubLabels';
 import { feedTime } from '@/lib/teamDateTime';
 import { moduleIdToPath } from '@/lib/moduleRoutes';
-import { RefreshCw } from 'lucide-react';
+import { Globe, RefreshCw } from 'lucide-react';
 import { cn, formatCurrency } from '@/lib/utils';
 
 // Rows shown at first, and added by each "Show more" (the list grows with the page; it used to sit in
@@ -25,7 +26,7 @@ const PAGE_SIZE = 25;
 // The newest events are loaded and filtered in the browser; a filter says so when the list is full.
 const LOAD_LIMIT = 100;
 
-const ROW = 'flex items-start gap-3 px-4 py-3 sm:px-5';
+const ROW = 'flex items-start gap-3 py-3';
 
 interface ActivityItemProps {
   activity: {
@@ -47,6 +48,9 @@ interface ActivityItemProps {
 // the time has its own column; on a phone it ends the detail line, so a row is two lines, not four.
 const ActivityItem = ({ activity }: ActivityItemProps) => {
   const label = activityLabel(activity.activity_type);
+  // A renter's request from the booking site: nobody on the team did it, so no name and no photo (the log
+  // files it under the owner's id). The sentence stands alone, as on Home.
+  const isSystem = activitySystemText(activity.activity_type) !== null;
   // No photo: the person's initials (the image only draws when there is one).
   const initials = activity.user_name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || 'U';
   const detail = activityDetailParts(activity.metadata, (amount) => formatCurrency(amount));
@@ -55,18 +59,28 @@ const ActivityItem = ({ activity }: ActivityItemProps) => {
 
   return (
     <li className={ROW}>
-      <Avatar className="h-8 w-8 flex-shrink-0">
-        <AvatarImage src={activity.user_avatar || undefined} alt="" />
-        <AvatarFallback className="bg-muted text-xs text-muted-foreground">
-          {initials}
-        </AvatarFallback>
-      </Avatar>
+      {isSystem ? (
+        <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-muted" aria-hidden="true">
+          <Globe className="h-4 w-4 text-muted-foreground" />
+        </span>
+      ) : (
+        <Avatar className="h-8 w-8 flex-shrink-0">
+          <AvatarImage src={activity.user_avatar || undefined} alt="" />
+          <AvatarFallback className="bg-muted text-xs text-muted-foreground">
+            {initials}
+          </AvatarFallback>
+        </Avatar>
+      )}
 
       <div className="flex-1 min-w-0">
         {/* The separator is tied to the label's first word (no-break space), so it never ends a line. */}
         <p className="text-sm break-words">
-          <span className="font-medium text-foreground">{activity.user_name}</span>{' '}
-          <span className="text-muted-foreground" aria-hidden="true">·&nbsp;</span>
+          {!isSystem && (
+            <>
+              <span className="font-medium text-foreground">{activity.user_name}</span>{' '}
+              <span className="text-muted-foreground" aria-hidden="true">·&nbsp;</span>
+            </>
+          )}
           <span className="text-foreground">{label}</span>
         </p>
         <p className="mt-0.5 text-sm text-muted-foreground break-words">
@@ -159,7 +173,7 @@ export const TeamActivityDashboard = () => {
   return (
     <SettingsSection
       title="Team activity"
-      description="What your team did, newest first. Updates as it happens."
+      description="What your team did, and requests from your booking site, newest first. Updates as it happens."
       action={
         <Button
           variant="outline"
@@ -176,7 +190,7 @@ export const TeamActivityDashboard = () => {
       {/* The same chips as Directory and Marketplace; they wrap on a phone, so no filter is off-screen. */}
       <FilterChips
         label="Filter activity"
-        className="px-4 py-3 sm:px-5"
+        className="py-3"
         options={FILTERS}
         value={filter}
         onChange={(value) => {
@@ -192,7 +206,7 @@ export const TeamActivityDashboard = () => {
           ))}
         </div>
       ) : error ? (
-        <div role="alert" className="flex flex-col items-center justify-center gap-3 px-4 py-12 text-center">
+        <div role="alert" className="flex flex-col items-center justify-center gap-3 py-12 text-center">
           <p className="text-sm">
             Couldn't load team activity. <span className="text-muted-foreground">{error}</span>
           </p>
@@ -201,7 +215,7 @@ export const TeamActivityDashboard = () => {
           </Button>
         </div>
       ) : rows.length === 0 ? (
-        <div className="px-4 py-12 text-center">
+        <div className="py-12 text-center">
           <p className="text-sm font-medium text-foreground">
             {windowNote ? `No ${EMPTY_LABEL[filter]} in the latest ${LOAD_LIMIT} events` : `No ${EMPTY_LABEL[filter]} to show`}
           </p>
@@ -217,7 +231,7 @@ export const TeamActivityDashboard = () => {
             ))}
           </ul>
           {rows.length > shown.length ? (
-            <div className="px-4 py-3 text-center">
+            <div className="py-3 text-center">
               <Button
                 variant="outline"
                 size="sm"
@@ -228,7 +242,7 @@ export const TeamActivityDashboard = () => {
               </Button>
             </div>
           ) : (
-            windowNote && <p className="px-4 py-3 text-center text-xs text-muted-foreground sm:px-5">{windowNote}</p>
+            windowNote && <p className="py-3 text-center text-xs text-muted-foreground">{windowNote}</p>
           )}
         </>
       )}

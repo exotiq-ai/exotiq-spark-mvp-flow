@@ -155,3 +155,29 @@ export function formatDay(value: string | Date | null | undefined, fallback = '�
   const date = value instanceof Date ? value : DATE_ONLY.test(value) ? parseISO(value) : new Date(value);
   return isValid(date) ? format(date, 'MMM d, yyyy') : fallback;
 }
+
+const toDay = (value: string | Date | null | undefined): Date | null => {
+  if (value == null || value === '') return null;
+  const date = value instanceof Date ? value : DATE_ONLY.test(value) ? parseISO(value) : new Date(value);
+  return isValid(date) ? date : null;
+};
+
+/**
+ * The house range format (DESIGN_SYSTEM.md, Dates), with an en dash:
+ * "Nov 8 – 15, 2026", "Nov 28 – Dec 5, 2026", "Dec 28, 2026 – Jan 3, 2027"; one day is "Nov 8, 2026".
+ * A missing end reads as the start day; a missing start returns the fallback.
+ */
+export function formatDayRange(
+  from: string | Date | null | undefined,
+  to: string | Date | null | undefined,
+  fallback = '—',
+): string {
+  const start = toDay(from);
+  if (!start) return fallback;
+  const end = toDay(to) ?? start;
+  const [a, b] = start.getTime() <= end.getTime() ? [start, end] : [end, start];
+  if (format(a, 'yyyy-MM-dd') === format(b, 'yyyy-MM-dd')) return format(a, 'MMM d, yyyy');
+  if (a.getFullYear() !== b.getFullYear()) return `${format(a, 'MMM d, yyyy')} – ${format(b, 'MMM d, yyyy')}`;
+  if (a.getMonth() !== b.getMonth()) return `${format(a, 'MMM d')} – ${format(b, 'MMM d, yyyy')}`;
+  return `${format(a, 'MMM d')} – ${format(b, 'd, yyyy')}`;
+}

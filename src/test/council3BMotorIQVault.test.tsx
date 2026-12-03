@@ -8,6 +8,7 @@ import { DamageClaimsSection } from '@/components/dashboard/DamageClaimsSection'
 import { TranscriptHeader } from '@/components/rari/TranscriptHeader';
 import type { MotorIQState } from '@/hooks/useMotorIQ';
 import type { ImpactEvent } from '@/lib/eventImpact';
+import { formatDay } from '@/lib/statusLabels';
 
 // Council round 2, area B, rendered: Dynamic Pricing groups event quotes under their event; Demand Forecast
 // uses the house disclosure and plain figures; Vault says how many documents there are, "No expiry" and
@@ -73,13 +74,17 @@ describe('MotorIQ → Dynamic Pricing: event quotes', () => {
 
   it('prints the event and its dates once, with one line per car under it', () => {
     const cars = [car('a', 'Audi R8'), car('b', 'BMW M4'), car('c', 'Ford GT')];
-    render(<PricingEngineCard state={state(cars)} canApply onApplyRates={noop} onEditRate={noop} />);
+    render(
+      <MemoryRouter>
+        <PricingEngineCard state={state(cars)} canApply onApplyRates={noop} onEditRate={noop} />
+      </MemoryRouter>,
+    );
 
     // No rate changes, so the view opens on "Event quotes".
     expect(screen.getByRole('button', { name: /^Event quotes/ })).toHaveAttribute('aria-pressed', 'true');
     const group = screen.getByRole('region', { name: /^Art Week, / });
     expect(within(group).getByRole('heading', { name: 'Art Week' })).toBeInTheDocument();
-    expect(within(group).getByText(/\+18% · 3 cars/)).toBeInTheDocument();
+    expect(within(group).getByText(/3 cars/).closest('p')).toHaveTextContent(/\+18% · 3 cars/);
     expect(within(group).getAllByRole('listitem')).toHaveLength(3);
     expect(screen.getAllByText(/Art Week/)).toHaveLength(1);
 
@@ -94,7 +99,11 @@ describe('MotorIQ → Dynamic Pricing: event quotes', () => {
 
   it('keeps the full card for a car whose base rate should also move', () => {
     const cars = [car('a', 'Audi R8', 'raise'), car('b', 'BMW M4')];
-    render(<PricingEngineCard state={state(cars)} canApply onApplyRates={noop} onEditRate={noop} />);
+    render(
+      <MemoryRouter>
+        <PricingEngineCard state={state(cars)} canApply onApplyRates={noop} onEditRate={noop} />
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByRole('button', { name: /^Event quotes/ }));
     expect(screen.getByRole('button', { name: /^Apply \$1,320/ })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: /^Art Week, / })).getAllByRole('listitem')).toHaveLength(1);
@@ -194,18 +203,20 @@ describe('Vault → Documents', () => {
   });
 
   it('writes "No expiry", house dates and sentence-case statuses', () => {
+    const soon = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
     fleet.current = {
       ...fleet.current,
       documents: [
         doc(1),
-        doc(2, { status: 'expiring', expires_at: '2027-01-15T12:00:00Z' }),
+        // Round 4: the badge follows the date, not the stored status.
+        doc(2, { status: 'active', expires_at: soon.toISOString() }),
         doc(3, { signed_at: '2026-11-20T12:00:00Z' }),
       ],
     };
     renderVault();
     expect(screen.getByText('No expiry')).toBeInTheDocument();
     expect(screen.queryByText(/N\/A/)).not.toBeInTheDocument();
-    expect(screen.getByText('Expires Jan 15, 2027')).toBeInTheDocument();
+    expect(screen.getByText(`Expires ${formatDay(soon)}`)).toBeInTheDocument();
     expect(screen.getByText('Signed Nov 20, 2026')).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText('Expiring')).toBeInTheDocument();
@@ -263,6 +274,10 @@ describe('Vault → Claims', () => {
     const link = screen.getByRole('button', { name: '2024 Audi S8' });
     expect(link.className).toContain('min-h-10');
     expect(link.className).toContain('lg:min-h-0');
+    // Round 4: four facts in a fixed order; an empty actual cost says "Not final" so "Reported" keeps its column.
+    expect([...document.querySelectorAll('dt')].map((d) => d.textContent).slice(-4)).toEqual(['Type', 'Estimated', 'Actual', 'Reported']);
+    expect(screen.getByText('Not final')).toBeInTheDocument();
+    expect(screen.getByText('Nov 28, 2026')).toBeInTheDocument();
   });
 });
 

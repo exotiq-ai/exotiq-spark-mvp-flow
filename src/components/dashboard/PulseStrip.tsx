@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
-import { onRentVehicleIdsAt } from "@/lib/fleetMetrics";
+import { fleetStatusCounts } from "@/lib/fleetMetrics";
 import { useChartData } from "@/hooks/useChartData";
 import { useMoney } from "@/hooks/useMoney";
 import { RevenueLineChart } from "@/components/charts/RevenueLineChart";
-import { ArrowUpRight, ArrowDownLeft, Clock, TrendingUp, TrendingDown } from "lucide-react";
+import { ArrowUpRight, ArrowDownLeft, TrendingUp, TrendingDown } from "lucide-react";
 import { format, isToday } from "date-fns";
 
 interface PulseStripProps {
@@ -14,11 +14,15 @@ interface PulseStripProps {
 
 
 /**
- * PulseStrip — three flat tiles below the Daily Brief.
+ * PulseStrip — three flat sections below the Daily Brief, on hairlines like the summary row above it
+ * (no bordered boxes). Click one, go to its module. Quiet enough that the Daily Brief stays the hero.
  *
- * No collapsibles. No legends. Click a tile, go to its module.
- * Quiet enough that the Daily Brief stays the hero.
+ * A section with nothing to show is one line: its name and one phrase ("Nothing scheduled"), with no
+ * empty axis and no blank space under it. Each section is as tall as its content.
  */
+
+/** The one phrase for "nothing in the next four hours". */
+export const NEXT_HOURS_EMPTY = "Nothing scheduled";
 export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
   const { vehicles, bookings, payments } = useLocationFilteredFleet();
   const { money } = useMoney();
@@ -37,15 +41,10 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
 
 
   // ── Fleet: out / available / maintenance ──
+  // The same split as Pulse: a late return (checked out, past its return) is out, never free, and a car
+  // that is out is not counted again as in service.
   const fleet = useMemo(() => {
-    const now = new Date();
-    const active = vehicles.filter((v) => v.status !== "retired");
-    const total = active.length;
-    // Use shared helper so "out" here matches the KPI rail and useDailyBrief exactly.
-    const outIds = onRentVehicleIdsAt(bookings, now);
-    const out = outIds.size;
-    const maintenance = active.filter((v) => v.status === "maintenance").length;
-    const available = Math.max(0, total - out - maintenance);
+    const { total, out, available, maintenance } = fleetStatusCounts(vehicles, bookings, new Date());
     return { total, out, available, maintenance };
   }, [vehicles, bookings]);
 
@@ -89,7 +88,12 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
   }, [bookings]);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+    // Three columns from 640 px: at 768 the tablet sidebar is a 72 px rail, so there is room, and the
+    // third section no longer sits alone on a row of its own.
+    <div
+      data-testid="pulse-strip"
+      className="grid grid-cols-1 items-start border-y border-border/60 divide-y divide-border/60 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+    >
       {/* The tile is about the last 30 days, so it leads with that figure and its change against the
           30 days before, both in the tile body where they can wrap. ("$0 today" beside a 30-day chip
           read as one statement about today, and at 768 px the header clipped the chip's "30d".)
@@ -130,22 +134,20 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
 
       <Tile
         label="Fleet"
-        sub={`${fleet.out} of ${fleet.total} on rent`}
+        sub={fleet.total === 0 ? "No vehicles yet" : `${fleet.out} of ${fleet.total} on rent`}
         onClick={() => onModuleClick("pulse")}
       >
-        <FleetBar out={fleet.out} available={fleet.available} maintenance={fleet.maintenance} />
+        {fleet.total > 0 && (
+          <FleetBar out={fleet.out} available={fleet.available} maintenance={fleet.maintenance} />
+        )}
       </Tile>
 
-      {/* Two columns (tablet): the third tile takes the full row instead of sitting alone in half of it. */}
       <Tile
         label="Next 4 hours"
-        sub={upcoming.length > 0 ? `${upcoming.length} scheduled` : "Nothing on the horizon"}
+        sub={upcoming.length > 0 ? `${upcoming.length} scheduled` : NEXT_HOURS_EMPTY}
         onClick={() => onModuleClick("book")}
-        className="sm:col-span-2 lg:col-span-1"
       >
-        {upcoming.length === 0 ? (
-          <HorizonTimeline />
-        ) : (
+        {upcoming.length === 0 ? null : (
           <ul className="space-y-1.5">
             {upcoming.map((u) => (
               <li
@@ -184,59 +186,26 @@ const Tile = ({
   label: string;
   sub: React.ReactNode;
   onClick: () => void;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   className?: string;
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={cn(
-      "group text-left rounded-xl border border-border/60 bg-card/40 p-4 sm:p-5",
-      "transition-colors hover:border-border hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      "min-h-[120px] flex flex-col",
-      className,
-    )}
-  >
-    <div className="flex items-baseline justify-between gap-2 mb-3">
-      <span className="text-sm font-semibold text-foreground">
-        {label}
-      </span>
-      <span className="text-xs text-muted-foreground truncate">{sub}</span>
-    </div>
-    <div className="flex-1 flex flex-col justify-end">{children}</div>
-  </button>
-);
-
-
-const HorizonTimeline = () => {
-  const ticks = useMemo(() => {
-    const now = new Date();
-    return [1, 2, 3, 4].map((h) => {
-      const t = new Date(now.getTime() + h * 60 * 60 * 1000);
-      return format(t, "h a").toLowerCase();
-    });
-  }, []);
+}) => {
+  const hasBody = children !== null && children !== undefined && children !== false;
   return (
-    <div className="space-y-2 py-1">
-      <div className="relative h-px bg-border/60">
-        {[0, 1, 2, 3].map((i) => (
-          <span
-            key={i}
-            className="absolute top-1/2 -translate-y-1/2 h-1.5 w-px bg-muted-foreground/40"
-            style={{ left: `${(i / 3) * 100}%` }}
-          />
-        ))}
-      </div>
-      <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-        {ticks.map((t) => (
-          <span key={t}>{t}</span>
-        ))}
-      </div>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
-        <Clock className="h-3 w-3" aria-hidden="true" />
-        Quiet stretch ahead.
-      </div>
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "group flex min-h-[44px] flex-col text-left py-3 sm:px-5 sm:py-4 sm:first:pl-0 sm:last:pr-0",
+        "transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        className,
+      )}
+    >
+      <span className={cn("flex w-full items-baseline justify-between gap-2", hasBody && "mb-3")}>
+        <span className="text-sm font-semibold text-foreground">{label}</span>
+        <span className="text-xs text-muted-foreground truncate">{sub}</span>
+      </span>
+      {hasBody && <span className="flex w-full flex-col">{children}</span>}
+    </button>
   );
 };
 
@@ -251,9 +220,7 @@ const FleetBar = ({
   maintenance: number;
 }) => {
   const total = out + available + maintenance;
-  if (total === 0) {
-    return <div className="text-xs text-muted-foreground">No vehicles yet.</div>;
-  }
+  if (total === 0) return null;
   const seg = (n: number) => `${(n / total) * 100}%`;
   return (
     <div className="space-y-2">
@@ -266,11 +233,11 @@ const FleetBar = ({
           <div className="bg-warning/70" style={{ width: seg(maintenance) }} />
         )}
       </div>
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <Legend dot="bg-primary" label={`${out} out`} />
         <Legend dot="bg-success/70" label={`${available} free`} />
         {maintenance > 0 && (
-          <Legend dot="bg-warning/70" label={`${maintenance} svc`} />
+          <Legend dot="bg-warning/70" label={`${maintenance} in maintenance`} />
         )}
       </div>
     </div>

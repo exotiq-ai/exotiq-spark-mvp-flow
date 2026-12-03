@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { useMarginFilters } from "./MarginFiltersContext";
 import { operatorPayments } from "@/lib/paymentLegs";
+import { describeError } from "@/lib/describeError";
 
 export interface FilteredBooking {
   id: string;
@@ -65,6 +66,13 @@ export interface FilteredPayout {
 
 interface State {
   loading: boolean;
+  /**
+   * A read that failed, in plain words (describeError). While it is set the figures are not shown: a failed
+   * load must never look like an empty period ("$0.00 · No activity").
+   */
+  error: string | null;
+  /** Run the reads again (the Retry button). */
+  reload: () => void;
   bookings: FilteredBooking[];
   payments: FilteredPayment[];
   expenses: FilteredExpense[];
@@ -83,11 +91,17 @@ const sourceMatches = (s: string | null, picked: string[]) => {
   return pickedNorm.includes(normalized);
 };
 
-export function useMarginData(): State {
+const LOAD_FALLBACK = "Margin could not load this period's figures. Check your connection and try again.";
+
+/** The reads behind every Margin figure, run once per filter state. `enabled` lets a provider-less caller fetch. */
+function useMarginDataFetch(enabled: boolean): State {
   const { currentTeam } = useTeam();
   const f = useMarginFilters();
-  const [state, setState] = useState<State>({
+  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const [state, setState] = useState<Omit<State, "reload">>({
     loading: true,
+    error: null,
     bookings: [],
     payments: [],
     expenses: [],
@@ -97,10 +111,10 @@ export function useMarginData(): State {
   });
 
   useEffect(() => {
-    if (!currentTeam?.id) return;
+    if (!enabled || !currentTeam?.id) return;
     let cancelled = false;
     (async () => {
-      setState((s) => ({ ...s, loading: true }));
+      setState((s) => ({ ...s, loading: true, error: null }));
       const startIso = f.start.toISOString();
       const endIso = f.end.toISOString();
       const startDay = startIso.slice(0, 10);
@@ -141,11 +155,19 @@ export function useMarginData(): State {
       ]);
       if (cancelled) return;
 
+      const firstError = [vehRes, bRes, expRes, payoutRes, pendingPayoutRes].find((r) => r.error)?.error;
+      if (firstError) {
+        setState((s) => ({ ...s, loading: false, error: describeError(firstError, LOAD_FALLBACK) }));
+        return;
+      }
+
       const vehicleLocationMap: Record<string, string | null> = {};
-      ((vehRes.data || []) as any[]).forEach((v) => { vehicleLocationMap[v.id] = v.location_id; });
+      ((vehRes.data || []) as { id: string; location_id: string | null }[]).forEach((v) => {
+        vehicleLocationMap[v.id] = v.location_id;
+      });
 
       // Apply client-side filters
-      let bookings = ((bRes.data || []) as any[]) as FilteredBooking[];
+      let bookings = (bRes.data || []) as unknown as FilteredBooking[];
       bookings = bookings.filter((b) => {
         if (f.vehicleIds.length && (!b.vehicle_id || !f.vehicleIds.includes(b.vehicle_id))) return false;
         if (f.locationIds.length) {
@@ -160,17 +182,22 @@ export function useMarginData(): State {
       const bookingIds = bookings.map((b) => b.id);
       let payments: FilteredPayment[] = [];
       if (bookingIds.length) {
-        const { data: payData } = await supabase
+        const { data: payData, error: payError } = await supabase
           .from("payments")
           .select("id, booking_id, amount, payment_type, payment_status, transaction_date, created_at")
           .in("booking_id", bookingIds)
           .gte("transaction_date", startIso)
           .lte("transaction_date", endIso);
-        payments = operatorPayments((payData || []) as any[]) as FilteredPayment[];
+        if (cancelled) return;
+        if (payError) {
+          setState((s) => ({ ...s, loading: false, error: describeError(payError, LOAD_FALLBACK) }));
+          return;
+        }
+        payments = operatorPayments((payData || []) as unknown as FilteredPayment[]);
       }
 
       // Filter expenses by location/vehicle (no source filter for expenses)
-      let expenses = ((expRes.data || []) as any[]) as FilteredExpense[];
+      let expenses = (expRes.data || []) as unknown as FilteredExpense[];
       expenses = expenses.filter((e) => {
         if (f.vehicleIds.length && (!e.vehicle_id || !f.vehicleIds.includes(e.vehicle_id))) return false;
         if (f.locationIds.length) {
@@ -193,10 +220,13 @@ export function useMarginData(): State {
       const payouts = ((payoutRes.data || []) as FilteredPayout[]).filter(payoutInScope);
       const pendingPayouts = ((pendingPayoutRes.data || []) as FilteredPayout[]).filter(payoutInScope);
 
-      setState({ loading: false, bookings, payments, expenses, payouts, pendingPayouts, vehicleLocationMap });
+      setState({ loading: false, error: null, bookings, payments, expenses, payouts, pendingPayouts, vehicleLocationMap });
     })();
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    enabled,
+    attempt,
     currentTeam?.id,
     f.start.getTime(),
     f.end.getTime(),
@@ -205,5 +235,24 @@ export function useMarginData(): State {
     f.sources.join(","),
   ]);
 
-  return state;
+  return { ...state, reload };
+}
+
+const MarginDataCtx = createContext<State | null>(null);
+
+/**
+ * Runs Margin's reads once for the whole page (round 3: each of about nine components called the hook and
+ * ran the same five or six queries on every filter change, settling at different moments). Put it inside
+ * MarginFiltersProvider.
+ */
+export function MarginDataProvider({ children }: { children: ReactNode }) {
+  const value = useMarginDataFetch(true);
+  return createElement(MarginDataCtx.Provider, { value }, children);
+}
+
+/** Margin's figures for the current filters: from MarginDataProvider, or fetched here when there is none. */
+export function useMarginData(): State {
+  const shared = useContext(MarginDataCtx);
+  const own = useMarginDataFetch(shared === null);
+  return shared ?? own;
 }

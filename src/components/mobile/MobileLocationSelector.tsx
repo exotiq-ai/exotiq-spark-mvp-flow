@@ -52,7 +52,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
           <MapPin className="h-5 w-5 text-muted-foreground" />
         </div>
         <div className="text-left">
-          <p className="text-xs text-muted-foreground">Current Location</p>
+          <p className="text-xs text-muted-foreground">Current location</p>
           <p className="font-medium text-sm">{accessibleLocations[0].name}</p>
         </div>
       </div>
@@ -72,7 +72,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
             <MapPin className="h-5 w-5 text-primary" />
           </div>
           <div className="text-left">
-            <p className="text-xs text-muted-foreground">Current Location</p>
+            <p className="text-xs text-muted-foreground">Current location</p>
             <p className="font-medium text-sm truncate max-w-[180px]">{getDisplayName()}</p>
           </div>
         </div>
@@ -88,7 +88,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
           </div>
 
           <SheetHeader className="text-left pb-4">
-            <SheetTitle className="text-base font-semibold">Switch Location</SheetTitle>
+            <SheetTitle className="text-base font-semibold">Switch location</SheetTitle>
           </SheetHeader>
 
           <div className="space-y-2">

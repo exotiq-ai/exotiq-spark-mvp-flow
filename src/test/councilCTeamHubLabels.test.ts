@@ -26,7 +26,8 @@ describe('humanizeKey', () => {
 
 describe('team activity', () => {
   it('labels marketplace events in words', () => {
-    expect(activityLabel('marketplace_booking_created')).toBe('Marketplace booking received');
+    // Round 3 (Opus M1): named as on Home, and not credited to anyone.
+    expect(activityLabel('marketplace_booking_created')).toBe('New booking request from your booking site');
     expect(activityLabel('marketplace_booking_approved')).toBe('Approved marketplace booking');
     expect(activityLabel('settings_changed')).toBe('Updated settings');
   });

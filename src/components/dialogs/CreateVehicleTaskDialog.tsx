@@ -233,7 +233,7 @@ export const CreateVehicleTaskDialog = ({
                 <SelectItem value="__unassigned__">Unassigned</SelectItem>
                 {teamMembers.map((member) => (
                   <SelectItem key={member.user_id} value={member.user_id}>
-                    {member.profile?.full_name || member.profile?.email || 'Team Member'}
+                    {member.profile?.full_name || member.profile?.email || 'Team member'}
                   </SelectItem>
                 ))}
               </SelectContent>

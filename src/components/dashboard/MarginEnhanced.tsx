@@ -4,6 +4,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { Card, CardContent } from "@/components/ui/card";
 import { Banknote, Car, ClipboardCheck, Handshake, Lock, Receipt, ShieldCheck } from "lucide-react";
 import { MarginFiltersProvider } from "@/components/margin/MarginFiltersContext";
+import { MarginDataProvider } from "@/components/margin/useMarginData";
 import { MarginFilterBar } from "@/components/margin/MarginFilterBar";
 import { MarginMobileFilterSheet } from "@/components/margin/MarginMobileFilterSheet";
 import { MarginCharts, MarginPeriodSummary } from "@/components/margin/MarginPeriodSummary";
@@ -16,13 +17,14 @@ import { DepositLedgerTab } from "@/components/margin/DepositLedgerTab";
 import { ReviewTab } from "@/components/margin/ReviewTab";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
+import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
 
 type MarginTab = "vehicles" | "expenses" | "review" | "partners" | "payouts" | "deposits";
 
 // The same tab bar as every other module (it was a hand-built strip with its own look). Six tabs do not
 // fit a phone as equal columns, so below lg the row scrolls sideways.
 const MARGIN_TABS: (ModuleTab & { id: MarginTab })[] = [
-  { id: "vehicles", label: "Per-Vehicle P&L", icon: Car },
+  { id: "vehicles", label: "Per-vehicle P&L", icon: Car },
   { id: "expenses", label: "Expenses", icon: Receipt },
   { id: "review", label: "Review", icon: ClipboardCheck },
   { id: "partners", label: "Partners", icon: Handshake },
@@ -42,7 +44,7 @@ export default function MarginEnhanced() {
     return (
       <div className="space-y-4" aria-busy="true">
         <ModuleHeader title="Margin" />
-        <p className="text-sm text-muted-foreground">Loading Margin…</p>
+        <SkeletonModuleBody figures={3} rows={5} />
       </div>
     );
   }
@@ -74,6 +76,8 @@ export default function MarginEnhanced() {
 
   return (
     <MarginFiltersProvider>
+      {/* One read of the period's figures for the whole page, whichever components show them. */}
+      <MarginDataProvider>
       {/* No padding, width cap or centring of its own: the dashboard shell insets every module the same way, so
           the title starts at the same place here as in Pulse, MotorIQ, FleetCopilot and Vault. */}
       <div className="space-y-4 md:space-y-6">
@@ -87,7 +91,7 @@ export default function MarginEnhanced() {
 
         {isMobile && <MarginMobileFilterSheet />}
 
-        <MarginActionStrip onNavigate={goToTab} />
+        <MarginActionStrip onNavigate={goToTab} activeTab={tab} />
 
         <MarginPeriodSummary />
 
@@ -119,6 +123,7 @@ export default function MarginEnhanced() {
           </TabsContent>
         </ModuleTabs>
       </div>
+      </MarginDataProvider>
     </MarginFiltersProvider>
   );
 }

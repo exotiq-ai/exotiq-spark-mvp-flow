@@ -143,27 +143,30 @@ export const LocationsSection = () => {
                   )
                 }
               >
+                {/* Labelled buttons, never a bare pencil: on a phone they sit under the address as one row of two
+                    bordered buttons, at the right of the row from `sm` up. */}
                 {isOwner && (
                   <>
                     {!location.is_default && (
                       <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         onClick={() => handleSetDefault(location.id)}
                         disabled={settingDefault === location.id}
-                        className="h-10 lg:h-8 text-xs"
+                        className="min-h-[40px] lg:min-h-0"
                       >
-                        {settingDefault === location.id ? 'Setting...' : 'Set default'}
+                        {settingDefault === location.id ? 'Setting…' : 'Set default'}
                       </Button>
                     )}
                     <Button
-                      variant="ghost"
-                      size="icon"
+                      variant="outline"
+                      size="sm"
                       onClick={() => setEditingLocation(location)}
-                      className="h-10 w-10 lg:h-8 lg:w-8"
+                      className="min-h-[40px] gap-1.5 lg:min-h-0"
                       aria-label={`Edit ${location.name}`}
                     >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Edit
                     </Button>
                   </>
                 )}

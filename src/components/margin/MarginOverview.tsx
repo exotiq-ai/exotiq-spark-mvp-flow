@@ -1,3 +1,5 @@
+import { useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { KpiRail, type KpiRailItem, type KpiTone } from "@/components/common/KpiRail";
 import { formatCurrency, formatPercent } from "@/lib/marginCsv";
 import { TrendingUp, TrendingDown } from "lucide-react";
@@ -9,6 +11,11 @@ export interface MarginSummaryProps {
   loading: boolean;
   /** Computed once by MarginPeriodSummary (src/lib/marginSummary.ts), so every width shows the same figures. */
   summary: MarginSummary;
+  /**
+   * Nothing happened in the period (no bookings that count, payments or expenses). The six-figure rail would
+   * be six "$0.00": it becomes one line instead.
+   */
+  empty?: boolean;
 }
 
 /** The margin figure takes a state colour only when the state is the message. */
@@ -27,7 +34,11 @@ const HEALTH_TONE: Record<MarginHealthTone, KpiTone> = {
  * the same summary row as every other module. Below `lg` Operator net takes the full width, so its label
  * and the health pill never wrap inside a narrow column.
  */
-export function MarginOverview({ loading, summary }: MarginSummaryProps) {
+export function MarginOverview({ loading, summary, empty = false }: MarginSummaryProps) {
+  // Below lg the six figures sit behind one disclosure, so a phone reaches the tabs in the first screen
+  // (round 3: eight figures stood between the header and the tab bar). From lg they are always shown.
+  const [partsOpen, setPartsOpen] = useState(false);
+  const partsId = useId();
   const {
     gross,
     collected,
@@ -36,7 +47,6 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
     fees,
     vehicleExpenses,
     periodPayouts,
-    pendingPayoutsAllTime,
     operatorNet,
     marginPct,
     bookingCount,
@@ -73,13 +83,9 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
     { key: "outstanding", label: "Outstanding", value: part(formatCurrency(outstanding)) },
     { key: "fees", label: "Platform fees", value: part(formatCurrency(fees)) },
     { key: "vehicle-expenses", label: "Vehicle expenses", value: part(formatCurrency(vehicleExpenses)) },
-    {
-      key: "partner-payouts",
-      label: "Partner payouts",
-      value: part(formatCurrency(periodPayouts)),
-      // Pending payouts from every period: owed, but not a cost of the period shown.
-      hint: pendingPayoutsAllTime > 0 ? `${formatCurrency(pendingPayoutsAllTime)} pending, all periods` : undefined,
-    },
+    // Pending payouts from every period are owed but not a cost of this period; the attention strip above
+    // and the Payouts tab state that total, so it is not printed a third time here.
+    { key: "partner-payouts", label: "Partner payouts", value: part(formatCurrency(periodPayouts)) },
     { key: "refunds", label: "Refunds", value: part(formatCurrency(refunds)) },
   ];
 
@@ -131,8 +137,30 @@ export function MarginOverview({ loading, summary }: MarginSummaryProps) {
         <KpiRail label="Margin and gross booked" items={headline} />
       </div>
 
-      {/* What the net is made of: the shared rail. Six columns only from lg; three per row on a tablet. */}
-      <KpiRail label="What the net is made of" items={parts} className="border-b border-border/60 pb-4" />
+      {/* What the net is made of: the shared rail. Six columns only from lg; three per row on a tablet.
+          An empty period says so in one line instead of six zeros. */}
+      {!loading && empty ? (
+        <p className="border-b border-border/60 pb-4 text-sm text-muted-foreground">
+          No bookings, payments or expenses in this period. Change the period or the filters to see what the
+          net is made of.
+        </p>
+      ) : (
+        <div className="border-b border-border/60 pb-4">
+          <button
+            type="button"
+            aria-expanded={partsOpen}
+            aria-controls={partsId}
+            onClick={() => setPartsOpen((open) => !open)}
+            className="flex min-h-10 items-center gap-1 rounded-md text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+          >
+            {partsOpen ? "Hide what the net is made of" : "What the net is made of"}
+            <ChevronDown className={cn("h-4 w-4 transition-transform", partsOpen && "rotate-180")} aria-hidden="true" />
+          </button>
+          <div id={partsId} className={cn(partsOpen ? "mt-3 block" : "hidden", "lg:mt-0 lg:block")}>
+            <KpiRail label="What the net is made of" items={parts} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

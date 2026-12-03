@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -238,10 +238,11 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
         vehiclesMissingPhotos.length > 0 && (
           <Card variant="flat">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
+              {/* A section title is an h2 on every Fleet tab (CardTitle would make it an h3). */}
+              <h2 className="text-base font-semibold leading-none tracking-tight flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden />
                 Vehicles missing photos
-              </CardTitle>
+              </h2>
               <CardDescription>
                 {missingPhotosLine(vehiclesMissingPhotos.length)}
               </CardDescription>
@@ -295,9 +296,9 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
       {stats.totalPhotos > 0 && (
         <Card variant="flat">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">
+            <h2 className="text-base font-semibold leading-none tracking-tight">
               Photos by vehicle
-            </CardTitle>
+            </h2>
             <CardDescription>
               Select a vehicle to manage its photos. A complete listing has 11.
             </CardDescription>

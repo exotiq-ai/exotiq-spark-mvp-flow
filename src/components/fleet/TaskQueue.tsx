@@ -83,7 +83,7 @@ export const TaskQueue = ({
     const typeConfig = TASK_TYPE_CONFIG[task.task_type] || TASK_TYPE_CONFIG.other;
     const priorityConfig = PRIORITY_CONFIG[task.priority];
     const TaskIcon = typeConfig.icon;
-    const vehicleName = vehicleMap[task.vehicle_id]?.name || 'Unknown Vehicle';
+    const vehicleName = vehicleMap[task.vehicle_id]?.name || 'Unknown vehicle';
     const dueText = task.due_at 
       ? formatDistanceToNow(new Date(task.due_at), { addSuffix: true })
       : null;
@@ -126,12 +126,13 @@ export const TaskQueue = ({
             {/* Task Info */}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <h4 className={cn(
+                {/* A row title, not a heading: the row's own name already announces it. */}
+                <p className={cn(
                   'font-medium text-foreground truncate',
                   compact && 'text-sm'
                 )}>
                   {task.title}
-                </h4>
+                </p>
                 {task.priority === 'urgent' && (
                   <Badge variant="destructive" className="text-xs px-1.5">
                     Urgent
@@ -139,11 +140,12 @@ export const TaskQueue = ({
                 )}
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                <span className="truncate">{vehicleName}</span>
+                <span className="truncate min-w-0">{vehicleName}</span>
                 {dueText && (
                   <>
-                    <span aria-hidden="true">·</span>
-                    <span className="flex items-center gap-1">
+                    <span aria-hidden="true" className="shrink-0">·</span>
+                    {/* The due time stays on one line; the car's name is the part that gives way. */}
+                    <span className="flex items-center gap-1 whitespace-nowrap shrink-0">
                       <Clock className="h-3 w-3" />
                       {dueText}
                     </span>
@@ -196,7 +198,7 @@ export const TaskQueue = ({
     <div className="space-y-4">
       {title && (
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold text-foreground">{title}</h3>
+          <h2 className="text-base font-semibold text-foreground">{title}</h2>
           <span className="text-sm text-muted-foreground tabular-nums">{tasks.length}</span>
         </div>
       )}

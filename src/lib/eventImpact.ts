@@ -130,13 +130,14 @@ export const evidenceOf = (e: ImpactEvent): Evidence =>
   e.evidence ?? (e.source === 'calendar' ? 'curated' : e.pricingEligible === false ? 'unconfirmed' : 'listed');
 
 /**
- * A modeled percent shown as a 5-point range ("15-20%"), because the inputs do not justify a point value.
+ * A modeled percent shown as a 5-point range ("15–20%", an en dash as every range in the app), because the
+ * inputs do not justify a point value.
  */
 export function pctRange(p: number): string {
   if (p < 3) return '<3%';
-  if (p < 5) return '3-5%';
+  if (p < 5) return '3–5%';
   const lo = Math.floor(p / 5) * 5;
-  return `${lo}-${lo + 5}%`;
+  return `${lo}–${lo + 5}%`;
 }
 
 export interface ImpactEvent {
@@ -290,4 +291,17 @@ export function datesCheckNote(e: ImpactEvent): string | null {
     case 'unreachable': return 'The official site could not be reached for a date check. The window is our standing estimate.';
     default: return null;
   }
+}
+
+/**
+ * An event name as the operator should read it. Listing feeds sometimes carry markup inside a name
+ * ("Desert Classic All Ar[b]ian Horse Show"): BBCode-style `[b]`, `[/url]` and HTML tags are removed and the
+ * spaces tidied. Run on display, so names already stored are cleaned too.
+ */
+export function plainEventName(name: string | null | undefined): string {
+  return String(name ?? '')
+    .replace(/\[\/?[a-z][a-z0-9]*(?:=[^\]]*)?\]/gi, '')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

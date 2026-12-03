@@ -35,6 +35,8 @@ import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
 import { paymentStatusBadge, paymentTypeLabel, readStripeBalance, type StripeBalanceResponse } from "@/lib/vaultPayments";
 import { cn } from "@/lib/utils";
+import { formatDayRange } from "@/lib/statusLabels";
+import { MetaLine } from "@/components/dashboard/MetaLine";
 
 interface StripePayment {
   id: string;
@@ -389,11 +391,10 @@ export const PaymentsSection = () => {
                       {b.customer_name || "Renter"}
                       {b.booking_ref ? <span className="text-muted-foreground font-normal"> · {b.booking_ref}</span> : null}
                     </p>
-                    <p className="text-sm text-muted-foreground truncate">
-                      {b.vehicle_name || "Vehicle"}
-                      {b.start_date ? ` · ${format(new Date(b.start_date), "MMM d")}` : ""}
-                      {b.end_date ? ` – ${format(new Date(b.end_date), "MMM d, yyyy")}` : ""}
-                    </p>
+                    <MetaLine
+                      className="text-sm text-muted-foreground"
+                      parts={[b.vehicle_name || "Vehicle", b.start_date && formatDayRange(b.start_date, b.end_date)]}
+                    />
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {isMarketplace ? "Collected automatically from the renter's card" : "You collect this (not charged by card)"}
                     </p>
@@ -449,11 +450,12 @@ export const PaymentsSection = () => {
 
       {/* Payment history */}
       <Card variant="flat" className="overflow-hidden">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 pt-4 sm:px-6 sm:pt-5">
-          <h2 className="text-lg font-semibold">Payment history</h2>
+        {/* The heading sits beside the controls only from lg: at 768 it wrapped to "Payment / history". */}
+        <div className="flex flex-col justify-between gap-4 px-4 pt-4 sm:px-6 sm:pt-5 lg:flex-row lg:items-center">
+          <h2 className="whitespace-nowrap text-lg font-semibold">Payment history</h2>
           <div className="flex flex-wrap gap-2">
             {/* Full width on a phone: beside the filter and two buttons the placeholder was cut to "Search na". */}
-            <div className="relative basis-full md:w-64 md:flex-1 md:basis-auto">
+            <div className="relative basis-full sm:w-64 sm:flex-1 sm:basis-auto">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <Input
                 aria-label="Search payment history"
@@ -536,10 +538,7 @@ export const PaymentsSection = () => {
                       <p className={cn("[overflow-wrap:anywhere] sm:truncate", type.exotiqFee ? "font-normal" : "font-medium")}>
                         {payment.bookings?.customer_name || "Unknown customer"}
                       </p>
-                      <p className="text-sm text-muted-foreground">
-                        {vehicle ? `${vehicle} • ` : ""}
-                        {type.label}
-                      </p>
+                      <MetaLine className="text-sm text-muted-foreground" parts={[vehicle, type.label]} />
                     </div>
                     <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-end sm:gap-4">
                       <div className="flex items-baseline gap-2 sm:block sm:text-right">

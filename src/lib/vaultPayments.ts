@@ -82,3 +82,29 @@ export function paymentStatusBadge(status: string | null | undefined): { label: 
   const words = key.replace(/[_-]+/g, " ");
   return { label: words.charAt(0).toUpperCase() + words.slice(1), variant: "neutral" };
 }
+
+// ── Money owed: two honest counts (round 3) ──────────────────────────────────────────────────────────────
+// Pulse said "Unpaid payments 13" while Vault said "Balance due · 54 open bookings". They count different
+// things, so they keep different names:
+//   • Vault "Balance due" — open bookings whose total is more than what has been paid against them
+//     (computed by stripe-get-balance from bookings and completed payments).
+//   • Pulse "Unpaid payment requests" — payment rows that were requested (pending / overdue) and not yet
+//     paid. Many open bookings never get a payment row until the renter pays, so this is the smaller number.
+// The Exotiq charge (fee / extension_fees rows) is Exotiq's revenue (src/lib/paymentLegs.ts): the operator
+// does not collect it, so it is never counted as money owed to the operator.
+
+const UNPAID_REQUEST_STATUSES: ReadonlySet<string> = new Set(['pending', 'overdue']);
+
+interface PaymentRequestLike {
+  payment_status?: string | null;
+  payment_type?: string | null;
+}
+
+/** Payment rows the operator has asked for and not been paid: pending or overdue, never an Exotiq charge. */
+export function unpaidPaymentRequests<T extends PaymentRequestLike>(payments: readonly T[] | null | undefined): T[] {
+  return (payments ?? []).filter(
+    (p) =>
+      UNPAID_REQUEST_STATUSES.has(String(p.payment_status ?? '').trim().toLowerCase()) &&
+      !isExotiqFeePayment({ payment_type: p.payment_type ?? null }),
+  );
+}

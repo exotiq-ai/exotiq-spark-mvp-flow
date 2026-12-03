@@ -35,8 +35,14 @@ export const TodaySnapshot = () => {
   });
 
   const items: KpiRailItem[] = [
-    // No destination: the list of cars out is on this same screen, so this figure is plain text.
-    { key: "vehicles-out", label: "Vehicles out", value: `${fleet.onRent}`, hint: `of ${fleet.total}` },
+    // No destination: the list of cars out is on this same screen, so this figure is plain text. Out is on
+    // rent + late returns: a car past its return time is still off the lot.
+    {
+      key: "vehicles-out",
+      label: "Vehicles out",
+      value: `${fleet.out}`,
+      hint: fleet.late > 0 ? `of ${fleet.total} · ${fleet.late} late` : `of ${fleet.total}`,
+    },
     linked(
       {
         key: "pickups",

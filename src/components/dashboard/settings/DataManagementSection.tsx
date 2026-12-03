@@ -18,6 +18,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { formatTeamDateTime } from "@/lib/teamDateTime";
 import { DeleteAllDataDialog } from "@/components/dialogs/DeleteAllDataDialog";
 import { describeError } from "@/lib/describeError";
+import { importBatchBadge } from "@/lib/importBatchStatus";
 
 // Only what is real lives here: Import, the list of recent imports, and the Danger Zone. The storage
 // meter, "Export All", backups and retention cards were constants and timers that toasted success for
@@ -63,21 +64,17 @@ export const DataManagementSection = () => {
     });
   };
 
-  const getStatusBadge = (status: string | null) => {
-    switch (status) {
-      case 'completed':
-        return <Badge variant="success">Completed</Badge>;
-      case 'failed':
-        return (
-          <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive-text">
-            Failed
-          </Badge>
-        );
-      case 'processing':
-        return <Badge variant="neutral">Processing</Badge>;
-      default:
-        return <Badge variant="neutral">Pending</Badge>;
+  // "Nothing imported" (neutral) when a finished run brought no rows in; the skipped count stays beside it.
+  const getStatusBadge = (batch: { status: string | null; imported_count: number | null; skipped_count: number | null }) => {
+    const badge = importBatchBadge(batch);
+    if (badge.variant === 'destructive') {
+      return (
+        <Badge variant="outline" className="border-transparent bg-destructive/10 text-destructive-text">
+          {badge.label}
+        </Badge>
+      );
     }
+    return <Badge variant={badge.variant}>{badge.label}</Badge>;
   };
 
   const hasHistory = !historyFailed && !!importHistory && importHistory.length > 0;
@@ -112,12 +109,12 @@ export const DataManagementSection = () => {
           </SettingsBlock>
         ) : hasHistory ? (
           <>
-            <h3 className="px-4 py-2.5 text-xs font-medium text-muted-foreground sm:px-5">Recent imports</h3>
+            <h3 className="py-2.5 text-xs font-medium text-muted-foreground">Recent imports</h3>
             <ul className="divide-y divide-border">
               {importHistory.map((batch) => (
                 <li
                   key={batch.id}
-                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5"
+                  className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium first-letter:uppercase">
@@ -139,7 +136,7 @@ export const DataManagementSection = () => {
                         <span className="text-muted-foreground ml-2">{batch.skipped_count} skipped</span>
                       )}
                     </div>
-                    {getStatusBadge(batch.status)}
+                    {getStatusBadge(batch)}
                   </div>
                 </li>
               ))}
@@ -148,9 +145,9 @@ export const DataManagementSection = () => {
         ) : null}
       </SettingsSection>
 
-      {/* Danger zone: the red is on the action, not on a box around it. Owner only. */}
+      {/* Danger zone: the red is on the action, not on a box or a line around it. Owner only. */}
       {isOwner && (
-      <SettingsSection title="Danger zone" surfaceClassName="border-destructive/40">
+      <SettingsSection title="Danger zone">
         <SettingsRow
           label="Delete all data"
           description="Permanently delete all your data. This requires email verification and cannot be undone."

@@ -15,14 +15,18 @@ export interface DonutSegment {
 }
 
 /**
- * The fleet split as three linked segments. The same split as the "Vehicles out" tile and list
- * (src/lib/fleetMetrics.ts), so the three agree. They are states, so they take the state colours: free
- * (success), earning (Gulf Blue), in the shop (warning). Destinations go through moduleIdToPath with params
- * the module actually reads ("/fleet?status=available" was a 404; MotorIQ has no maintenance view).
+ * The fleet split as linked segments. The same split as the "Vehicles out" tile and list
+ * (src/lib/fleetMetrics.ts), so they agree. They are states, so they take the state colours: free
+ * (success), earning (Gulf Blue), late back (destructive), in the shop (warning). A late car is off the lot,
+ * so it is its own segment and never part of "Available"; the segment is drawn only when a car is late.
+ * Destinations go through moduleIdToPath with params the module actually reads.
  */
 export const fleetStatusSegments = (counts: FleetStatusCounts): DonutSegment[] => [
   { label: 'Available', value: counts.available, color: 'hsl(var(--success))', route: moduleIdToPath('fleet'), destination: 'Fleet' },
   { label: 'On rent', value: counts.onRent, color: 'hsl(var(--primary))', route: moduleIdToPath('book'), destination: 'Bookings' },
+  ...(counts.late > 0
+    ? [{ label: 'Late', value: counts.late, color: 'hsl(var(--destructive))', route: moduleIdToPath('pulse'), destination: 'Pulse' }]
+    : []),
   { label: 'Maintenance', value: counts.maintenance, color: 'hsl(var(--warning))', route: moduleIdToPath('fleet', { tab: 'maintenance' }), destination: 'Fleet maintenance' },
 ];
 

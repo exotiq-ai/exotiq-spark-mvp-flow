@@ -61,7 +61,7 @@ export const TaskDetailSheet = ({
   const priorityMeta = PRIORITY_META[task.priority];
   const statusMeta = STATUS_META[task.status];
   const TypeIcon = typeMeta.icon;
-  const vehicleName = vehicleMap[task.vehicle_id]?.name || 'Unknown Vehicle';
+  const vehicleName = vehicleMap[task.vehicle_id]?.name || 'Unknown vehicle';
   const isOverdue = task.due_at && isPast(new Date(task.due_at)) && task.status !== 'completed';
   const isMyTask = task.assigned_to === user?.id;
   const isUnassigned = !task.assigned_to;

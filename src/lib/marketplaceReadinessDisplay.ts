@@ -18,13 +18,21 @@ export function orderVehiclesForReadiness<T extends ReadinessVehicle>(vehicles: 
 }
 
 /**
- * The badge beside a vehicle. `marketplace_visible` is the vehicle's own "list me" switch; a bare
- * "Visible" beside a red "not ready" mark read as a contradiction. Null: the switch is off, no badge.
+ * The badge beside a vehicle, or null for none. Only a ready vehicle has one: "Listed" (its own "list me"
+ * switch is on) or "Ready" (it is off). A vehicle that is not ready has no badge: its row says what it needs,
+ * and under the "Not ready" filter a badge on every row repeated what the filter says (35 rows of
+ * "Listing on · not ready").
  */
-export function vehicleListingLabel(vehicle: { ready: boolean; marketplace_visible: boolean }): string | null {
-  if (!vehicle.marketplace_visible) return null;
-  return vehicle.ready ? 'Listed' : 'Listing on · not ready';
+export function vehicleListingBadge(vehicle: {
+  ready: boolean;
+  marketplace_visible: boolean;
+}): { label: string; variant: 'success' | 'neutral' } | null {
+  if (!vehicle.ready) return null;
+  return vehicle.marketplace_visible ? { label: 'Listed', variant: 'success' } : { label: 'Ready', variant: 'neutral' };
 }
+
+/** Rows shown at first in the vehicle list, and added by each "Show more", as in every other long list. */
+export const READINESS_PAGE_SIZE = 25;
 
 /** The checklist key for the platform fee: it comes from the fee record, not from the readiness checks. */
 export const PLATFORM_FEE_CHECK = 'platform_fee_confirmed';

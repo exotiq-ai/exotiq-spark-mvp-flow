@@ -3,9 +3,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SlidersHorizontal } from "lucide-react";
-import { format } from "date-fns";
 import { MarginFilterBar, useMarginActiveFilterCount } from "./MarginFilterBar";
 import { useMarginFilters } from "./MarginFiltersContext";
+import { formatDayRange } from "@/lib/statusLabels";
 
 export function MarginMobileFilterSheet() {
   const count = useMarginActiveFilterCount();
@@ -15,11 +15,11 @@ export function MarginMobileFilterSheet() {
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="min-w-0 text-xs text-muted-foreground tabular-nums truncate">
-        {format(f.start, "MMM d")} – {format(f.end, "MMM d, yyyy")}
+        {formatDayRange(f.start, f.end)}
       </div>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
-          <Button variant="outline" size="sm" className="h-9 shrink-0">
+          <Button variant="outline" size="sm" className="h-10 shrink-0 lg:h-9">
             <SlidersHorizontal className="h-3.5 w-3.5 mr-1.5" />
             Filters
             {count > 0 && (

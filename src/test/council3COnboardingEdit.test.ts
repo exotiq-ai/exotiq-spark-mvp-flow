@@ -78,7 +78,6 @@ describe('setup wizard, step 1: edit mode', () => {
     expect(writes.profile).toEqual({
       phone: ' +1 555 010 1234 ',
       website: 'https://example.com',
-      business_address: base.profileBusinessAddress,
     });
   });
 
@@ -86,7 +85,8 @@ describe('setup wizard, step 1: edit mode', () => {
     for (const key of ['country_code', 'currency', 'locale', 'tax_label', 'tax_rate_percent', 'tax_inclusive']) {
       expect(writes.team).not.toHaveProperty(key);
     }
-    expect(writes.team).toEqual({ business_address: base.teamBusinessAddress, support_phone: '+1 555 010 1234' });
+    // Round 3 (Opus M2): the address is not written either; Settings → Business is its one editor.
+    expect(writes.team).toEqual({ support_phone: '+1 555 010 1234' });
   });
 
   it('writes nothing to the team when there is no address and a support phone already exists', () => {
@@ -137,5 +137,6 @@ describe('setup wizard, step 1: can it be saved', () => {
   it('edit mode does not ask for the name: it is not a field of that form', () => {
     expect(onboardingStep1Valid({ ...ok, isEditMode: true, companyName: '' })).toBe(true);
     expect(onboardingStep1Valid({ ...ok, isEditMode: true, companyName: '', phone: '' })).toBe(false);
+    expect(onboardingStep1Valid({ ...ok, isEditMode: true, companyName: '', hasBusinessAddress: false })).toBe(true);
   });
 });

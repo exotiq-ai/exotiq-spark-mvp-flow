@@ -379,13 +379,14 @@ export const PricingCalendar = () => {
           
           <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
             {/* Demand Heatmap Toggle */}
-            <div className="flex items-center gap-2">
+            {/* The label is part of the target: switch and word together are 40 px tall below lg. */}
+            <div className="flex min-h-10 items-center gap-2 lg:min-h-0">
               <Switch 
                 id="heatmap-toggle"
                 checked={showOccupancy}
                 onCheckedChange={setShowOccupancy}
               />
-              <Label htmlFor="heatmap-toggle" className="text-xs text-muted-foreground cursor-pointer">
+              <Label htmlFor="heatmap-toggle" className="inline-flex min-h-10 cursor-pointer items-center text-xs text-muted-foreground lg:min-h-0">
                 <Eye className="h-3.5 w-3.5 inline mr-1" aria-hidden="true" />
                 Occupancy
               </Label>

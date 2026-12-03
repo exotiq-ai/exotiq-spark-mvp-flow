@@ -1,6 +1,8 @@
 // Words for Team Hub: the Activity feed and the Audit Log both showed database keys
 // ("marketplace_booking_created", "invitation_accepted_existing_user") where a label belongs.
 
+import { describeActivity } from '@/lib/dashboardActivity';
+
 /** "user_deactivated" → "User deactivated". The fallback for any key without a written label. */
 export function humanizeKey(key: string): string {
   const words = key.replace(/_+/g, ' ').trim().toLowerCase();
@@ -21,9 +23,7 @@ export const ACTIVITY_TYPES: Record<string, ActivityTypeInfo> = {
   booking_created: { label: 'Created booking', color: 'text-primary', icon: 'CalendarPlus' },
   booking_updated: { label: 'Updated booking', color: 'text-warning-tinted', icon: 'Calendar' },
   booking_cancelled: { label: 'Cancelled booking', color: 'text-destructive', icon: 'CalendarX' },
-  // Written by the marketplace functions against the team owner's id: a renter's request arriving,
-  // not something the named person did, hence "received".
-  marketplace_booking_created: { label: 'Marketplace booking received', color: 'text-primary', icon: 'CalendarPlus' },
+  // marketplace_booking_created is not here: nobody on the team does it (see activitySystemText).
   marketplace_booking_approved: { label: 'Approved marketplace booking', color: 'text-success', icon: 'Calendar' },
   marketplace_booking_cancelled: { label: 'Marketplace booking cancelled', color: 'text-destructive', icon: 'CalendarX' },
   marketplace_booking_refunded: { label: 'Refunded marketplace booking', color: 'text-warning-tinted', icon: 'DollarSign' },
@@ -39,8 +39,19 @@ export const ACTIVITY_TYPES: Record<string, ActivityTypeInfo> = {
   comment_added: { label: 'Added comment', color: 'text-primary', icon: 'MessageCircle' },
 };
 
+/**
+ * The words for an event nobody on the team performed (a renter's request from the booking site), or null for
+ * a teammate's action. The log files such events under the team owner's id; Team activity used to show them as
+ * the owner's own, with the owner's photo. The words come from Home's Recent activity (describeActivity in
+ * src/lib/dashboardActivity.ts), so the same event has one name in both places.
+ */
+export function activitySystemText(type: string): string | null {
+  const line = describeActivity({ activity_type: type });
+  return line.actor === null ? line.text : null;
+}
+
 export function activityLabel(type: string): string {
-  return ACTIVITY_TYPES[type]?.label ?? humanizeKey(type);
+  return activitySystemText(type) ?? ACTIVITY_TYPES[type]?.label ?? humanizeKey(type);
 }
 
 export type ActivityCategory = 'logins' | 'bookings' | 'payments' | 'team' | 'other';

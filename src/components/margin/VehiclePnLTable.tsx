@@ -40,7 +40,7 @@ const marginTone = (pct: number, hasCosts: boolean) => {
 
 export function VehiclePnLTable() {
   const { currentTeam } = useTeam();
-  const { bookings, expenses, payouts, loading } = useMarginData();
+  const { bookings, expenses, payouts, loading, error } = useMarginData();
   const [vehicleNames, setVehicleNames] = useState<Record<string, string>>({});
   const [sortKey, setSortKey] = useState<SortKey>("operator_net");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
@@ -201,9 +201,16 @@ export function VehiclePnLTable() {
             phone the sentence started off-screen ("No vehicle"). The table is drawn only when it has rows. */}
         {loading ? (
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
-        ) : rows.length === 0 ? (
+        ) : error ? (
+          // The error and its Retry are stated once, above the tabs; this card says only that it has no rows.
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
-            No vehicle activity in this period.
+            The figures could not be loaded. Use Try again above.
+          </p>
+        ) : rows.length === 0 ? (
+          // The one empty state of this tab: nothing is drawn under it (no charts, no second note).
+          <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
+            No vehicle activity in this period. Change the period or the filters to see revenue, expenses and
+            vehicle rankings here.
           </p>
         ) : isDesktop ? (
           <div className="max-h-[560px] overflow-auto border-t border-border/60">

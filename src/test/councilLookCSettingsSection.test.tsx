@@ -34,19 +34,22 @@ describe('SettingsSection', () => {
     expect(screen.getByLabelText('Business name')).toHaveValue('Example Rentals');
   });
 
-  it('draws one surface, with hairlines between rows and no box per row', () => {
+  // Round 3 (Sonnet, Opus M8): no box around a section. Its rows sit on the page, divided by hairlines, under
+  // a hairline that opens them (and separates the section from the one above).
+  it('draws its rows on the page surface: hairlines, no box, no box per row', () => {
     const { container } = render(
       <SettingsSection title="Integrations">
         <SettingsRow label="Google Calendar" description="One-way sync" />
         <SettingsRow label="Vault eSign" description="Built in" />
       </SettingsSection>,
     );
-    const surfaces = container.querySelectorAll('.rounded-xl.border');
-    expect(surfaces).toHaveLength(1);
-    expect(surfaces[0].className).toContain('divide-y');
-    // The rows themselves carry no border, radius or fill of their own.
-    for (const row of Array.from(surfaces[0].children)) {
-      expect(row.className).not.toMatch(/\bborder\b|rounded|bg-/);
+    expect(container.querySelector('.rounded-xl, .bg-card')).toBeNull();
+    const rows = container.querySelector('.divide-y') as HTMLElement;
+    expect(rows.className).toContain('border-t');
+    expect(rows.children).toHaveLength(2);
+    // The rows themselves carry no border, radius, fill or side padding of their own.
+    for (const row of Array.from(rows.children)) {
+      expect(row.className).not.toMatch(/\bborder\b|rounded|bg-|\bpx-/);
     }
   });
 

@@ -243,7 +243,7 @@ describe('Margin → Deposits, P&L, Expenses, Review', () => {
   it('P&L: the empty sentence is not a table cell', () => {
     marginData.current = { loading: false, bookings: [], expenses: [], payouts: [] };
     render(<VehiclePnLTable />);
-    expect(screen.getByText('No vehicle activity in this period.')).toBeInTheDocument();
+    expect(screen.getByText(/^No vehicle activity in this period\./)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByText('Per-vehicle P&L')).toBeInTheDocument();
   });

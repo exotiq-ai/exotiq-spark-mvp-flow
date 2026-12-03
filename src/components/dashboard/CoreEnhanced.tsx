@@ -8,8 +8,7 @@ import { KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
-import { SkeletonCard, SkeletonLineChart } from "@/components/ui/skeleton-card";
-import { SkeletonAIInsight } from "@/components/ui/skeleton-specialized";
+import { SkeletonAIInsight, SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { 
@@ -20,12 +19,12 @@ import {
   RefreshCw,
   CheckCircle,
   Sparkles,
-  Bell
 } from "lucide-react";
 import { RariVoiceInterface } from "@/components/rari/RariVoiceInterface";
 import { formatDistanceToNow } from "date-fns";
 import { fleetStatusCounts } from "@/lib/fleetMetrics";
 import { describeError } from "@/lib/describeError";
+import { formatMoneyInText } from "@/lib/alertText";
 
 interface RariInsight {
   id: string;
@@ -123,12 +122,18 @@ export const CoreEnhanced = () => {
       value: fleet.total,
       hint: fleet.total === 0 ? "No vehicles yet" : `${fleet.maintenance} in maintenance`,
     },
-    { key: "available", label: "Available now", value: fleet.available, hint: "Not on rent, not in maintenance" },
+    { key: "available", label: "Available now", value: fleet.available, hint: "In the lot, not in maintenance" },
     {
-      key: "on-rent",
-      label: "On rent now",
-      value: fleet.onRent,
-      hint: fleet.total > 0 ? `${fleet.onRentPct}% of the fleet right now` : "No vehicles yet",
+      // Out = on rent + late returns: a car past its return time is off the lot, never "available".
+      key: "out",
+      label: "Out now",
+      value: fleet.out,
+      hint:
+        fleet.total === 0
+          ? "No vehicles yet"
+          : fleet.late > 0
+            ? `${fleet.onRent} on rent · ${fleet.late} late`
+            : `${fleet.outPct}% of the fleet right now`,
     },
   ];
 
@@ -141,14 +146,13 @@ export const CoreEnhanced = () => {
     }
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case 'high': return 'bg-destructive/10 text-destructive-text border-destructive/20';
-      case 'medium': return 'bg-warning/10 text-warning-text border-warning/20';
-      // A low priority is not a success: neutral.
-      default: return 'bg-muted text-muted-foreground border-border';
-    }
-  };
+  // Only a raised priority earns a badge, with a sentence-case word and a state variant.
+  const priorityBadge = (priority: string) =>
+    priority === 'high' ? (
+      <Badge variant="destructive" className="shrink-0">High</Badge>
+    ) : priority === 'medium' ? (
+      <Badge variant="warning" className="shrink-0">Medium</Badge>
+    ) : null;
 
   const getNotificationPriority = (type: string) => {
     if (type === 'alert' || type === 'error') return 'high';
@@ -158,14 +162,9 @@ export const CoreEnhanced = () => {
 
   if (loading) {
     return (
-      <div className="space-y-4 sm:space-y-6" aria-busy="true">
+      <div className="space-y-4" aria-busy="true">
         <ModuleHeader title="FleetCopilot™" />
-        <div className="h-12 bg-muted/50 rounded-lg animate-pulse" />
-        <SkeletonAIInsight />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <SkeletonLineChart height={200} />
-          <SkeletonCard />
-        </div>
+        <SkeletonModuleBody figures={0} rows={4} />
       </div>
     );
   }
@@ -204,7 +203,8 @@ export const CoreEnhanced = () => {
           {/* Fleet numbers: the same split Pulse shows, as one rail */}
           <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border/60 pb-4" />
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* items-start: an empty insights card is one line, not stretched to the alerts' height. */}
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
             {/* Insights from rari_insights: one surface, one flat row per insight */}
             <Card variant="flat" className="overflow-hidden">
               <h2 className="flex items-center gap-2 px-4 pt-4 text-lg font-semibold sm:px-6 sm:pt-5">
@@ -219,15 +219,12 @@ export const CoreEnhanced = () => {
                 ) : insightsError ? (
                   <LoadError title="Insights could not be loaded" message={insightsError} onRetry={fetchData} />
                 ) : insights.length === 0 ? (
-                  <div className="py-8 px-4 text-center text-muted-foreground">
-                    <Sparkles className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
-                    <p className="font-medium">No AI insights yet</p>
-                    <p className="text-xs mt-1">
-                      {totalVehicles === 0 
-                        ? "Add vehicles to your fleet to start receiving insights"
-                        : "Insights will appear as Rari analyzes your fleet data"}
-                    </p>
-                  </div>
+                  // A quiet day is one line, not the largest thing on the tab.
+                  <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6 sm:pb-5">
+                    {totalVehicles === 0
+                      ? "No insights yet. Add vehicles and Rari starts writing them here."
+                      : "No insights yet. Rari adds them here as it reads your fleet data."}
+                  </p>
                 ) : (
                   <ul className="divide-y divide-border/60 border-t border-border/60">
                     {insights.slice(0, 5).map((insight) => (
@@ -255,11 +252,7 @@ export const CoreEnhanced = () => {
                           )}
                         </div>
                         {/* Only a raised priority earns a pill, as in System alerts. */}
-                        {(insight.priority === 'high' || insight.priority === 'medium') && (
-                          <Badge className={getPriorityColor(insight.priority)}>
-                            {insight.priority}
-                          </Badge>
-                        )}
+                        {priorityBadge(insight.priority)}
                       </li>
                     ))}
                   </ul>
@@ -267,8 +260,11 @@ export const CoreEnhanced = () => {
               </div>
             </Card>
 
-            {/* System alerts from notifications */}
-            <Card variant="flat" className="overflow-hidden">
+            {/* System alerts from notifications. On a phone they come first while there are no insights. */}
+            <Card
+              variant="flat"
+              className={`overflow-hidden ${!insightsLoading && !insightsError && insights.length === 0 ? "order-first lg:order-none" : ""}`}
+            >
               <div className="flex items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
                 <h2 className="text-lg font-semibold">System alerts</h2>
                 {unreadListedAlerts > 0 && (
@@ -284,11 +280,7 @@ export const CoreEnhanced = () => {
                 ) : alertsError ? (
                   <LoadError title="Alerts could not be loaded" message={alertsError} onRetry={fetchData} />
                 ) : notifications.length === 0 ? (
-                  <div className="py-8 px-4 text-center text-muted-foreground">
-                    <Bell className="w-10 h-10 mx-auto mb-3 opacity-30" aria-hidden="true" />
-                    <p className="font-medium">No alerts</p>
-                    <p className="text-xs mt-1">System alerts will appear here</p>
-                  </div>
+                  <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6 sm:pb-5">No alerts.</p>
                 ) : (
                   <ul className="divide-y divide-border/60 border-t border-border/60">
                     {listedAlerts.map((notification) => {
@@ -297,17 +289,13 @@ export const CoreEnhanced = () => {
                         <li key={notification.id} className="flex items-start gap-3 px-4 py-3 sm:px-6">
                           {getAlertIcon(notification.type)}
                           <div className="min-w-0 flex-1">
-                            <div className="text-sm font-medium">{notification.message || notification.title}</div>
+                            <div className="text-sm font-medium">{formatMoneyInText(notification.message || notification.title)}</div>
                             <div className="flex items-center justify-between mt-1">
                               <div className="text-xs text-muted-foreground">
                                 {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
                               </div>
                               {/* Only a raised priority earns a pill: a column of identical "low" pills carried no information. */}
-                              {priority !== 'low' && (
-                                <Badge className={getPriorityColor(priority)}>
-                                  {priority}
-                                </Badge>
-                              )}
+                              {priorityBadge(priority)}
                             </div>
                           </div>
                         </li>

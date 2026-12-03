@@ -23,6 +23,7 @@ import {
   ClipboardList
 } from "lucide-react";
 import { isPast, isToday, isTomorrow, addDays, isWithinInterval, format } from "date-fns";
+import { unpaidPaymentRequests } from "@/lib/vaultPayments";
 import { formatCurrency } from "@/lib/utils";
 
 interface AlertItem {
@@ -41,6 +42,8 @@ interface AlertCategory {
   action: () => void;
   /** Where `action` really lands, said on the button: none of these destinations is pre-filtered. */
   destination: string;
+  /** One sentence at the top of the opened row: what the count is and what to do. */
+  description?: string;
   items: AlertItem[];
 }
 
@@ -67,10 +70,9 @@ export const AttentionRequiredTab = () => {
   const neverPickedUp = neverPickedUpAt(bookings, now);
   const pendingPickups = pickupsAwaitingCheckoutAt(bookings, now);
 
-  // Payments still to be collected. `pending` is not yet overdue, so the row is labelled "Unpaid".
-  const unpaidPayments = payments.filter(p =>
-    p.payment_status === 'pending' || p.payment_status === 'overdue'
-  );
+  // Payment requests not yet paid (src/lib/vaultPayments.ts). Not the same count as Vault's "Balance due",
+  // which counts open bookings with money owed, so the row is named for what it counts.
+  const unpaidPayments = unpaidPaymentRequests(payments);
 
   // Expiring documents
   const expiringDocs = customers.filter(c => {
@@ -108,14 +110,16 @@ export const AttentionRequiredTab = () => {
         return {
           id: b.id,
           label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
-          sublabel: `${b.customer_name} • Due ${format(new Date(b.end_date), 'MMM d, yyyy')}`,
+          sublabel: `${b.customer_name} · Due ${format(new Date(b.end_date), 'MMM d, yyyy')}`,
           onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
         };
       })
     },
     {
       id: 'never-picked-up',
-      label: 'Never picked up — needs closing',
+      // Short enough for one line on a phone; what to do is the opened row's first line.
+      label: 'Never picked up',
+      description: 'No check-out was recorded and the dates have passed. Close or cancel these bookings.',
       icon: ClipboardList,
       count: neverPickedUp.length,
       color: 'text-warning-text',
@@ -126,7 +130,7 @@ export const AttentionRequiredTab = () => {
         return {
           id: b.id,
           label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
-          sublabel: `${b.customer_name} • Was due out ${format(new Date(b.start_date), 'MMM d, yyyy')}, no check-out recorded`,
+          sublabel: `${b.customer_name} · Was due out ${format(new Date(b.start_date), 'MMM d, yyyy')}, no check-out recorded`,
           onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
         };
       })
@@ -144,14 +148,15 @@ export const AttentionRequiredTab = () => {
         return {
           id: b.id,
           label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
-          sublabel: `${b.customer_name} • ${format(new Date(b.start_date), 'h:mm a')}`,
+          sublabel: `${b.customer_name} · ${format(new Date(b.start_date), 'h:mm a')}`,
           onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
         };
       })
     },
     { 
       id: 'payments', 
-      label: 'Unpaid payments', 
+      label: 'Unpaid payment requests',
+      description: "Payment requests sent and not yet paid. Vault's balance due counts every open booking that still owes money, so it can be higher.",
       icon: CreditCard, 
       count: unpaidPayments.length, 
       color: 'text-warning-text',
@@ -186,7 +191,7 @@ export const AttentionRequiredTab = () => {
         return {
           id: t.id,
           label: `${t.task_type}: ${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'}`,
-          sublabel: t.due_at ? `Due ${format(new Date(t.due_at), 'MMM d')}` : 'No due date',
+          sublabel: t.due_at ? `Due ${format(new Date(t.due_at), 'MMM d, yyyy')}` : 'No due date',
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", taskId: t.id }))
         };
       })
@@ -204,7 +209,7 @@ export const AttentionRequiredTab = () => {
         return {
           id: wo.id,
           label: wo.title,
-          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} • Due ${wo.due_at ? format(new Date(wo.due_at), 'MMM d') : 'no due date'}`,
+          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} · Due ${wo.due_at ? format(new Date(wo.due_at), 'MMM d, yyyy') : 'no due date'}`,
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", workOrderId: wo.id }))
         };
       })
@@ -222,7 +227,7 @@ export const AttentionRequiredTab = () => {
         return {
           id: wo.id,
           label: wo.title,
-          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} • ${wo.status === 'blocked_parts' ? 'Waiting on parts' : 'Waiting on vendor'}`,
+          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} · ${wo.status === 'blocked_parts' ? 'Waiting on parts' : 'Waiting on vendor'}`,
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", workOrderId: wo.id }))
         };
       })
@@ -238,7 +243,7 @@ export const AttentionRequiredTab = () => {
       items: expiringDocs.slice(0, 5).map(c => ({
         id: c.id,
         label: c.full_name,
-        sublabel: c.license_expiry ? `License expires ${format(new Date(c.license_expiry), 'MMM d')}` : 'Insurance expiring',
+        sublabel: c.license_expiry ? `License expires ${format(new Date(c.license_expiry), 'MMM d, yyyy')}` : 'Insurance expiring',
         onClick: () => navigate(moduleIdToPath("customers", { customerId: c.id }))
       }))
     },
@@ -255,7 +260,7 @@ export const AttentionRequiredTab = () => {
         return {
           id: m.id,
           label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
-          sublabel: `${m.maintenance_type} • ${format(new Date(m.scheduled_date), 'MMM d')}`,
+          sublabel: `${m.maintenance_type} · ${format(new Date(m.scheduled_date), 'MMM d, yyyy')}`,
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" }))
         };
       })
@@ -321,6 +326,9 @@ export const AttentionRequiredTab = () => {
               {/* Expanded items: plain rows under the category, on the same surface */}
               {isExpanded && category.items.length > 0 && (
                 <div id={`attention-${category.id}`} className="border-t border-border/60 bg-muted/30 pl-12 pr-2">
+                  {category.description && (
+                    <p className="py-2 pr-2 text-xs text-muted-foreground">{category.description}</p>
+                  )}
                   <ul className="divide-y divide-border/60">
                   {category.items.map((item) => (
                     <li key={item.id}>

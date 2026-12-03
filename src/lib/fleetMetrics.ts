@@ -111,8 +111,9 @@ export const sumCollectedOnDay = (payments: PaymentLike[], day: Date): number =>
 //   • Out now      — on rent at this instant (isOnRentAt): the rental has started
 //                    and its end has not passed.
 //   • Late return  — a car that actually went out (checked out, status `active`)
-//                    and whose return time HAS passed. It is not "out now" and not
-//                    a pickup; it gets its own heading and count.
+//                    and whose return time HAS passed. It is not "on rent" and not
+//                    a pickup; it gets its own heading and count, and it IS out:
+//                    the car is off the lot, so it is never counted as available.
 //   • Never picked up — a `confirmed` booking whose dates have passed without a
 //                    check-out. No car is out, so it is not a late return (round 2:
 //                    "Vehicles out 0 of 54" beside "Late returns 465"); it is a
@@ -174,17 +175,30 @@ export const returnProgressOnDay = (bookings: readonly BookingLike[], day: Date)
 export interface FleetStatusCounts {
   /** Operational fleet: every vehicle that is not retired. */
   total: number;
-  /** Vehicles on rent at this instant. */
+  /** Vehicles on rent at this instant (the rental has started and its end has not passed). */
   onRent: number;
-  /** Vehicles in maintenance and not on rent. */
+  /**
+   * Vehicles checked out whose return time has passed (`lateReturnsAt`). The car is not in the lot, so it
+   * is out and never "available" (round 3: "Available 52" beside "Late returns 1 · Audi S8 · 7d late").
+   */
+  late: number;
+  /** Vehicles off the lot: onRent + late. */
+  out: number;
+  /** Vehicles in maintenance and not out. */
   maintenance: number;
-  /** total − onRent − maintenance. */
+  /** total − out − maintenance. */
   available: number;
   /** Share of the operational fleet on rent right now, 0–100, whole number. */
   onRentPct: number;
+  /** Share of the operational fleet off the lot right now (on rent or late), 0–100, whole number. */
+  outPct: number;
 }
 
-/** One fleet split for Pulse (tile, donut, list badge) and FleetCopilot Insights. Always sums to `total`. */
+/**
+ * One fleet split for Pulse (tile, rows, list badge), the home donut and FleetCopilot Insights.
+ * Always sums to `total`: onRent + late + maintenance + available. A car both on rent and late on two
+ * bookings counts once, as on rent.
+ */
 export const fleetStatusCounts = (
   vehicles: readonly VehicleLike[],
   bookings: BookingLike[],
@@ -193,14 +207,26 @@ export const fleetStatusCounts = (
   const operational = vehicles.filter((v) => v.status !== 'retired');
   const operationalIds = new Set(operational.map((v) => v.id));
   const onRentIds = new Set([...onRentVehicleIdsAt(bookings, at)].filter((id) => operationalIds.has(id)));
-  const maintenance = operational.filter((v) => v.status === 'maintenance' && !onRentIds.has(v.id)).length;
+  const lateIds = new Set(
+    lateReturnsAt(bookings, at)
+      .map((b) => b.vehicle_id)
+      .filter((id): id is string => !!id && operationalIds.has(id) && !onRentIds.has(id)),
+  );
+  const isOut = (id: string) => onRentIds.has(id) || lateIds.has(id);
+  const maintenance = operational.filter((v) => v.status === 'maintenance' && !isOut(v.id)).length;
   const total = operational.length;
   const onRent = onRentIds.size;
+  const late = lateIds.size;
+  const out = onRent + late;
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
   return {
     total,
     onRent,
+    late,
+    out,
     maintenance,
-    available: Math.max(0, total - onRent - maintenance),
-    onRentPct: total > 0 ? Math.round((onRent / total) * 100) : 0,
+    available: Math.max(0, total - out - maintenance),
+    onRentPct: pct(onRent),
+    outPct: pct(out),
   };
 };

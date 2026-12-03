@@ -34,7 +34,7 @@ export const MobileSummaryCard = ({
   expandable = false,
   defaultExpanded = false,
   onViewAll,
-  viewAllLabel = "View All",
+  viewAllLabel = "View all",
   className,
 }: MobileSummaryCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);

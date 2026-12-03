@@ -46,7 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { OpsStatus, OPS_STATUS_CONFIG } from '@/hooks/useVehicleOpsStatus';
-import { FLEET_STATUS_TONE, fleetPrimaryStatus, listingException, vehicleSubtitle } from '@/lib/fleetCardStatus';
+import { FLEET_STATUS_TONE, fleetPrimaryStatus, listingException, opsStatusChoices, vehicleSubtitle } from '@/lib/fleetCardStatus';
 import { formatDistanceToNow } from 'date-fns';
 import { useMoney } from '@/hooks/useMoney';
 
@@ -86,6 +86,8 @@ interface FleetVehicleCardProps {
   activeBooking?: Booking | null;
   nextBooking?: Booking | null;
   taskCount?: number;
+  /** One of the car's open tasks is overdue or urgent: the only case the task count is red. */
+  taskNeedsAttention?: boolean;
   photoCount?: number;
   outOfServiceUntil?: string | null; // ISO date; presence indicates active OOR work order
   blockedUntil?: string | null;      // ISO date; presence indicates an active manual date block
@@ -130,6 +132,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
   activeBooking,
   nextBooking,
   taskCount = 0,
+  taskNeedsAttention = false,
   photoCount,
   outOfServiceUntil,
   blockedUntil,
@@ -233,8 +236,16 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
     ? formatDistanceToNow(new Date(nextBooking.start_date), { addSuffix: true })
     : null;
 
-  // Quick status actions for ops mode (hide for retired)
-  const quickStatusActions = !isRetired ? (OPS_STATUS_CONFIG[opsStatus]?.nextStates || []) : [];
+  // Quick status actions for ops mode: only the statuses this car may take now (a car in the shop is
+  // never offered "Mark ready for pickup"; a retired car is offered nothing).
+  const quickStatusActions = opsStatusChoices(OPS_STATUS_CONFIG[opsStatus]?.nextStates || [], {
+    isRetired,
+    isOutOfService,
+  });
+
+  // The task count is red only when a task is overdue or urgent; a routine wash is a quiet count.
+  const taskBadgeVariant = taskNeedsAttention ? 'destructive' : 'neutral';
+  const taskCountLabel = `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}${taskNeedsAttention ? ', needs attention' : ''}`;
 
   // Has Rari pricing suggestion
   const hasRariSuggestion = !isRetired && hasRateSuggestion;
@@ -270,7 +281,14 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 imageUrl={vehicle.image_url}
                 size="md"
                 badge={taskCount > 0 ? (
-                  <Badge variant="destructive" className="h-5 w-5 p-0 flex items-center justify-center text-xs">
+                  <Badge
+                    variant={taskBadgeVariant}
+                    className={cn(
+                      'h-5 min-w-5 px-1 flex items-center justify-center text-xs',
+                      !taskNeedsAttention && 'bg-background text-foreground border-border shadow-sm',
+                    )}
+                    aria-label={taskCountLabel}
+                  >
                     {taskCount}
                   </Badge>
                 ) : undefined}
@@ -278,7 +296,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
             </div>
 
             <div className="flex-1 min-w-0">
-              <h3 className="font-semibold text-foreground line-clamp-2 leading-snug">{vehicle.name}</h3>
+              <p className="font-semibold text-foreground line-clamp-2 leading-snug">{vehicle.name}</p>
               {subtitle && <p className="text-sm text-muted-foreground truncate">{subtitle}</p>}
 
               <div className="flex flex-wrap items-center gap-1.5 mt-2">
@@ -297,7 +315,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 )}
               </div>
 
-              {!isRetired && quickStatusActions.length > 0 && (
+              {!isRetired && (
                 <div className="flex flex-wrap gap-2 mt-3">
                   {quickStatusActions.slice(0, 2).map((nextStatus) => {
                     const nextConfig = OPS_STATUS_CONFIG[nextStatus];
@@ -398,9 +416,9 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
         {/* Name + sub */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h3 className="font-semibold text-foreground truncate leading-tight" title={vehicle.name}>
+            <p className="font-semibold text-foreground truncate leading-tight" title={vehicle.name}>
               {vehicle.name}
-            </h3>
+            </p>
             <Badge
               variant="outline"
               className={cn('text-xs py-0 px-1.5 h-5 font-medium flex-shrink-0', primaryTone.chip)}
@@ -409,7 +427,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
               {primaryStatus.label}
             </Badge>
             {!isRetired && taskCount > 0 && (
-              <Badge variant="destructive" className="text-xs py-0 px-1.5 h-5 flex-shrink-0">
+              <Badge variant={taskBadgeVariant} className="text-xs py-0 px-1.5 h-5 flex-shrink-0" aria-label={taskCountLabel}>
                 {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
               </Badge>
             )}
@@ -569,15 +587,17 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
         ? 'text-warning-text'
         : 'text-muted-foreground';
 
+  // A card fills its grid cell, so every card in a row ends at the same line.
   return (
     <motion.div
       ref={ref}
+      className="h-full"
       onHoverStart={() => setIsHovered(true)}
       onHoverEnd={() => setIsHovered(false)}
     >
       <Card
         className={cn(
-          'overflow-hidden transition-all duration-300 group p-0',
+          'h-full flex flex-col overflow-hidden transition-all duration-300 group p-0',
           !isRetired && 'hover:border-primary/30',
           isRetired && 'opacity-50 grayscale',
           className
@@ -585,7 +605,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
       >
         {/* Image section */}
         <div
-          className="relative w-full aspect-[16/10] bg-muted overflow-hidden cursor-pointer"
+          className="relative w-full shrink-0 aspect-[16/10] bg-muted overflow-hidden cursor-pointer"
           onClick={() => onViewDetails(vehicle)}
         >
           <VehicleThumbnail
@@ -603,16 +623,19 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
               shows its icon, any other status a dot, both in the tone's colour. */}
           <div className="absolute top-2 left-2 lg:top-3 lg:left-3 right-14 flex flex-wrap items-center gap-2">
             {onSelectChange ? (
-              // The label is the hit area: 40 px on touch widths, compact from lg.
+              // The label is the hit area (40 px on touch widths, compact from lg) and stays transparent;
+              // only the 24 px box inside it is painted, so the control is quiet on the photo.
               <label
-                className="flex h-10 w-10 lg:h-6 lg:w-6 items-center justify-center bg-background/95 rounded-md shadow-sm cursor-pointer"
+                className="-m-2 lg:m-0 flex h-10 w-10 lg:h-6 lg:w-6 items-center justify-center cursor-pointer"
                 onClick={(e) => e.stopPropagation()}
               >
-                <Checkbox
-                  checked={isSelected}
-                  onCheckedChange={(checked) => onSelectChange(vehicle.id, !!checked)}
-                  aria-label={`Select ${vehicle.name}`}
-                />
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-background/90 shadow-sm">
+                  <Checkbox
+                    checked={isSelected}
+                    onCheckedChange={(checked) => onSelectChange(vehicle.id, !!checked)}
+                    aria-label={`Select ${vehicle.name}`}
+                  />
+                </span>
               </label>
             ) : null}
             <Badge
@@ -704,7 +727,11 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
           {/* Task badge — bottom-right */}
           {taskCount > 0 && (
             <div className="absolute bottom-3 right-3">
-              <Badge variant="destructive" className="shadow-sm">
+              <Badge
+                variant={taskBadgeVariant}
+                className={cn('shadow-sm', !taskNeedsAttention && 'bg-background/95 text-foreground border-border/60')}
+                aria-label={taskCountLabel}
+              >
                 {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
               </Badge>
             </div>
@@ -712,11 +739,11 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
         </div>
 
         {/* Info section */}
-        <div className="p-4 space-y-2">
+        <div className="flex-1 p-4 space-y-2">
           {/* Name + price row */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <h3 className="font-semibold text-foreground leading-tight" title={vehicle.name}>
+              <p className="font-semibold text-foreground leading-tight" title={vehicle.name}>
                 <button
                   type="button"
                   className="block max-w-full truncate text-left hover:text-primary transition-colors"
@@ -724,7 +751,7 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
                 >
                   {vehicle.name}
                 </button>
-              </h3>
+              </p>
               {subtitle && <p className="text-sm text-muted-foreground truncate mt-0.5">{subtitle}</p>}
             </div>
 
@@ -773,68 +800,83 @@ export const FleetVehicleCard = forwardRef<HTMLDivElement, FleetVehicleCardProps
             )}
           </div>
 
-          {/* Meta row — combined, muted */}
-          {!isRetired && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap pt-1">
-              {opsLabel && (
-                <span className="inline-flex items-center gap-1">
-                  <StatusIcon className="h-3 w-3" aria-hidden="true" />
-                  {opsLabel}
-                </span>
-              )}
-
-              {photoCount !== undefined && (
-                <>
-                  {opsLabel && <span className="text-muted-foreground/40">·</span>}
+          {/* Meta row — combined, muted. Built from the parts that are present and joined with a
+              dot, so the line never opens or closes on a stray separator. */}
+          {!isRetired && (() => {
+            const parts: { key: string; node: React.ReactNode }[] = [];
+            if (opsLabel) {
+              parts.push({
+                key: 'ops',
+                node: (
+                  <span className="inline-flex items-center gap-1">
+                    <StatusIcon className="h-3 w-3" aria-hidden="true" />
+                    {opsLabel}
+                  </span>
+                ),
+              });
+            }
+            if (photoCount !== undefined) {
+              parts.push({
+                key: 'photos',
+                node: (
                   <span
                     className={cn('inline-flex items-center gap-1', photoBadgeColor)}
                     title={`${photoCount} of 11 photos. A complete listing has 11.`}
                   >
-                    <Camera className="h-3 w-3" />
+                    <Camera className="h-3 w-3" aria-hidden="true" />
                     <span aria-label={`${photoCount} of 11 photos`}>{photoCount}/11</span>
                   </span>
-                </>
-              )}
-
-              {activeBooking && (
-                <>
-                  <span className="text-muted-foreground/40">·</span>
+                ),
+              });
+            }
+            if (activeBooking) {
+              parts.push({
+                key: 'rental',
+                node: (
                   <span className="inline-flex items-center gap-1 truncate max-w-[140px]">
-                    <Car className="h-3 w-3" />
+                    <Car className="h-3 w-3" aria-hidden="true" />
                     {activeBooking.customer_name}
                   </span>
-                </>
-              )}
-
-              {nextBooking && !activeBooking && (
-                <>
-                  <span className="text-muted-foreground/40">·</span>
+                ),
+              });
+            } else if (nextBooking) {
+              parts.push({
+                key: 'next',
+                node: (
                   <span className="inline-flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
+                    <Calendar className="h-3 w-3" aria-hidden="true" />
                     Next {nextBookingText}
                   </span>
-                </>
-              )}
-
-              {vehicle.license_plate && (
-                <>
-                  <span className="text-muted-foreground/40">·</span>
-                  <span>{vehicle.license_plate}</span>
-                </>
-              )}
-
-              {/* The booking site is named only when this car is the exception. */}
-              {listingNote && (
-                <>
-                  <span className="text-muted-foreground/40">·</span>
+                ),
+              });
+            }
+            if (vehicle.license_plate) {
+              parts.push({ key: 'plate', node: <span>{vehicle.license_plate}</span> });
+            }
+            // The booking site is named only when this car is the exception.
+            if (listingNote) {
+              parts.push({
+                key: 'listing',
+                node: (
                   <span>
                     {listingNote}
                     {!isListed && listingBlocker ? `: ${listingBlocker.charAt(0).toLowerCase()}${listingBlocker.slice(1)}` : ''}
                   </span>
-                </>
-              )}
-            </div>
-          )}
+                ),
+              });
+            }
+            if (parts.length === 0) return null;
+            return (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap pt-1">
+                {parts.map((part, i) => (
+                  <span key={part.key} className="inline-flex items-center gap-2 min-w-0">
+                    {i > 0 && <span className="text-muted-foreground/40" aria-hidden="true">·</span>}
+                    {part.node}
+                  </span>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       </Card>
     </motion.div>

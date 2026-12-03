@@ -121,7 +121,7 @@ const formatMoney = (n: number) => formatCurrencyCompact(n);
 const formatMiles = (n: number) =>
   n >= 1000 ? `${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k mi` : `${n} mi`;
 
-const arraysEqual = (a: any[], b: any[]) =>
+const arraysEqual = <T,>(a: readonly T[], b: readonly T[]) =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
 const rangeEqual = (
@@ -232,15 +232,17 @@ export const FleetFilters = ({
     onFiltersChange({ ...filters, [key]: value });
   };
 
-  const toggleArrayValue = <K extends keyof FleetFiltersState>(
+  // The filters that hold a list of chosen values.
+  type ArrayFilterKey = 'bookingStatus' | 'opsStatus' | 'locations' | 'makes' | 'ownership';
+  const toggleArrayValue = <K extends ArrayFilterKey>(
     key: K,
-    value: any
+    value: FleetFiltersState[K][number]
   ) => {
-    const current = filters[key] as any[];
+    const current: readonly FleetFiltersState[K][number][] = filters[key];
     const updated = current.includes(value)
       ? current.filter((v) => v !== value)
       : [...current, value];
-    onFiltersChange({ ...filters, [key]: updated as any });
+    onFiltersChange({ ...filters, [key]: updated });
   };
 
   const clearFilters = () => {

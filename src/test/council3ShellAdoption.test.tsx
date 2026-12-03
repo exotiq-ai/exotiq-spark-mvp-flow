@@ -137,7 +137,7 @@ describe("Settings on a phone", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Settings" }).className).toBe(MODULE_TITLE_CLASS);
     const list = screen.getByRole("tablist", { name: "Settings sections" });
     expect(screen.getByTestId("module-tabs-scroller").contains(list)).toBe(true);
-    expect(selected()).toBe("My Account");
+    expect(selected()).toBe("My account");
     expect(screen.getByText("body:account")).toBeInTheDocument();
   });
 
@@ -147,19 +147,20 @@ describe("Settings on a phone", () => {
     expect(screen.getByText("body:payments")).toBeInTheDocument();
 
     openTab("Billing");
-    expect(screen.getByText("body:billing")).toBeInTheDocument();
+    // Switching section first asks the unsaved-changes guard, so it lands on the next tick.
+    expect(await screen.findByText("body:billing")).toBeInTheDocument();
     await waitFor(() => expect(address()).toBe("/dashboard/settings?tab=subscription"));
   });
 
-  it("an unknown section, or an admin-only one for someone who is not an admin, shows My Account selected", () => {
+  it("an unknown section, or an admin-only one for someone who is not an admin, shows My account selected", () => {
     const first = at("/dashboard/settings?tab=nope", <SettingsLayout />);
-    expect(selected()).toBe("My Account");
+    expect(selected()).toBe("My account");
     expect(screen.getByText("body:account")).toBeInTheDocument();
     first.unmount();
 
     role.isAdmin = false;
     at("/dashboard/settings?tab=business", <SettingsLayout />);
-    expect(selected()).toBe("My Account");
+    expect(selected()).toBe("My account");
     expect(screen.queryByText("body:business")).toBeNull();
   });
 

@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import {
-  onRentVehicleIdsAt,
+  fleetStatusCounts,
   pickupsOnDay,
   returnsOnDay,
   sumCollectedOnDay,
@@ -23,7 +23,8 @@ import { DeltaChip } from "./DeltaChip";
  */
 
 interface HeroKpiRailProps {
-  onRent: number;
+  /** Cars off the lot now: on rent plus late returns (`fleetStatusCounts().out`, the same as Pulse). */
+  out: number;
   pickupsToday: number;
   returnsToday: number;
   /** Cash collected today. Passed in from useDailyBrief so the whole dashboard agrees. */
@@ -51,7 +52,7 @@ interface RailCell {
 }
 
 export const HeroKpiRail = ({
-  onRent,
+  out,
   pickupsToday,
   returnsToday,
   collectedToday,
@@ -60,14 +61,14 @@ export const HeroKpiRail = ({
   const { bookings, payments, vehicles } = useLocationFilteredFleet();
 
   // Yesterday's same-day metrics + 7-day utilization avg using the exact same helpers.
-  const { yOnRent, yPickups, yReturns, yCollected, collectedSeries, utilization7dAvg } = useMemo(() => {
+  const { yOut, yPickups, yReturns, yCollected, collectedSeries, utilization7dAvg } = useMemo(() => {
     const now = new Date();
     const yesterday = new Date(now);
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayDay = new Date(yesterday);
     yesterdayDay.setHours(12, 0, 0, 0);
 
-    const yOnRent = onRentVehicleIdsAt(bookings || [], yesterday).size;
+    const yOut = fleetStatusCounts(vehicles || [], bookings || [], yesterday).out;
     const yPickups = pickupsOnDay(bookings || [], yesterdayDay).length;
     const yReturns = returnsOnDay(bookings || [], yesterdayDay).length;
     const yCollected = sumCollectedOnDay(payments || [], yesterday);
@@ -80,25 +81,25 @@ export const HeroKpiRail = ({
       days.push(sumCollectedOnDay(payments || [], day));
     }
 
-    // 7-day rolling utilization avg (distinct on-rent vehicles / fleet size, per day)
-    const fleetSize = (vehicles || []).filter((v: { status?: string }) => v.status !== 'retired').length;
+    // 7-day rolling utilization avg: cars out ÷ operational fleet at midday, per day (same rule as today's).
     let utilization7dAvg = 0;
-    if (fleetSize > 0) {
-      let sum = 0;
-      for (let i = 0; i < 7; i++) {
-        const day = new Date(now);
-        day.setDate(day.getDate() - i);
-        day.setHours(12, 0, 0, 0);
-        sum += onRentVehicleIdsAt(bookings || [], day).size / fleetSize;
-      }
-      utilization7dAvg = Math.round((sum / 7) * 100);
+    let sum = 0;
+    let fleetSize = 0;
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(now);
+      day.setDate(day.getDate() - i);
+      day.setHours(12, 0, 0, 0);
+      const counts = fleetStatusCounts(vehicles || [], bookings || [], day);
+      fleetSize = counts.total;
+      if (counts.total > 0) sum += counts.out / counts.total;
     }
+    if (fleetSize > 0) utilization7dAvg = Math.round((sum / 7) * 100);
 
-    return { yOnRent, yPickups, yReturns, yCollected, collectedSeries: days, utilization7dAvg };
+    return { yOut, yPickups, yReturns, yCollected, collectedSeries: days, utilization7dAvg };
   }, [bookings, payments, vehicles]);
 
   const cells: RailCell[] = [
-    { key: "out", label: "Out", value: onRent, delta: onRent - yOnRent, format: identity },
+    { key: "out", label: "Out", value: out, delta: out - yOut, format: identity },
     { key: "pickups", label: "Pickups", value: pickupsToday, delta: pickupsToday - yPickups, format: identity },
     { key: "returns", label: "Returns", value: returnsToday, delta: returnsToday - yReturns, format: identity },
     collectedToday > 0 || yCollected > 0

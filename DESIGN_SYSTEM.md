@@ -79,8 +79,13 @@ not the tag:
 So do not add `tracking-normal`, `tracking-tight` or a `[word-spacing:…]` patch to a heading. Keep
 counts out of a heading's text (`Outstanding payments` + a count beside it, not inside the `h2`).
 
+### Row titles
+The title of a row in a flat list (a work order, a car, a customer) is not a heading: a `<p>` or `<span>`
+with `.row-title` (body face, medium weight) and `text-sm`. Section titles above a list are `h2`; page
+titles `h1`. Heading levels do not skip, and no heading sits inside a button.
+
 ### Words
-Sentence case for headings, buttons, column names and badges ("New booking",
+Sentence case for headings, buttons, tab labels, column names and badges ("New booking",
 "All locations"); capitals only for product names (Pulse, MotorIQ, FleetCopilot™, Vault, Margin, Rari).
 The brand is "exotiq" or "Exotiq".
 
@@ -101,16 +106,22 @@ The brand is "exotiq" or "Exotiq".
   - The open tab is in the address as `?tab=<id>`: read on arrival, written with `replace` on change,
     an unknown value falls back to the first tab (`src/lib/moduleTabParam.ts`). Do not keep a page's
     tab in component state only.
-  - Below `lg` the tabs are equal columns with short labels; from `lg` they are content-width and
-    left-aligned, never stretched across the page.
+  - Below `lg` the tabs are equal columns; the short label (`shortLabel`) is for the phone only
+    (below `md`), from 768 px the full label shows. From `lg` they are content-width and left-aligned,
+    never stretched across the page.
   - `variant="scroll"` for long lists (Team Hub, Settings, Margin): one sideways-scrolling row with a
     chevron cue on any edge that has more, and the active tab brought into view.
 - **Phone bottom bar** (`src/components/mobile/phoneTabStyle.ts`): the active tab is Gulf Blue words
   under a small orange marker. Targets stay at least 44 px.
-- **Phone "+"**: starts a new booking, nothing else. It is not drawn on a page whose header already
-  has its own primary action (`src/lib/phoneNav.ts`).
+- **Phone "+"**: starts a new booking, nothing else. It is not drawn on Home or on a page whose header
+  already has its own primary action (Bookings, Fleet, Customers, FleetCopilot, Settings, Team Hub;
+  `src/lib/phoneNav.ts`).
 - **Tablet sidebar** (768–1023 px): a 72 px icon rail in the page flow; opened, it lies over the page
-  with a scrim and never pushes the content (`src/lib/sidebarLayout.ts`).
+  with a scrim and never pushes the content (`src/lib/sidebarLayout.ts`). Opened, it is a dialog: Tab
+  stays inside it, the page behind does not scroll, Escape or the scrim closes it. In the rail every
+  group is drawn whole, with no height animation.
+- **Home** has no AI summary sentence; its Jump-to tiles show on the phone only (from 768 px the
+  sidebar lists the same places).
 - **Header:** solid background with a hairline underneath.
 - **Count badges:** red for unread alerts, amber for high priority, Gulf Blue otherwise.
 
@@ -137,6 +148,9 @@ A 768 px tablet is a touch device, so the compact pointer sizes start at `lg:`, 
   like `h-10 sm:h-8`, `min-h-[40px] md:min-h-0` or `md:h-7` are bugs.
 - A stand-alone text link that is an action gets a 40 px hit area on touch widths
   (`inline-flex min-h-10 items-center`).
+- A link inside a sentence gets the `.link-hit` utility (`src/index.css`): an invisible 40 px box
+  centred on the link takes the touches below `lg`, and the line keeps its normal height. Never put
+  `min-h-10` on a link inside a paragraph.
 - Icon-only buttons are 40 px (`size="icon"`) and always have an `aria-label`.
 - Primary navigation targets (phone bar, More sheet rows) are at least 44 px.
 
@@ -164,9 +178,23 @@ it must not be the loudest thing on the page.
   sentence-case 12 px labels, hairline dividers, no boxes and no icon chips. Two columns on a phone
   (a last odd figure takes the full row), four figures stay 2 × 2 until `lg`. A name is not a figure:
   put it on its own line under the rail.
+  - A figure that filters the list below is a filter cell: pass `pressed` (true for the one that is on).
+    It carries `aria-pressed`, a dotted underline under its label at rest and a Gulf Blue underlined
+    label when on.
+  - Money in a rail is `<KpiMoney amount={…} />`: the full figure, shortened ("$2.31M") only when it
+    does not fit its cell. Never shorten by viewport.
+  - While loading, `SkeletonStatsRow` / `SkeletonModuleBody` (`src/components/ui/skeleton-specialized.tsx`)
+    draw the same hairline shape; no stat-card skeletons.
+- "a · b · c" detail lines use `<InlineList>` (`src/components/common/InlineList.tsx`) or `joinPresent()`
+  for plain text: empty parts are dropped and no dot is left at a line's start or end.
 - Headings are sentence case. No uppercase tracked "eyebrow" line above a heading; uppercase
   micro-labels only for column or field labels.
 - Money and counts use `tabular-nums` (or the `.num` utility).
+
+## Cookie banner
+
+"Reject all" and "Accept all" are the same variant and size (two equal outline buttons); "Customize"
+is the quieter third. 40 px below `lg`.
 
 ## Dos and don'ts
 

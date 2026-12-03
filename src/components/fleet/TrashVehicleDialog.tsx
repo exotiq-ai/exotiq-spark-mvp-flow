@@ -82,7 +82,7 @@ export const TrashVehicleDialog = ({ vehicle, onOpenChange, onConfirm }: TrashVe
             </Button>
             <Button type="submit" variant="destructive" disabled={!matches || working}>
               {working ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Trash2 className="h-4 w-4 mr-2" />}
-              Move to Trash
+              Move to trash
             </Button>
           </DialogFooter>
         </form>

@@ -11,7 +11,7 @@ import { resolveTab, scrollEdges, tabFromSearch, withTabParam, TAB_PARAM } from 
  * - The open tab is kept in the address as `?tab=<id>` (read on arrival, written with `replace` when
  *   the tab changes, an unknown value falls back to the first tab), so a refresh, Back and a shared
  *   link land on the same tab. The rule lives in src/lib/moduleTabParam.ts.
- * - `variant="equal"` (default): equal columns with short labels below `lg`.
+ * - `variant="equal"` (default): equal columns; short labels on a phone only (below `md`).
  *   `variant="scroll"`: one sideways-scrolling row for long lists (Team Hub, Settings, Margin), with a
  *   cue at each edge that has more, and the active tab brought into view.
  *   From `lg` both are content-width and left-aligned, never stretched across the page.
@@ -20,7 +20,7 @@ import { resolveTab, scrollEdges, tabFromSearch, withTabParam, TAB_PARAM } from 
 export interface ModuleTab {
   id: string;
   label: string;
-  /** Used by the equal-column variant below `lg`, where a column can be 70 px wide. */
+  /** Used by the equal-column variant on a phone (below `md`), where a column can be 70 px wide. */
   shortLabel?: string;
   icon?: ComponentType<{ className?: string }>;
 }
@@ -226,11 +226,16 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                 </TabsList>
               </div>
 
-              {/* "More this way": a fade plus a chevron, shown only on an edge that has more. The
-                  chevrons are a pointer and touch convenience, so they are named but kept out of the
-                  Tab order: keyboard users reach every tab through the tab list itself. */}
+              {/* "More this way": a chevron on a solid ground, then a fade, shown only on an edge that
+                  has more. The ground is opaque under the whole 40 px button and fades only past it,
+                  so no half-faded letters of the tab beneath sit beside the chevron ("‹ng").
+                  The chevrons are a pointer and touch convenience, so they are named but kept out of
+                  the Tab order: keyboard users reach every tab through the tab list itself. */}
               {edges.start && (
-                <div className="pointer-events-none absolute inset-y-0 left-0 bottom-px flex w-12 items-center justify-start bg-gradient-to-r from-background via-background/90 to-transparent">
+                <div
+                  data-testid="module-tabs-edge-start"
+                  className="pointer-events-none absolute inset-y-0 left-0 bottom-px flex w-14 items-center justify-start bg-[linear-gradient(to_right,hsl(var(--background))_40px,transparent)]"
+                >
                   <button
                     type="button"
                     tabIndex={-1}
@@ -243,7 +248,10 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                 </div>
               )}
               {edges.end && (
-                <div className="pointer-events-none absolute inset-y-0 right-0 bottom-px flex w-12 items-center justify-end bg-gradient-to-l from-background via-background/90 to-transparent">
+                <div
+                  data-testid="module-tabs-edge-end"
+                  className="pointer-events-none absolute inset-y-0 right-0 bottom-px flex w-14 items-center justify-end bg-[linear-gradient(to_left,hsl(var(--background))_40px,transparent)]"
+                >
                   <button
                     type="button"
                     tabIndex={-1}
@@ -276,20 +284,20 @@ const ModuleTabsView = (props: ModuleTabsViewProps) => {
                     className={cn(
                       TRIGGER_BASE,
                       // Vertical on mobile, horizontal on tablet+
-                      "flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 md:gap-2",
-                      "min-w-0 min-h-[52px] sm:min-h-[44px] md:min-h-[48px] px-0.5 sm:px-2 md:px-3 lg:px-4 py-1.5 sm:py-2 md:py-2.5",
+                      "flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 lg:gap-2",
+                      "min-w-0 min-h-[52px] sm:min-h-[44px] md:min-h-[48px] px-0.5 sm:px-2 lg:px-4 py-1.5 sm:py-2 md:py-2.5",
                       // -mb-px lets the 2 px underline sit on the bar's hairline instead of above it.
                       "-mb-px text-xs md:text-sm lg:flex-none",
                     )}
                   >
                     {Icon && <Icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />}
-                    {/* Short label up to 1024 px (beside the sidebar a tablet has little more room
-                        than a phone), full label from there. Either one truncates rather than
-                        spilling into the next tab. */}
-                    <span className="lg:hidden min-w-0 max-w-full truncate leading-tight">
+                    {/* Short label on a phone only. From 768 px the tablet sidebar is a 72 px rail, so
+                        five tabs get about 125 px each, room for "Maintenance" with its icon.
+                        Either label truncates rather than spilling into the next tab. */}
+                    <span className="md:hidden min-w-0 max-w-full truncate leading-tight">
                       {tab.shortLabel || tab.label}
                     </span>
-                    <span className="hidden lg:inline min-w-0 max-w-full truncate">
+                    <span className="hidden md:inline min-w-0 max-w-full truncate">
                       {tab.label}
                     </span>
                   </TabsTrigger>

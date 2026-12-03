@@ -270,16 +270,7 @@ export const IntegrationsSection = () => {
         )}
       </SettingsRow>
 
-      {/* AI services: always on */}
-      <SettingsRow
-        label={
-          <span className="flex flex-wrap items-center gap-2">
-            <span>AI services</span>
-            <Badge variant="success">Active</Badge>
-          </span>
-        }
-        description="Powered by Lovable AI for intelligent features"
-      />
+      {/* No "AI services" row: it was a name and an "Active" badge with nothing to set (owner decision). */}
 
       {/* Vault eSign: built in */}
       <SettingsRow

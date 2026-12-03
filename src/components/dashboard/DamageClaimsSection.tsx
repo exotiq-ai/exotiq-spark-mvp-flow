@@ -22,11 +22,10 @@ import {
   MessageSquare,
   ChevronDown,
 } from "lucide-react";
-import { format } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
 import { useMoney } from "@/hooks/useMoney";
 import { EntityCommentThread } from "@/components/comments/EntityCommentThread";
-import { claimSeverityBadge, claimStatusBadge, sentenceCase } from "@/lib/statusLabels";
+import { claimSeverityBadge, claimStatusBadge, formatDay, sentenceCase } from "@/lib/statusLabels";
 
 export const DamageClaimsSection = () => {
   const { damageClaims, vehicles, maintenance } = useLocationFilteredFleet();
@@ -194,7 +193,8 @@ export const DamageClaimsSection = () => {
                     key={claim.id}
                     className="px-4 py-4 sm:px-6"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
+                    {/* The thumbnail sits beside the name at every width (on a phone it took a row of its own). */}
+                    <div className="mb-3 flex items-start gap-3">
                       <VehicleThumbnail 
                         vehicleName={vehicle?.name || ''} 
                         imageUrl={vehicle?.image_url}
@@ -203,7 +203,7 @@ export const DamageClaimsSection = () => {
                         className="flex-shrink-0"
                       />
                       <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                           <h3 className="min-w-0 font-semibold">
                             {/* A stand-alone text link that is an action: 40 px tall on touch widths. */}
                             <button
@@ -220,7 +220,6 @@ export const DamageClaimsSection = () => {
                         </div>
                         <p className="text-sm text-muted-foreground line-clamp-2">{claim.description}</p>
                       </div>
-                      {/* self-start: in the phone column layout the badge otherwise stretches to full width. */}
                       <Badge variant={claimStatusBadge(claim.claim_status).variant} className="flex-shrink-0 self-start whitespace-nowrap">
                         <span className="flex items-center gap-1">
                           {getStatusIcon(claim.claim_status || 'open')}
@@ -229,34 +228,34 @@ export const DamageClaimsSection = () => {
                       </Badge>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-                      <div>
-                        <span className="text-muted-foreground">Type:</span>
-                        <span className="ml-2 font-medium">{sentenceCase(claim.claim_type) || "Not set"}</span>
+                    {/* Four facts, always four cells in the same order (an empty actual cost said nothing and let
+                        "Reported" slide into its column): two by two on a phone, one row from lg. */}
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm lg:grid-cols-4">
+                      <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Type</dt>
+                        <dd className="font-medium">{sentenceCase(claim.claim_type) || "Not set"}</dd>
                       </div>
-                      <div>
-                        <span className="text-muted-foreground">Estimated:</span>
-                        <span className="ml-2 font-medium tabular-nums">{money(claim.estimated_cost || 0)}</span>
+                      <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Estimated</dt>
+                        <dd className="font-medium tabular-nums">{money(claim.estimated_cost || 0)}</dd>
                       </div>
-                      {claim.actual_cost && (
-                        <div>
-                          <span className="text-muted-foreground">Actual:</span>
-                          <span className="ml-2 font-medium tabular-nums">{money(claim.actual_cost)}</span>
-                        </div>
-                      )}
-                      <div>
-                        <span className="text-muted-foreground">Reported:</span>
-                        <span className="ml-2 font-medium tabular-nums">
-                          {format(new Date(claim.reported_date || ''), 'MMM d, yyyy')}
-                        </span>
+                      <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Actual</dt>
+                        <dd className={claim.actual_cost ? "font-medium tabular-nums" : "text-muted-foreground"}>
+                          {claim.actual_cost ? money(claim.actual_cost) : "Not final"}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">Reported</dt>
+                        <dd className="font-medium tabular-nums">{formatDay(claim.reported_date, "No date")}</dd>
                       </div>
                       {claim.insurance_claim_number && (
-                        <div className="col-span-1 sm:col-span-2">
-                          <span className="text-muted-foreground">Insurance #:</span>
-                          <span className="ml-2 font-medium">{claim.insurance_claim_number}</span>
+                        <div className="col-span-2 min-w-0">
+                          <dt className="text-xs text-muted-foreground">Insurance claim number</dt>
+                          <dd className="font-medium [overflow-wrap:anywhere]">{claim.insurance_claim_number}</dd>
                         </div>
                       )}
-                    </div>
+                    </dl>
 
                     {/* Activity (mentions) — audit-log style */}
                     {claim.team_id && (

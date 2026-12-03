@@ -44,7 +44,7 @@ import { ImportWizard } from '@/components/import/ImportWizard';
 import { Badge } from '@/components/ui/badge';
 import { AddVehicleFromPhotoWizard } from '@/components/photos/AddVehicleFromPhotoWizard';
 import { CompanyLogoUpload } from '@/components/shared/CompanyLogoUpload';
-import { onboardingStep1Valid, onboardingStep1Writes, onboardingTaxWrite } from '@/lib/onboardingEditWrites';
+import { onboardingStep1Valid, onboardingStep1Writes, onboardingTaxWrite, teamAddressLine, type TeamBusinessAddressWrite } from '@/lib/onboardingEditWrites';
 import { BUSINESS_SETTINGS_PATH } from '@/lib/accountBusinessName';
 
 /** teams.business_address shape used by invoices / business settings. */
@@ -763,15 +763,40 @@ export default function Onboarding() {
 
                   <CompanyLogoUpload compact label="Company Logo" />
 
-                  <div className="space-y-2">
-                    <Label>Business Address *</Label>
-                    <AddressAutocomplete
-                      value={formData.businessAddress}
-                      onChange={(addr) => updateFormData('businessAddress', addr)}
-                      placeholder="Search for your business address..."
-                      required
-                    />
-                  </div>
+                  {isEditMode ? (
+                    // The business address has one editor, Settings → Business, like the name: shown here, not typed.
+                    <div className="space-y-2">
+                      <Label htmlFor="businessAddressReadOnly">Business Address</Label>
+                      <Input
+                        id="businessAddressReadOnly"
+                        aria-describedby="businessAddress-hint"
+                        value={
+                          teamAddressLine(currentTeam?.business_address as unknown as TeamBusinessAddressWrite | null) ??
+                          'Not set yet'
+                        }
+                        disabled
+                        className="bg-muted/50"
+                      />
+                      <p id="businessAddress-hint" className="text-xs text-muted-foreground">
+                        <Link
+                          to={BUSINESS_SETTINGS_PATH}
+                          className="inline-flex min-h-[40px] items-center text-primary-text underline underline-offset-2 lg:min-h-0"
+                        >
+                          Change in Settings → Business
+                        </Link>
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label>Business Address *</Label>
+                      <AddressAutocomplete
+                        value={formData.businessAddress}
+                        onChange={(addr) => updateFormData('businessAddress', addr)}
+                        placeholder="Search for your business address..."
+                        required
+                      />
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">

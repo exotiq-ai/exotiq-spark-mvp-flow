@@ -79,8 +79,17 @@ export function buildInsights(input: {
     });
   }
 
+  // When nothing at all is booked for the next 7 days the summary says so, in words, once (buildSummary). The
+  // "nothing booked in N groups" pace insight and the "N of N cars are free" open-days insight would only say
+  // it a second and a third time (round 3, F14), so they are left out in that state.
+  const fleetEmpty7 = facts.fleet.forward7.share != null && Math.round(facts.fleet.forward7.share * 100) === 0;
+
   // 2. PACE by group of cars ------------------------------------------------------------------------------------
-  out.push(...buildPaceInsights(facts.cohorts, { rateChangeSuggested: raises.length + lowers.length > 0 }));
+  out.push(
+    ...buildPaceInsights(facts.cohorts, { rateChangeSuggested: raises.length + lowers.length > 0 }).filter(
+      (i) => !(fleetEmpty7 && i.headline.startsWith("Nothing is booked")),
+    ),
+  );
 
   // 3. EVENTS in the next 14 days (confirmed only) ----------------------------------------------------------------
   const horizonEnd = addDays(today, 13);
@@ -131,7 +140,7 @@ export function buildInsights(input: {
   // 4. OPEN DAYS soon ------------------------------------------------------------------------------------------------
   const live = facts.vehicles.filter((v) => !v.outOfService);
   const free3 = live.filter((v) => v.openDates14.filter((d) => d <= addDays(today, 2)).length >= 3);
-  if (live.length >= 5 && free3.length / live.length >= 0.4) {
+  if (!fleetEmpty7 && live.length >= 5 && free3.length / live.length >= 0.4) {
     out.push({
       id: "gap-soon",
       kind: "gap",

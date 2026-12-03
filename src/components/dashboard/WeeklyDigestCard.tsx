@@ -23,6 +23,7 @@ import { cn, formatCurrencyCompact } from "@/lib/utils";
 import { describeFunctionError } from "@/lib/functionError";
 import { isDigestStale } from "@/lib/dashboardDigest";
 import { digestDateRange, digestHeading } from "@/lib/dashboardDigestHeading";
+import { digestCompletedLabel, digestTopActionText } from "@/lib/dashboardHome";
 import { KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
 import { DeltaChip } from "./widgets/DeltaChip";
 
@@ -192,7 +193,7 @@ export const WeeklyDigestCard = ({
             </span>
             {/* No separator dots: the row wraps on a phone, and a dot then starts a line by itself. */}
             <span className="tabular-nums whitespace-nowrap">
-              {wir.bookingsCompleted} {wir.bookingsCompleted === 1 ? "booking" : "bookings"}
+              {digestCompletedLabel(wir.bookingsCompleted)}
             </span>
             <span className="tabular-nums whitespace-nowrap">
               {wir.utilizationChange.to}% utilization
@@ -250,6 +251,11 @@ export const WeeklyDigestCard = ({
   // Under a tab called "This week" an old digest must not pass for the current week: it is headed
   // "Last digest: <its dates>" and says so, and the way to a current one is the visible button.
   const heading = digestHeading(digest.week_start, digest.summary_json.coverage?.week_end, stale);
+  const topAction = digestTopActionText(
+    summary?.topAction,
+    stale,
+    digestDateRange(digest.week_start, digest.summary_json.coverage?.week_end),
+  );
   const generatedAgo = formatDistanceToNow(new Date(digest.created_at), {
     addSuffix: true,
   });
@@ -303,10 +309,10 @@ export const WeeklyDigestCard = ({
 
         <DigestFigures wir={wir} className="mt-4" />
 
-        {/* Top action — pull-quote, no panel */}
-        {summary?.topAction && (
+        {/* Top action — pull-quote, no panel. An old digest's sentence names its own dates. */}
+        {topAction && (
           <p className="mt-4 text-sm leading-snug italic text-foreground/90 max-w-[68ch]">
-            {summary.topAction}
+            {topAction}
           </p>
         )}
 
@@ -359,8 +365,10 @@ const DigestFigures = ({ wir, className }: { wir: WeekInReview; className?: stri
         ) : undefined,
     },
     {
+      // Bookings returned in the week; revenue counts every rental day in it, so "Bookings 0" beside
+      // the revenue read as a contradiction.
       key: "bookings",
-      label: "Bookings",
+      label: "Completed bookings",
       value: wir.bookingsCompleted.toLocaleString(),
       hint: `${wir.newBookings.toLocaleString()} new`,
     },
@@ -410,6 +418,7 @@ const FullDigestDialog = ({
   const weekEnd = summary.coverage?.week_end;
   const stale = isDigestStale(digest.week_start, weekEnd);
   const headerLine = digestHeading(digest.week_start, weekEnd, stale);
+  const topAction = digestTopActionText(summary.topAction, stale, digestDateRange(digest.week_start, weekEnd));
 
   const impactLetter = (impact: string) =>
     impact === "high" ? "H" : impact === "medium" ? "M" : "L";
@@ -430,10 +439,10 @@ const FullDigestDialog = ({
           <div className="space-y-5 py-1">
             <DigestFigures wir={wir} />
 
-            {/* Top action — pull-quote */}
-            {summary.topAction && (
+            {/* Top action — pull-quote; an old digest's sentence names its own dates. */}
+            {topAction && (
               <p className="text-sm leading-snug italic text-foreground/90 max-w-[68ch]">
-                {summary.topAction}
+                {topAction}
               </p>
             )}
 

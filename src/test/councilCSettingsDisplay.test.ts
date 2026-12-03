@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatLocationAddress, formatTimeZoneLabel } from '@/lib/locationDisplay';
-import { orderVehiclesForReadiness, vehicleListingLabel } from '@/lib/marketplaceReadinessDisplay';
+import { orderVehiclesForReadiness, vehicleListingBadge } from '@/lib/marketplaceReadinessDisplay';
 import { canSavePreferences } from '@/lib/notificationPrefsGuard';
 
 // Council round 1, area C: Settings sections.
@@ -74,10 +74,11 @@ describe('marketplace vehicle readiness list', () => {
   });
 
   it('never shows a bare "Visible" beside a vehicle that is not ready', () => {
-    expect(vehicleListingLabel({ ready: true, marketplace_visible: true })).toBe('Listed');
-    expect(vehicleListingLabel({ ready: false, marketplace_visible: true })).toBe('Listing on · not ready');
-    expect(vehicleListingLabel({ ready: true, marketplace_visible: false })).toBeNull();
-    expect(vehicleListingLabel({ ready: false, marketplace_visible: false })).toBeNull();
+    // Round 3 (Sonnet M4, Fable M6): a not-ready row has no badge; its "Needs:" line says why.
+    expect(vehicleListingBadge({ ready: true, marketplace_visible: true })).toEqual({ label: 'Listed', variant: 'success' });
+    expect(vehicleListingBadge({ ready: false, marketplace_visible: true })).toBeNull();
+    expect(vehicleListingBadge({ ready: true, marketplace_visible: false })).toEqual({ label: 'Ready', variant: 'neutral' });
+    expect(vehicleListingBadge({ ready: false, marketplace_visible: false })).toBeNull();
   });
 });
 

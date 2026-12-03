@@ -2,7 +2,8 @@ import { Badge } from "@/components/ui/badge";
 import { formatDistanceToNow } from "date-fns";
 import { Star, AlertTriangle } from "lucide-react";
 import { Database } from "@/integrations/supabase/types";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, cn } from "@/lib/utils";
+import { customerStatusBadge } from "@/lib/customerStatus";
 
 type Customer = Database['public']['Tables']['customers']['Row'];
 
@@ -12,99 +13,107 @@ interface CustomerListRowProps {
   onClick: () => void;
 }
 
+const STATUS_TONE_CLASS = {
+  vip: "bg-primary/10 text-primary-text border-primary/30",
+  flagged: "bg-destructive/10 text-destructive-text border-destructive/30",
+  inactive: "",
+} as const;
+
+/**
+ * The customer's status, shown only when it is the exception (VIP, Flagged, Inactive). An active
+ * customer, which is nearly every row, gets no badge.
+ */
+export const CustomerStatusBadge = ({ status, className }: { status: string | null | undefined; className?: string }) => {
+  const info = customerStatusBadge(status);
+  if (!info) return null;
+  return (
+    <Badge
+      variant={info.tone === "inactive" ? "neutral" : undefined}
+      className={cn("shrink-0", STATUS_TONE_CLASS[info.tone], className)}
+    >
+      {info.tone === "vip" && <Star className="w-3 h-3 mr-1" aria-hidden="true" />}
+      {info.tone === "flagged" && <AlertTriangle className="w-3 h-3 mr-1" aria-hidden="true" />}
+      {info.label}
+    </Badge>
+  );
+};
+
 export const CustomerListRow = ({
   customer,
   lastBooking,
   onClick,
 }: CustomerListRowProps) => {
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'vip':
-        return (
-          <Badge className="bg-primary/10 text-primary-text border-primary/30 shrink-0">
-            <Star className="w-3 h-3 mr-1" />
-            VIP
-          </Badge>
-        );
-      case 'blacklisted':
-        return (
-          <Badge className="bg-destructive/10 text-destructive-text border-destructive/30 shrink-0">
-            <AlertTriangle className="w-3 h-3 mr-1" />
-            Blacklisted
-          </Badge>
-        );
-      default:
-        return (
-          <Badge className="bg-success/10 text-success-text border-success/30 shrink-0">
-            Active
-          </Badge>
-        );
-    }
-  };
+  const lastBookingText = lastBooking
+    ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true })
+    : 'Never';
+  const value = formatCurrency(customer.lifetime_value || 0);
+
+  // The name is the button (the keyboard and screen-reader way in); a click anywhere else on the row
+  // opens the same profile for a pointer. The row itself carries no label, so its figures are read.
+  const nameButton = (className?: string) => (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      aria-label={`Open ${customer.full_name} profile`}
+      className={cn(
+        "min-w-0 text-left font-medium break-words hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm",
+        className,
+      )}
+    >
+      {customer.full_name}
+    </button>
+  );
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={`Open ${customer.full_name} profile`}
       onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-      className="relative cursor-pointer transition-colors hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      className="relative cursor-pointer transition-colors hover:bg-muted/50"
     >
-      {/* Desktop layout */}
-      <div className="hidden md:grid grid-cols-12 gap-4 px-4 py-3 items-center text-sm">
+      {/* Table layout from lg. Below that (a 768 px tablet included) the stacked row: four squeezed
+          columns cut a third of the names at tablet width. */}
+      <div className="hidden lg:grid grid-cols-12 gap-4 px-4 py-3 items-center text-sm">
         <div className="col-span-4 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="font-medium truncate">{customer.full_name}</span>
-            {getStatusBadge(customer.customer_status)}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            {nameButton()}
+            <CustomerStatusBadge status={customer.customer_status} />
           </div>
         </div>
-        <div className="col-span-4 text-muted-foreground truncate">
+        <div className="col-span-4 min-w-0 text-muted-foreground truncate" title={customer.email}>
           {customer.email}
         </div>
         {/* Neutral: a lifetime value is a figure, not good news. */}
         <div className="col-span-2 font-medium text-right tabular-nums">
-          {formatCurrency(customer.lifetime_value || 0)}
+          {value}
         </div>
         <div className="col-span-2 text-muted-foreground">
-          {lastBooking
-            ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true })
-            : 'Never'}
+          {lastBookingText}
         </div>
       </div>
 
-      {/* Mobile layout */}
-      <div className="md:hidden px-4 py-3 space-y-2">
+      {/* Stacked layout: phone and tablet. The name wraps rather than being cut. */}
+      <div className="lg:hidden px-4 py-3 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="font-medium truncate">{customer.full_name}</div>
-            <div className="text-xs text-muted-foreground truncate">
+            {/* py-2.5 -my-2.5: a 40 px target on touch widths without changing the row's spacing. */}
+            {nameButton("block py-2.5 -my-2.5")}
+            <div className="text-xs text-muted-foreground break-words">
               {customer.email}
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {getStatusBadge(customer.customer_status)}
-          </div>
+          <CustomerStatusBadge status={customer.customer_status} />
         </div>
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span>
-            <span className="text-xs">Lifetime value</span>{' '}
-            <span className="font-medium text-foreground tabular-nums">
-              {formatCurrency(customer.lifetime_value || 0)}
-            </span>
+        {/* Each label stays with its value; when both pairs do not fit, the second drops whole. */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span className="whitespace-nowrap">
+            Lifetime value{' '}
+            <span className="font-medium text-foreground tabular-nums">{value}</span>
           </span>
-          <span>
-            <span className="text-xs">Last booking</span>{' '}
-            <span className="font-medium">
-              {lastBooking
-                ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true })
-                : 'Never'}
-            </span>
+          <span className="whitespace-nowrap">
+            Last booking{' '}
+            <span className="font-medium">{lastBookingText}</span>
           </span>
         </div>
       </div>

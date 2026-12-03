@@ -1,28 +1,39 @@
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
- * The one pattern every Settings section is drawn with: a title, an optional one-line description, then
- * divided rows inside ONE surface. No icon beside the heading, no grey panel inside the surface, no bordered
- * row inside it: the hairline between rows is the only grouping device.
+ * The one pattern every Settings section (and every Team Hub list) is drawn with: a title, an optional one-line
+ * description, then rows divided by hairlines, on the page surface itself. There is no box around a section:
+ * a hairline under the title opens its rows, and that hairline is also what separates one section from the
+ * next. No icon beside the heading, no grey panel, no bordered row.
  *
  *   <SettingsSection title="Email notifications" description="When we email you">
  *     <SettingSwitchRow … />            one on/off setting
  *     <SettingsRow label="…" …>…</SettingsRow>   label + help on the left, control on the right
  *     <SettingsBlock>…</SettingsBlock>   anything that is not a label/control pair (a form grid, a table)
  *   </SettingsSection>
+ *
+ * Rows carry vertical padding only, so their text lines up with the section title.
  */
 
-/** Row padding, shared by every kind of row so their text lines up down the surface. */
-export const SETTINGS_ROW_PADDING = "px-4 py-4 sm:px-5";
+/** Row padding, shared by every kind of row so their text lines up down the section. */
+export const SETTINGS_ROW_PADDING = "py-4";
 
-/** The surface on its own, for a state that is not a titled section (a failed load with its Retry). */
+/** Hairline-divided rows on the page surface, closed by a hairline at the top and the bottom: a list that
+ *  stands on its own under a tab bar (Team Hub's Directory and Audit Log), or a failed load with its Retry. */
 export const SettingsSurface = ({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn("overflow-hidden rounded-xl border border-border bg-card text-card-foreground", className)}
-    {...rest}
-  >
+  <div className={cn("border-y border-border", className)} {...rest}>
+    {children}
+  </div>
+);
+
+/** A note that must stand apart from the rows (a state to act on: add a card, payment failed, couldn't load).
+ *  The one boxed element on a Settings page, and never inside a section. */
+export const SettingsNotice = ({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) => (
+  <div className={cn("rounded-xl border border-border p-4 sm:p-5", className)} {...rest}>
     {children}
   </div>
 );
@@ -34,7 +45,7 @@ interface SettingsSectionProps {
   /** Sits at the right of the title: a status badge, or the section's one action. */
   action?: ReactNode;
   children?: ReactNode;
-  /** Classes for the surface (not the section). */
+  /** Classes for the rows container (not the section). */
   surfaceClassName?: string;
   className?: string;
   /** Set to give the heading a known id (for aria-labelledby from elsewhere). */
@@ -64,7 +75,7 @@ export const SettingsSection = ({
         {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
       </div>
       {children != null && children !== false && (
-        <SettingsSurface className={cn("divide-y divide-border", surfaceClassName)}>{children}</SettingsSurface>
+        <div className={cn("divide-y divide-border border-t border-border", surfaceClassName)}>{children}</div>
       )}
     </section>
   );
@@ -128,16 +139,16 @@ export const SettingsRow = ({
   </div>
 );
 
-/** Free-form content inside the surface: a form grid, an upload control, a table. Same padding as a row. */
+/** Free-form content among the rows: a form grid, an upload control, a table. Same padding as a row. */
 export const SettingsBlock = ({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("px-4 py-5 sm:px-5", className)} {...rest}>
+  <div className={cn("py-5", className)} {...rest}>
     {children}
   </div>
 );
 
 /**
- * A row of buttons closing a form block: right-aligned from `sm` up, full width on a phone. Every Settings
- * form ends with this as the last block of its surface, so Save is in one place from section to section.
+ * A row of buttons closing a form block: right-aligned from `sm` up, full width on a phone. A one-section form
+ * ends with this as its last row, so Save is in one place from section to section.
  * Pass `unsaved` on a form that is written only by its Save button: "Unsaved changes" then shows beside the
  * button while the form differs from what is stored (and is announced, as a polite live region).
  */
@@ -161,14 +172,50 @@ export const SettingsActions = ({
 );
 
 /**
- * The Save of a form that spans several sections (Business, Notifications): a closing surface of its own, so
- * the button sits where it does in a one-section form (last block of a surface, at the right) instead of
- * floating under the page.
+ * The Save of a long form (Business): shown only while something differs from what is stored, fixed to the
+ * bottom of the screen, so Save and "Unsaved changes" are in view wherever the operator is in the form. It is
+ * fixed, not sticky: the page scrolls inside a box that clips sticky children. On a phone it sits above the
+ * bottom bar (and the home indicator); from `md` up it is centred at the bottom, clear of the chat panel.
  */
-export const SettingsFormActions = ({ children, unsaved }: { children: ReactNode; unsaved?: boolean }) => (
-  <SettingsSurface>
-    <SettingsBlock className="py-4">
-      <SettingsActions unsaved={unsaved}>{children}</SettingsActions>
-    </SettingsBlock>
-  </SettingsSurface>
-);
+export const SettingsSaveBar = ({
+  unsaved,
+  saving,
+  onSave,
+  onDiscard,
+  saveLabel = "Save changes",
+}: {
+  unsaved: boolean;
+  saving?: boolean;
+  onSave: () => void;
+  onDiscard?: () => void;
+  saveLabel?: string;
+}) => {
+  if (!unsaved || typeof document === "undefined") return null;
+  // Portalled to the body, so no transformed ancestor (a page or tab animation) can re-anchor it.
+  return createPortal(
+    <div
+      role="region"
+      aria-label="Unsaved changes"
+      className={cn(
+        "fixed inset-x-3 z-40 flex flex-col gap-3 rounded-xl border border-border bg-background p-3",
+        "bottom-[calc(6rem+env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between",
+        "md:inset-x-auto md:bottom-6 md:left-1/2 md:w-[min(36rem,calc(100vw-3rem))] md:-translate-x-1/2",
+      )}
+    >
+      <p aria-live="polite" className="text-sm font-medium text-foreground sm:pl-1">
+        Unsaved changes
+      </p>
+      <div className="flex gap-2">
+        {onDiscard && (
+          <Button variant="outline" className="flex-1 sm:flex-none" onClick={onDiscard} disabled={saving}>
+            Discard
+          </Button>
+        )}
+        <Button className="flex-1 sm:flex-none" onClick={onSave} disabled={saving}>
+          {saving ? "Saving…" : saveLabel}
+        </Button>
+      </div>
+    </div>,
+    document.body,
+  );
+};

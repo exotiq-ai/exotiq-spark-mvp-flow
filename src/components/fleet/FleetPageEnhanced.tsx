@@ -17,6 +17,7 @@ import { useWorkOrders } from '@/hooks/useWorkOrders';
 import { useVehicleBlockedDates } from '@/hooks/useVehicleBlockedDates';
 import { BlockDatesDialog } from '@/components/fleet/BlockDatesDialog';
 import { blockReasonLabel } from '@/lib/blockedDates';
+import { vehicleTaskSummary } from '@/lib/fleetCardStatus';
 import { getActiveOutOfServiceWorkOrder } from '@/lib/conflictDetection';
 import { useVehicleOpsStatus, OpsStatus } from '@/hooks/useVehicleOpsStatus';
 import { useVehiclePhotos } from '@/hooks/useVehiclePhotos';
@@ -462,14 +463,8 @@ export const FleetPageEnhanced = () => {
   const getNextBooking = (vehicleId: string) => bookingsByVehicle[vehicleId]?.upcoming;
 
 
-  const taskCountMap = useMemo(() => {
-    return tasks.reduce((acc, t) => {
-      if (t.status !== 'completed' && t.status !== 'cancelled') {
-        acc[t.vehicle_id] = (acc[t.vehicle_id] || 0) + 1;
-      }
-      return acc;
-    }, {} as Record<string, number>);
-  }, [tasks]);
+  // Open tasks per car, and whether one is overdue or urgent (the only case the count is red).
+  const taskSummaryMap = useMemo(() => vehicleTaskSummary(tasks), [tasks]);
 
   const outOfServiceMap = useMemo(() => {
     const map: Record<string, string | null> = {};
@@ -583,12 +578,14 @@ export const FleetPageEnhanced = () => {
 
   // Module tabs configuration
   const moduleTabs = [
-    { id: 'fleet', label: 'Fleet', shortLabel: 'Fleet', icon: Car },
+    // Whole words at every width: the bar scrolls sideways on a phone instead of abbreviating
+    // ("Maint.", "Insp.") to fit five equal columns.
+    { id: 'fleet', label: 'Fleet', icon: Car },
     // Pricing sits next to the cars it prices; only people who can edit car prices see it.
-    ...(canSeePricing ? [{ id: 'pricing', label: 'Pricing', shortLabel: 'Pricing', icon: Tag }] : []),
-    { id: 'maintenance', label: 'Maintenance', shortLabel: 'Maint.', icon: Wrench },
-    { id: 'inspections', label: 'Inspections', shortLabel: 'Insp.', icon: ClipboardCheck },
-    { id: 'photos', label: 'Photos', shortLabel: 'Photos', icon: Camera },
+    ...(canSeePricing ? [{ id: 'pricing', label: 'Pricing', icon: Tag }] : []),
+    { id: 'maintenance', label: 'Maintenance', icon: Wrench },
+    { id: 'inspections', label: 'Inspections', icon: ClipboardCheck },
+    { id: 'photos', label: 'Photos', icon: Camera },
   ];
 
   if (loading) {
@@ -639,26 +636,32 @@ export const FleetPageEnhanced = () => {
             </div>
           )}
 
-          {/* Add vehicle + Import. Add vehicle is the filled primary only on the Fleet tab;
-              the other tabs have their own primary action (New work order, Bulk upload, Save). */}
+          {/* Add vehicle is the filled primary only on the Fleet tab; the other tabs have their own
+              primary action (New work order, Bulk upload, Save). Import and Refresh act on the vehicle
+              list, so they are shown only where that list is. */}
           <Button variant={activeTab === 'fleet' ? 'default' : 'outline'} onClick={() => setShowAddVehicle(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Add vehicle
           </Button>
-          <Button variant="outline" onClick={() => setShowImportWizard(true)}>
-            <Upload className="h-4 w-4 mr-2" />
-            Import
-          </Button>
-
-          <Button variant="outline" size="icon" onClick={() => refreshData()} aria-label="Refresh fleet">
-            <RefreshCw className="h-4 w-4" />
-          </Button>
+          {activeTab === 'fleet' && (
+            <>
+              <Button variant="outline" onClick={() => setShowImportWizard(true)}>
+                <Upload className="h-4 w-4 mr-2" />
+                Import
+              </Button>
+              <Button variant="outline" size="icon" onClick={() => refreshData()} aria-label="Refresh fleet">
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            </>
+          )}
         </div>
       </ModuleHeader>
 
       {/* Module Tabs */}
       <ModuleTabs
         tabs={moduleTabs}
+        variant="scroll"
+        ariaLabel="Fleet sections"
         defaultValue="fleet"
         value={activeTab}
         onValueChange={setActiveTab}
@@ -715,7 +718,7 @@ export const FleetPageEnhanced = () => {
                     disabled={isDeleting}
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
-                    Move to Trash
+                    Move to trash
                   </Button>
                 </PermissionGuard>
               </div>
@@ -750,7 +753,8 @@ export const FleetPageEnhanced = () => {
                     hasRateSuggestion={rateSuggestionIds.has(vehicle.id)}
                     activeBooking={getActiveBooking(vehicle.id)}
                     nextBooking={getNextBooking(vehicle.id)}
-                    taskCount={taskCountMap[vehicle.id] || 0}
+                    taskCount={taskSummaryMap[vehicle.id]?.count ?? 0}
+                    taskNeedsAttention={taskSummaryMap[vehicle.id]?.needsAttention ?? false}
                     photoCount={photoCountByVehicle[vehicle.id]}
                     outOfServiceUntil={outOfServiceMap[vehicle.id] ?? null}
                     blockedUntil={currentBlockMap[vehicle.id]?.end ?? null}
@@ -925,6 +929,7 @@ export const FleetPageEnhanced = () => {
         onApplyRate={applyPriceOptimization}
         onCreateTask={(v) => { setDetailsVehicle(null); setTaskVehicle(v); }}
         onStatusChange={handleStatusChange}
+        outOfService={!!detailsVehicle && detailsVehicle.id in outOfServiceMap}
         onEdit={(v) => { setDetailsVehicle(null); setEditVehicle(v); }}
         vehicleTasks={detailsVehicle ? tasks.filter(t => t.vehicle_id === detailsVehicle.id) : []}
         onCompleteTask={handleCompleteTask}
@@ -942,7 +947,7 @@ export const FleetPageEnhanced = () => {
         onOpenChange={setShowBatchTrashConfirm}
         title={`Move ${selectedVehicleIds.size} ${selectedVehicleIds.size === 1 ? 'vehicle' : 'vehicles'} to Trash?`}
         description="They stay in Trash for 30 days, then are permanently removed. You can restore them before then from Settings → Trash. A vehicle with bookings that block deletion is left where it is."
-        confirmText="Move to Trash"
+        confirmText="Move to trash"
         cancelText="Keep vehicles"
         variant="destructive"
         onConfirm={() => {

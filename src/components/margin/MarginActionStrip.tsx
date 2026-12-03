@@ -9,6 +9,8 @@ import { useMarginData, sumPendingPayouts } from "./useMarginData";
 
 interface Props {
   onNavigate: (tab: "review" | "payouts" | "deposits") => void;
+  /** The open tab: an item that only links to the tab already open is not drawn (it repeated its total). */
+  activeTab?: string;
 }
 
 /**
@@ -16,7 +18,7 @@ interface Props {
  * Rendered above the KPI hero — the reason a user opens Margin belongs at the top.
  * Hidden entirely when there is nothing to do (no false urgency).
  */
-export function MarginActionStrip({ onNavigate }: Props) {
+export function MarginActionStrip({ onNavigate, activeTab }: Props) {
   const { currentTeam } = useTeam();
   // All pending and scheduled payouts, whatever the period: this strip is about what is owed now.
   const { pendingPayouts } = useMarginData();
@@ -97,7 +99,8 @@ export function MarginActionStrip({ onNavigate }: Props) {
     });
   }
 
-  if (items.length === 0) return null;
+  const shown = items.filter((it) => it.tab !== activeTab);
+  if (shown.length === 0) return null;
 
   return (
     <Card variant="flat" className="border-warning/40">
@@ -108,7 +111,7 @@ export function MarginActionStrip({ onNavigate }: Props) {
         </h2>
         {/* auto-fit: one item takes the whole row instead of a third of it with its amount cut off */}
         <div className="grid grid-cols-1 gap-2 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
-          {items.map((it) => (
+          {shown.map((it) => (
             <button
               key={it.key}
               type="button"

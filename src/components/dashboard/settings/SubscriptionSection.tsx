@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { SettingsBlock, SettingsRow, SettingsSection, SettingsSurface } from "./SettingsSection";
+import { SettingsBlock, SettingsRow, SettingsSection, SettingsNotice } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CreditCard, Download, Loader2, AlertTriangle } from "lucide-react";
@@ -104,7 +104,7 @@ export const SubscriptionSection = () => {
 
       {/* Needs a card */}
       {billing.needsActivation && (
-        <SettingsSurface className="space-y-3 border-primary/30 p-5">
+        <SettingsNotice className="space-y-3 border-primary/30">
           <div>
             <h2 className="text-base font-semibold">Add a card to finish setting up</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -113,12 +113,12 @@ export const SubscriptionSection = () => {
             </p>
           </div>
           <Button onClick={() => setActivateOpen(true)}>Activate account</Button>
-        </SettingsSurface>
+        </SettingsNotice>
       )}
 
       {/* Payment trouble */}
       {paymentTrouble && (
-        <SettingsSurface className="flex items-start gap-3 border-destructive/40 p-5">
+        <SettingsNotice className="flex items-start gap-3 border-destructive/40">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive-text" aria-hidden="true" />
           <div className="flex-1 space-y-3">
             <div>
@@ -140,7 +140,7 @@ export const SubscriptionSection = () => {
               Update payment method
             </Button>
           </div>
-        </SettingsSurface>
+        </SettingsNotice>
       )}
 
       {/* Plan summary: three facts as rows, the figure at the right */}

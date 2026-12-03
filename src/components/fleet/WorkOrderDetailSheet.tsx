@@ -8,14 +8,14 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { VehicleThumbnail } from '@/components/common/VehicleThumbnail';
-import { useWorkOrders, WorkOrder, WorkOrderEvent, WORK_ORDER_STATUSES, type WorkOrderStatus } from '@/hooks/useWorkOrders';
+import { useWorkOrders, WorkOrder, WorkOrderEvent, type WorkOrderStatus } from '@/hooks/useWorkOrders';
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
 import { useMoney } from '@/hooks/useMoney';
 import {
   Clock, AlertTriangle, CheckCircle2, Ban,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { sentenceCaseKey, workOrderPriorityLabel } from '@/lib/workOrderLabels';
+import { sentenceCaseKey, workOrderPriorityLabel, workOrderStatusLabel } from '@/lib/workOrderLabels';
 import { EntityCommentThread } from '@/components/comments/EntityCommentThread';
 import { format, formatDistanceToNow, isPast } from 'date-fns';
 
@@ -23,7 +23,7 @@ interface WorkOrderDetailSheetProps {
   workOrder: WorkOrder | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  vehicleMap: Record<string, any>;
+  vehicleMap: Record<string, { name?: string | null; image_url?: string | null }>;
 }
 
 const STATUS_FLOW: Record<string, WorkOrderStatus[]> = {
@@ -65,7 +65,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
   const isOverdue = workOrder.due_at && isPast(new Date(workOrder.due_at)) && !['completed', 'cancelled'].includes(workOrder.status);
   const nextStatuses = STATUS_FLOW[workOrder.status] || [];
   const isTerminal = workOrder.status === 'completed' || workOrder.status === 'cancelled';
-  const statusLabel = WORK_ORDER_STATUSES.find(s => s.value === workOrder.status)?.label || workOrder.status;
+  const statusLabel = workOrderStatusLabel(workOrder.status);
 
   const conflictingBookings = workOrder.out_of_rotation && workOrder.expected_return_at
     ? bookings.filter(b =>
@@ -103,7 +103,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
             <VehicleThumbnail vehicleName={vehicle?.name || 'Unknown'} imageUrl={vehicle?.image_url} size="lg" />
             <div className="flex-1 min-w-0">
               <SheetTitle className="text-lg leading-tight">{workOrder.title}</SheetTitle>
-              <p className="text-sm text-muted-foreground mt-1">{vehicle?.name || 'Unknown Vehicle'}</p>
+              <p className="text-sm text-muted-foreground mt-1">{vehicle?.name || 'Unknown vehicle'}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -299,7 +299,6 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
             <Separator />
             <div className="p-4 flex flex-wrap gap-2 bg-background">
               {nextStatuses.map(status => {
-                const meta = WORK_ORDER_STATUSES.find(s => s.value === status);
                 const isComplete = status === 'completed';
                 const isCancel = status === 'cancelled';
                 return (
@@ -315,7 +314,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
                     onClick={() => handleStatusChange(status)}
                   >
                     {isComplete && <CheckCircle2 className="h-4 w-4 mr-1" />}
-                    {meta?.label || status}
+                    {workOrderStatusLabel(status)}
                   </Button>
                 );
               })}

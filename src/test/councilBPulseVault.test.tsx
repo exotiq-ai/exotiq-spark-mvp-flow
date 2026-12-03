@@ -45,7 +45,7 @@ const renderPulse = () =>
 describe('Pulse → Happening Now: one answer to "how many cars are out"', () => {
   beforeEach(() => localStorage.clear());
 
-  it('late returns are never a second "Vehicles Out" count', () => {
+  it('late returns are out (round 4), listed once under their own heading, and never "available"', () => {
     fleet.current = {
       vehicles,
       payments: [],
@@ -59,17 +59,20 @@ describe('Pulse → Happening Now: one answer to "how many cars are out"', () =>
     };
     renderPulse();
 
-    // Tile, donut and list all say nothing is out.
-    expect(screen.getByText('of 5')).toBeInTheDocument();
+    // Tile, donut and list agree: three cars are out, all of them late; none is on rent and none available
+    // beyond the one free car.
+    expect(screen.getByText('of 5 · 3 late')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '0 On rent. Open Bookings' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '4 Available. Open Fleet' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '3 Late. Open Pulse' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '1 Available. Open Fleet' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '1 Maintenance. Open Fleet maintenance' })).toBeInTheDocument();
-    expect(screen.getByText('No vehicles on rent right now')).toBeInTheDocument();
+    expect(screen.getByText('No cars on rent right now.')).toBeInTheDocument();
 
-    // The three late cars are listed once, under their own heading.
-    expect(screen.getAllByRole('heading', { name: 'Vehicles out' })).toHaveLength(1);
+    // The three late cars are listed once, under their own heading; "On rent" is a flat section, not a card.
+    expect(screen.getAllByRole('heading', { name: 'On rent' })).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Late returns' })).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Late: .* late\. View booking/ })).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /^(Collapse|Expand) / })).not.toBeInTheDocument();
   });
 
   it('a car on rent is counted the same in the tile, the donut and the list', () => {

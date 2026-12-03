@@ -148,6 +148,8 @@ describe('Team activity', () => {
   });
 
   it('shows initials when the person has no photo (Sonnet N8)', () => {
+    // A teammate's own action: a booking-site request has no person at all (round 3, Opus M1).
+    data.activities = [activity({ activity_type: 'booking_created' })];
     feed();
     expect(screen.getByText('OO')).toBeInTheDocument();
   });

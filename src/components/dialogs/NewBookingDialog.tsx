@@ -911,7 +911,7 @@ export const NewBookingDialog = ({
                 Creating...
               </>
             ) : (
-              'Create Booking'
+              'Create booking'
             )}
           </Button>
         </DialogFooter>

@@ -60,7 +60,7 @@ describe('Pulse tab bar', () => {
     render(pulse());
     expect(tabNames()).toEqual(['now', 'attention']);
     expect(screen.queryByText('Telematics')).toBeNull();
-    expect(screen.queryByText('Fleet Map')).toBeNull();
+    expect(screen.queryByText(/Fleet map/i)).toBeNull();
     expect(screen.getByText('body:now')).toBeInTheDocument();
   });
 
@@ -69,7 +69,7 @@ describe('Pulse tab bar', () => {
     render(pulse());
     expect(tabNames()).toEqual(['now', 'attention', 'telematics', 'map']);
 
-    openTab(/Fleet Map/);
+    openTab(/Fleet map/);
     expect(screen.getByText('body:map')).toBeInTheDocument();
     openTab(/Telematics/);
     expect(screen.getByText('body:telematics')).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe('Pulse tab bar', () => {
   it('switching from a demo team to a real one on a sample-data tab lands on the first tab, not an empty page', () => {
     team.current = { id: 'team-demo', is_demo_account: true };
     const view = render(pulse());
-    openTab(/Fleet Map/);
+    openTab(/Fleet map/);
     expect(screen.getByText('body:map')).toBeInTheDocument();
 
     team.current = { id: 'team-1', is_demo_account: false };

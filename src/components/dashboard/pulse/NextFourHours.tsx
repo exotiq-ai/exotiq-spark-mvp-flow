@@ -1,15 +1,9 @@
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CollapsibleSection } from "./CollapsibleSection";
+import { PulseSection } from "./PulseSection";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
-import { 
-  Clock, 
-  ArrowUpRight, 
-  ArrowDownLeft,
-  Phone
-} from "lucide-react";
+import { ArrowUpRight, ArrowDownLeft, Phone } from "lucide-react";
 import { format, addHours, isWithinInterval } from "date-fns";
 
 interface ScheduleEvent {
@@ -73,17 +67,12 @@ export const NextFourHours = () => {
   };
 
   return (
-    <CollapsibleSection
-      id="next-4-hours"
+    <PulseSection
       title="Next 4 hours"
-      icon={<Clock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-      badge={events.length}
+      count={events.length}
+      isEmpty={events.length === 0}
+      emptyText="Nothing due in the next 4 hours."
     >
-      {events.length === 0 ? (
-        <div className="flex items-center justify-center py-4 text-center">
-          <p className="text-sm text-muted-foreground">No scheduled events</p>
-        </div>
-      ) : (
         <div>
           {/* Plain rows on hairlines. Pickup or return is the arrow and the word; neither is a state, so no tint. */}
           <ul className="divide-y divide-border/60 border-t border-border/60">
@@ -133,7 +122,6 @@ export const NextFourHours = () => {
             </Button>
           )}
         </div>
-      )}
-    </CollapsibleSection>
+    </PulseSection>
   );
 };

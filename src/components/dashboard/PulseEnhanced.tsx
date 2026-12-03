@@ -5,7 +5,7 @@ import { AttentionRequiredTab } from "@/components/dashboard/pulse/AttentionRequ
 import { TelematicsTab } from "@/components/dashboard/pulse/TelematicsTab";
 import { FleetMapTab } from "@/components/dashboard/pulse/FleetMapTab";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
-import { SkeletonCard, SkeletonMetric } from "@/components/ui/skeleton-card";
+import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { useTeam } from "@/contexts/TeamContext";
 import { resolvePulseTab, visiblePulseTabIds, type PulseTabId } from "@/lib/pulseTabs";
@@ -19,10 +19,10 @@ import {
 // Every Pulse tab. Which of them a team is offered is decided in src/lib/pulseTabs.ts: Telematics and
 // Fleet Map show sample data, so only a demo team sees them.
 const pulseTabs: (ModuleTab & { id: PulseTabId })[] = [
-  { id: 'now', label: 'Happening Now', shortLabel: 'Now', icon: Activity },
-  { id: 'attention', label: 'Attention Required', shortLabel: 'Attention', icon: AlertTriangle },
+  { id: 'now', label: 'Happening now', shortLabel: 'Now', icon: Activity },
+  { id: 'attention', label: 'Attention required', shortLabel: 'Attention', icon: AlertTriangle },
   { id: 'telematics', label: 'Telematics', shortLabel: 'Telematics', icon: Gauge },
-  { id: 'map', label: 'Fleet Map', shortLabel: 'Map', icon: MapPin },
+  { id: 'map', label: 'Fleet map', shortLabel: 'Map', icon: MapPin },
 ];
 
 export const PulseEnhanced = () => {
@@ -42,17 +42,7 @@ export const PulseEnhanced = () => {
     return (
       <div className="space-y-4" aria-busy="true">
         <ModuleHeader title="Pulse" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map(i => (
-            <SkeletonMetric key={i} />
-          ))}
-        </div>
-        <SkeletonCard />
-        <SkeletonCard />
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <SkeletonCard />
-          <SkeletonCard />
-        </div>
+        <SkeletonModuleBody figures={4} rows={5} />
       </div>
     );
   }

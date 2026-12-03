@@ -12,13 +12,14 @@ import { useFleet } from "@/contexts/FleetContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { useRevenueGrowth } from "@/hooks/useGrowthCalculation";
 import { SkeletonTable } from "@/components/ui/skeleton-card";
-import { KpiRail } from "@/components/common/KpiRail";
+import { KpiMoney, KpiRail } from "@/components/common/KpiRail";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { EmptyState } from "@/components/common/EmptyState";
-import { CustomerListRow } from "@/components/dashboard/CustomerListRow";
+import { CustomerListRow, CustomerStatusBadge } from "@/components/dashboard/CustomerListRow";
 import { 
   Users, 
-  Search, 
+  Search,
+  SearchX,
   Star, 
   AlertTriangle,
   Phone,
@@ -36,7 +37,7 @@ import { AddCustomerDialog } from "@/components/dialogs/AddCustomerDialog";
 import { ImportWizard } from "@/components/import/ImportWizard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NewBookingDialog } from "@/components/dialogs/NewBookingDialog";
-import { formatCurrency, formatCurrencyCompact } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import {
   splitCustomerBookingDates,
   initialCustomerView,
@@ -144,16 +145,6 @@ export const CRMSection = () => {
     customers.map(c => ({ created_at: c.created_at, total_value: c.lifetime_value }))
   );
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'vip':
-        return <Badge className="bg-primary/10 text-primary-text border-primary/30"><Star className="w-3 h-3 mr-1" />VIP</Badge>;
-      case 'blacklisted':
-        return <Badge className="bg-destructive/10 text-destructive-text border-destructive/30"><AlertTriangle className="w-3 h-3 mr-1" />Blacklisted</Badge>;
-      default:
-        return <Badge className="bg-success/10 text-success-text border-success/30">Active</Badge>;
-    }
-  };
   // Last booking = latest start that is not in the future; next booking = earliest start still ahead.
   // (One "last booking" value used to hold whichever was latest, so it read "in 25 days".)
   const { last: lastBookingMap, next: nextBookingMap } = useMemo(
@@ -237,14 +228,9 @@ export const CRMSection = () => {
           {
             key: "lifetime-value",
             label: "Total lifetime value",
-            // Never cut the figure: the full amount where four columns have room for it (beside the
-            // sidebar that is from 1280 px), the short form ($9.07M) below that.
-            value: (
-              <span title={formatCurrency(totalRevenue)}>
-                <span className="xl:hidden">{formatCurrencyCompact(totalRevenue)}</span>
-                <span className="hidden xl:inline">{formatCurrency(totalRevenue)}</span>
-              </span>
-            ),
+            // The full amount, shortened ($9.07M) only when the cell has no room for it: the same
+            // rule as every other summary row, by room and not by viewport.
+            value: <KpiMoney amount={totalRevenue} />,
             hint: revenueGrowth !== null
               ? `${revenueGrowth >= 0 ? '+' : ''}${revenueGrowth}% vs the 30 days before`
               : undefined,
@@ -349,9 +335,7 @@ export const CRMSection = () => {
                     </h2>
                     <p className="text-sm text-muted-foreground break-all">{customer.email}</p>
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
-                    {getStatusBadge(customer.customer_status)}
-                  </div>
+                  <CustomerStatusBadge status={customer.customer_status} />
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
@@ -421,20 +405,21 @@ export const CRMSection = () => {
             )}
             
             {filteredCustomers.length === 0 && (searchQuery !== "" || filterStatus !== "all") && (
-              <div className="lg:col-span-2 text-center py-12 text-muted-foreground">
-                <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No customers match your filters</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setFilterStatus("all");
+              <div className="lg:col-span-2">
+                <EmptyState
+                  variant="inline"
+                  icon={SearchX}
+                  title="No customers match"
+                  description="Try another name, email or phone, or clear the filters."
+                  action={{
+                    label: "Clear filters",
+                    variant: "outline",
+                    onClick: () => {
+                      setSearchQuery("");
+                      setFilterStatus("all");
+                    },
                   }}
-                  className="mt-4"
-                >
-                  Clear filters
-                </Button>
+                />
               </div>
             )}
           </div>
@@ -445,7 +430,8 @@ export const CRMSection = () => {
           <div>
             {filteredCustomers.length > 0 && (
               <Card variant="flat" className="overflow-hidden divide-y divide-border/60">
-                <div className="hidden md:grid grid-cols-12 gap-4 px-4 py-2 text-xs font-medium text-muted-foreground">
+                {/* Column names from lg, where the row is a table; below that each row is stacked. */}
+                <div className="hidden lg:grid grid-cols-12 gap-4 px-4 py-2 text-xs font-medium text-muted-foreground">
                   <div className="col-span-4">Customer</div>
                   <div className="col-span-4">Email</div>
                   <div className="col-span-2 text-right">Lifetime value</div>
@@ -475,21 +461,20 @@ export const CRMSection = () => {
             )}
             
             {filteredCustomers.length === 0 && (searchQuery !== "" || filterStatus !== "all") && (
-              <div className="text-center py-12 text-muted-foreground">
-                <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No customers match your filters</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
+              <EmptyState
+                variant="inline"
+                icon={SearchX}
+                title="No customers match"
+                description="Try another name, email or phone, or clear the filters."
+                action={{
+                  label: "Clear filters",
+                  variant: "outline",
+                  onClick: () => {
                     setSearchQuery("");
                     setFilterStatus("all");
-                  }}
-                  className="mt-4"
-                >
-                  Clear filters
-                </Button>
-              </div>
+                  },
+                }}
+              />
             )}
           </div>
         )}

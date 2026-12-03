@@ -2,20 +2,16 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { SettingSwitchRow } from "@/components/dashboard/settings/SettingSwitchRow";
-import {
-  SettingsActions,
-  SettingsBlock,
-  SettingsRow,
-  SettingsSection,
-} from "@/components/dashboard/settings/SettingsSection";
+import { SettingsBlock, SettingsRow, SettingsSection } from "@/components/dashboard/settings/SettingsSection";
 import { useTeam } from "@/contexts/TeamContext";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { describeError } from "@/lib/describeError";
 import { describeFunctionError } from "@/lib/functionError";
 import { stripeConfirmState, stripeStatusBadge } from "@/lib/stripeStatusDisplay";
-import { hasUnsavedChanges } from "@/lib/unsavedChanges";
+import { paymentProcessingDescription, toggledPaymentMethods } from "@/lib/paymentMethodsToggle";
 import { CreditCard, Loader2, AlertCircle, ExternalLink } from "lucide-react";
 
 const PAYMENT_METHOD_OPTIONS = [
@@ -62,52 +58,42 @@ export const PaymentMethodsSection = () => {
     ? "restricted"
     : "onboarding";
 
-  // What is stored (the defaults when nothing is): the switches below are written only by Save, so the form
-  // says "Unsaved changes" while they differ.
-  const [savedMethods, setSavedMethods] = useState<string[] | null>(null);
-
   useEffect(() => {
     if (currentTeam) {
-      const settings = (currentTeam.settings as Record<string, any> | null) || null;
+      const settings = (currentTeam.settings as Record<string, unknown> | null) || null;
       const saved = settings?.accepted_payment_methods;
       if (Array.isArray(saved) && saved.length > 0) {
-        setEnabledMethods(saved);
-        setSavedMethods(saved);
-      } else {
-        setSavedMethods(DEFAULT_METHODS);
+        setEnabledMethods(saved as string[]);
       }
     }
   }, [currentTeam]);
 
-  const methodsUnsaved = hasUnsavedChanges(
-    savedMethods ? [...savedMethods].sort() : null,
-    [...enabledMethods].sort(),
-  );
-
-  const toggleMethod = (methodId: string) => {
-    setEnabledMethods(prev => 
-      prev.includes(methodId) 
-        ? prev.filter(m => m !== methodId)
-        : [...prev, methodId]
-    );
-  };
-
-  const handleSave = async () => {
-    if (!currentTeam) return;
+  // A switch is saved the moment it is flipped, with a toast, like every other switch in Settings. The switch
+  // moves at once; a refused write puts it back. The last method cannot be switched off.
+  const toggleMethod = async (methodId: string) => {
+    if (!currentTeam || saving) return;
+    const { next, refused } = toggledPaymentMethods(enabledMethods, methodId);
+    if (refused) {
+      toast({ title: "Keep at least one payment method", description: "Switch another one on first." });
+      return;
+    }
+    const previous = enabledMethods;
+    setEnabledMethods(next);
     setSaving(true);
     try {
-      const currentSettings = (currentTeam.settings as Record<string, any>) || {};
+      const currentSettings = (currentTeam.settings as Record<string, unknown>) || {};
       const { error } = await supabase
         .from('teams')
-        .update({ 
-          settings: { ...currentSettings, accepted_payment_methods: enabledMethods } 
-        } as any)
+        .update({
+          settings: { ...currentSettings, accepted_payment_methods: next } as Json,
+        })
         .eq('id', currentTeam.id);
 
       if (error) throw error;
       await refreshTeam();
-      toast({ title: "Payment methods updated", description: "Your accepted payment methods have been saved." });
+      toast({ title: "Payment methods saved" });
     } catch (err) {
+      setEnabledMethods(previous);
       toast({ title: "Couldn't save payment methods", description: describeError(err), variant: "destructive" });
     } finally {
       setSaving(false);
@@ -278,7 +264,7 @@ export const PaymentMethodsSection = () => {
       {/* Stripe Connect */}
       <SettingsSection
         title="Payment processing"
-        description="Connect your Stripe account to accept card payments, process holds, and receive payouts."
+        description={paymentProcessingDescription(connectStatus)}
         action={
           accountBadge ? (
             <Badge variant={accountBadge.variant}>
@@ -430,25 +416,10 @@ export const PaymentMethodsSection = () => {
             }
             description={method.description}
             checked={enabledMethods.includes(method.id)}
-            onCheckedChange={() => toggleMethod(method.id)}
+            onCheckedChange={() => void toggleMethod(method.id)}
+            disabled={saving}
           />
         ))}
-
-        {/* Save: the last block of the surface, at the right, as in every Settings form. */}
-        <SettingsBlock className="py-4">
-          <SettingsActions unsaved={methodsUnsaved}>
-            {/* While Stripe is not connected, connecting it is the page's one filled button. */}
-            <Button
-              onClick={handleSave}
-              disabled={saving || enabledMethods.length === 0}
-              variant={connectStatus === "not_connected" ? "outline" : "default"}
-              className="w-full sm:w-auto"
-            >
-              {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" /> : null}
-              Save payment methods
-            </Button>
-          </SettingsActions>
-        </SettingsBlock>
       </SettingsSection>
     </div>
   );

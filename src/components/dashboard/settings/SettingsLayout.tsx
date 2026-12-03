@@ -34,6 +34,7 @@ import { PaymentMethodsSection } from "@/components/settings/PaymentMethodsSecti
 import { LegalSection } from "./LegalSection";
 import { BusinessProfileSection } from "./BusinessProfileSection";
 import { MarketplaceSection } from "./MarketplaceSection";
+import { UnsavedChangesProvider, useConfirmLeave } from "./UnsavedChangesContext";
 
 interface SettingsTab {
   id: string;
@@ -43,7 +44,7 @@ interface SettingsTab {
 }
 
 const allSettingsTabs: SettingsTab[] = [
-  { id: "account", label: "My Account", icon: User },
+  { id: "account", label: "My account", icon: User },
   { id: "team", label: "Team", icon: Users },
   { id: "business", label: "Business", icon: Globe, requiresAdmin: true },
   { id: "locations", label: "Locations", icon: MapPin, requiresAdmin: true },
@@ -103,8 +104,17 @@ const SettingsNav = ({ tabs, activeTab, onSelect }: SettingsNavProps) => (
   </nav>
 );
 
-export const SettingsLayout = () => {
+// The page asks before switching section while a Save-only form has unsaved edits (Keep editing /
+// Discard / Save), so changing section never drops them without a word.
+export const SettingsLayout = () => (
+  <UnsavedChangesProvider>
+    <SettingsPage />
+  </UnsavedChangesProvider>
+);
+
+const SettingsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const confirmLeave = useConfirmLeave();
   const initialTab = searchParams.get('tab') || 'account';
   const [activeTab, setActiveTab] = useState(initialTab);
   const { isMobile, isTablet } = useBreakpoint();
@@ -147,6 +157,11 @@ export const SettingsLayout = () => {
     "account",
   );
 
+  const selectSection = async (next: string) => {
+    if (next === shownTab) return;
+    if (await confirmLeave()) setActiveTab(next);
+  };
+
   const renderContent = () => {
     switch (shownTab) {
       case "account":
@@ -188,7 +203,7 @@ export const SettingsLayout = () => {
           tabs={settingsTabs}
           variant="scroll"
           value={shownTab}
-          onValueChange={setActiveTab}
+          onValueChange={(next) => void selectSection(next)}
           urlParam={false}
           ariaLabel="Settings sections"
         >
@@ -202,7 +217,7 @@ export const SettingsLayout = () => {
         // switching between them.
         <div className="flex items-start gap-8">
           <div className="w-56 shrink-0">
-            <SettingsNav tabs={settingsTabs} activeTab={shownTab} onSelect={setActiveTab} />
+            <SettingsNav tabs={settingsTabs} activeTab={shownTab} onSelect={(next) => void selectSection(next)} />
           </div>
 
           {/* Main content: a readable measure, so a row's control is never a screen away from its label */}

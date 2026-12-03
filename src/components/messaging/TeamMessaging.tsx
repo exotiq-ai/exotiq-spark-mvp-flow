@@ -52,7 +52,8 @@ export const TeamMessaging = ({
   // The panel is a dialog. On a phone it covers the whole page (`inset-0` below md), so there it is modal:
   // the page behind is not reachable, and Tab stays inside. From md up it floats over a page that stays usable.
   const panelRef = useRef<HTMLDivElement>(null);
-  const isFullScreen = useIsMobile() && !isMinimized;
+  const isMobile = useIsMobile();
+  const isFullScreen = isMobile && !isMinimized;
 
   // Focus moves into the panel when it opens (to the panel itself: focusing the search box would raise the
   // phone keyboard over the list), and back to where it was when the panel closes.
@@ -142,8 +143,10 @@ export const TeamMessaging = ({
             // Phone: the panel fills the screen and the body takes what the header leaves (it was a fixed
             // 500 px, which left the composer mid-screen or clipped it). From md up: a 500 px floating panel.
             "fixed z-50 shadow-2xl overflow-hidden bg-background border border-border flex flex-col focus:outline-none",
-            isMinimized 
-              ? "bottom-4 right-4 w-64 rounded-xl" 
+            // Minimised: a bar at the bottom right. Below md it sits above the phone's bottom bar (and the home
+            // indicator), never on it; on a phone Minimize is not offered at all (Close returns to the header icon).
+            isMinimized
+              ? "right-4 w-64 rounded-xl bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-4"
               : "inset-0 md:inset-auto md:bottom-4 md:right-4 md:rounded-xl md:w-[400px] lg:w-[700px]"
           )}
         >
@@ -170,15 +173,17 @@ export const TeamMessaging = ({
               )}
             </div>
             <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-10 w-10 lg:h-8 lg:w-8"
-                onClick={onToggleMinimize}
-                aria-label={isMinimized ? 'Expand team chat' : 'Minimize team chat'}
-              >
-                {isMinimized ? <Maximize2 className="h-4 w-4" aria-hidden="true" /> : <Minimize2 className="h-4 w-4" aria-hidden="true" />}
-              </Button>
+              {(!isMobile || isMinimized) && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-10 w-10 lg:h-8 lg:w-8"
+                  onClick={onToggleMinimize}
+                  aria-label={isMinimized ? 'Expand team chat' : 'Minimize team chat'}
+                >
+                  {isMinimized ? <Maximize2 className="h-4 w-4" aria-hidden="true" /> : <Minimize2 className="h-4 w-4" aria-hidden="true" />}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"

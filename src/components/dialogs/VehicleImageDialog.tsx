@@ -42,7 +42,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { formatDistanceToNow, format } from "date-fns";
 import type { VehicleTask } from "@/hooks/useFleetTasks";
 import { OPS_STATUS_CONFIG, type OpsStatus } from "@/hooks/useVehicleOpsStatus";
-import { vehicleSubtitle } from "@/lib/fleetCardStatus";
+import { opsStatusChoices, vehicleSubtitle } from "@/lib/fleetCardStatus";
 
 // The quick-status choices, in the order a car moves through the lot. Labels and colours come from
 // the one ops-status config, so this dialog and the fleet cards never disagree.
@@ -186,6 +186,8 @@ interface VehicleImageDialogProps {
   onApplyRate?: (vehicleId: string, newRate: number) => Promise<void>;
   onCreateTask?: (vehicle: any) => void;
   onStatusChange?: (vehicle: any, newStatus: OpsStatus) => void;
+  /** An open out-of-service work order: the quick status then leaves out the handover statuses. */
+  outOfService?: boolean;
   onEdit?: (vehicle: any) => void;
   vehicleTasks?: VehicleTask[];
   onCompleteTask?: (taskId: string) => void;
@@ -208,6 +210,7 @@ export function VehicleImageDialog({
   onApplyRate,
   onCreateTask,
   onStatusChange,
+  outOfService = false,
   onEdit,
   vehicleTasks = [],
   onCompleteTask,
@@ -271,6 +274,14 @@ export function VehicleImageDialog({
     : { id: vehicleId, name: vehicleName, ...vehicleDetails };
   const activeTaskCount = vehicleTasks.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length;
   const currentOpsStatus = vehicleDetails?.ops_status || null;
+  // Only the statuses this car may take now: a car in the shop is never marked "With renter".
+  const allowedOpsValues = opsStatusChoices(OPS_STATUS_OPTIONS.map((o) => o.value), {
+    isRetired: vehicleDetails?.status === 'retired',
+    isOutOfService: outOfService || vehicleDetails?.status === 'maintenance',
+  });
+  const opsStatusOptions = OPS_STATUS_OPTIONS.filter(
+    (o) => allowedOpsValues.includes(o.value) || o.value === currentOpsStatus,
+  );
   const currentOpsConfig = currentOpsStatus && currentOpsStatus in OPS_STATUS_CONFIG
     ? OPS_STATUS_CONFIG[currentOpsStatus as OpsStatus]
     : null;
@@ -411,13 +422,13 @@ export function VehicleImageDialog({
                 </div>
 
                 {/* Ops Status Quick Change */}
-                {onStatusChange && (
+                {onStatusChange && opsStatusOptions.length > 0 && (
                   <>
                     <Separator />
                     <div className="space-y-2">
                       <div className="text-xs font-medium text-muted-foreground">Quick status</div>
                       <div className="flex flex-wrap gap-1.5">
-                        {OPS_STATUS_OPTIONS.map((opt) => (
+                        {opsStatusOptions.map((opt) => (
                           <Button
                             key={opt.value}
                             variant="outline"

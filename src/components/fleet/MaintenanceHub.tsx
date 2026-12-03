@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { VehicleThumbnail } from '@/components/common/VehicleThumbnail';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SkeletonVehicleCard } from '@/components/ui/skeleton-specialized';
-import { useWorkOrders, WorkOrder, WORK_ORDER_STATUSES, type CreateWorkOrderInput } from '@/hooks/useWorkOrders';
+import { useWorkOrders, WorkOrder, type CreateWorkOrderInput } from '@/hooks/useWorkOrders';
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
 import { useSearchParams } from 'react-router-dom';
 import { WorkOrderDetailSheet } from './WorkOrderDetailSheet';
@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isPast } from 'date-fns';
-import { workOrderDueLabel, workOrderPriorityLabel } from '@/lib/workOrderLabels';
+import { workOrderDueLabel, workOrderPriorityLabel, workOrderStatusLabel } from '@/lib/workOrderLabels';
 
 const STATUS_COLORS: Record<string, string> = {
   new: 'bg-primary/10 text-primary border-primary/30',
@@ -52,7 +52,7 @@ export const MaintenanceHub = () => {
     return vehicles.reduce((acc, v) => {
       acc[v.id] = v;
       return acc;
-    }, {} as Record<string, any>);
+    }, {} as Record<string, (typeof vehicles)[number]>);
   }, [vehicles]);
 
   // Deep-link: open specific work order
@@ -195,7 +195,7 @@ export const MaintenanceHub = () => {
             {filteredOrders.map(order => {
               const vehicle = vehicleMap[order.vehicle_id];
               const isOverdue = !!order.due_at && isPast(new Date(order.due_at)) && !['completed', 'cancelled'].includes(order.status);
-              const statusLabel = WORK_ORDER_STATUSES.find(s => s.value === order.status)?.label || order.status;
+              const statusLabel = workOrderStatusLabel(order.status);
               const isBlocked = order.status === 'blocked_parts' || order.status === 'blocked_vendor';
 
               const badges = (
@@ -240,7 +240,8 @@ export const MaintenanceHub = () => {
 
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <h2 className="font-medium text-foreground line-clamp-2 sm:line-clamp-1 min-w-0">{order.title}</h2>
+                        {/* A row title in the body face, like every other list's row title; not a heading. */}
+                        <p className="font-medium text-foreground line-clamp-2 sm:line-clamp-1 min-w-0">{order.title}</p>
                         {order.out_of_rotation && (
                           <Badge variant="outline" className="text-xs border-warning/50 text-warning-text flex-shrink-0">
                             <Ban className="h-3 w-3 mr-1" />
@@ -249,7 +250,7 @@ export const MaintenanceHub = () => {
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground mt-1">
-                        <span className="min-w-0 break-words">{vehicle?.name || 'Unknown Vehicle'}</span>
+                        <span className="min-w-0 break-words">{vehicle?.name || 'Unknown vehicle'}</span>
                         {order.due_at && (
                           <span className={cn('flex items-center gap-1 whitespace-nowrap', isOverdue && 'text-destructive-text font-medium')}>
                             <Clock className="h-3 w-3" />

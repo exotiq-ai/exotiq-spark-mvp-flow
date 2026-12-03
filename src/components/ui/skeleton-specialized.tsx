@@ -1,6 +1,7 @@
 import { Skeleton } from './skeleton';
 import { Card, CardContent, CardHeader } from './card';
 import { cn } from '@/lib/utils';
+import { kpiCellLayout, kpiRailColumns } from '@/components/common/KpiRail';
 import { motion } from 'framer-motion';
 
 // Quick Actions skeleton - horizontal pill buttons
@@ -200,15 +201,49 @@ export const SkeletonPaymentRow = ({ className }: { className?: string }) => (
   </div>
 );
 
-// Stats Row skeleton - for inline stats
+// Stats row skeleton: the shape of the loaded summary row (<KpiRail>): figures over labels between
+// hairlines, no boxes, so the page does not change shape when the figures arrive.
 export const SkeletonStatsRow = ({ count = 4 }: { count?: number }) => (
-  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+  <div
+    aria-hidden="true"
+    data-testid="skeleton-kpi-rail"
+    className={cn("grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-0", kpiRailColumns(count))}
+  >
     {Array.from({ length: count }).map((_, i) => (
-      <Card key={i} className="p-3">
-        <Skeleton className="h-3 w-16 mb-2 animate-pulse-soft" style={{ animationDelay: `${i * 0.05}s` }} />
-        <Skeleton className="h-6 w-12 animate-shimmer bg-gradient-to-r from-muted via-muted-foreground/10 to-muted bg-[length:1000px_100%]" style={{ animationDelay: `${i * 0.05 + 0.1}s` }} />
-      </Card>
+      <div key={i} className={cn("flex flex-col items-start", kpiCellLayout(i, count))}>
+        <Skeleton className="h-7 w-20 animate-pulse-soft" style={{ animationDelay: `${i * 0.05}s` }} />
+        <Skeleton className="mt-2 h-3 w-16 animate-pulse-soft" style={{ animationDelay: `${i * 0.05 + 0.1}s` }} />
+      </div>
     ))}
+  </div>
+);
+
+/** The summary row's skeleton under the name pages use for it. */
+export const SkeletonKpiRail = SkeletonStatsRow;
+
+/**
+ * A module page while it loads, in the shape it will have: the tab bar's hairline, the summary row,
+ * then flat list rows on hairlines. Put it under the page's own <ModuleHeader>.
+ */
+export const SkeletonModuleBody = ({ figures = 4, rows = 5 }: { figures?: number; rows?: number }) => (
+  <div aria-hidden="true" data-testid="skeleton-module-body" className="space-y-6">
+    <div className="flex gap-6 border-b border-border pb-3">
+      {[0, 1, 2].map((i) => (
+        <Skeleton key={i} className="h-4 w-20 animate-pulse-soft" style={{ animationDelay: `${i * 0.05}s` }} />
+      ))}
+    </div>
+    {figures > 0 && <SkeletonStatsRow count={figures} />}
+    <div className="divide-y divide-border/60 border-y border-border/60">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center justify-between gap-4 py-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-48 max-w-full animate-pulse-soft" style={{ animationDelay: `${i * 0.05}s` }} />
+            <Skeleton className="h-3 w-32 max-w-full animate-pulse-soft" style={{ animationDelay: `${i * 0.05 + 0.1}s` }} />
+          </div>
+          <Skeleton className="h-4 w-16 animate-pulse-soft" style={{ animationDelay: `${i * 0.05 + 0.15}s` }} />
+        </div>
+      ))}
+    </div>
   </div>
 );
 

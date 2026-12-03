@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,7 @@ import { featureFlags } from "@/lib/featureFlags";
 import { useIsTablet } from "@/hooks/use-mobile";
 import { sidebarLayout } from "@/lib/sidebarLayout";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { trapTabKey } from "@/lib/focusTrap";
 
 interface DashboardSidebarEnhancedProps {
   activeModule: string;
@@ -151,7 +152,7 @@ const RariQuickAccess = ({
         {!collapsed && (
           <div className="flex-1 text-left">
             <p className="text-sm font-semibold text-foreground">Ask Rari</p>
-            <p className="text-xs text-muted-foreground">Voice AI Assistant</p>
+            <p className="text-xs text-muted-foreground">Voice assistant</p>
           </div>
         )}
         
@@ -198,13 +199,29 @@ export const DashboardSidebarEnhanced = ({
   useEffect(() => {
     if (!isTablet) setTabletOpen(false);
   }, [isTablet]);
+  // While the overlay is up it behaves as a dialog: Escape closes it, Tab stays inside it, the page
+  // behind does not scroll, and closing it puts focus back on the toggle.
+  const asideRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!overlay) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setTabletOpen(false);
+      if (e.key === "Escape") {
+        setTabletOpen(false);
+        return;
+      }
+      if (asideRef.current) trapTabKey(asideRef.current, e);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+      const aside = asideRef.current;
+      const active = document.activeElement;
+      if (aside && active && aside.contains(active)) toggleRef.current?.focus();
+    };
   }, [overlay]);
 
   const toggleSidebar = () => {
@@ -286,6 +303,56 @@ export const DashboardSidebarEnhanced = ({
 
   const isGroupExpanded = (groupId: string) => expandedGroups.includes(groupId);
 
+  const renderItems = (items: NavItem[]) =>
+    items.map((item) => {
+      const isActive = activeModule === item.id || 
+        (item.id === "motoriq" && activeModule === "optimize");
+      
+      // A real link, so a page can be opened in a new tab and is announced as
+      // the current page. A plain click still goes through onModuleChange.
+      const href = item.id === "super-admin" ? "/super-admin" : moduleIdToPath(item.id);
+
+      return (
+        <a
+          key={item.id}
+          href={href}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            closeOverlay();
+            onModuleChange(item.id);
+          }}
+          aria-current={isActive ? "page" : undefined}
+          aria-label={collapsed ? item.name : undefined}
+          data-tour={`nav-${item.id}`}
+          data-testid={`sidebar-nav-${item.id}`}
+          className={cn(
+            "w-full flex items-center rounded-lg transition-colors group relative",
+            "min-h-[40px]",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            collapsed ? "justify-center p-2.5" : "justify-start p-2.5 pl-6 space-x-3",
+            // The page you are on: a Gulf Blue tint with Gulf Blue words. No bar
+            // down the side and no solid block.
+            isActive 
+              ? "bg-primary/10 text-primary-text" 
+              : "hover:bg-muted text-muted-foreground hover:text-foreground"
+          )}
+          title={collapsed ? item.name : undefined}
+        >
+          <item.icon className={cn(
+            "h-4 w-4 transition-colors flex-shrink-0",
+            isActive ? "text-primary-text" : "text-muted-foreground group-hover:text-foreground"
+          )} />
+          
+          {!collapsed && (
+            <span className="text-sm font-medium">
+              {item.name}
+            </span>
+          )}
+        </a>
+      );
+    });
+
   return (
     <>
     {/* Tablet, opened: a scrim over the page (pressing it closes the sidebar), and a spacer that
@@ -302,7 +369,11 @@ export const DashboardSidebarEnhanced = ({
       </>
     )}
     <aside 
+      ref={asideRef}
       data-overlay={overlay ? "true" : undefined}
+      role={overlay ? "dialog" : undefined}
+      aria-modal={overlay ? true : undefined}
+      aria-label={overlay ? "Main menu" : undefined}
       className={cn(
         "hidden md:flex flex-col h-screen bg-background border-r border-sidebar-border top-0",
         overlay ? "fixed left-0 z-[60] w-[240px] shadow-xl" : "sticky",
@@ -334,7 +405,8 @@ export const DashboardSidebarEnhanced = ({
                   onClick={() => toggleGroup(group.id)}
                   aria-expanded={isExpanded}
                   className={cn(
-                    "w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-lg transition-colors",
+                    // 40 px until lg: the open tablet sidebar is used by touch.
+                    "w-full flex items-center justify-between px-3 py-2 min-h-10 lg:min-h-0 text-xs font-medium rounded-lg transition-colors",
                     "hover:bg-muted",
                     hasActiveItem ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                   )}
@@ -349,67 +421,32 @@ export const DashboardSidebarEnhanced = ({
                 </button>
               )}
 
-              {/* Group Items */}
-              <AnimatePresence initial={false}>
-                {(collapsed || isExpanded) && (
-                  <motion.div
-                    initial={collapsed ? false : { height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="space-y-0.5"
-                  >
-                    {group.items.map((item) => {
-                      const isActive = activeModule === item.id || 
-                        (item.id === "motoriq" && activeModule === "optimize");
-                      
-                      // A real link, so a page can be opened in a new tab and is announced as
-                      // the current page. A plain click still goes through onModuleChange.
-                      const href = item.id === "super-admin" ? "/super-admin" : moduleIdToPath(item.id);
-
-                      return (
-                        <a
-                          key={item.id}
-                          href={href}
-                          onClick={(e) => {
-                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                            e.preventDefault();
-                            closeOverlay();
-                            onModuleChange(item.id);
-                          }}
-                          aria-current={isActive ? "page" : undefined}
-                          aria-label={collapsed ? item.name : undefined}
-                          data-tour={`nav-${item.id}`}
-                          data-testid={`sidebar-nav-${item.id}`}
-                          className={cn(
-                            "w-full flex items-center rounded-lg transition-colors group relative",
-                            "min-h-[40px]",
-                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            collapsed ? "justify-center p-2.5" : "justify-start p-2.5 pl-6 space-x-3",
-                            // The page you are on: a Gulf Blue tint with Gulf Blue words. No bar
-                            // down the side and no solid block.
-                            isActive 
-                              ? "bg-primary/10 text-primary-text" 
-                              : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                          )}
-                          title={collapsed ? item.name : undefined}
-                        >
-                          <item.icon className={cn(
-                            "h-4 w-4 transition-colors flex-shrink-0",
-                            isActive ? "text-primary-text" : "text-muted-foreground group-hover:text-foreground"
-                          )} />
-                          
-                          {!collapsed && (
-                            <span className="text-sm font-medium">
-                              {item.name}
-                            </span>
-                          )}
-                        </a>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {/* Group items. In the 72 px rail every group is drawn whole, in a plain block, with no
+                  height or opacity animation: a group's animated box could be left a few px tall
+                  (its exit cut short when the tablet overlay closed, or "auto" measured mid-change),
+                  and its 40 px links then painted over the next group's. The open/close animation
+                  is kept for the full sidebar only, clipped so a short box can never spill. */}
+              {collapsed ? (
+                <div className="space-y-0.5" data-testid={`sidebar-group-${group.id}`}>
+                  {renderItems(group.items)}
+                </div>
+              ) : (
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      key="items"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="space-y-0.5 overflow-hidden"
+                      data-testid={`sidebar-group-${group.id}`}
+                    >
+                      {renderItems(group.items)}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              )}
             </div>
           );
         })}
@@ -430,6 +467,7 @@ export const DashboardSidebarEnhanced = ({
       {/* Collapse Toggle */}
       <div className="p-3 border-t border-sidebar-border">
         <Button
+          ref={toggleRef}
           variant="ghost"
           size="sm"
           onClick={toggleSidebar}

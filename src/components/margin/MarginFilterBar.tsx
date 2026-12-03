@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar as CalendarIcon, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
+import { formatDayRange } from "@/lib/statusLabels";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -75,7 +76,7 @@ export function MarginFilterBar({ vertical = false }: { vertical?: boolean } = {
 
       {f.preset !== "custom" && !vertical && (
         <span className="text-xs text-muted-foreground hidden md:inline">
-          {format(f.start, "MMM d")} – {format(f.end, "MMM d, yyyy")}
+          {formatDayRange(f.start, f.end)}
         </span>
       )}
 

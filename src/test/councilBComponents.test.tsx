@@ -98,7 +98,8 @@ describe('Vault → Payments', () => {
     mockBackend({ available: 0, pending: 0 });
     await renderPayments();
     await waitFor(() => expect(screen.getByText(/Exotiq charge, not your revenue/)).toBeInTheDocument());
-    expect(screen.getByText(/Audi S8 • Rental/)).toBeInTheDocument();
+    // Round 4: the facts are joined by " · " with each dot kept beside the fact after it.
+    expect(screen.getAllByText('Audi S8').some((el) => el.closest('p')?.textContent === 'Audi S8 · Rental')).toBe(true);
     expect(screen.getByText('$7')).toBeInTheDocument();
   });
 
@@ -125,8 +126,9 @@ describe('Margin summary tiles', () => {
     expect(screen.getByText('Loss')).toBeInTheDocument();
     expect(screen.queryByText('0.0%')).not.toBeInTheDocument();
     expect(container.querySelector('.text-destructive-text.tabular-nums')?.textContent).toContain('120');
-    // The all-time pending payouts are shown, labelled, and are not part of the net.
-    expect(screen.getByText(/pending, all periods/)).toBeInTheDocument();
+    // The all-time pending payouts are not part of the net, and (round 4) not printed a third time here: the
+    // attention strip and the Payouts tab state them.
+    expect(screen.queryByText(/pending, all periods/)).not.toBeInTheDocument();
     expect(container.textContent).not.toContain('26,192');
   });
 
@@ -134,7 +136,6 @@ describe('Margin summary tiles', () => {
     render(<MarginOverview loading={false} summary={loss} />);
     expect(screen.getByText('Loss')).toBeInTheDocument();
     expect(screen.getByText('Nothing booked in this period')).toBeInTheDocument();
-    expect(screen.getByText(/pending, all periods/)).toBeInTheDocument();
   });
 
   it('an empty period is "No activity", not a loss', () => {
@@ -152,7 +153,7 @@ describe('Margin summary tiles', () => {
 });
 
 describe('MotorIQ insight card', () => {
-  it('names the kind on the icon instead of an uppercase line above the headline', () => {
+  it('is a flat row: no icon disc, the kind as a word beside its confidence (round 4)', () => {
     const insight: Insight = {
       id: 'pace-exotic|miami',
       kind: 'pace',
@@ -166,8 +167,9 @@ describe('MotorIQ insight card', () => {
       speakable: '',
     };
     render(<InsightCard insight={insight} onAction={() => undefined} />);
-    expect(screen.getByRole('img', { name: 'Booking pace' })).toBeInTheDocument();
-    expect(screen.queryByText('Booking pace')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.getByText(/Booking pace/)).toHaveTextContent('Booking pace · High confidence');
+    expect(screen.getByText(/Where this comes from/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: insight.headline })).toBeInTheDocument();
   });
 });

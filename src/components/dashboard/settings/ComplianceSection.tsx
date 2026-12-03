@@ -220,7 +220,7 @@ export const ComplianceSection = () => {
         ) : (
           <ul className="divide-y divide-border">
             {subProcessors.map((sp) => (
-              <li key={sp.id} className="px-4 py-3 sm:px-5">
+              <li key={sp.id} className="py-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{sp.name}</p>
@@ -272,7 +272,7 @@ export const ComplianceSection = () => {
         ) : (
           <ul className="max-h-96 divide-y divide-border overflow-y-auto">
             {inventory.map((row) => (
-              <li key={row.id} className="px-4 py-3 text-sm sm:px-5">
+              <li key={row.id} className="py-3 text-sm">
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <span className="font-medium break-all">
                     {row.entity}.{row.field}

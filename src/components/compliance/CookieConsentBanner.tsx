@@ -124,18 +124,22 @@ export const CookieConsentBanner = () => {
                 .
               </p>
               <div className="flex flex-wrap gap-2 mt-3">
+                {/* Reject all and Accept all carry the same weight (owner decision, council round 4);
+                    Customize is the quieter third option. 40 px below lg. */}
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
                   data-testid="cookie-customize"
+                  className="h-10 lg:h-9"
                   onClick={() => setCustomize(true)}
                 >
                   Customize
                 </Button>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   data-testid="cookie-reject-all"
+                  className="h-10 lg:h-9"
                   onClick={() =>
                     accept({
                       necessary: true,
@@ -149,7 +153,9 @@ export const CookieConsentBanner = () => {
                 </Button>
                 <Button
                   size="sm"
+                  variant="outline"
                   data-testid="cookie-accept-all"
+                  className="h-10 lg:h-9"
                   onClick={() =>
                     accept({
                       necessary: true,

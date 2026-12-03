@@ -80,12 +80,13 @@ describe('fleet metrics: one fleet split for the tile, the donut and FleetCopilo
 
   it('always sums to the operational fleet', () => {
     const c = fleetStatusCounts(vehicles, bookings, now);
-    expect(c).toEqual({ total: 6, onRent: 3, maintenance: 1, available: 2, onRentPct: 50 });
-    expect(c.onRent + c.maintenance + c.available).toBe(c.total);
+    // v3 is checked out and past its return: off the lot, so out (round 3), not available.
+    expect(c).toEqual({ total: 6, onRent: 3, late: 1, out: 4, maintenance: 1, available: 1, onRentPct: 50, outPct: 67 });
+    expect(c.onRent + c.late + c.maintenance + c.available).toBe(c.total);
   });
 
   it('is all zeros for an empty fleet', () => {
-    expect(fleetStatusCounts([], bookings, now)).toEqual({ total: 0, onRent: 0, maintenance: 0, available: 0, onRentPct: 0 });
+    expect(fleetStatusCounts([], bookings, now)).toEqual({ total: 0, onRent: 0, late: 0, out: 0, maintenance: 0, available: 0, onRentPct: 0, outPct: 0 });
   });
 
   it('shows the screenshot case: nothing on rent, late returns only', () => {

@@ -101,10 +101,63 @@ export function vehicleSubtitle(
   const n = cleanName.toLowerCase();
   const s = subtitle.toLowerCase();
   if (n.includes(s)) return null;
+  // "2024 Mercedes-AMG GT" over "2024 Mercedes-Benz AMG GT": the name already says the year and the
+  // model, and the make spelled another way is not worth a second (often truncated) line.
+  const model = String(parts.model ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const year = String(parts.year ?? '').trim().toLowerCase();
+  if (model && n.includes(model) && (!year || n.includes(year))) return null;
   const at = s.indexOf(n);
   if (at >= 0) {
     const rest = `${subtitle.slice(0, at)} ${subtitle.slice(at + cleanName.length)}`.replace(/\s+/g, ' ').trim();
     return rest || null;
   }
   return subtitle;
+}
+
+/** Ops statuses that put the car in a renter's hands. */
+const HANDOVER_OPS_STATUSES: readonly string[] = ['check_out_ready', 'renter_has'];
+
+export interface OpsChoiceAvailability {
+  isRetired: boolean;
+  /** An open out-of-service work order, or the car's status is maintenance. */
+  isOutOfService: boolean;
+}
+
+/**
+ * Which of a car's next ops statuses it may be moved to now. A retired car takes none; a car in the
+ * shop can still be inspected, washed and fuelled, but is never marked ready for pickup or handed to
+ * a renter. (A manual date block is not included: a car blocked for another platform's rental does
+ * go out to a renter.)
+ */
+export function opsStatusChoices<T extends string>(candidates: readonly T[], availability: OpsChoiceAvailability): T[] {
+  if (availability.isRetired) return [];
+  if (!availability.isOutOfService) return [...candidates];
+  return candidates.filter((status) => !HANDOVER_OPS_STATUSES.includes(status));
+}
+
+export interface TaskSummaryInput {
+  vehicle_id: string;
+  status: string;
+  priority: string;
+  due_at: string | null;
+}
+
+export interface VehicleTaskSummary {
+  count: number;
+  /** One of the open tasks is overdue or urgent: the only case the count is shown in red. */
+  needsAttention: boolean;
+}
+
+/** Open tasks per car, and whether any of them is overdue or urgent. */
+export function vehicleTaskSummary(tasks: readonly TaskSummaryInput[], now: Date = new Date()): Record<string, VehicleTaskSummary> {
+  const out: Record<string, VehicleTaskSummary> = {};
+  const nowMs = now.getTime();
+  for (const t of tasks) {
+    if (t.status === 'completed' || t.status === 'cancelled') continue;
+    const entry = (out[t.vehicle_id] ??= { count: 0, needsAttention: false });
+    entry.count += 1;
+    const overdue = !!t.due_at && new Date(t.due_at).getTime() < nowMs;
+    if (overdue || t.priority === 'urgent') entry.needsAttention = true;
+  }
+  return out;
 }

@@ -11,7 +11,7 @@ import {
 } from '@/hooks/useMarketplaceReadiness';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { SettingsBlock, SettingsSection, SettingsSurface } from './SettingsSection';
+import { SettingsBlock, SettingsSection, SettingsNotice } from './SettingsSection';
 import { FilterChips } from './FilterChips';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,7 +38,8 @@ import {
   PLATFORM_FEE_CHECK,
   goLiveChecklist,
   orderVehiclesForReadiness,
-  vehicleListingLabel,
+  READINESS_PAGE_SIZE,
+  vehicleListingBadge,
   vehicleNeedsSummary,
 } from '@/lib/marketplaceReadinessDisplay';
 import { formatTeamDateTime } from '@/lib/teamDateTime';
@@ -65,7 +66,8 @@ const CTA_LABELS: Record<string, string> = {
   has_ready_vehicle: 'Open Fleet',
 };
 
-const ROW = 'px-4 sm:px-5';
+// Rows sit on the page surface: no horizontal padding, so their text lines up with the section title.
+const ROW = '';
 
 /** Done is a green tick; not done yet is an empty ring, not a red cross: it is a to-do, not an error. */
 const CheckMark = ({ ok, size = 'md', doneLabel = 'Done', todoLabel = 'Not done' }: {
@@ -92,6 +94,7 @@ export const MarketplaceSection = () => {
   // vehicle list opens on what still needs work.
   const [showFinishedChecklist, setShowFinishedChecklist] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState<'not_ready' | 'all' | null>(null);
+  const [visibleVehicleCount, setVisibleVehicleCount] = useState(READINESS_PAGE_SIZE);
 
   const teamId = currentTeam?.id;
   const { data, isLoading, error, refetch } = useMarketplaceReadiness(teamId);
@@ -127,11 +130,11 @@ export const MarketplaceSection = () => {
 
   if (!isOwnerOrAdmin) {
     return (
-      <SettingsSurface className="p-5">
+      <SettingsNotice>
         <div className="text-sm text-muted-foreground">
           Only team owners or admins can view marketplace settings.
         </div>
-      </SettingsSurface>
+      </SettingsNotice>
     );
   }
 
@@ -145,7 +148,7 @@ export const MarketplaceSection = () => {
 
   if (error || !data) {
     return (
-      <SettingsSurface className="border-destructive/40 p-5">
+      <SettingsNotice className="border-destructive/40">
         <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2 text-sm text-destructive-text">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
@@ -155,7 +158,7 @@ export const MarketplaceSection = () => {
             Retry
           </Button>
         </div>
-      </SettingsSurface>
+      </SettingsNotice>
     );
   }
 
@@ -172,7 +175,8 @@ export const MarketplaceSection = () => {
   const vehicles = orderVehiclesForReadiness(data.vehicles ?? []);
   const notReadyVehicles = vehicles.filter((vehicle) => !vehicle.ready);
   const activeVehicleFilter = notReadyVehicles.length === 0 ? 'all' : vehicleFilter ?? 'not_ready';
-  const shownVehicles = activeVehicleFilter === 'not_ready' ? notReadyVehicles : vehicles;
+  const filteredVehicles = activeVehicleFilter === 'not_ready' ? notReadyVehicles : vehicles;
+  const shownVehicles = filteredVehicles.slice(0, visibleVehicleCount);
 
   const storefront = feeRow?.slug && isLive ? feeRow.slug : null;
 
@@ -381,33 +385,38 @@ export const MarketplaceSection = () => {
               { value: 'all', label: 'All', count: vehicles.length },
             ]}
             value={activeVehicleFilter}
-            onChange={(value) => setVehicleFilter(value === 'all' ? 'all' : 'not_ready')}
+            onChange={(value) => {
+              setVehicleFilter(value === 'all' ? 'all' : 'not_ready');
+              setVisibleVehicleCount(READINESS_PAGE_SIZE);
+            }}
           />
         )}
 
         <Accordion type="single" collapsible className="w-full">
           {shownVehicles.map((vehicle) => {
-            const listingLabel = vehicleListingLabel(vehicle);
+            const badge = vehicleListingBadge(vehicle);
             // What is missing, on the row itself: the list reads without opening each vehicle.
             const needs = vehicle.ready ? null : vehicleNeedsSummary(vehicle.checks);
             return (
             <AccordionItem key={vehicle.id} value={vehicle.id} className={cn(ROW, 'border-b border-border last:border-b-0')}>
               <AccordionTrigger className="text-sm hover:no-underline py-3 min-h-[44px]">
+                {/* No ring or tick in front of the name (an empty ring read as a radio button): the name, a badge
+                    on a ready vehicle, and on one that is not ready the line saying what it needs. Name, badge
+                    and that line share one left edge, so a badge that wraps on a phone lines up under the name. */}
                 <div className="min-w-0 text-left">
-                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                    <CheckMark ok={vehicle.ready} doneLabel="Ready" todoLabel="Not ready" />
+                  <div className="flex items-center gap-x-2 gap-y-1 min-w-0 flex-wrap">
                     <span className="font-medium text-foreground">
                       {vehicle.label}
                     </span>
-                    {listingLabel && (
-                      <Badge variant={vehicle.ready ? 'success' : 'warning'} className="text-xs h-5 font-medium">{listingLabel}</Badge>
+                    {badge && (
+                      <Badge variant={badge.variant} className="text-xs h-5 font-medium">{badge.label}</Badge>
                     )}
                   </div>
-                  {needs && <p className="mt-0.5 pl-6 text-xs font-normal text-muted-foreground">{needs}</p>}
+                  {needs && <p className="mt-0.5 text-xs font-normal text-muted-foreground">{needs}</p>}
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-3">
-                <div className="pl-6 space-y-2">
+                <div className="space-y-2">
                   {vehicle.checks &&
                     Object.entries(vehicle.checks).map(([checkKey, ok]) => (
                       <div key={checkKey} className="flex items-center gap-2 text-xs">
@@ -447,6 +456,18 @@ export const MarketplaceSection = () => {
             </AccordionItem>
             );
           })}
+          {filteredVehicles.length > shownVehicles.length && (
+            <div className="py-3 text-center">
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-[40px] lg:min-h-0"
+                onClick={() => setVisibleVehicleCount((n) => n + READINESS_PAGE_SIZE)}
+              >
+                Show {Math.min(READINESS_PAGE_SIZE, filteredVehicles.length - shownVehicles.length)} more
+              </Button>
+            </div>
+          )}
           {vehicles.length === 0 && (
             <div className={cn(ROW, 'text-sm text-muted-foreground py-4')}>No vehicles found. Add vehicles in Fleet to publish them.</div>
           )}

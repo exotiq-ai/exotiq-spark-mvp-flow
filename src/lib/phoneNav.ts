@@ -108,8 +108,11 @@ export function phoneMoreGroups(show: { margin: boolean; teamHub: boolean; super
  * - Customers: the header has "Add", and the "+" covered the status column of the list.
  * - FleetCopilot: the page's one action is "Start conversation", and the "+" sat on its end.
  * - Settings: nothing to add.
+ * - Home: the brief's alerts and links are the page's actions (owner decision, council round 4).
+ * - Team Hub: its own action is "Invite member"; a booking "+" there was a second filled button for
+ *   an unrelated task, over the last row of the activity feed.
  */
-const NO_FAB = new Set(['book', 'fleet', 'customers', 'core', 'settings']);
+const NO_FAB = new Set(['dashboard', 'book', 'fleet', 'customers', 'core', 'settings', 'team-hub']);
 
 export function showPhoneFab(moduleId: string): boolean {
   return !NO_FAB.has(moduleId);

@@ -191,7 +191,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
   };
 
   const getVehicleDisplayName = (vehicle: { name?: string; make?: string; model?: string; year?: number } | null) => {
-    if (!vehicle) return 'Unknown Vehicle';
+    if (!vehicle) return 'Unknown vehicle';
     return vehicle.name || [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ');
   };
 

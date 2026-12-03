@@ -191,7 +191,7 @@ export const TeamGroupsPanel = () => {
             groups.map((g) => (
               <div
                 key={g.id}
-                className="flex items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-5"
+                className="flex items-center justify-between gap-2 py-3 sm:gap-3"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 min-w-0">

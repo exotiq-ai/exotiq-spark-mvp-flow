@@ -48,7 +48,8 @@ const TONE_DOT: Record<AuditTone, string> = {
   neutral: "bg-muted-foreground/40",
 };
 
-const ROW = "px-4 sm:px-5";
+// Rows sit on the page surface, so they carry no horizontal padding: their text lines up with the tab bar.
+const ROW = "";
 
 const metaText = (metadata: Record<string, unknown> | null, key: string): string => {
   const value = metadata?.[key];
@@ -310,9 +311,10 @@ export function RoleAuditLogSection() {
                         there is no second line at all. */}
                     <p className={`text-xs text-muted-foreground mt-1 break-words${byline ? "" : " sm:hidden"}`}>
                       {byline}
+                      {/* The timestamp wraps as one piece: "PM" never lands alone on a line. */}
                       <span className="tabular-nums sm:hidden">
                         {byline ? " · " : ""}
-                        {when}
+                        <span className="whitespace-nowrap">{when}</span>
                       </span>
                     </p>
                   </div>

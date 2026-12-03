@@ -14,6 +14,7 @@ import { ReceiptUploadDialog } from "./ReceiptUploadDialog";
 import { isFeatureEnabled } from "@/lib/featureFlags";
 import { describeError } from "@/lib/describeError";
 import { expenseSourceLabel, formatDay, sentenceCase } from "@/lib/statusLabels";
+import { MarginLoadError } from "./MarginLoadError";
 
 type ReviewExpense = {
   id: string;
@@ -46,6 +47,8 @@ export function ReviewTab() {
   const [rows, setRows] = useState<ReviewExpense[]>([]);
   const [vehicleMap, setVehicleMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  // A failed read is an error with Retry, never "Nothing to review".
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<Record<string, Partial<ReviewExpense>>>({});
   const [bookingOptions, setBookingOptions] = useState<Record<string, BookingOption[]>>({});
@@ -53,7 +56,8 @@ export function ReviewTab() {
   const refresh = useCallback(async () => {
     if (!currentTeam?.id) return;
     setLoading(true);
-    const [{ data: exps }, { data: vehs }] = await Promise.all([
+    setLoadError(null);
+    const [{ data: exps, error: expsError }, { data: vehs, error: vehsError }] = await Promise.all([
       supabase
         .from("vehicle_expenses")
         .select("id, vehicle_id, booking_id, expense_type, amount, expense_date, vendor, notes, source_module, review_reason, auto_routed_reason, requires_admin_approval, ai_confidence, ai_parsed_fields, receipt_url, linked_damage_claim_id")
@@ -62,6 +66,11 @@ export function ReviewTab() {
         .order("created_at", { ascending: false }),
       supabase.from("vehicles").select("id, make, model").eq("team_id", currentTeam.id),
     ]);
+    if (expsError || vehsError) {
+      setLoadError(describeError(expsError || vehsError, "Expenses to review could not be loaded. Try again."));
+      setLoading(false);
+      return;
+    }
     setRows((exps || []) as any);
     const map: Record<string, string> = {};
     (vehs || []).forEach((v: any) => (map[v.id] = `${v.make} ${v.model}`));
@@ -142,6 +151,8 @@ export function ReviewTab() {
     toast.success("Expense rejected");
     refresh();
   };
+
+  if (loadError) return <MarginLoadError title="Review could not load" message={loadError} onRetry={refresh} />;
 
   return (
     <>

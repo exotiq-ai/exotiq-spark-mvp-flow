@@ -127,7 +127,7 @@ export const RetentionSweepsPanel = () => {
                 return (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+                    className="flex items-center justify-between gap-3 py-3"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -220,7 +220,7 @@ export const DsrRequestsPanel = () => {
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((r) => (
-              <li key={r.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <li key={r.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-medium break-all">
@@ -310,7 +310,7 @@ export const AccessLogPanel = () => {
         ) : (
           <ul className="max-h-96 divide-y divide-border overflow-y-auto text-xs">
             {rows.map((r) => (
-              <li key={r.id} className="flex items-center gap-2 px-4 py-2 sm:px-5">
+              <li key={r.id} className="flex items-center gap-2 py-2">
                 <span className="text-muted-foreground shrink-0 w-36 tabular-nums">
                   {formatTeamDateTime(r.created_at)}
                 </span>

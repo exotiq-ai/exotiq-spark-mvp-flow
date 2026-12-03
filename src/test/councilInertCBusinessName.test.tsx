@@ -54,6 +54,8 @@ describe('Settings → Business: the company name has one home', () => {
   it('a save without a rename still aligns the owner profile copy of the name', async () => {
     business();
     expect(screen.getByLabelText('Business name')).toHaveValue('Example Rentals');
+    // Save is offered only while something changed (round 3): change something other than the name.
+    fireEvent.change(screen.getByLabelText('Support phone'), { target: { value: '+1 555 010 1234' } });
     save();
     await waitFor(() => expect(calls.teamUpdates).toHaveLength(1));
     expect(calls.renames).toEqual([]);
@@ -85,15 +87,25 @@ describe('Settings → Business: the form', () => {
     Element.prototype.scrollIntoView = () => {};
   });
 
-  it('shows "Unsaved changes" and a second Save at the top only once something changed', async () => {
+  // Round 3 (Fable F27, Opus M8, Sonnet M1): one save bar, in view wherever the operator is in the form, and
+  // only while something changed; no bordered box holding a button, no second Save at the top.
+  it('shows the save bar, with "Unsaved changes", only once something changed; Discard puts the form back', async () => {
     business();
     expect(screen.queryByText('Unsaved changes')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Save business profile/ })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Support phone'), { target: { value: '+1 555 010 1234' } });
-    expect(screen.getAllByText('Unsaved changes')).toHaveLength(2);
+    const bar = screen.getByRole('region', { name: 'Unsaved changes' });
+    expect(bar.className).toContain('fixed');
+    expect(screen.getAllByText('Unsaved changes')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.getByLabelText('Support phone')).toHaveValue('');
+    expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Support phone'), { target: { value: '+1 555 010 1234' } });
+    save();
     await waitFor(() => expect(calls.teamUpdates).toHaveLength(1));
     expect(calls.teamUpdates[0]).toMatchObject({ support_phone: '+1 555 010 1234' });
   });

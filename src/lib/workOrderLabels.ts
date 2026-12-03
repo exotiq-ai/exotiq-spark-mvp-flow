@@ -27,3 +27,22 @@ export function workOrderDueLabel(dueAt: string, isOverdue: boolean, now: Date =
   if (isOverdue) return `${formatDistance(due, now)} overdue`;
   return `Due ${formatDistance(due, now, { addSuffix: true })}`;
 }
+
+// Work-order statuses as they are shown: sentence case, "QA" kept as the abbreviation it is.
+const STATUS_LABELS: Record<string, string> = {
+  new: 'New',
+  triaged: 'Triaged',
+  scheduled: 'Scheduled',
+  in_progress: 'In progress',
+  blocked_parts: 'Blocked: parts',
+  blocked_vendor: 'Blocked: vendor',
+  qa_review: 'QA review',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
+
+/** "in_progress" → "In progress"; an unknown stored value in sentence case, never the raw key. */
+export function workOrderStatusLabel(status: string | null | undefined): string {
+  if (status && STATUS_LABELS[status]) return STATUS_LABELS[status];
+  return sentenceCaseKey(status);
+}

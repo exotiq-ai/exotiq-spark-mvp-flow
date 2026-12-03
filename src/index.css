@@ -478,6 +478,38 @@
   .touch-target {
     @apply min-h-[44px] min-w-[44px];
   }
+
+  /* An inline text link that is an action ("Learn how →", "View booking"): a 40 px tall, at least
+     40 px wide hit area on touch widths WITHOUT changing the line it sits in. The link stays inline
+     at its text size; an invisible ::after box centred on it takes the touches. Compact from lg, like
+     every other control. Use it instead of `inline-flex min-h-10` on a link inside a sentence, which
+     made that line 40 px tall. */
+  .link-hit {
+    position: relative;
+  }
+  .link-hit::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100% + 8px, 40px);
+    height: 40px;
+    transform: translate(-50%, -50%);
+  }
+  @media (min-width: 1024px) {
+    .link-hit::after {
+      content: none;
+    }
+  }
+
+  /* The title of a row in a flat list (a work order, a car, a customer): the body face at medium
+     weight, whatever the tag. Row titles are not headings; section titles above a list are. */
+  .row-title {
+    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: 500;
+    letter-spacing: normal;
+    word-spacing: normal;
+  }
   
   .mobile-button {
     @apply px-4 py-3 text-sm font-medium touch-target;

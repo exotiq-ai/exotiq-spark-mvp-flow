@@ -53,7 +53,8 @@ const roleConfig: Record<AppRole, { variant: "neutral" | "outline"; className?: 
   viewer: { variant: "neutral", label: "Viewer" },
 };
 
-const ROW = "px-4 sm:px-5";
+// Rows sit on the page surface, so they carry no horizontal padding: their text lines up with the tab bar.
+const ROW = "";
 
 export const TeamDirectorySection = () => {
   const { user } = useAuth();
@@ -235,7 +236,7 @@ export const TeamDirectorySection = () => {
               >
                 <div className={cn("flex items-center gap-3 min-w-0", !member.is_active && "opacity-60")}>
                   <Avatar className="shrink-0">
-                    <AvatarImage src={member.avatar_url || undefined} />
+                    <AvatarImage src={member.avatar_url || undefined} alt="" />
                     <AvatarFallback className="bg-muted text-sm text-muted-foreground">
                       {member.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)}
                     </AvatarFallback>
@@ -251,12 +252,17 @@ export const TeamDirectorySection = () => {
                         <Badge variant="neutral" className="text-xs shrink-0">Inactive</Badge>
                       )}
                     </div>
-                    <p className="text-sm text-muted-foreground truncate">{member.email}</p>
+                    {/* The email is the one thing that tells two members apart: on a phone the role sits on the
+                        line under it instead of beside it, so the address keeps the row's width. */}
+                    <p className="text-sm text-muted-foreground break-all sm:truncate">{member.email}</p>
+                    <Badge variant={config.variant} className={cn("mt-1 sm:hidden", config.className)}>
+                      {config.label}
+                    </Badge>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1 sm:gap-3 shrink-0">
-                  <Badge variant={config.variant} className={config.className}>
+                  <Badge variant={config.variant} className={cn("hidden sm:inline-flex", config.className)}>
                     {config.label}
                   </Badge>
 

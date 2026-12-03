@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { describeFunctionError } from "@/lib/functionError";
 import { Card } from "@/components/ui/card";
 import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
@@ -232,10 +233,11 @@ export const VerificationSection = () => {
       // Manual review: edge function returns HTTP 409. supabase.functions.invoke
       // surfaces non-2xx as an error with a context.response we can inspect.
       if (error) {
-        const resp = (error as any)?.context;
-        if (resp && typeof resp.json === "function") {
+        // Read a copy, so the error's own body is still there for describeFunctionError below.
+        const resp = (error as { context?: { clone?: () => { json: () => Promise<{ status?: string } | null> } } })?.context;
+        if (resp && typeof resp.clone === "function") {
           try {
-            const payload = await resp.json();
+            const payload = await resp.clone().json();
             if (payload?.status === "manual_review") {
               toast.error("This customer has reached the self-serve attempt limit. Needs manual review.");
               await refreshCustomers();
@@ -261,9 +263,8 @@ export const VerificationSection = () => {
       }
 
       toast.error("Could not start verification");
-    } catch (err: any) {
-      console.error("[VerificationSection] identity-create-session failed", err);
-      toast.error(err?.message || "Could not start verification");
+    } catch (err) {
+      toast.error(await describeFunctionError(err, "Could not start verification. Try again."));
     } finally {
       setVerifyingId(null);
     }
@@ -405,12 +406,14 @@ export const VerificationSection = () => {
                 const insuranceStatus = getExpiryStatus(customer.insurance_expiry);
 
                 return (
+                  // From xl the row is a grid: the name takes the spare width, and the ID group, the insurance
+                  // group and the view button each start on a column line, so "Upload insurance" sits at the
+                  // same x in every row (round 3). Below xl the name sits over its actions.
                   <li
                     key={customer.id}
-                    className="flex flex-col lg:flex-row lg:items-center px-4 py-3 sm:px-6 gap-3 lg:gap-4"
+                    className="flex flex-col gap-3 px-4 py-3 sm:px-6 xl:grid xl:grid-cols-[minmax(0,1fr)_20rem_16rem_2.5rem] xl:items-center xl:gap-4"
                   >
-                    {/* Fixed-width name column from lg, so every row's actions start at the same x. */}
-                    <div className="flex min-w-0 items-center gap-3 lg:w-72 lg:shrink-0">
+                    <div className="flex min-w-0 items-center gap-3">
                       <span
                         role="img"
                         aria-label={status.label}
@@ -429,9 +432,9 @@ export const VerificationSection = () => {
                       </div>
                     </div>
 
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:gap-4">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 lg:gap-4 xl:contents">
                       {/* ID Status */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <IdCard className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         {(() => {
                           const badge = getIdentityBadge(
@@ -507,7 +510,7 @@ export const VerificationSection = () => {
 
 
                       {/* Insurance Status */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <FileCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         {customer.insurance_verified ? (
                           <Badge variant="outline" className="gap-1 bg-muted text-muted-foreground">

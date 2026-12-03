@@ -1,8 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Phone, PhoneOff, Mic } from 'lucide-react';
+import { PhoneOff, Mic } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useConversation } from '@11labs/react';
 import { supabase } from '@/integrations/supabase/client';
@@ -14,8 +13,11 @@ import { RariTranscript } from './RariTranscript';
 import { useRariConversationPersistence } from '@/hooks/useRariConversationPersistence';
 import { createRariClientTools } from '@/hooks/useRariClientTools';
 import { useUserRole } from '@/hooks/useUserRole';
-import { cn } from '@/lib/utils';
+import { describeError } from '@/lib/describeError';
+import { describeFunctionError } from '@/lib/functionError';
 import type { RariInterfaceVariant, RecentEntity } from '@/types/rari';
+const RARI_START_FALLBACK = "Rari could not start. Check your connection and try again.";
+
 interface Message {
   role: 'user' | 'assistant';
   content: string;
@@ -61,63 +63,30 @@ export const RariVoiceInterface = ({
   // Flush pending messages when DB ID becomes available
   useEffect(() => {
     if (conversationDbId && pendingMessagesRef.current.length > 0) {
-      console.log('[Rari Message Queue] 🔄 Flushing queued messages:', pendingMessagesRef.current.length);
-      
       const pending = [...pendingMessagesRef.current];
       pendingMessagesRef.current = [];
       
-      pending.forEach((msg, index) => {
-        console.log(`[Rari Message Queue] Flushing message ${index + 1}/${pending.length}:`, {
-          role: msg.role,
-          contentPreview: msg.content.substring(0, 30),
-        });
-        saveMessage(conversationDbId, msg).catch(err => {
-          console.error('[Rari Message Queue] ❌ Failed to flush message:', err);
+      pending.forEach((msg) => {
+        saveMessage(conversationDbId, msg).catch(() => {
+          // The transcript stays in memory; a failed save is not shown to the operator.
         });
       });
     }
   }, [conversationDbId, saveMessage]);
   
-  // Helper to save message using ref (always has latest value)
+  // Helper to save message using ref (always has latest value). Nothing about the user, the conversation or
+  // the message text is written to the console.
   const saveMessageToDb = useCallback((message: Message) => {
     const dbId = conversationDbIdRef.current;
-    const userId = user?.id;
-    
-    console.log('[Rari Message Save] Attempting save:', {
-      hasDbId: !!dbId,
-      dbId,
-      hasUser: !!userId,
-      userId,
-      messageRole: message.role,
-      messagePreview: message.content.substring(0, 50),
-      timestamp: new Date().toISOString(),
-      queueLength: pendingMessagesRef.current.length,
-    });
-    
     if (!dbId) {
       // Queue the message for later when DB ID becomes available
-      console.warn('[Rari Message Save] ⏳ Queuing message (no DB ID yet)', {
-        conversationDbIdState: conversationDbId,
-        conversationDbIdRef: conversationDbIdRef.current,
-        conversationIdState: conversationId,
-        queueLengthBefore: pendingMessagesRef.current.length,
-      });
       pendingMessagesRef.current.push(message);
-      console.log('[Rari Message Save] Queue length now:', pendingMessagesRef.current.length);
       return;
     }
-    
-    saveMessage(dbId, message)
-      .then(() => {
-        console.log('[Rari Message Save] ✅ Success:', {
-          dbId,
-          role: message.role,
-        });
-      })
-      .catch(err => {
-        console.error('[Rari Message Save] ❌ Failed:', err);
-      });
-  }, [saveMessage, user?.id, conversationDbId, conversationId]);
+    saveMessage(dbId, message).catch(() => {
+      // The transcript stays in memory; a failed save is not shown to the operator.
+    });
+  }, [saveMessage]);
   
   // Create client tools with user's auth context and team_id
   const clientTools = useMemo(() => {
@@ -128,16 +97,13 @@ export const RariVoiceInterface = ({
   const conversation = useConversation({
     clientTools,
     onConnect: () => {
-      console.log('Connected to Rari');
       setConversationStartTime(new Date());
       toast({
         title: "Connected to Rari",
-        description: "Voice assistant is ready to help with your fleet.",
+        description: "Rari is listening.",
       });
     },
     onDisconnect: () => {
-      console.log('Disconnected from Rari');
-      
       // End conversation in database using ref (always has latest value)
       const dbId = conversationDbIdRef.current;
       if (dbId) {
@@ -151,12 +117,6 @@ export const RariVoiceInterface = ({
       // Keep messages for viewing after disconnect
     },
     onMessage: (message: any) => {
-      console.log('Rari message event:', message);
-      
-      // Handle client tool calls
-      if (message.type === 'client_tool_call') {
-        console.log('Client tool call:', message.client_tool_call);
-      }
       
       // Handle user transcript (what user said via STT)
       if (message.type === 'user_transcript') {
@@ -213,27 +173,36 @@ export const RariVoiceInterface = ({
         saveMessageToDb(newMessage);
       }
     },
-    onError: (error) => {
-      console.error('Rari error:', error);
+    onError: () => {
       toast({
-        title: "Connection Error",
-        description: "Failed to connect to Rari. Please try again.",
+        title: "Rari lost the connection",
+        description: "Start the conversation again.",
         variant: "destructive",
       });
     },
   });
 
   const handleStartConversation = async () => {
-    try {
-      if (!user) {
-        throw new Error('You must be logged in to use Rari');
-      }
+    // Nothing from this request is logged: the response carries a signed session URL and a tool token,
+    // and a failure is shown to the operator in plain words (describeError / describeFunctionError), never
+    // as backend text or JSON.
+    if (!user) {
+      toast({ title: "Rari could not start", description: "Sign in again, then start the conversation.", variant: "destructive" });
+      return;
+    }
 
-      // Request microphone access first
+    try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
-      
-      console.log('Microphone access granted, fetching session for user:', user.id);
-      
+    } catch {
+      toast({
+        title: "Rari needs the microphone",
+        description: "Allow microphone access in your browser, then try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
       // Get signed URL from backend with user context
       const { data, error } = await supabase.functions.invoke('elevenlabs-session', {
         body: { 
@@ -245,20 +214,14 @@ export const RariVoiceInterface = ({
           }
         }
       });
-      
-      console.log('Edge function response:', { data, error });
-      
-      if (error) {
-        console.error('Edge function error:', error);
-        throw new Error(`Backend error: ${error.message || JSON.stringify(error)}`);
+
+      if (error || !data?.signed_url) {
+        const description = error
+          ? await describeFunctionError(error, RARI_START_FALLBACK)
+          : RARI_START_FALLBACK;
+        toast({ title: "Rari could not start", description, variant: "destructive" });
+        return;
       }
-      
-      if (!data?.signed_url) {
-        console.error('Invalid response data:', data);
-        throw new Error('Failed to get session URL from backend. Please check edge function logs.');
-      }
-      
-      console.log('Starting session with signed URL...');
       
       // Build dynamic variables for secure tool calls
       // Primary: tool token for Authorization header (signed JWT with userId + teamId)
@@ -269,7 +232,6 @@ export const RariVoiceInterface = ({
         // The webhook header references this secret variable directly, so include
         // the auth scheme in its value rather than relying on string templating.
         dynamicVariables['secret__rari_tool_token'] = `Bearer ${data.toolToken}`;
-        console.log('Tool token will be passed to voice session');
       }
       
       // Always pass user identifiers as fallback for conversation_metadata
@@ -291,8 +253,6 @@ export const RariVoiceInterface = ({
         timeZoneName: 'short'
       });
       
-      console.log('Dynamic variables for session:', Object.keys(dynamicVariables));
-      
       const id = await conversation.startSession({ 
         // Use WebSocket mode with signed URL (prevents client-side ElevenLabs API calls)
         connectionType: "websocket",
@@ -305,36 +265,21 @@ export const RariVoiceInterface = ({
         }
       });
       
-      console.log('Session started successfully:', id);
       setConversationId(id);
       
       // Start conversation in database - update both state AND ref immediately
       startConversationDb(id).then((dbId) => {
         if (dbId) {
-          console.log('[Rari] ✅ Database conversation created:', {
-            dbId,
-            sessionId: id,
-            userId: user?.id,
-            pendingMessages: pendingMessagesRef.current.length,
-          });
           conversationDbIdRef.current = dbId; // Update ref FIRST (sync)
           setConversationDbId(dbId); // Then update state (async) - triggers flush effect
-        } else {
-          console.error('[Rari] ❌ startConversationDb returned null - messages will not be persisted');
         }
-      }).catch((err) => {
-        console.error('[Rari] ❌ Database conversation failed:', {
-          error: err,
-          sessionId: id,
-          userId: user?.id,
-        });
+      }).catch(() => {
         // Continue without database - transcript will still work in memory
       });
-    } catch (error: any) {
-      console.error('Failed to start conversation:', error);
+    } catch (error) {
       toast({
-        title: "Connection Failed",
-        description: error.message || "Please allow microphone access and ensure API key is configured.",
+        title: "Rari could not start",
+        description: describeError(error, RARI_START_FALLBACK),
         variant: "destructive",
       });
     }
@@ -388,11 +333,6 @@ IMPORTANT CONTEXT FOR THIS SESSION:
 - When mentioning dates, use natural speech like "February 10th" not "2/10/2026".
 - You have access to real-time fleet data for this user's team.
       `.trim();
-      
-      console.log('[Rari Context] Sending session context:', {
-        date: dateStr,
-        time: timeStr,
-      });
       
       conversation.sendContextualUpdate(contextMessage);
     }
@@ -509,101 +449,56 @@ IMPORTANT CONTEXT FOR THIS SESSION:
   // Full variant - two-column layout (original)
   return (
     <div className="flex flex-col lg:flex-row gap-4 h-full">
-      {/* Left: Voice Interface - Compact on mobile, side-by-side on desktop */}
+      {/* Left: the voice panel. Idle, it is plain and left-aligned: what Rari is, the one action, then what
+          to say at body size (round 3: the centred waveform / icon disc / subtitle / "Ready to connect" pill
+          template put the useful words last and smallest). The waveform is drawn only on a live call. */}
       <Card variant="flat" className="p-4 md:p-6 lg:w-96 flex-shrink-0">
-        <div className="text-center space-y-3 md:space-y-4">
-        
-        {/* Animated Waveform */}
-        <div className="flex items-center justify-center">
-          <RariVoiceWaveform 
-            isActive={isConnected} 
-            isSpeaking={isSpeaking}
-            className="w-32"
-          />
-        </div>
-        
-        {/* Connection Status Icon */}
-        <div className="flex items-center justify-center">
-          {/* Orange is Rari's colour: the mark warms up when Rari is on the line. No glow. */}
-          <div className={cn(
-            "p-4 rounded-full transition-colors duration-300",
-            isSpeaking
-              ? 'bg-accent/25'
-              : isConnected
-                ? 'bg-accent/15'
-                : 'bg-muted'
-          )}>
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-base font-semibold">Talk to Rari</h2>
             {isConnected ? (
-              <Phone className="w-8 h-8 text-accent-text" aria-hidden="true" />
+              <div className="mt-2 flex items-center gap-3">
+                <RariVoiceWaveform isActive={isConnected} isSpeaking={isSpeaking} className="w-16 shrink-0" />
+                {isSpeaking ? (
+                  <AIThinking variant="gradient" text="Rari is speaking..." />
+                ) : (
+                  <AIThinking variant="wave" text="Listening... speak naturally" />
+                )}
+              </div>
             ) : (
-              <Mic className="w-8 h-8 text-muted-foreground" aria-hidden="true" />
+              <p className="mt-1 text-sm text-muted-foreground">
+                Ask about fleet performance, availability, bookings, revenue, customers and maintenance.
+              </p>
             )}
           </div>
-        </div>
-        
-        <div>
-          <h2 className="font-semibold mb-2">Rari, your AI assistant</h2>
-          
-          {/* AI Thinking State */}
-          {isConnected && isSpeaking ? (
-            <AIThinking variant="gradient" text="Rari is speaking..." className="mb-4" />
-          ) : isConnected ? (
-            <AIThinking variant="wave" text="Listening... speak naturally" className="mb-4" />
-          ) : (
-            <p className="text-sm text-muted-foreground mb-4">
-              Voice-powered fleet management assistant
-            </p>
-          )}
-          
-          <Badge variant={isConnected ? "success" : "neutral"}>
-            {isConnected ? 'Connected' : 'Ready to connect'}
-          </Badge>
-        </div>
-        
-        {!isConnected ? (
-          <>
-            {/* The one action comes first: on a phone it sat at the bottom of the panel, under the shell's
-                floating button. What Rari can do follows as two plain sentences, not a bulleted list. */}
-            {status === 'connecting' ? (
-              <AIThinking variant="gradient" text="Connecting to Rari..." />
-            ) : (
-              <Button
-                size="lg"
-                className="w-full"
-                onClick={handleStartConversation}
-              >
-                <Mic className="w-4 h-4 mr-2" aria-hidden="true" />
-                Start conversation
-              </Button>
-            )}
 
-            <div className="mx-auto max-w-sm space-y-2 text-left text-xs text-muted-foreground">
-              <p>
-                Ask about fleet performance, vehicle availability, bookings, revenue, customers and maintenance.
-              </p>
+          {!isConnected ? (
+            <>
+              {status === 'connecting' ? (
+                <AIThinking variant="gradient" text="Connecting to Rari..." />
+              ) : (
+                <Button size="lg" className="w-full" onClick={handleStartConversation}>
+                  <Mic className="w-4 h-4 mr-2" aria-hidden="true" />
+                  Start conversation
+                </Button>
+              )}
+
               {/* Example phrases: plain text, because they are things to say, not buttons to tap */}
-              <p>
-                Try saying: "Show me today's revenue", "Check Ferrari availability" or "List upcoming bookings".
-              </p>
-            </div>
-          </>
-        ) : (
-          <Button
-            size="lg"
-            className="w-full"
-            variant="destructive"
-            onClick={handleEndConversation}
-          >
-            <PhoneOff className="w-4 h-4 mr-2" aria-hidden="true" />
-            End conversation
-          </Button>
-        )}
-        
-        {conversationId && (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            Session: {conversationId.slice(0, 8)}...
-          </p>
-        )}
+              <div className="space-y-1 text-sm">
+                <p className="text-muted-foreground">Try saying</p>
+                <ul className="space-y-1 text-foreground">
+                  <li>"Show me today's revenue"</li>
+                  <li>"Check Ferrari availability"</li>
+                  <li>"List upcoming bookings"</li>
+                </ul>
+              </div>
+            </>
+          ) : (
+            <Button size="lg" className="w-full" variant="destructive" onClick={handleEndConversation}>
+              <PhoneOff className="w-4 h-4 mr-2" aria-hidden="true" />
+              End conversation
+            </Button>
+          )}
         </div>
       </Card>
 

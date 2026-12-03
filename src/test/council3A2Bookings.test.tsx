@@ -130,7 +130,8 @@ describe("payments tab", () => {
   });
 
   it("never breaks a booking reference, and the row title is not a second link to the booking", () => {
-    expect(src).toMatch(/whitespace-nowrap">· \{booking\.booking_ref\}/);
+    // Round 4: the reference is whole (nowrap) and on a phone its own line, with the dot from sm only.
+    expect(src).toMatch(/whitespace-nowrap">\{booking\.booking_ref\}/);
     // One route into the booking per row: the "View booking" button.
     expect(src.match(/goToBookingDetails\(booking\.id\)/g)).toHaveLength(1);
   });

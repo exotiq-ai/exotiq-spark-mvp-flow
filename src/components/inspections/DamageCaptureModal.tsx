@@ -94,7 +94,7 @@ export const DamageCaptureModal = ({
             <div className="h-[60vh]">
               <CameraViewfinder
                 instruction="Take a clear, close-up photo of the damage"
-                photoLabel="Damage Photo"
+                photoLabel="Damage photo"
                 onCapture={handleCapture}
                 canSkip={false}
                 showBranding={false}
