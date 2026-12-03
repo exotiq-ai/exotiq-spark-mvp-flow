@@ -25,7 +25,7 @@ import { VehicleImageDialog } from "@/components/dialogs/VehicleImageDialog";
 import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { LocationBadge } from "@/components/common/LocationBadge";
 import { DataHealthBadge } from "@/components/common/DataHealthBadge";
-import { SkeletonCard } from "@/components/ui/skeleton-card";
+import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 import { KpiRail, type KpiRailItem } from "@/components/common/KpiRail";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { VehicleThumbnail } from "@/components/common/VehicleThumbnail";
@@ -372,17 +372,6 @@ export const BookEnhanced = () => {
   const formatDate = (dateString: string) => format(new Date(dateString), 'MMM d, yyyy');
   const formatTime = (dateString: string) => format(new Date(dateString), 'h:mm a');
 
-  if (loading) {
-    return (
-      <div className="space-y-4 sm:space-y-6">
-        <ModuleHeader title="Bookings" />
-        <div className="h-12 bg-muted/50 rounded-lg animate-pulse" />
-        <div className="h-14 bg-muted/50 rounded-lg animate-pulse" />
-        <SkeletonCard />
-      </div>
-    );
-  }
-
   // The summary rail: three figures, the third being the next pickup (it opens that booking).
   const overviewKpis: KpiRailItem[] = [
     {
@@ -519,6 +508,9 @@ export const BookEnhanced = () => {
         data-tour="book-tabs"
       >
         <TabsContent value="overview" className="space-y-4 sm:space-y-6">
+        {/* While the bookings load, the header and the tab bar above are already drawn; the body is the
+            shared skeleton in the shape of the summary row and the list. */}
+        {loading ? <TabBodySkeleton figures={3} label="Loading bookings" /> : (<>
         {showNeedsClosing && (
           <Card variant="flat" className="overflow-hidden" aria-labelledby="needs-closing-heading">
             <div className="flex items-start justify-between gap-3 p-4 pb-2">
@@ -693,9 +685,11 @@ export const BookEnhanced = () => {
           onBookingClick={(booking) => { setSelectedBooking(booking); setShowBookingDetails(true); }}
         />
         </Card>
+        </>)}
         </TabsContent>
 
         <TabsContent value="calendar">
+          {loading ? <TabBodySkeleton figures={0} label="Loading bookings" /> : (
           <BookingCalendar 
             onNavigateToModule={(moduleId, context) => {
               if ((moduleId === 'book' || moduleId === 'core') && context?.customerId) {
@@ -707,13 +701,16 @@ export const BookEnhanced = () => {
               }
             }}
           />
+          )}
         </TabsContent>
 
         <TabsContent value="payments">
+          {loading ? <TabBodySkeleton figures={3} label="Loading payments" /> : (
           <PaymentTracker
             focusBookingId={focusPaymentBookingId}
             onFocusHandled={() => setFocusPaymentBookingId(null)}
           />
+          )}
         </TabsContent>
       </ModuleTabs>
       <ConfirmationDialog

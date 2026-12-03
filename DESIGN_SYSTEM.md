@@ -217,6 +217,9 @@ theme `--page` is the background and cards are a lighter tone.
 - **Muted on the page:** use the full `bg-muted` / `hover:bg-muted` for a row hover, a skeleton or a
   neutral fill that sits on the canvas. A fraction (`hover:bg-muted/60`) is one lightness step from the
   page and shows nothing there.
+- **Row hover on the canvas:** one recipe, `CANVAS_ROW_HOVER` (`src/lib/canvasRow.ts`: `-mx-2 px-2 rounded-md
+  hover:bg-muted`, full row width plus the overhang): the fill reaches 8 px past the row's text and icons on
+  each side and the hairlines stay where they are.
 - Anything painted to match the bar or the page behind it (an edge cue, a fade) uses `--page`, not
   `--background`.
 

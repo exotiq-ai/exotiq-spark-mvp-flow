@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { describeError } from "@/lib/describeError";
 import { defaultPricingFilter, groupEventQuotes, pricingFilterOptions, pricingRowsShown, PRICING_PAGE_SIZE, type PricingFilter } from "@/lib/motoriqPricingView";
 import { FilterChips } from "@/components/dashboard/settings/FilterChips";
+import { carLocationLabels } from "@/lib/carLocations";
+import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 
 type Filter = PricingFilter;
 
@@ -37,6 +39,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
   const { snapshot } = state;
   const { apply, revoke } = useRateOverrideActions();
   const [busy, setBusy] = useState<string | null>(null);
+  const { vehicles: fleetVehicles, locations } = useLocationFilteredFleet();
 
   const overridesByCar = useMemo(() => {
     const m = new Map<string, RateOverride[]>();
@@ -66,6 +69,9 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
         return rank(a) - rank(b) || Math.abs(b.r.changePct) - Math.abs(a.r.changePct) || a.v.name.localeCompare(b.v.name);
       });
   }, [snapshot]);
+
+  // Two cars can share a name at two locations: with more than one location in view, each row names its own.
+  const carPlaces = useMemo(() => carLocationLabels(rows.map((x) => x.v.id), fleetVehicles, locations), [rows, fleetVehicles, locations]);
 
   if (!snapshot) return null;
 
@@ -97,7 +103,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
 
   const rowFor = (r: PriceRecommendation, v: VehicleFacts) => (
     <Row
-      key={r.vehicleId} r={r} v={v} money={money} canApply={canApply}
+      key={r.vehicleId} r={r} v={v} place={carPlaces.get(r.vehicleId)} money={money} canApply={canApply}
       overrides={overridesByCar.get(r.vehicleId) ?? []} busy={busy}
       onApply={() => onApplyRates([r.vehicleId])} onEdit={() => onEditRate(r.vehicleId)} onCopy={copy}
       onApplyQuote={(e) => applyQuote(r, e)} onRevert={revert}
@@ -165,7 +171,7 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
               <ul className="divide-y divide-border/60">
                 {pricingRowsShown(g.items, showAll).map(({ row: { r }, quote }) => (
                   <QuoteRow
-                    key={r.vehicleId} r={r} e={quote} money={money} canApply={canApply}
+                    key={r.vehicleId} r={r} e={quote} place={carPlaces.get(r.vehicleId)} money={money} canApply={canApply}
                     overrides={overridesByCar.get(r.vehicleId) ?? []} busy={busy}
                     onEdit={() => onEditRate(r.vehicleId)} onCopy={copy}
                     onApplyQuote={() => applyQuote(r, quote)} onRevert={revert}
@@ -190,8 +196,8 @@ export const PricingEngineCard = ({ state, canApply, onApplyRates, onEditRate }:
   );
 };
 
-const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, onApplyQuote, onRevert }: {
-  r: PriceRecommendation; v: VehicleFacts; money: (n: number) => string; canApply: boolean;
+const Row = ({ r, v, place, money, canApply, overrides, busy, onApply, onEdit, onCopy, onApplyQuote, onRevert }: {
+  r: PriceRecommendation; v: VehicleFacts; place?: string; money: (n: number) => string; canApply: boolean;
   overrides: RateOverride[]; busy: string | null;
   onApply: () => void; onEdit: () => void; onCopy: (t: string) => void;
   onApplyQuote: (e: EventRate) => void; onRevert: (id: string) => void;
@@ -206,7 +212,7 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
         <div className="min-w-0">
           <div className="truncate font-medium">{r.name}</div>
           <div className="text-xs text-muted-foreground">
-            {SEGMENT_LABELS[v.segment]} · next 7 days {pc(v.forward7.share)} booked · last 30 days {pc(v.trailing30.share)}
+            {SEGMENT_LABELS[v.segment]}{place ? ` · ${place}` : ""} · next 7 days {pc(v.forward7.share)} booked · last 30 days {pc(v.trailing30.share)}
           </div>
         </div>
         {/* Left-aligned on a phone, where this block wraps under the car name; right-aligned beside it from sm. */}
@@ -285,8 +291,8 @@ const Row = ({ r, v, money, canApply, overrides, busy, onApply, onEdit, onCopy, 
 };
 
 /** One car under an event header: its listed rate, the quote for those dates, and the quote's actions. */
-const QuoteRow = ({ r, e, money, canApply, overrides, busy, onEdit, onCopy, onApplyQuote, onRevert }: {
-  r: PriceRecommendation; e: EventRate; money: (n: number) => string; canApply: boolean;
+const QuoteRow = ({ r, e, place, money, canApply, overrides, busy, onEdit, onCopy, onApplyQuote, onRevert }: {
+  r: PriceRecommendation; e: EventRate; place?: string; money: (n: number) => string; canApply: boolean;
   overrides: RateOverride[]; busy: string | null;
   onEdit: () => void; onCopy: (t: string) => void; onApplyQuote: () => void; onRevert: (id: string) => void;
 }) => {
@@ -297,7 +303,7 @@ const QuoteRow = ({ r, e, money, canApply, overrides, busy, onEdit, onCopy, onAp
       <div className="min-w-0 flex-1 basis-56">
         <div className="truncate text-sm font-medium">{r.name}</div>
         <div className="text-xs text-muted-foreground tabular-nums">
-          Listed {money(r.currentRate)} · quote <span className="font-semibold text-foreground">{money(e.rate)}</span>/day (+{e.premiumPct}%)
+          {place ? `${place} · ` : ""}Listed {money(r.currentRate)} · quote <span className="font-semibold text-foreground">{money(e.rate)}</span>/day (+{e.premiumPct}%)
         </div>
         {applied && !stale && <div className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-success-text"><Check className="h-3 w-3" aria-hidden="true" />Applied</div>}
         {stale && <div className="mt-0.5 text-xs text-warning-text">Applied at {money(Number(applied!.daily_rate))}; the quote has moved</div>}

@@ -503,7 +503,7 @@ IMPORTANT CONTEXT FOR THIS SESSION:
 
       {/* Right: the live transcript. One hairline divides the two sections (above it on a phone, beside it
           from lg); neither is a box of its own (round 4, R4-5). */}
-      <div className="min-h-0 flex-1 border-t border-border/60 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+      <div className="min-h-0 flex-1 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
         <RariTranscript
           messages={messages}
           isConnected={isConnected}

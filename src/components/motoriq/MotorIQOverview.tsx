@@ -11,6 +11,10 @@ import type { InsightAction, PriceRecommendation, VehicleFacts } from "@/lib/mot
 import { cn } from "@/lib/utils";
 import { KpiRail } from "@/components/common/KpiRail";
 import { bookedAheadCell } from "@/lib/motoriqPricingView";
+import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import { carLocationLabels } from "@/lib/carLocations";
+import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
+import { InlineList } from "@/components/common/InlineList";
 import { InsightCard } from "./InsightCard";
 import { OutcomesCard } from "./OutcomesCard";
 import { UtilizationRateChart } from "./UtilizationRateChart";
@@ -30,6 +34,8 @@ const pc = (x: number | null | undefined) => (x == null ? "n/a" : `${Math.round(
 export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, onOpenTab }: Props) => {
   const { money } = useMoney();
   const { snapshot } = state;
+  // The team's vehicles and locations, for the location on each car's second line.
+  const { vehicles: fleetVehicles, locations } = useLocationFilteredFleet();
   const [showAllCars, setShowAllCars] = useState(false);
   const [chartOpen, setChartOpen] = useState(false);
 
@@ -48,6 +54,9 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
       .filter((v) => !v.outOfService)
       .sort((a, b) => rank(a) - rank(b) || Math.abs(recById.get(b.id)?.changePct ?? 0) - Math.abs(recById.get(a.id)?.changePct ?? 0) || (a.forward7.share ?? 0) - (b.forward7.share ?? 0));
   }, [snapshot, recById]);
+
+  // Two cars can share a name at two locations: with more than one location in view, each row names its own.
+  const carPlaces = useMemo(() => carLocationLabels(cars.map((v) => v.id), fleetVehicles, locations), [cars, fleetVehicles, locations]);
 
   if (!snapshot) return null;
   const f = snapshot.facts;
@@ -171,7 +180,7 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
         </div>
         <ul className="divide-y divide-border border-y border-border lg:border-t-0">
           {shownCars.map((v) => (
-            <CarRow key={v.id} v={v} rec={recById.get(v.id)} money={money} onOpen={() => onOpenVehicle(v.id)} />
+            <CarRow key={v.id} v={v} place={carPlaces.get(v.id)} rec={recById.get(v.id)} money={money} onOpen={() => onOpenVehicle(v.id)} />
           ))}
         </ul>
         {cars.length > 8 && (
@@ -201,19 +210,22 @@ export const MotorIQOverview = ({ state, canApply, onApplyRates, onOpenVehicle, 
   );
 };
 
-/** The five columns from lg: the header row and every car row share them. */
-const CAR_COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.4fr)] lg:px-2";
+/**
+ * The five columns from lg: the header row and every car row share them. A row's hover reaches 8 px past its
+ * content on each side (CANVAS_ROW_HOVER), so its content and the header's start at the same edge.
+ */
+const CAR_COLUMNS = "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,0.9fr)_minmax(0,1.4fr)]";
 
-const CarRow = ({ v, rec, money, onOpen }: { v: VehicleFacts; rec?: PriceRecommendation; money: (n: number) => string; onOpen: () => void }) => {
+const CarRow = ({ v, place, rec, money, onOpen }: { v: VehicleFacts; place?: string; rec?: PriceRecommendation; money: (n: number) => string; onOpen: () => void }) => {
   // Five columns only from lg, under one header row; their names are not repeated per row there. Below lg the
   // name and group take the first line and the figures sit two by two under it, each with its short label.
   const label = "block text-xs text-muted-foreground lg:sr-only";
   return (
     <li>
-      <button type="button" onClick={onOpen} className={cn("flex min-h-14 w-full flex-col gap-2 py-3 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid lg:items-center lg:gap-3", CAR_COLUMNS)} aria-label={`${v.name}: open rate editor`}>
+      <button type="button" onClick={onOpen} className={cn("flex min-h-14 flex-col gap-2 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid lg:items-center lg:gap-3", CANVAS_ROW_HOVER, CAR_COLUMNS)} aria-label={`${place ? `${v.name}, ${place}` : v.name}: open rate editor`}>
         <span className="min-w-0">
           <span className="row-title block text-sm lg:truncate">{v.name}</span>
-          <span className="block text-xs text-muted-foreground">{SEGMENT_LABELS[v.segment]}</span>
+          <InlineList className="text-xs text-muted-foreground" items={[SEGMENT_LABELS[v.segment], place]} />
         </span>
         <span className="grid grid-cols-2 gap-x-4 gap-y-2 lg:contents">
           <span>

@@ -116,10 +116,10 @@ describe("Home's three cards", () => {
     expect(screen.getByRole('button', { name: `Next 4 hours: ${NO_MOVES_COMING.toLowerCase()}. Open Bookings` })).toBeInTheDocument();
   });
 
-  it('an empty Next 4 hours says so in its body, not only in the caption', () => {
+  it('an empty Next 4 hours says so in its body (round 15: once, with no caption repeating it)', () => {
     strip();
     const card = screen.getByRole('button', { name: /^Next 4 hours:/ });
-    expect(within(card).getByText('Nothing scheduled')).toBeInTheDocument();
+    expect(within(card).queryByText('Nothing scheduled')).toBeNull();
     const body = within(card).getByText(NO_MOVES_COMING);
     expect(body.className.split(/\s+/)).toEqual(expect.arrayContaining(['text-sm', 'text-muted-foreground']));
   });

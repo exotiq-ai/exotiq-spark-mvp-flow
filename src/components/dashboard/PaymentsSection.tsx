@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { KpiRail } from "@/components/common/KpiRail";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,8 @@ import {
 } from "@/components/ui/select";
 import { useTeam } from "@/contexts/TeamContext";
 import { useMoney } from "@/hooks/useMoney";
+import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
+import { vaultBalanceDue, type AwaitingPaymentRow } from "@/lib/vaultBalanceDue";
 import { useModuleNavigation } from "@/hooks/useModuleNavigation";
 import { describeFunctionError } from "@/lib/functionError";
 import { describeError } from "@/lib/describeError";
@@ -90,27 +92,10 @@ interface BalanceData {
     description: string;
     method: string;
   }>;
+  // The function also sends its own balance_due / outstanding; they are not read (see balanceDue below).
   summary: {
     total_collected: number;
-    balance_due: number;
-    balance_due_count: number;
-    outstanding?: OutstandingBooking[];
   };
-}
-
-interface OutstandingBooking {
-  id: string;
-  booking_ref: string | null;
-  customer_name: string | null;
-  customer_email: string | null;
-  vehicle_name: string | null;
-  start_date: string | null;
-  end_date: string | null;
-  status: string | null;
-  booking_source: string | null;
-  payment_due_at: string | null;
-  amount_due: number;
-  total_value: number;
 }
 
 const PAGE_SIZE = 50;
@@ -144,13 +129,24 @@ export const PaymentsSection = () => {
   const { goToPayments, goToBookingDetails } = useModuleNavigation();
   const outstandingRef = useRef<HTMLElement | null>(null);
 
-  const outstanding = balanceData?.summary.outstanding ?? [];
+  // What the operator is owed: the one rule (src/lib/outstandingBalances.ts) on the same rows Home's
+  // "N balances outstanding" and Bookings → Payments read, so the three agree. A car that is out still owes;
+  // an unapproved request does not. The Stripe balance and "Total collected" still come from stripe-get-balance.
+  const fleet = useLocationFilteredFleet();
+  const fleetLoading = !!fleet.loading;
+  // A failed refresh keeps the rows already loaded (as Home does); only a load that left nothing is an error.
+  const fleetError = fleet.error && (fleet.bookings ?? []).length === 0 ? fleet.error : null;
+  const balanceDue = useMemo(
+    () => vaultBalanceDue(fleet.bookings ?? [], fleet.payments ?? [], fleet.vehicles ?? []),
+    [fleet.bookings, fleet.payments, fleet.vehicles],
+  );
+  const outstanding = balanceDue.rows;
 
   const scrollToOutstanding = () => {
     outstandingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const sendPaymentLink = async (b: OutstandingBooking) => {
+  const sendPaymentLink = async (b: AwaitingPaymentRow) => {
     setSendingLinkId(b.id);
     try {
       const { data, error } = await supabase.functions.invoke("rent-resend-payment-link", {
@@ -287,8 +283,9 @@ export const PaymentsSection = () => {
   // The Stripe balance is shown only when Stripe answered. It is never estimated.
   const stripeBalance = readStripeBalance(balanceData?.balance);
   const summaryLoaded = !!balanceData;
-  // The rail and "Awaiting payment" wait for the balance call; the history for its own.
+  // The rail waits for the balance call, the history for its own; what is owed is read from the fleet data.
   const balancePending = balanceLoading && !balanceData && !balanceError;
+  const owedReady = !fleetLoading && !fleetError;
 
   return (
     <div className="space-y-6">
@@ -346,8 +343,12 @@ export const PaymentsSection = () => {
             {
               key: "balance-due",
               label: "Balance due",
-              value: summaryLoaded ? money(balanceData?.summary.balance_due || 0) : "—",
-              hint: summaryLoaded ? `${balanceData?.summary.balance_due_count || 0} open bookings` : "Not loaded",
+              value: owedReady ? money(balanceDue.total) : "—",
+              hint: owedReady
+                ? `${balanceDue.count} open ${balanceDue.count === 1 ? "booking" : "bookings"}`
+                : fleetLoading
+                  ? "Loading"
+                  : "Not loaded",
               // Leads to the list of who owes it, just below.
               onClick: scrollToOutstanding,
             },
@@ -382,18 +383,17 @@ export const PaymentsSection = () => {
             </Button>
           )}
         </div>
-        {balancePending ? (
+        {fleetLoading ? (
           <div className="mt-3">
             <TabBodySkeleton figures={0} rows={3} label="Loading open balances" />
           </div>
-        ) : !summaryLoaded ? (
-          // When the call failed, the reason and "Try again" are in the alert at the top of the tab.
+        ) : fleetError ? (
           <EmptyState
             variant="inline"
             icon={AlertCircle}
             title="Open balances could not be loaded"
             description="Nothing is shown rather than a guess."
-            action={balanceError ? undefined : { label: "Try again", onClick: handleRefresh, variant: "outline" }}
+            action={fleet.refreshData ? { label: "Try again", onClick: () => void fleet.refreshData(true), variant: "outline" } : undefined}
           />
         ) : outstanding.length === 0 ? (
           <EmptyState
@@ -561,11 +561,13 @@ export const PaymentsSection = () => {
                   .filter(Boolean)
                   .join(" ");
                 return (
+                  // No fill on an Exotiq charge: the muted text, the regular weight and "Exotiq charge, not your
+                  // revenue" mark it (a faint band on the grey page read as a stray selection).
                   <li
                     key={payment.id}
                     className={cn(
                       "flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-3",
-                      type.exotiqFee && "bg-muted/40 text-muted-foreground",
+                      type.exotiqFee && "text-muted-foreground",
                     )}
                   >
                     {/* Phone: who and what take the full width (so "Exotiq charge, not your revenue" reads

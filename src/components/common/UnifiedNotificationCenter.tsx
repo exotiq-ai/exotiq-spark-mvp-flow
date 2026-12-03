@@ -319,8 +319,10 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     setDismissedAlerts(prev => new Set([...prev, ...aiAlerts.map(a => a.id)]));
   };
 
+  // Opening an insight counts as reading it, as for a stored notification below (local, for this session).
   const handleAlertAction = (alert: AIAlert) => {
     if (alert.action && onNavigate) {
+      if (!alert.read) markAsRead(alert);
       onNavigate(alert.action);
       setOpen(false);
       if (navigator.vibrate) navigator.vibrate(10);

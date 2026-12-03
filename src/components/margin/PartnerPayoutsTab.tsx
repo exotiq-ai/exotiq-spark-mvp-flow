@@ -452,7 +452,7 @@ export function PartnerPayoutsTab() {
       {/* Owed and paid: one rail. What is still owed is amber only while there is something owed. */}
       <KpiRail
         label="Partner payout totals"
-        className="border-b border-border/60 pb-4"
+        className="border-b border-border pb-4"
         items={[
           {
             key: "pending",

@@ -33,6 +33,9 @@ export const CompanyLogoUpload = ({
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Cleared as soon as the file is read (as the profile photo does), so picking the same file again, after a
+    // rejected type or size, still fires a change.
+    e.target.value = "";
     if (!file || !currentTeam) return;
 
     const validTypes = ["image/png", "image/jpeg", "image/svg+xml", "image/webp"];
@@ -84,7 +87,6 @@ export const CompanyLogoUpload = ({
       });
     } finally {
       setIsUploading(false);
-      if (inputRef.current) inputRef.current.value = "";
     }
   };
 
@@ -122,7 +124,9 @@ export const CompanyLogoUpload = ({
       )}
       <div className="flex items-center gap-4">
         <Avatar className={`${compact ? "h-12 w-12" : "h-16 w-16"} shrink-0 rounded-xl border-2 border-dashed border-muted-foreground/30`}>
-          <AvatarImage src={effectiveLogoUrl || undefined} alt="" className="object-contain p-1" />
+          {/* In the dark theme the logo sits on the header's light plate (most logos are dark artwork on a
+              transparent ground). The image shows only once a logo has loaded, so the empty preview has none. */}
+          <AvatarImage src={effectiveLogoUrl || undefined} alt="" className="object-contain p-1 dark:bg-logo-plate" />
           <AvatarFallback className="rounded-xl bg-muted">
             <Building2 className={`${compact ? "h-4 w-4" : "h-6 w-6"} text-muted-foreground`} />
           </AvatarFallback>

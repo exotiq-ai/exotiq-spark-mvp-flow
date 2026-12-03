@@ -16,6 +16,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CANVAS_ROW_HOVER } from '@/lib/canvasRow';
 import { usePhotoHubStats, useVehiclePhotos } from '@/hooks/useVehiclePhotos';
 import { usePhotoReviewQueue } from '@/hooks/usePhotoReviewQueue';
 import { toast } from 'sonner';
@@ -308,7 +309,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                   <CollapsibleTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="w-full justify-between gap-3 rounded-none hover:bg-muted h-auto min-h-10 py-3 px-0 whitespace-normal"
+                      className={cn("h-auto min-h-10 justify-between gap-3 whitespace-normal py-3", CANVAS_ROW_HOVER)}
                     >
                       <span className="text-left min-w-0">
                         {/* The name wraps rather than being cut; the second line only shows what the

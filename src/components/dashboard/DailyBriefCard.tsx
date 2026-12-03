@@ -343,11 +343,13 @@ const AllClear = () => (
   </p>
 );
 
+// Fleet's view-switch pattern: a full muted track with the selected option on the page colour, so the selected
+// option has a shape in the dark theme too (there the card tone and a faint track were the same 12 %).
 const ModeToggle = ({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) => (
   <div
     role="tablist"
     aria-label="Brief timeframe"
-    className="inline-flex items-center p-0.5 rounded-full border border-border bg-muted/40 text-xs self-start sm:self-auto"
+    className="inline-flex items-center p-0.5 rounded-full border border-border bg-muted text-xs self-start sm:self-auto"
   >
     {(
       [
@@ -364,7 +366,7 @@ const ModeToggle = ({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
         className={cn(
           "px-3.5 py-1.5 rounded-full font-medium transition-colors flex items-center gap-1.5 min-h-[40px]",
           mode === id
-            ? "bg-card text-foreground shadow-sm"
+            ? "bg-background text-foreground shadow-sm"
             : "text-muted-foreground hover:text-foreground",
         )}
       >

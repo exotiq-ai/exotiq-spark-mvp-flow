@@ -175,6 +175,8 @@ export const TeamMessaging = ({
     if (conv) {
       setShowMobileThread(true);
     }
+    // The dialog closes only on a conversation: on null (the hook has said why) it keeps what was typed.
+    return conv;
   };
 
   if (!isOpen) return null;

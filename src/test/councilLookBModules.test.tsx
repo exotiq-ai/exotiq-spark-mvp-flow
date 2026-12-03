@@ -34,8 +34,10 @@ vi.mock('@/contexts/TeamContext', () => ({
   }),
 }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
+// Vault's Balance due reads these rows (round 15, opus-B R14-1); every other module here sees an empty fleet.
+const fleetRows = vi.hoisted(() => ({ bookings: [] as Array<Record<string, unknown>>, payments: [] as Array<Record<string, unknown>> }));
 vi.mock('@/hooks/useLocationFilteredFleet', () => ({
-  useLocationFilteredFleet: () => ({ vehicles: [], bookings: [], payments: [], documents: [], loading: false }),
+  useLocationFilteredFleet: () => ({ vehicles: [], bookings: fleetRows.bookings, payments: fleetRows.payments, documents: [], loading: false }),
 }));
 vi.mock('@/hooks/useMoney', () => ({
   useMoney: () => ({ money: (n: number | string | null | undefined) => `$${Number(n ?? 0).toLocaleString('en-US')}` }),
@@ -115,9 +117,23 @@ describe('module summaries are one KPI rail, not a row of stat cards', () => {
 });
 
 describe('Vault → Payments balances', () => {
-  beforeEach(() => invoke.mockReset());
+  beforeEach(() => {
+    invoke.mockReset();
+    fleetRows.bookings = [];
+    fleetRows.payments = [];
+  });
 
-  const summary = { total_collected: 1322408, balance_due: 900, balance_due_count: 2, outstanding: [] };
+  // The function's own (old) owed figure is not read: Balance due comes from the fleet rows by the shared rule.
+  const summary = { total_collected: 1322408, balance_due: 351783, balance_due_count: 54, outstanding: [] };
+  const owedBooking = (id: string, total: number) => ({
+    id,
+    status: 'confirmed',
+    start_date: '2026-12-10T10:00:00Z',
+    end_date: '2026-12-12T10:00:00Z',
+    total_value: total,
+    booking_source: 'direct',
+    customer_name: `Renter ${id}`,
+  });
   const mockBalance = (balance: Record<string, unknown>) =>
     invoke.mockImplementation(async (name: string) =>
       name === 'stripe-payment-history'
@@ -147,9 +163,13 @@ describe('Vault → Payments balances', () => {
   });
 
   it('shows four figures in one rail when Stripe answered; the amount owed opens its list', async () => {
+    // Two open bookings: 500 owed in full, 400 left of 1,000 after a 600 payment.
+    fleetRows.bookings = [owedBooking('b1', 500), owedBooking('b2', 1000)];
+    fleetRows.payments = [{ booking_id: 'b2', amount: 600, payment_status: 'completed', payment_type: 'rental' }];
     mockBalance({ available: 500, pending: 40, currency: 'USD', unavailable: false, connected_account: true });
     await renderPayments();
-    await waitFor(() => expect(screen.getByText('$500')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText('Payment totals')).toBeInTheDocument());
+    expect(within(screen.getByTestId('kpi-available')).getByText('$500')).toBeInTheDocument();
     const rail = screen.getByLabelText('Payment totals');
     expect(within(rail).getAllByRole('term').map((t) => t.textContent)).toEqual([
       'Available balance',
@@ -159,6 +179,7 @@ describe('Vault → Payments balances', () => {
     ]);
     expect(within(rail).getAllByRole('button')).toHaveLength(1);
     expect(within(screen.getByTestId('kpi-balance-due')).getByRole('button')).toHaveTextContent('$900');
+    expect(within(screen.getByTestId('kpi-balance-due')).getByText('2 open bookings')).toBeInTheDocument();
     expect(screen.queryByText(/Stripe did not answer/)).toBeNull();
   });
 });

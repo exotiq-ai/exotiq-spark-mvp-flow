@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { ArrowUpRight, ArrowDownLeft, Phone } from "lucide-react";
 import { format, addHours, isWithinInterval } from "date-fns";
+import { cn } from "@/lib/utils";
 
 interface ScheduleEvent {
   id: string;
@@ -89,7 +90,12 @@ export const NextFourHours = () => {
                   type="button"
                   onClick={() => handleEventClick(event.bookingId)}
                   aria-label={`${isPickup ? 'Pickup' : 'Return'} at ${format(event.time, 'h:mm a')}: ${event.vehicleName}, ${event.customerName}. View booking`}
-                  className="flex min-h-11 items-center gap-2 flex-1 min-w-0 py-2 pr-2 rounded-md text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  // The canvas row hover (src/lib/canvasRow.ts) as a flex item: 8 px past the text on the left, and on
+                  // the right too unless the call button shares the line.
+                  className={cn(
+                    "-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    !event.phone && "-mr-2",
+                  )}
                 >
                   <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
                   <span className="w-[4.5rem] shrink-0 text-sm font-medium tabular-nums">{format(event.time, 'h:mm a')}</span>

@@ -233,7 +233,8 @@ export const SkeletonModuleBody = ({ figures = 4, rows = 5 }: { figures?: number
       ))}
     </div>
     {figures > 0 && <SkeletonStatsRow count={figures} />}
-    <div className="divide-y divide-border/60 border-y border-border/60">
+    {/* Full-strength rules: the loading body sits on the grey page, like the lists it stands in for. */}
+    <div className="divide-y divide-border border-y border-border">
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center justify-between gap-4 py-3">
           <div className="min-w-0 flex-1 space-y-2">

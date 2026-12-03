@@ -16,9 +16,8 @@ import {
   Brain, 
   Zap, 
   AlertTriangle, 
-  MessageSquare,
+  Info,
   RefreshCw,
-  CheckCircle,
   Sparkles,
   ChevronRight,
 } from "lucide-react";
@@ -29,6 +28,9 @@ import { describeError } from "@/lib/describeError";
 import { formatMoneyInText } from "@/lib/alertText";
 import { notificationRoute, type NotificationRoute } from "@/lib/notificationPanel";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { systemAlertPriority, systemAlertTone } from "@/lib/systemAlerts";
+import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import { cn } from "@/lib/utils";
 
 interface RariInsight {
   id: string;
@@ -142,12 +144,13 @@ export const CoreEnhanced = () => {
     },
   ];
 
+  // Keyed on the stored type (src/lib/systemAlerts.ts): red for money overdue or a car not back, amber for
+  // what is due soon and for damage, a neutral information icon for the rest (never the Messages icon).
   const getAlertIcon = (type: string) => {
-    switch (type) {
+    switch (systemAlertTone(type)) {
+      case 'destructive': return <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0 text-destructive-text" aria-hidden="true" />;
       case 'warning': return <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0 text-warning-text" aria-hidden="true" />;
-      case 'error': return <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0 text-destructive-text" aria-hidden="true" />;
-      case 'success': return <CheckCircle className="mt-0.5 w-4 h-4 shrink-0 text-success-text" aria-hidden="true" />;
-      default: return <MessageSquare className="mt-0.5 w-4 h-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
+      default: return <Info className="mt-0.5 w-4 h-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
     }
   };
 
@@ -173,12 +176,6 @@ export const CoreEnhanced = () => {
     }
     const { module, ...params } = route;
     navigate(moduleIdToPath(module, params));
-  };
-
-  const getNotificationPriority = (type: string) => {
-    if (type === 'alert' || type === 'error') return 'high';
-    if (type === 'warning') return 'medium';
-    return 'low';
   };
 
   if (loading) {
@@ -223,7 +220,7 @@ export const CoreEnhanced = () => {
         <TabsContent value="insights" className="space-y-6">
           {/* Fleet numbers: the same split Pulse shows, as one rail */}
           {/* The same 16 px under the figures as every other module's summary row (round 5, fable-B R5-4). */}
-          <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border/60 pb-4" />
+          <KpiRail label="Fleet right now" items={fleetFigures} className="border-b border-border pb-4" />
 
           {/* items-start: an empty insights card is one line, not stretched to the alerts' height. */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
@@ -307,13 +304,21 @@ export const CoreEnhanced = () => {
                   // A list straight on the page: full-strength rules, so they read on the grey canvas.
                   <ul className="divide-y divide-border border-y border-border">
                     {listedAlerts.map((notification) => {
-                      const priority = getNotificationPriority(notification.type);
+                      const priority = systemAlertPriority(notification.type);
                       const route = alertRoute(notification);
+                      // Unread rows carry the bell's dot beside the text and the medium weight; read ones are regular.
+                      const unread = !notification.read;
                       const content = (
                         <>
                           {getAlertIcon(notification.type)}
                           <span className="block min-w-0 flex-1">
-                            <span className="block text-sm font-medium">{formatMoneyInText(notification.message || notification.title)}</span>
+                            <span className="flex items-start gap-2">
+                              <span className={cn("min-w-0 text-sm", unread && "font-medium")}>
+                                {unread && <span className="sr-only">Unread: </span>}
+                                {formatMoneyInText(notification.message || notification.title)}
+                              </span>
+                              {unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />}
+                            </span>
                             <span className="flex items-center justify-between mt-1">
                               <span className="text-xs text-muted-foreground">
                                 {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
@@ -330,7 +335,7 @@ export const CoreEnhanced = () => {
                             <button
                               type="button"
                               onClick={() => openAlert(notification, route)}
-                              className="group flex w-full items-start gap-3 rounded-md py-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className={cn("group flex items-start gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", CANVAS_ROW_HOVER)}
                             >
                               {content}
                               <ChevronRight

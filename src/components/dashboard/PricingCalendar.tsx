@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
+import { carLocationLabels } from "@/lib/carLocations";
 import { VehicleThumbnail } from "@/components/common/VehicleThumbnail";
 import { supabase } from "@/integrations/supabase/client";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isToday, isSameDay, addMonths, subMonths, addDays } from "date-fns";
@@ -110,7 +111,7 @@ const getCategoryConfig = (category: string) => {
 };
 
 export const PricingCalendar = () => {
-  const { vehicles, bookings, maintenance, damageClaims } = useLocationFilteredFleet();
+  const { vehicles, bookings, maintenance, damageClaims, locations } = useLocationFilteredFleet();
   const { money } = useMoney();
   const tz = useTenantTimeZone();
   const { active: dateRates } = useRateOverrides();
@@ -131,6 +132,10 @@ export const PricingCalendar = () => {
     [vehicles],
   );
   const marketsKey = markets.join(',');
+
+  // Two cars can share a name at two locations: with more than one location in view, each picker option names
+  // its place (src/lib/carLocations.ts), so the operator can tell which car's calendar they are opening.
+  const vehiclePlaces = useMemo(() => carLocationLabels(vehicles.map((v) => v.id), vehicles, locations), [vehicles, locations]);
 
   // Fetch events for the displayed month, for each market the tenant operates in
   useEffect(() => {
@@ -400,9 +405,12 @@ export const PricingCalendar = () => {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All vehicles</SelectItem>
-                {vehicles.map(vehicle => (
-                  <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.name}</SelectItem>
-                ))}
+                {vehicles.map(vehicle => {
+                  const place = vehiclePlaces.get(vehicle.id);
+                  return (
+                    <SelectItem key={vehicle.id} value={vehicle.id}>{place ? `${vehicle.name} · ${place}` : vehicle.name}</SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

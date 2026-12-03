@@ -101,7 +101,7 @@ export function MarginOverview({ loading, summary, empty = false }: MarginSummar
   // dashes (round 5, opus-B). The open tab below says what to do about it.
   if (!loading && empty) {
     return (
-      <div className="border-b border-border/60 pb-4" data-testid="margin-empty-period">
+      <div className="border-b border-border pb-4" data-testid="margin-empty-period">
         <InlineList
           className="text-sm text-muted-foreground"
           items={[
@@ -118,7 +118,7 @@ export function MarginOverview({ loading, summary, empty = false }: MarginSummar
   return (
     <div className="space-y-4">
       {/* items-baseline: the three figures sit on one line whatever their size. */}
-      <div className="grid gap-x-10 gap-y-5 border-b border-border/60 pb-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-baseline">
+      <div className="grid gap-x-10 gap-y-5 border-b border-border pb-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-baseline">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
             <span
@@ -164,7 +164,7 @@ export function MarginOverview({ loading, summary, empty = false }: MarginSummar
       </div>
 
       {/* What the net is made of: the shared rail. Six columns only from lg; three per row on a tablet. */}
-      <div className="border-b border-border/60 pb-4">
+      <div className="border-b border-border pb-4">
           <button
             type="button"
             aria-expanded={partsOpen}

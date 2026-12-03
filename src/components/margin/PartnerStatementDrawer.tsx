@@ -114,7 +114,7 @@ export function PartnerStatementDrawer({
 
         {loadError ? (
           <div className="mt-4">
-            <MarginLoadError title="The statement could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+            <MarginLoadError surface="card" title="The statement could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
           </div>
         ) : (
         <>

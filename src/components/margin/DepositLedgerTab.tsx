@@ -204,7 +204,7 @@ export function DepositLedgerTab() {
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
         ) : loadError ? (
           <div className="border-t border-border/60 px-4 pt-4">
-            <MarginLoadError title="Deposits could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+            <MarginLoadError surface="card" title="Deposits could not load" message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
           </div>
         ) : (
           <>

@@ -43,6 +43,7 @@ import type { EventHistory } from "@/hooks/useEventHistory";
 import type { LiftResult } from "@/lib/eventLift";
 import { formatDayRange } from "@/lib/statusLabels";
 import { InlineList } from "@/components/common/InlineList";
+import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 
 interface DayInfo {
   /** yyyy-MM-dd */
@@ -353,7 +354,7 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
 
   let body: JSX.Element;
   if (history.status === "loading") {
-    body = <div className="h-12 animate-pulse rounded-lg bg-muted/20" />;
+    body = <div className="h-12 animate-pulse rounded-lg bg-muted" />;
   } else if (history.status === "no-fleet") {
     body = <p className="text-sm text-muted-foreground">Add cars located in this market and their bookings will be measured around each event.</p>;
   } else if (history.status === "no-bookings") {
@@ -364,7 +365,7 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
     body = <p className="text-sm text-muted-foreground">No past events with enough cars in a class to measure yet (needs 3 or more cars of a type).</p>;
   } else {
     body = (
-      <div className="divide-y divide-border/60">
+      <div className="divide-y divide-border">
         <p className="pb-2 text-xs text-muted-foreground">
           {measurable.length > 0
             ? `${measurable.length} of ${history.results.length} past event results have enough bookings to read.`
@@ -511,13 +512,8 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
   }, [timelineEl, timeline.length]);
 
   if (loading && allEvents.length === 0) {
-    return (
-      <div className="space-y-4" aria-busy="true">
-        <div className="h-24 animate-pulse rounded-xl bg-muted/30" />
-        <div className="h-16 animate-pulse rounded-xl bg-muted/20" />
-        <div className="h-40 animate-pulse rounded-xl bg-muted/20" />
-      </div>
-    );
+    // The shared tab-body skeleton on the full muted fill: a fraction of muted did not show on the grey page.
+    return <TabBodySkeleton figures={0} rows={5} label="Loading the forecast" />;
   }
 
   return (
@@ -559,7 +555,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       </div>
 
       {/* How sure are we */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border/60 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           {(["curated", "verified", "listed", "unconfirmed"] as Evidence[]).map((k) => {
             const Icon = EVIDENCE_ICON[k];
@@ -722,7 +718,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
 
         {/* A flat list of the major events by date: one hairline row each (it was a grid of bordered cards). */}
         {major.length > 0 && (
-          <ul className="divide-y divide-border/60 border-y border-border/60">
+          <ul className="divide-y divide-border border-y border-border">
             {major.map((e) => <li key={e.id}><MajorCard e={e} /></li>)}
           </ul>
         )}
@@ -733,7 +729,7 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
               <h3 className="text-sm font-medium">Notable events</h3>
               <span className="text-sm text-muted-foreground tabular-nums">{notable.length}</span>
             </div>
-            <ul className="divide-y divide-border/60 border-t border-border/60">
+            <ul className="divide-y divide-border border-t border-border">
               {notableShown.map((e) => <li key={e.id}><NotableRow e={e} /></li>)}
             </ul>
             {notable.length > 6 && (
@@ -746,25 +742,25 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
         )}
 
         {routine.length > 0 && (
-          <div className="border-t border-border/60">
+          <div className="border-t border-border">
             <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-0 text-left text-xs text-muted-foreground hover:bg-transparent" aria-expanded={showRoutine} onClick={() => setShowRoutine((v) => !v)}>
               <span>Routine events <span className="tabular-nums">({routine.length})</span> <span className="hidden sm:inline">regular games, ordinary concerts; small effect</span></span>
               <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", showRoutine && "rotate-180")} aria-hidden="true" />
             </Button>
             {showRoutine && (
-              <ul className="divide-y divide-border/60">{routine.map((e) => <li key={e.id}><NotableRow e={e} /></li>)}</ul>
+              <ul className="divide-y divide-border">{routine.map((e) => <li key={e.id}><NotableRow e={e} /></li>)}</ul>
             )}
           </div>
         )}
 
         {unconfirmed.length > 0 && !confirmedOnly && (
-          <div className="border-t border-border/60">
+          <div className="border-t border-border">
             <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-0 text-left text-xs text-muted-foreground hover:bg-transparent" aria-expanded={showUnconfirmed} onClick={() => setShowUnconfirmed((v) => !v)}>
               <span>Unconfirmed <span className="tabular-nums">({unconfirmed.length})</span> <span className="hidden sm:inline">shown for context, never used for pricing</span></span>
               <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", showUnconfirmed && "rotate-180")} aria-hidden="true" />
             </Button>
             {showUnconfirmed && (
-              <ul className="divide-y divide-border/60">{unconfirmed.map((e) => <li key={e.id}><NotableRow e={e} /></li>)}</ul>
+              <ul className="divide-y divide-border">{unconfirmed.map((e) => <li key={e.id}><NotableRow e={e} /></li>)}</ul>
             )}
           </div>
         )}

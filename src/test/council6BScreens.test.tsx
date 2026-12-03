@@ -53,24 +53,27 @@ const historyPage = {
     },
   ],
 };
-const outstandingBooking = (id: string, due: number, total: number) => ({
+// "Awaiting payment" reads the fleet rows by the shared rule (round 15, opus-B R14-1), not the function's list.
+const openBooking = (id: string, total: number) => ({
   id,
   booking_ref: `BK-${id}`,
   customer_name: `Renter ${id}`,
   customer_email: null,
+  vehicle_id: 'v1',
   vehicle_name: 'Demo car',
   start_date: '2026-12-05',
   end_date: '2026-12-08',
   status: 'confirmed',
   booking_source: 'direct',
   payment_due_at: null,
-  amount_due: due,
   total_value: total,
 });
+const emptyFleet = { bookings: [], payments: [], vehicles: [], loading: false, error: null };
 
 describe('Vault → Payments loads its parts in parallel (fable-B R5-1, R5-2)', () => {
   beforeEach(() => {
     invoke.mockReset();
+    fleet.current = emptyFleet;
   });
 
   it('asks for both at once and draws the history while the Stripe balance is still on its way', async () => {
@@ -80,8 +83,10 @@ describe('Vault → Payments loads its parts in parallel (fable-B R5-1, R5-2)', 
         ? Promise.resolve({ data: historyPage, error: null })
         : new Promise((resolve) => { answerBalance = resolve; }),
     );
+    // The fleet rows are still loading too.
+    fleet.current = { ...emptyFleet, loading: true };
     const { PaymentsSection } = await import('@/components/dashboard/PaymentsSection');
-    render(<PaymentsSection />);
+    const { rerender } = render(<PaymentsSection />);
 
     await waitFor(() => expect(screen.getByText('Avery Example')).toBeInTheDocument());
     expect(invoke.mock.calls.map((c) => c[0]).sort()).toEqual(['stripe-get-balance', 'stripe-payment-history']);
@@ -98,18 +103,23 @@ describe('Vault → Payments loads its parts in parallel (fable-B R5-1, R5-2)', 
         data: {
           balance: { available: 500, pending: 40, unavailable: false, connected_account: true },
           payouts: [],
-          summary: {
-            total_collected: 900,
-            balance_due: 7000,
-            balance_due_count: 2,
-            outstanding: [outstandingBooking('1', 5000, 5000), outstandingBooking('2', 2000, 4000)],
-          },
+          summary: { total_collected: 900 },
         },
         error: null,
       });
     });
     await waitFor(() => expect(screen.getByLabelText('Payment totals')).toBeInTheDocument());
     expect(screen.queryByRole('status', { name: 'Loading payment totals' })).toBeNull();
+
+    // The fleet rows arrive: one booking unpaid, one with 2,000 of 4,000 paid.
+    fleet.current = {
+      ...emptyFleet,
+      bookings: [openBooking('1', 5000), openBooking('2', 4000)],
+      payments: [{ booking_id: '2', amount: 2000, payment_status: 'completed', payment_type: 'rental' }],
+    };
+    rerender(<PaymentsSection />);
+    expect(screen.queryByRole('status', { name: 'Loading open balances' })).toBeNull();
+    expect(within(screen.getByTestId('kpi-balance-due')).getByRole('button')).toHaveTextContent('$7,000');
     // "$5,000 of $5,000" said the figure twice; the total shows only when part is paid (opus-B R5-8).
     expect(screen.getByText('Nothing paid yet')).toBeInTheDocument();
     expect(screen.getByText('of $4,000')).toBeInTheDocument();
@@ -127,7 +137,7 @@ describe('Vault → Payments loads its parts in parallel (fable-B R5-1, R5-2)', 
     invoke.mockImplementation(async (name: string) =>
       name === 'stripe-payment-history'
         ? { data: null, error: { message: 'Edge Function returned a non-2xx status code' } }
-        : { data: { balance: {}, payouts: [], summary: { total_collected: 0, balance_due: 0, balance_due_count: 0, outstanding: [] } }, error: null },
+        : { data: { balance: {}, payouts: [], summary: { total_collected: 0 } }, error: null },
     );
     const { PaymentsSection } = await import('@/components/dashboard/PaymentsSection');
     render(<PaymentsSection />);

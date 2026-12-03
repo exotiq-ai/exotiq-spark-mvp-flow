@@ -75,6 +75,9 @@ import { formatCurrency, cn } from "@/lib/utils";
 type Booking = Tables<"bookings">;
 type Vehicle = Tables<"vehicles">;
 
+/** The month grid's column headers by name, Sunday first (the phone shows "S", "M", ...). */
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 interface BookingCalendarProps {
   onNavigateToModule?: (moduleId: string, context?: Record<string, string>) => void;
 }
@@ -546,7 +549,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
 
   const isCurrentMonth = isSameMonth(currentDate, new Date());
 
-  // Day header labels
+  // Day header labels (each column header is named by the full weekday, since a phone shows one letter)
   const dayHeaders = isMobile 
     ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] 
     : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -838,13 +841,24 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     else if (info.offset.x < -80) navigateNext();
                   }}
                 >
-                  {dayHeaders.map((day, i) => (
-                    <div key={i} className="text-center font-medium text-xs text-muted-foreground py-1.5 sm:py-2 border-r border-b border-border/40 bg-muted/20">
-                      {day}
-                    </div>
-                  ))}
-                  {Array.from({ length: monthStart.getDay() }).map((_, i) => <div key={`empty-${i}`} className="border-r border-b border-border/40" />)}
-                  {daysInMonth.map((day, dayIndex) => {
+                  {/* A grid of rows for assistive technology: the weekday names are the column headers and each
+                      week is a row. The rows draw no box (display: contents), so the cells stay on the seven columns. */}
+                  <div role="row" className="contents">
+                    {dayHeaders.map((day, i) => (
+                      <div key={i} role="columnheader" aria-label={WEEKDAY_NAMES[i]} className="text-center font-medium text-xs text-muted-foreground py-1.5 sm:py-2 border-r border-b border-border/40 bg-muted/20">
+                        {day}
+                      </div>
+                    ))}
+                  </div>
+                  {(() => {
+                  // Empty cells before day 1 and after the last day, so the first and the last week are full rows
+                  // of seven with the same edges (the grid draws only its top and left; each cell its right and bottom).
+                  const leadingBlanks = monthStart.getDay();
+                  const trailingBlanks = (7 - ((leadingBlanks + daysInMonth.length) % 7)) % 7;
+                  const blank = (key: string) => <div key={key} role="gridcell" className="border-r border-b border-border/40" />;
+                  const cells = [
+                  ...Array.from({ length: leadingBlanks }, (_, i) => blank(`empty-${i}`)),
+                  ...daysInMonth.map((day, dayIndex) => {
                     // Live bookings first; cancelled ones (only present with "Show cancelled") follow,
                     // struck through, and never add to the day's count or its tint.
                     const allDayBookings = getBookingsForDay(day);
@@ -961,7 +975,15 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                         )}
                       </div>
                     );
-                  })}
+                  }),
+                  ...Array.from({ length: trailingBlanks }, (_, i) => blank(`trailing-${i}`)),
+                  ];
+                  return Array.from({ length: cells.length / 7 }, (_, week) => (
+                    <div key={`week-${week}`} role="row" className="contents">
+                      {cells.slice(week * 7, week * 7 + 7)}
+                    </div>
+                  ));
+                  })()}
                 </motion.div>
 
                 {/* Legend */}

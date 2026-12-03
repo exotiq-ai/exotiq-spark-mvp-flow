@@ -1309,15 +1309,14 @@ export const MessageThread = ({
             aria-label={editingMessage ? "Edit your message" : "Message"}
             // Short enough for one line in the narrowest composer (about 250 px on a phone).
             placeholder={editingMessage ? "Edit your message" : "Message — @ to mention"}
-            className={cn(
-              "min-h-[40px] max-h-[120px] resize-none",
-              editingMessage && "border-warning focus-visible:ring-warning"
-            )}
+            // Editing keeps the composer's own colours: the blue "Editing message" line above and the "Save edit"
+            // name mark the state (amber is for status, and a white check on it is about 2:1).
+            className="min-h-[40px] max-h-[120px] resize-none"
             rows={1}
           />
           <Button
             size="icon"
-            className={cn("h-10 w-10 lg:h-9 lg:w-9 flex-shrink-0", editingMessage && "bg-warning hover:bg-warning/90")}
+            className="h-10 w-10 lg:h-9 lg:w-9 flex-shrink-0"
             ref={sendButtonRef}
             aria-label={editingMessage ? "Save edit" : "Send message"}
             // Pressing Send does not take focus out of the composer, so a phone keyboard stays up.

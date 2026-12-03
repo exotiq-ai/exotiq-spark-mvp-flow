@@ -32,13 +32,15 @@ interface NewConversationDialogProps {
   onOpenChange: (open: boolean) => void;
   /** `is_active: false` is a teammate whose access was removed: they are not offered (they would never read it). */
   teamMembers: { id: string; name: string; email: string; avatar_url: string | null; is_active?: boolean }[];
+  /** Resolves with the conversation, or null when it was not created (the caller has said why). The dialog closes
+   *  and clears only when one came back, so a refused create keeps what was typed. */
   onCreateConversation: (
     type: 'direct' | 'group' | 'channel',
     memberIds: string[],
     name?: string,
     description?: string,
     isCompanyWide?: boolean
-  ) => Promise<void>;
+  ) => Promise<unknown>;
   currentUserId?: string;
 }
 
@@ -75,19 +77,28 @@ export const NewConversationDialog = ({
     }
   };
 
+  // One rule for the Create button and for creating, so the button is never enabled for a create that would not
+  // run. A channel needs a name, and either members or "Company-wide channel".
+  const canCreate =
+    type === 'direct'
+      ? selectedMembers.length > 0
+      : type === 'group'
+        ? !!name.trim() && selectedMembers.length > 0
+        : !!name.trim() && (isCompanyWide || selectedMembers.length > 0);
+
   const handleCreate = async () => {
-    if (selectedMembers.length === 0 && !isCompanyWide) return;
-    if ((type === 'group' || type === 'channel') && !name.trim()) return;
+    if (!canCreate) return;
 
     setIsCreating(true);
     try {
-      await onCreateConversation(
+      const created = await onCreateConversation(
         type,
         selectedMembers,
         type === 'direct' ? undefined : name,
         type === 'channel' ? description : undefined,
         isCompanyWide
       );
+      if (!created) return;
       onOpenChange(false);
       // Reset form
       setType('direct');
@@ -153,9 +164,11 @@ export const NewConversationDialog = ({
                 {filteredMembers.map(member => (
                   <button
                     key={member.id}
+                    type="button"
+                    aria-pressed={selectedMembers.includes(member.id)}
                     onClick={() => toggleMember(member.id)}
                     className={cn(
-                      "w-full flex items-center gap-3 p-2 rounded-lg transition-colors",
+                      "w-full flex items-center gap-3 p-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selectedMembers.includes(member.id)
                         ? "bg-primary/10 border border-primary/30"
                         : "hover:bg-muted/50"
@@ -255,9 +268,11 @@ export const NewConversationDialog = ({
                 {filteredMembers.map(member => (
                   <button
                     key={member.id}
+                    type="button"
+                    aria-pressed={selectedMembers.includes(member.id)}
                     onClick={() => toggleMember(member.id)}
                     className={cn(
-                      "w-full flex items-center gap-3 p-2 rounded-lg transition-colors",
+                      "w-full flex items-center gap-3 p-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selectedMembers.includes(member.id)
                         ? "bg-primary/10 border border-primary/30"
                         : "hover:bg-muted/50"
@@ -340,9 +355,11 @@ export const NewConversationDialog = ({
                     {filteredMembers.map(member => (
                       <button
                         key={member.id}
+                        type="button"
+                        aria-pressed={selectedMembers.includes(member.id)}
                         onClick={() => toggleMember(member.id)}
                         className={cn(
-                          "w-full flex items-center gap-3 p-2 rounded-lg transition-colors",
+                          "w-full flex items-center gap-3 p-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           selectedMembers.includes(member.id)
                             ? "bg-primary/10 border border-primary/30"
                             : "hover:bg-muted/50"
@@ -376,12 +393,7 @@ export const NewConversationDialog = ({
           </Button>
           <Button
             onClick={handleCreate}
-            disabled={
-              isCreating ||
-              (type === 'direct' && selectedMembers.length === 0) ||
-              (type === 'group' && (!name.trim() || selectedMembers.length === 0)) ||
-              (type === 'channel' && !name.trim() && !isCompanyWide)
-            }
+            disabled={isCreating || !canCreate}
           >
             {isCreating ? (
               <div className="h-4 w-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" />

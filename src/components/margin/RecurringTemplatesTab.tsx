@@ -134,7 +134,7 @@ export function RecurringTemplatesTab() {
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">Loading…</p>
         ) : loadError ? (
           <div className="border-t border-border/60 px-4 pt-4">
-            <MarginLoadError title="Recurring expenses could not load" message={loadError} onRetry={refresh} />
+            <MarginLoadError surface="card" title="Recurring expenses could not load" message={loadError} onRetry={refresh} />
           </div>
         ) : rows.length === 0 ? (
           <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">

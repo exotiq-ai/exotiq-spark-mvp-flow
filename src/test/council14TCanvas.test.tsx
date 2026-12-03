@@ -107,12 +107,19 @@ describe("rows on the canvas hover on the full muted fill (fable-B R13-3, opus-B
     "src/components/dashboard/pulse/FleetStatusRows.tsx",
     "src/components/dashboard/pulse/VehiclesOutNow.tsx",
     "src/components/dashboard/pulse/NextFourHours.tsx",
+    "src/components/dashboard/CoreEnhanced.tsx",
     "src/components/motoriq/MotorIQOverview.tsx",
     "src/components/photos/PhotoHubTab.tsx",
   ];
-  it.each(pageRows)("%s: hover:bg-muted, never a fraction of it", (file) => {
+  // Round 15 (fable-B R14-1): the full-width rows take the one recipe, CANVAS_ROW_HOVER (src/lib/canvasRow.ts).
+  it("the shared row recipe hovers on the full muted fill", () => {
+    const recipe = read("src/lib/canvasRow.ts");
+    expect(recipe).toContain("hover:bg-muted");
+    expect(recipe).not.toMatch(/hover:bg-muted\/\d+/);
+  });
+  it.each(pageRows)("%s: hover:bg-muted (or the shared recipe), never a fraction of it", (file) => {
     const src = read(file);
-    expect(src).toContain("hover:bg-muted");
+    expect(src).toMatch(/hover:bg-muted\b|CANVAS_ROW_HOVER/);
     expect(src).not.toMatch(/hover:bg-muted\/\d+/);
   });
 });
@@ -129,9 +136,27 @@ describe("list dividers on the canvas are full strength (fable-B R13-4, sonnet-B
     "src/components/dashboard/VerificationSection.tsx",
     "src/components/dashboard/DamageClaimsSection.tsx",
     "src/components/photos/PhotoHubTab.tsx",
+    // Round 15 (opus-B R14-2, fable-B R13-4): FleetCopilot's summary rule, the Rari divider, Margin's net line.
+    "src/components/dashboard/CoreEnhanced.tsx",
+    "src/components/rari/RariVoiceInterface.tsx",
+    "src/components/margin/MarginOverview.tsx",
   ];
   it.each(pageLists)("%s: no softened divider", (file) => {
     expect(read(file)).not.toMatch(/(?:border|divide)-border\/\d+/);
+  });
+
+  it("files that also hold a white card: the page rules are full, the card's own stays soft (opus-B R14-2, R14-7)", () => {
+    // Margin → Payouts: the summary rail on the page; the table below it is in a card.
+    expect(read("src/components/margin/PartnerPayoutsTab.tsx")).toMatch(/label="Partner payout totals"\s+className="border-b border-border pb-4"/);
+    // Demand forecast: every list and strip on the page is full; the one soft rule is inside the outlook card.
+    const forecast = read("src/components/dashboard/EventImpactOverview.tsx");
+    expect(forecast.match(/(?:border|divide)-border\/\d+/g)).toEqual(["border-border/60"]);
+    expect(forecast).toContain('<div className="mt-3 space-y-0.5 border-t border-border/60 pt-3 text-sm text-muted-foreground">');
+    // The module-body skeleton stands in for a list on the page.
+    const skeletons = read("src/components/ui/skeleton-specialized.tsx");
+    const body = skeletons.slice(skeletons.indexOf("export const SkeletonModuleBody"), skeletons.indexOf("// Alert Card skeleton"));
+    expect(body).toContain('<div className="divide-y divide-border border-y border-border">');
+    expect(body).not.toMatch(/(?:border|divide)-border\/\d+/);
   });
 
   it("keeps the softer divider inside a white card", () => {

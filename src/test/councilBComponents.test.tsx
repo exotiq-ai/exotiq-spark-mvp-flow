@@ -23,6 +23,10 @@ vi.mock('@/hooks/useModuleNavigation', () => ({
   useModuleNavigation: () => ({ goToPayments: vi.fn(), goToBookingDetails: vi.fn() }),
 }));
 vi.mock('@/components/dialogs/PaymentExportDialog', () => ({ PaymentExportDialog: () => null }));
+// Round 15 (opus-B R14-1): what is owed is read from the fleet rows (the one rule Home uses), not the function.
+vi.mock('@/hooks/useLocationFilteredFleet', () => ({
+  useLocationFilteredFleet: () => ({ bookings: [], payments: [], vehicles: [], loading: false, error: null }),
+}));
 
 const booking = {
   customer_name: 'Avery Example',
@@ -58,7 +62,8 @@ const history = {
     },
   ],
 };
-const summary = { total_collected: 1322408, balance_due: 0, balance_due_count: 0, outstanding: [] };
+// The function's own balance_due / outstanding are no longer read; only total_collected is.
+const summary = { total_collected: 1322408 };
 
 const mockBackend = (balance: Record<string, unknown>, historyResult: { data: unknown; error: unknown } = { data: history, error: null }) => {
   invoke.mockImplementation(async (name: string) =>

@@ -119,9 +119,10 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
         )}
       </Tile>
 
+      {/* With nothing now or later the body says so once; the caption would only repeat it. */}
       <Tile
         label="Next 4 hours"
-        sub={upcoming.length > 0 ? `${upcoming.length} scheduled` : NEXT_HOURS_EMPTY}
+        sub={upcoming.length > 0 ? `${upcoming.length} scheduled` : later.length > 0 ? NEXT_HOURS_EMPTY : undefined}
         ariaLabel={`Next 4 hours: ${
           upcoming.length > 0
             ? `${upcoming.length} scheduled: ${movesText(upcoming, NEAR_TIME)}`
@@ -154,10 +155,11 @@ const LATER_TIME = "MMM d · h:mm a";
 const movesText = (moves: UpcomingMove[], timeFormat: string) =>
   moves.map((u) => `${u.kind === "pickup" ? "pickup" : "return"} ${u.label} at ${format(u.time, timeFormat)}`).join(", ");
 
+// Spans, not a list: the card is a button, which may hold only phrasing content. Its name already reads the moves.
 const MoveList = ({ moves, timeFormat }: { moves: UpcomingMove[]; timeFormat: string }) => (
-  <ul className="space-y-1.5">
+  <span className="block space-y-1.5">
     {moves.map((u) => (
-      <li key={u.id} className="flex items-center gap-2.5 text-sm">
+      <span key={u.id} className="flex items-center gap-2.5 text-sm">
         {u.kind === "pickup" ? (
           <ArrowUpRight className="h-3.5 w-3.5 text-success-text flex-shrink-0" aria-label="Pickup" />
         ) : (
@@ -167,9 +169,9 @@ const MoveList = ({ moves, timeFormat }: { moves: UpcomingMove[]; timeFormat: st
         <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
           {format(u.time, timeFormat)}
         </span>
-      </li>
+      </span>
     ))}
-  </ul>
+  </span>
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -183,7 +185,8 @@ const Tile = ({
   className,
 }: {
   label: string;
-  sub: React.ReactNode;
+  /** The caption beside the title; none when the body already says it. */
+  sub?: React.ReactNode;
   /** The card's name for a screen reader: its title, its figure and where it opens. */
   ariaLabel: string;
   onClick: () => void;
@@ -206,7 +209,7 @@ const Tile = ({
       {/* The caption wraps under the title when the row is narrow; neither is ever cut. */}
       <span className={cn("flex w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5", hasBody && "mb-3")}>
         <span className="whitespace-nowrap text-sm font-semibold text-foreground">{label}</span>
-        <span className="text-xs text-muted-foreground">{sub}</span>
+        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
       </span>
       {hasBody && <span className="flex w-full flex-col">{children}</span>}
     </button>
@@ -226,33 +229,34 @@ const FleetBar = ({
   const total = out + available + maintenance;
   if (total === 0) return null;
   const seg = (n: number) => `${(n / total) * 100}%`;
+  // Spans with block display throughout: this sits inside the card's button, which may hold only phrasing content.
   return (
-    <div className="space-y-2">
-      <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-        {out > 0 && <div className="bg-primary" style={{ width: seg(out) }} />}
+    <span className="block space-y-2">
+      <span className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+        {out > 0 && <span className="block bg-primary" style={{ width: seg(out) }} />}
         {available > 0 && (
-          <div className="bg-success/70" style={{ width: seg(available) }} />
+          <span className="block bg-success/70" style={{ width: seg(available) }} />
         )}
         {maintenance > 0 && (
-          <div className="bg-warning/70" style={{ width: seg(maintenance) }} />
+          <span className="block bg-warning/70" style={{ width: seg(maintenance) }} />
         )}
-      </div>
+      </span>
       {/* The counts as rows, figures on the right, like a short table under the bar. */}
-      <ul className="space-y-1 text-xs text-muted-foreground">
+      <span className="block space-y-1 text-xs text-muted-foreground">
         <Legend dot="bg-primary" label="Out" count={out} />
         <Legend dot="bg-success/70" label="Available" count={available} />
         {maintenance > 0 && <Legend dot="bg-warning/70" label="In maintenance" count={maintenance} />}
-      </ul>
-    </div>
+      </span>
+    </span>
   );
 };
 
 const Legend = ({ dot, label, count }: { dot: string; label: string; count: number }) => (
-  <li className="flex items-center gap-1.5">
+  <span className="flex items-center gap-1.5">
     <span className={cn("h-1.5 w-1.5 rounded-full", dot)} aria-hidden />
     <span className="flex-1">{label}</span>
     <span className="tabular-nums text-foreground">{count}</span>
-  </li>
+  </span>
 );
 
 export default PulseStrip;

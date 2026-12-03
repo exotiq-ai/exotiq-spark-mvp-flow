@@ -3,6 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { fleetStatusCounts } from "@/lib/fleetMetrics";
 import { fleetStatusSegments } from "@/components/charts/FleetStatusDonut";
+import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import { cn } from "@/lib/utils";
 
 /**
  * Fleet status as the flat hairline rows the rest of Pulse uses. The donut drew one ring that was almost
@@ -28,7 +30,7 @@ export const FleetStatusRows = () => {
               type="button"
               onClick={() => navigate(segment.route)}
               aria-label={`${segment.value} ${segment.label}. Open ${segment.destination}`}
-              className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn("flex min-h-11 min-w-0 items-center gap-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", CANVAS_ROW_HOVER)}
             >
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-full"

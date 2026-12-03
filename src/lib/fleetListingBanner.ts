@@ -25,3 +25,14 @@ export function lowerListingBannerHiddenAt(hiddenAtPublishable: number | undefin
   if (hiddenAtPublishable === undefined) return undefined;
   return publishable < hiddenAtPublishable ? publishable : hiddenAtPublishable;
 }
+
+/**
+ * What the hook stores once the live count is known. Once more ready cars are waiting than when the summary was
+ * hidden, the summary is back on screen, so the number is cleared (undefined): the ⋯ menu stops offering to show
+ * it, and it does not vanish again on its own when "Publish all ready" takes the count back down. Otherwise the
+ * number follows the count down (lowerListingBannerHiddenAt).
+ */
+export function settledListingBannerHiddenAt(hiddenAtPublishable: number | undefined, publishable: number): number | undefined {
+  if (hiddenAtPublishable === undefined || listingBannerVisible(hiddenAtPublishable, publishable)) return undefined;
+  return lowerListingBannerHiddenAt(hiddenAtPublishable, publishable);
+}

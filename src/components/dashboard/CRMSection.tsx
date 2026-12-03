@@ -11,7 +11,7 @@ import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { useFleet } from "@/contexts/FleetContext";
 import { useTeam } from "@/contexts/TeamContext";
 import { useRevenueGrowth } from "@/hooks/useGrowthCalculation";
-import { SkeletonTable } from "@/components/ui/skeleton-card";
+import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 import { KpiMoney, KpiRail } from "@/components/common/KpiRail";
 import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -181,18 +181,6 @@ export const CRMSection = () => {
 
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <ModuleHeader title="Customers" />
-        <div className="h-14 bg-muted/50 rounded-lg animate-pulse" />
-        <Card variant="flat" className="p-6">
-          <SkeletonTable rows={6} />
-        </Card>
-      </div>
-    );
-  }
-
   const vipShare = Math.round((vipCustomers.length / Math.max(customers.length, 1)) * 100);
 
   return (
@@ -216,6 +204,9 @@ export const CRMSection = () => {
         </div>
       </ModuleHeader>
 
+      {/* While the customers load, the header and its buttons are already drawn; the summary row and the
+          list are the shared skeleton in their shape. */}
+      {loading ? <TabBodySkeleton figures={4} rows={6} label="Loading customers" /> : (<>
       <KpiRail
         label="Customer totals"
         items={[
@@ -318,7 +309,7 @@ export const CRMSection = () => {
               // actions are its siblings (they used to be buttons nested inside a role="button" card).
               <div
                 key={customer.id}
-                className="p-4 rounded-xl border border-border/60 bg-card"
+                className="p-4 rounded-xl border bg-card"
               >
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div className="min-w-0 flex-1">
@@ -497,6 +488,7 @@ export const CRMSection = () => {
           onShowMore={() => setVisibleCount((c) => c + PAGE_SIZE)}
         />
       </div>
+      </>)}
 
       {/* Dialogs */}
       {selectedCustomer && (

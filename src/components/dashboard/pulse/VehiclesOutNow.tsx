@@ -6,6 +6,8 @@ import { fleetStatusCounts, lateReturnsAt, onRentBookingsAt } from "@/lib/fleetM
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { ChevronRight } from "lucide-react";
+import { CANVAS_ROW_HOVER } from "@/lib/canvasRow";
+import { cn } from "@/lib/utils";
 import { differenceInMinutes, differenceInHours, differenceInDays } from "date-fns";
 
 interface RentalWithCountdown {
@@ -105,7 +107,7 @@ export const VehiclesOutNow = () => {
               type="button"
               onClick={() => navigate(moduleIdToPath("book", { bookingId: rental.bookingId }))}
               aria-label={`${rental.vehicleName}, ${rental.customerName}, ${styles.label}: ${rental.timeRemaining}. View booking`}
-              className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md py-2 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn("flex min-h-11 min-w-0 items-center gap-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", CANVAS_ROW_HOVER)}
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{rental.vehicleName}</span>

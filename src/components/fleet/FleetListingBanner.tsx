@@ -110,7 +110,7 @@ export const FleetListingBanner = ({ onPublished, hiddenAtPublishable, onHide }:
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0">
-          <Button variant="outline" size="sm" className="h-10 lg:h-9" onClick={() => window.open(url, '_blank')}>
+          <Button variant="outline" size="sm" className="h-10 lg:h-9" onClick={() => window.open(url, '_blank', 'noopener')}>
             <ExternalLink className="h-4 w-4 mr-2" />
             View site
           </Button>
