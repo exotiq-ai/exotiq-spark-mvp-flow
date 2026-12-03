@@ -37,16 +37,19 @@ describe("Home: the Bookings tile says what it counts (opus-A R6-4)", () => {
   });
 });
 
-describe("Home: spacing under the attention list (sonnet-A R6-2)", () => {
+// Owner, 2026-12-03: the attention list and the week row are cards now (ownerFeedbackHomeCards.test.ts).
+describe("Home: the attention list's footer and the week row (sonnet-A R6-2, owner)", () => {
   const brief = read("src/components/dashboard/DailyBriefCard.tsx");
-  it("'See N more' is a text link on the list's left edge with a touch area from .link-hit", () => {
+  it("'See N more' is the list card's footer row: 40 px, full width, under a rule, on the rows' inset", () => {
     const button = brief.slice(brief.indexOf("onClick={onToggleShowAll}"), brief.indexOf("See ${issues.length - 5} more"));
-    expect(button).toContain("link-hit");
-    expect(button).not.toMatch(/\bpx-2\b/);
-    expect(button).not.toContain("min-h-[40px]");
+    expect(button).toContain("min-h-10");
+    expect(button).toContain("w-full");
+    expect(button).toContain("border-t");
+    expect(button).toContain("px-4 sm:px-5");
   });
-  it("the summarize row is set off by the page's band gap above, as below", () => {
-    expect(brief).toMatch(/<div className="pt-3 sm:pt-5" data-testid="brief-digest-strip">/);
+  it("the summarize row is its own card, in the brief's 20 px rhythm", () => {
+    expect(brief).toMatch(/<div className=\{HOME_CARD\} data-testid="brief-digest-strip">/);
+    expect(brief).toContain('<section className="space-y-5" aria-label="Daily brief">');
     expect(read("src/components/dashboard/DashboardOverviewEnhanced.tsx")).toContain("space-y-8 sm:space-y-10");
   });
 });

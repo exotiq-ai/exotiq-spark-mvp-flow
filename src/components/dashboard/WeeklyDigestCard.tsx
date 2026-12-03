@@ -68,6 +68,8 @@ interface WeeklyDigestCardProps {
   vehicles: unknown[];
   /** "card" = full digest card (week view); "strip" = single-row glance (today view) */
   variant?: "card" | "strip";
+  /** Extra classes for the strip's row (Home puts it on a card: no rule above, the card's inset). */
+  stripClassName?: string;
   onExpand?: () => void;
 }
 
@@ -76,6 +78,7 @@ export const WeeklyDigestCard = ({
   vehicles,
   variant = "card",
   onExpand,
+  stripClassName,
 }: WeeklyDigestCardProps) => {
   const { user } = useAuth();
   const [digest, setDigest] = useState<DigestData | null>(null);
@@ -161,7 +164,7 @@ export const WeeklyDigestCard = ({
           type="button"
           onClick={handleGenerateDigest}
           disabled={generating}
-          className="w-full min-h-[44px] flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          className={cn("w-full min-h-[44px] flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-xs text-muted-foreground hover:text-foreground transition-colors", stripClassName)}
         >
           <span className="flex items-center gap-2">
             {generating ? (
@@ -182,7 +185,7 @@ export const WeeklyDigestCard = ({
         <button
           type="button"
           onClick={handleClick}
-          className="w-full min-h-[44px] flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-xs hover:bg-muted/30 transition-colors group"
+          className={cn("w-full min-h-[44px] flex items-center justify-between gap-3 py-2.5 border-t border-border/50 text-xs hover:bg-muted/30 transition-colors group", stripClassName)}
         >
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0 text-left text-muted-foreground">
             <span className="font-medium text-foreground whitespace-nowrap">

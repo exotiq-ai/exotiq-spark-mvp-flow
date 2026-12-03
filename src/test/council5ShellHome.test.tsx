@@ -86,11 +86,11 @@ describe("Recent activity (opus-A R4-11, fable-A R4-16, opus-C R4-5)", () => {
     expect(activityRefsText(one.refs, one.count)).toBe("BK-03634");
   });
 
-  it("is a flat list with the booking-site globe, not a boxed timeline", () => {
+  // Owner, 2026-12-03: the list sits on a Home card (ownerFeedbackHomeCards.test.ts); still no timeline rail.
+  it("is a plain list with the booking-site globe, not a timeline", () => {
     const src = readFileSync("src/components/dashboard/widgets/LiveActivityStrip.tsx", "utf8");
-    expect(src).not.toContain("rounded-xl border");
     expect(src).not.toContain("hairline rail");
-    expect(src).toContain("divide-y divide-border/40");
+    expect(src).toContain("divide-y divide-border/60");
     expect(src).toContain("Globe");
   });
 });

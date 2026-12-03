@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { HOME_CARD } from "@/lib/homeSurface";
 import { formatDistanceToNow } from "date-fns";
 import {
   CalendarPlus,
@@ -73,19 +74,21 @@ export const LiveActivityStrip = () => {
     <section className="space-y-2" aria-label="Recent team activity">
       <h2 className="section-title text-foreground">Recent activity</h2>
 
+      {/* The list is a card; rows run edge to edge so a row's hover fills the card's width. */}
+      <div className={cn(HOME_CARD, "overflow-hidden")}>
       {loading ? (
-        <div className="divide-y divide-border/40" aria-hidden="true">
+        <div className="divide-y divide-border/60" aria-hidden="true">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="flex min-h-[40px] items-center gap-3 py-2">
+            <div key={i} className="flex min-h-[40px] items-center gap-3 px-4 py-2 sm:px-5">
               <div className="h-2.5 w-2/3 rounded bg-muted/70 animate-pulse" />
               <div className="ml-auto h-2 w-16 rounded bg-muted/50 animate-pulse" />
             </div>
           ))}
         </div>
       ) : groups.length === 0 ? (
-        <p className="py-1 text-sm text-muted-foreground">No team activity yet.</p>
+        <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">No team activity yet.</p>
       ) : (
-        <ul className="divide-y divide-border/40">
+        <ul className="divide-y divide-border/60">
           {groups.map((g) => {
             const isSystem = kindOf(g.activityType) === "system";
             const Icon = isSystem ? Globe : iconMap[g.activityType] || ActivityIcon;
@@ -121,18 +124,19 @@ export const LiveActivityStrip = () => {
                   <button
                     type="button"
                     onClick={open}
-                    className="w-full min-h-[40px] flex items-center gap-3 py-2 text-left rounded-sm hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full min-h-[40px] flex items-center gap-3 px-4 py-2 text-left sm:px-5 hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
                     {content}
                   </button>
                 ) : (
-                  <div className="min-h-[40px] flex items-center gap-3 py-2">{content}</div>
+                  <div className="min-h-[40px] flex items-center gap-3 px-4 py-2 sm:px-5">{content}</div>
                 )}
               </li>
             );
           })}
         </ul>
       )}
+      </div>
     </section>
   );
 };

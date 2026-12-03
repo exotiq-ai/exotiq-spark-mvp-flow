@@ -99,11 +99,11 @@ describe("dashboard home", () => {
     expect(overview).toMatch(/className="md:hidden"[^>]*>\s*<QuickJumpTiles/);
   });
 
-  it("draws the pulse strip flat, three across from lg, with one empty phrase", () => {
+  // Owner, 2026-12-03: the panels are cards again (ownerFeedbackHomeCards.test.ts).
+  it("draws the pulse strip three across from lg, with one empty phrase", () => {
     const strip = readFileSync("src/components/dashboard/PulseStrip.tsx", "utf8");
     expect(strip).not.toContain("Nothing on the horizon");
     expect(strip).not.toContain("Quiet stretch ahead");
-    expect(strip).not.toContain("rounded-xl border");
     expect(strip).toContain("lg:grid-cols-3");
   });
 });

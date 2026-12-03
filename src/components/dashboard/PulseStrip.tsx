@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
+import { HOME_CARD, HOME_CARD_BUTTON } from "@/lib/homeSurface";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { fleetStatusCounts } from "@/lib/fleetMetrics";
 import { useChartData } from "@/hooks/useChartData";
@@ -61,11 +62,11 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
   return (
     // Below lg: one column on a phone; from 640 px Revenue and Fleet side by side with Next 4 hours
     // across the row beneath. Three columns only from lg: at 768 three columns beside the rail were
-    // about 210 px each, so titles wrapped and captions were cut. The tiles stretch to the row's
-    // height, so the rules between them are the same length.
+    // about 210 px each, so titles wrapped and captions were cut. Each tile is a card (owner,
+    // 2026-12-03); the cards stretch to the row's height, so a row's cards are the same height.
     <div
       data-testid="pulse-strip"
-      className="grid grid-cols-1 border-y border-border/60 sm:grid-cols-2 lg:grid-cols-3"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
     >
       {/* The tile is about the last 30 days, so it leads with that figure and its change against the
           30 days before. Today's collected amount is the footnote. */}
@@ -73,7 +74,6 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
         label="Revenue"
         sub="Booked, last 30 days"
         onClick={() => onModuleClick("margin")}
-        className="sm:pr-5"
       >
         <span className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="text-xl font-semibold leading-none tabular-nums text-foreground">
@@ -97,7 +97,6 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
         label="Fleet"
         sub={fleet.total === 0 ? "No vehicles yet" : `${fleet.out} of ${fleet.total} on rent`}
         onClick={() => onModuleClick("pulse")}
-        className="border-t border-border/60 sm:border-l sm:border-t-0 sm:pl-5 lg:pr-5"
       >
         {fleet.total > 0 && (
           <FleetBar out={fleet.out} available={fleet.available} maintenance={fleet.maintenance} />
@@ -108,7 +107,7 @@ export const PulseStrip = ({ onModuleClick }: PulseStripProps) => {
         label="Next 4 hours"
         sub={upcoming.length > 0 ? `${upcoming.length} scheduled` : NEXT_HOURS_EMPTY}
         onClick={() => onModuleClick("book")}
-        className="border-t border-border/60 sm:col-span-2 lg:col-span-1 lg:border-l lg:border-t-0 lg:pl-5"
+        className="sm:col-span-2 lg:col-span-1"
       >
         {upcoming.length > 0 ? (
           <MoveList moves={upcoming} timeFormat="h:mm a" />
@@ -162,8 +161,9 @@ const Tile = ({
       type="button"
       onClick={onClick}
       className={cn(
-        "group flex min-h-[44px] flex-col text-left py-3 sm:py-4",
-        "transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        "group flex min-h-[44px] flex-col text-left p-4 sm:p-5",
+        HOME_CARD,
+        HOME_CARD_BUTTON,
         className,
       )}
     >

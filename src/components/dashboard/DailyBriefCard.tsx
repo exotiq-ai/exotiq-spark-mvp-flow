@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { HOME_CARD } from "@/lib/homeSurface";
 import {
   ChevronRight,
   CheckCircle2,
@@ -127,18 +128,22 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
         showWeekToggle={showWeekToggle}
       />
 
-      {/* KPI rail — large tabular numerals, delta chips, hairline dividers */}
-      <HeroKpiRail
-        out={facts.out}
-        pickupsToday={facts.pickupsToday}
-        returnsToday={facts.returnsToday}
-        collectedToday={facts.collectedToday}
-        utilization={facts.utilization}
-      />
+      {/* KPI rail — large tabular numerals, delta chips, hairline dividers — on its own card. */}
+      <div className={cn(HOME_CARD, "p-4 sm:p-5")}>
+        <HeroKpiRail
+          out={facts.out}
+          pickupsToday={facts.pickupsToday}
+          returnsToday={facts.returnsToday}
+          collectedToday={facts.collectedToday}
+          utilization={facts.utilization}
+        />
+      </div>
 
       {/* Punch list first — the reason the user opened the app */}
       {facts.isClear ? (
-        <AllClear />
+        <div className={cn(HOME_CARD, "px-4 py-3 sm:px-5")}>
+          <AllClear />
+        </div>
       ) : (
         <TieredPunchList
           issues={rankedIssues}
@@ -153,12 +158,14 @@ export const DailyBriefCard = ({ onModuleClick }: DailyBriefCardProps) => {
           page's band gap (32 px, 40 px from sm: 20 px of space-y-5 plus this padding), the same gap
           that follows it, so the row sits evenly between the list and the next band. */}
       {showWeekToggle && (
-        <div className="pt-3 sm:pt-5" data-testid="brief-digest-strip">
+        <div className={HOME_CARD} data-testid="brief-digest-strip">
           <WeeklyDigestCard
             bookings={fleet.bookings}
             vehicles={fleet.vehicles}
             variant="strip"
             onExpand={() => setMode("week")}
+            // On its own card: no rule above, the card's inset on both sides.
+            stripClassName="border-t-0 rounded-xl px-4 sm:px-5"
           />
         </div>
       )}
@@ -182,13 +189,14 @@ const TieredPunchList = ({
   onIssueClick: (issue: DailyBriefIssue) => void;
 }) => {
   // One list, one style: hairlines between every row, the critical tier first. (Two lists, one with
-  // rules and one without, left a single rule between the tiers that looked accidental.)
+  // rules and one without, left a single rule between the tiers that looked accidental.) The list is a
+  // card; its rows run edge to edge so a row's hover fills the card's width.
   const ordered = orderBriefIssues(visibleIssues);
 
   return (
-    <div className="space-y-3">
+    <div className={cn(HOME_CARD, "overflow-hidden")}>
       {ordered.length > 0 && (
-        <ul className="divide-y divide-border/40" data-testid="brief-issues">
+        <ul className="divide-y divide-border/60" data-testid="brief-issues">
           {ordered.map((issue, i) => (
             <IssueRow
               key={issue.id}
@@ -206,9 +214,8 @@ const TieredPunchList = ({
           type="button"
           onClick={onToggleShowAll}
           aria-expanded={showAllIssues}
-          // On the content edge, like the headings above and below; a text link with a 40 px touch
-          // area from .link-hit instead of a 40 px-tall box that added air under the list.
-          className="link-hit block w-fit text-xs text-muted-foreground hover:text-foreground transition-colors rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          // The card's footer: a 40 px row under a rule, on the rows' inset.
+          className="block w-full min-h-10 border-t border-border/60 px-4 sm:px-5 text-left text-xs text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           {showAllIssues ? "Show top 5" : `See ${issues.length - 5} more`}
         </button>
@@ -242,9 +249,9 @@ const IssueRow = ({
         onClick={onClick}
         disabled={!clickable}
         className={cn(
-          "group w-full text-left flex items-center gap-3 px-2",
+          "group w-full text-left flex items-center gap-3 px-4 sm:px-5",
           "transition-colors hover:bg-muted/40 disabled:hover:bg-transparent disabled:cursor-default",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           isCritical ? "min-h-[44px] py-2" : "min-h-[40px] py-1.5",
         )}
       >
@@ -349,7 +356,7 @@ const ModeToggle = ({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
         className={cn(
           "px-3.5 py-1.5 rounded-full font-medium transition-colors flex items-center gap-1.5 min-h-[40px]",
           mode === id
-            ? "bg-background text-foreground shadow-sm"
+            ? "bg-card text-foreground shadow-sm"
             : "text-muted-foreground hover:text-foreground",
         )}
       >

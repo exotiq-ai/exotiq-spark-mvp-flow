@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { HOME_CARD, HOME_CARD_BUTTON } from "@/lib/homeSurface";
 import {
   Calendar,
   Car,
@@ -85,9 +86,9 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
             type="button"
             onClick={() => onModuleClick(tile.id)}
             className={cn(
-              "group relative text-left rounded-xl border border-border/60 bg-card/40 p-4",
-              "transition-colors hover:border-border hover:bg-card",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "group relative text-left p-4",
+              HOME_CARD,
+              HOME_CARD_BUTTON,
               "min-h-[88px] flex flex-col justify-between",
             )}
           >
