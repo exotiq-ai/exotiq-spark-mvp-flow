@@ -223,7 +223,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
           <div className="space-y-2">
             <Label htmlFor="vehicle">Vehicle *</Label>
             <Select value={formData.vehicle_id} onValueChange={(value) => setFormData({ ...formData, vehicle_id: value })}>
-              <SelectTrigger>
+              <SelectTrigger id="vehicle">
                 <SelectValue placeholder="Select vehicle" />
               </SelectTrigger>
               <SelectContent>
@@ -236,11 +236,11 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
             </Select>
           </div>
 
-          {/* Claim Type */}
+          {/* Claim type */}
           <div className="space-y-2">
-            <Label htmlFor="claim_type">Claim Type *</Label>
+            <Label htmlFor="claim_type">Claim type *</Label>
             <Select value={formData.claim_type} onValueChange={(value) => setFormData({ ...formData, claim_type: value })}>
-              <SelectTrigger>
+              <SelectTrigger id="claim_type">
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
@@ -258,7 +258,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
           <div className="space-y-2">
             <Label htmlFor="severity">Severity *</Label>
             <Select value={formData.severity} onValueChange={(value) => setFormData({ ...formData, severity: value })}>
-              <SelectTrigger>
+              <SelectTrigger id="severity">
                 <SelectValue placeholder="Select severity" />
               </SelectTrigger>
               <SelectContent>
@@ -289,7 +289,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
 
           {/* Photo Upload */}
           <div className="space-y-2">
-            <Label>Damage photos</Label>
+            <Label id="damage-photos-label">Damage photos</Label>
             <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-4 text-center hover:border-primary/50 transition-colors">
               <input
                 ref={fileInputRef}
@@ -299,6 +299,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
                 onChange={handlePhotoUpload}
                 className="hidden"
                 id="damage-photo-upload"
+                aria-labelledby="damage-photos-label"
               />
               <label
                 htmlFor="damage-photo-upload"
@@ -344,7 +345,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
             </p>
           </div>
 
-          {/* Estimated Cost */}
+          {/* Estimated cost */}
           <div className="space-y-2">
             <Label htmlFor="estimated_cost">Estimated cost</Label>
             <Input

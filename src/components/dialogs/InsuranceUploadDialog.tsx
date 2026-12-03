@@ -204,7 +204,7 @@ export const InsuranceUploadDialog = ({
           {/* Insurance Details */}
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="insurance-provider">Insurance Provider *</Label>
+              <Label htmlFor="insurance-provider">Insurance provider *</Label>
               <Input
                 id="insurance-provider"
                 placeholder="e.g., State Farm, GEICO, Progressive"
@@ -215,7 +215,7 @@ export const InsuranceUploadDialog = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="policy-number">Policy Number *</Label>
+              <Label htmlFor="policy-number">Policy number *</Label>
               <Input
                 id="policy-number"
                 placeholder="e.g., POL-123456789"

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useId } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -51,6 +51,7 @@ export const LogPastBookingDialog = ({
   const { currentTeam, currentLocation } = useTeam();
   const { money } = useMoney();
 
+  const fieldId = useId();
   const [vehicleId, setVehicleId] = useState('');
   const [customerId, setCustomerId] = useState('new');
   const [customerName, setCustomerName] = useState('');
@@ -155,10 +156,11 @@ export const LogPastBookingDialog = ({
     testId,
   }: { value?: Date; onChange: (d?: Date) => void; label: string; testId: string }) => (
     <div className="space-y-2">
-      <Label>{label}</Label>
+      <Label htmlFor={`${fieldId}-${testId}`}>{label}</Label>
       <Popover>
         <PopoverTrigger asChild>
           <Button
+            id={`${fieldId}-${testId}`}
             variant="outline"
             data-testid={testId}
             className={cn('w-full justify-start text-left font-normal', !value && 'text-muted-foreground')}
@@ -207,9 +209,9 @@ export const LogPastBookingDialog = ({
           </Alert>
 
           <div className="space-y-2">
-            <Label>Vehicle</Label>
+            <Label htmlFor={`${fieldId}-vehicle`}>Vehicle</Label>
             <Select value={vehicleId} onValueChange={setVehicleId}>
-              <SelectTrigger data-testid="past-booking-vehicle">
+              <SelectTrigger id={`${fieldId}-vehicle`} data-testid="past-booking-vehicle">
                 <SelectValue placeholder="Select vehicle" />
               </SelectTrigger>
               <SelectContent className="z-[60] max-h-64">
@@ -223,9 +225,9 @@ export const LogPastBookingDialog = ({
           </div>
 
           <div className="space-y-2">
-            <Label>Renter</Label>
+            <Label htmlFor={`${fieldId}-renter`}>Renter</Label>
             <Select value={customerId} onValueChange={setCustomerId}>
-              <SelectTrigger data-testid="past-booking-customer">
+              <SelectTrigger id={`${fieldId}-renter`} data-testid="past-booking-customer">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="z-[60] max-h-64">
@@ -240,8 +242,9 @@ export const LogPastBookingDialog = ({
           {customerId === 'new' && (
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-2 sm:col-span-3">
-                <Label>Name</Label>
+                <Label htmlFor={`${fieldId}-name`}>Name</Label>
                 <Input
+                  id={`${fieldId}-name`}
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Full name"
@@ -249,12 +252,12 @@ export const LogPastBookingDialog = ({
                 />
               </div>
               <div className="space-y-2 sm:col-span-2">
-                <Label>Email (optional)</Label>
-                <Input value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="name@email.com" />
+                <Label htmlFor={`${fieldId}-email`}>Email (optional)</Label>
+                <Input id={`${fieldId}-email`} value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="name@email.com" />
               </div>
               <div className="space-y-2">
-                <Label>Phone (optional)</Label>
-                <Input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="Phone" />
+                <Label htmlFor={`${fieldId}-phone`}>Phone (optional)</Label>
+                <Input id={`${fieldId}-phone`} value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="Phone" />
               </div>
             </div>
           )}
@@ -266,8 +269,9 @@ export const LogPastBookingDialog = ({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label>Total collected</Label>
+              <Label htmlFor={`${fieldId}-total`}>Total collected</Label>
               <Input
+                id={`${fieldId}-total`}
                 type="number"
                 inputMode="decimal"
                 min="0"
@@ -283,14 +287,14 @@ export const LogPastBookingDialog = ({
               )}
             </div>
             <div className="space-y-2">
-              <Label>Pickup location (optional)</Label>
-              <Input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder={currentLocation?.name || 'Where it started'} />
+              <Label htmlFor={`${fieldId}-pickup`}>Pickup location (optional)</Label>
+              <Input id={`${fieldId}-pickup`} value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder={currentLocation?.name || 'Where it started'} />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label>Notes (optional)</Label>
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Anything worth keeping on the record" />
+            <Label htmlFor={`${fieldId}-notes`}>Notes (optional)</Label>
+            <Textarea id={`${fieldId}-notes`} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Anything worth keeping on the record" />
           </div>
 
           {error && (

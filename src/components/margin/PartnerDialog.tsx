@@ -98,9 +98,9 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Payout method</Label>
+            <Label id="p-method">Payout method</Label>
             <Select value={payoutMethod} onValueChange={setPayoutMethod}>
-              <SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger>
+              <SelectTrigger aria-labelledby="p-method"><SelectValue placeholder="Select method" /></SelectTrigger>
               <SelectContent>
                 {PAYOUT_METHODS.map((m) => (
                   <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
@@ -114,10 +114,10 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
           </div>
           <div className="flex items-center justify-between rounded-md border p-3">
             <div>
-              <div className="text-sm font-medium">Active</div>
+              <div id="p-active" className="text-sm font-medium">Active</div>
               <div className="text-xs text-muted-foreground">Inactive partners won't appear in vehicle assignment.</div>
             </div>
-            <Switch checked={isActive} onCheckedChange={setIsActive} />
+            <Switch checked={isActive} onCheckedChange={setIsActive} aria-labelledby="p-active" />
           </div>
         </form>
         <DialogFooter>

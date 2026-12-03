@@ -126,6 +126,12 @@ export function DepositLedgerTab() {
       ),
     [periodRows, bookingsById, vehicleLocations, locationIds, vehicleIds, sources],
   );
+  // A deposit held over 7 days is listed once, in the held group, even when its booking overlaps the period
+  // (round 11, sonnet-B R11-3).
+  const periodList = useMemo(() => {
+    const held = new Set(staleRows.map((r) => r.booking_id));
+    return rows.filter((r) => !held.has(r.booking_id));
+  }, [rows, staleRows]);
 
   const period = (r: DepositRow) => `${formatDay(r.start_date)} – ${formatDay(r.end_date)}`;
   const bookingBadge = (r: DepositRow) => {
@@ -213,12 +219,16 @@ export function DepositLedgerTab() {
             {staleRows.length > 0 && (
               <h3 className="border-t border-border/60 px-6 pb-2 pt-3 text-sm font-medium">In this period</h3>
             )}
-            {rows.length === 0 ? (
+            {periodList.length === 0 ? (
               <p className="border-t border-border/60 px-4 py-8 text-center text-sm text-muted-foreground">
-                {periodRows.length > 0 ? "No deposits match these filters." : "No deposits tracked in this period."}
+                {rows.length > 0
+                  ? "No other deposits in this period."
+                  : periodRows.length > 0
+                    ? "No deposits match these filters."
+                    : "No deposits tracked in this period."}
               </p>
             ) : (
-              ledgerRows(rows)
+              ledgerRows(periodList)
             )}
           </>
         )}

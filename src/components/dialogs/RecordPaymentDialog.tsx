@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useId } from "react";
 import {
   Dialog,
   DialogContent,
@@ -90,6 +90,7 @@ export const RecordPaymentDialog = ({
   const gasFeeSettings = useTeamGasFeeSettings();
   const teamGasFee = getGasFeeForTeam(gasFeeSettings.gasFeeAmount);
   const [loading, setLoading] = useState(false);
+  const fieldId = useId();
   const [existingPayments, setExistingPayments] = useState<Payment[]>([]);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [adjustments, setAdjustments] = useState<Adjustment[]>([]);
@@ -426,8 +427,9 @@ export const RecordPaymentDialog = ({
                 {gasFeeApplies && (
                 <div className="flex justify-between items-center">
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Gas/Re-fueling Fee</span>
+                    <span id={`${fieldId}-gas`} className="text-muted-foreground">Gas/re-fueling fee</span>
                     <Switch
+                      aria-labelledby={`${fieldId}-gas`}
                       checked={!gasFeeWaived}
                       onCheckedChange={(checked) => {
                         setGasFeeWaived(!checked);
@@ -532,11 +534,11 @@ export const RecordPaymentDialog = ({
               </div>
             </div>
 
-            {/* Payment Method */}
+            {/* Payment method */}
             <div className="space-y-2">
-              <Label>Payment Method *</Label>
+              <Label htmlFor={`${fieldId}-method`}>Payment method *</Label>
               <Select value={formData.payment_method} onValueChange={(value) => setFormData({ ...formData, payment_method: value })}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-method`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -568,11 +570,11 @@ export const RecordPaymentDialog = ({
               </div>
             )}
 
-            {/* Payment Type */}
+            {/* Payment type */}
             <div className="space-y-2">
-              <Label>Payment Type *</Label>
+              <Label htmlFor={`${fieldId}-type`}>Payment type *</Label>
               <Select value={formData.payment_type} onValueChange={handlePaymentTypeChange}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-type`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -612,7 +614,7 @@ export const RecordPaymentDialog = ({
                     <div key={adj.id} className="flex gap-2 items-start p-3 rounded-lg bg-muted/20 border border-border">
                       <div className="flex-1 space-y-2">
                         <Select value={adj.type} onValueChange={(v) => updateAdjustment(adj.id, "type", v)}>
-                          <SelectTrigger className="h-8 text-xs">
+                          <SelectTrigger aria-label="Adjustment type" className="h-8 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -622,6 +624,7 @@ export const RecordPaymentDialog = ({
                           </SelectContent>
                         </Select>
                         <Input
+                          aria-label="Adjustment description"
                           placeholder="Description..."
                           value={adj.description}
                           onChange={(e) => updateAdjustment(adj.id, "description", e.target.value)}
@@ -631,6 +634,7 @@ export const RecordPaymentDialog = ({
                       <div className="flex items-center gap-1">
                         <span className="text-xs text-muted-foreground">$</span>
                         <Input
+                          aria-label="Adjustment amount"
                           type="number"
                           min="0"
                           step="0.01"
@@ -660,10 +664,11 @@ export const RecordPaymentDialog = ({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Discount Amount ($)</Label>
+                  <Label htmlFor={`${fieldId}-discount`} className="text-xs">Discount amount ($)</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-2.5 top-1/2 transform -translate-y-1/2 h-3 w-3 text-muted-foreground" />
                     <Input
+                      id={`${fieldId}-discount`}
                       type="number"
                       min="0"
                       step="0.01"
@@ -676,9 +681,9 @@ export const RecordPaymentDialog = ({
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Reason</Label>
+                  <Label htmlFor={`${fieldId}-reason`} className="text-xs">Reason</Label>
                   <Select value={discountReason} onValueChange={setDiscountReason}>
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger id={`${fieldId}-reason`} className="h-8 text-xs">
                       <SelectValue placeholder="Select reason..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -701,7 +706,7 @@ export const RecordPaymentDialog = ({
             {/* Amount */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>Amount *</Label>
+                <Label htmlFor={`${fieldId}-amount`}>Amount *</Label>
                 {manualOverride && (
                   <button
                     type="button"
@@ -715,6 +720,7 @@ export const RecordPaymentDialog = ({
               <div className="relative">
                 <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
+                  id={`${fieldId}-amount`}
                   type="number"
                   min="0"
                   step="0.01"
@@ -739,8 +745,9 @@ export const RecordPaymentDialog = ({
 
             {/* Notes */}
             <div className="space-y-2">
-              <Label>Notes / Description</Label>
+              <Label htmlFor={`${fieldId}-notes`}>Notes / Description</Label>
               <Textarea
+                id={`${fieldId}-notes`}
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 placeholder="Add any additional notes..."

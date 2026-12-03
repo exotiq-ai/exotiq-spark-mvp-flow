@@ -149,8 +149,8 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Task Type */}
           <div className="space-y-2">
-            <Label className="text-foreground">Task type</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <Label id="task-type-label" htmlFor="task-type" className="text-foreground">Task type</Label>
+            <div role="group" aria-labelledby="task-type-label" className="grid grid-cols-3 gap-2">
               {TASK_TYPES.slice(0, 6).map((type) => {
                 const Icon = type.icon;
                 return (
@@ -171,7 +171,7 @@ export const CreateVehicleTaskDialog = ({
               })}
             </div>
             <Select value={taskType} onValueChange={(v) => setTaskType(v as TaskType)}>
-              <SelectTrigger>
+              <SelectTrigger id="task-type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -203,8 +203,8 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Priority */}
           <div className="space-y-2">
-            <Label className="text-foreground">Priority</Label>
-            <div className="flex gap-2">
+            <Label id="task-priority-label" className="text-foreground">Priority</Label>
+            <div role="group" aria-labelledby="task-priority-label" className="flex gap-2">
               {PRIORITIES.map((p) => (
                 <Button
                   key={p.value}
@@ -224,9 +224,9 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Assign To */}
           <div className="space-y-2">
-            <Label className="text-foreground">Assign To (Optional)</Label>
+            <Label htmlFor="task-assignee" className="text-foreground">Assign to (optional)</Label>
             <Select value={assignedTo} onValueChange={setAssignedTo}>
-              <SelectTrigger>
+              <SelectTrigger id="task-assignee">
                 <SelectValue placeholder="Leave unassigned" />
               </SelectTrigger>
               <SelectContent>
@@ -242,10 +242,11 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Due Date */}
           <div className="space-y-2">
-            <Label className="text-foreground">Due Date (Optional)</Label>
+            <Label htmlFor="task-due-date" className="text-foreground">Due date (optional)</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
+                  id="task-due-date"
                   variant="outline"
                   className={cn(
                     'w-full justify-start text-left font-normal',

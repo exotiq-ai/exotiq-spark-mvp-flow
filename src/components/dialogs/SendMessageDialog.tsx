@@ -34,7 +34,7 @@ export const SendMessageDialog = ({
 
   const messageTemplates = {
     confirmation: {
-      subject: "Booking Confirmation - ExotiQ Fleet",
+      subject: "Booking Confirmation - Exotiq Fleet",
       body: "Thank you for your booking! Your reservation has been confirmed. We look forward to serving you."
     },
     reminder: {
@@ -109,7 +109,7 @@ export const SendMessageDialog = ({
           <div className="space-y-2">
             <Label htmlFor="booking">Link to Booking (Optional)</Label>
             <Select value={bookingId} onValueChange={handleBookingChange}>
-              <SelectTrigger>
+              <SelectTrigger id="booking">
                 <SelectValue placeholder="Select booking" />
               </SelectTrigger>
               <SelectContent>
@@ -124,7 +124,7 @@ export const SendMessageDialog = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="recipientName">Recipient Name *</Label>
+              <Label htmlFor="recipientName">Recipient name *</Label>
               <Input
                 id="recipientName"
                 placeholder="John Smith"
@@ -135,9 +135,9 @@ export const SendMessageDialog = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="messageType">Message Type *</Label>
+              <Label htmlFor="messageType">Message type *</Label>
               <Select value={messageType} onValueChange={setMessageType}>
-                <SelectTrigger>
+                <SelectTrigger id="messageType">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -176,8 +176,8 @@ export const SendMessageDialog = ({
           </div>
 
           <div className="space-y-2">
-            <Label>Quick templates</Label>
-            <div className="flex gap-2">
+            <Label id="message-templates-label">Quick templates</Label>
+            <div role="group" aria-labelledby="message-templates-label" className="flex gap-2">
               <Button
                 type="button"
                 variant="outline"

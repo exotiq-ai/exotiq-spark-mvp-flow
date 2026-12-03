@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { FilteredBooking, FilteredExpense, FilteredPayout } from "./useMarginData";
 import { countsForRevenue } from "./useMarginData";
 import { formatDay, payoutStatusBadge, sentenceCase } from "@/lib/statusLabels";
+import { localDayOf } from "@/lib/marginDates";
 
 interface Props {
   vehicleId: string;
@@ -74,7 +75,7 @@ export function VehiclePnLRowDetail({
     const rows = [
       ...vBookings.map((b) => ({
         section: "Booking",
-        date: b.start_date?.slice(0, 10) || "",
+        date: localDayOf(b.start_date),
         ref: b.booking_ref || b.id.slice(0, 8),
         detail: b.customer_name,
         source: sourceLabel(b.booking_source),
@@ -92,7 +93,7 @@ export function VehiclePnLRowDetail({
       })),
       ...vPayouts.map((p) => ({
         section: "Partner Payout",
-        date: (p.paid_at || p.created_at || "").slice(0, 10),
+        date: localDayOf(p.paid_at || p.created_at),
         ref: p.id.slice(0, 8),
         detail: p.status,
         source: "partners",

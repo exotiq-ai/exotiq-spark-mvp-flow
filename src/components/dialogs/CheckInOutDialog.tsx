@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useId } from "react";
 import {
   Dialog,
   DialogContent,
@@ -94,6 +94,7 @@ export const CheckInOutDialog = ({
 
   // Wizard step state
   const [step, setStep] = useState<WizardStep>("basics");
+  const fieldId = useId();
   const [showDamageClaimDialog, setShowDamageClaimDialog] = useState(false);
   const [completedInspectionId, setCompletedInspectionId] = useState<string | null>(null);
 
@@ -562,11 +563,12 @@ export const CheckInOutDialog = ({
 
               {/* Odometer Reading */}
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
+                <Label htmlFor={`${fieldId}-odometer`} className="flex items-center gap-2">
                   <Gauge className="h-4 w-4" />
                   Odometer Reading (miles) *
                 </Label>
                 <Input
+                  id={`${fieldId}-odometer`}
                   type="number"
                   placeholder="e.g., 45230"
                   value={odometer}
@@ -580,9 +582,10 @@ export const CheckInOutDialog = ({
               <div className="space-y-3">
                 <Label className="flex items-center gap-2">
                   <Fuel className="h-4 w-4" />
-                  Fuel Level: {fuelLevel[0]}%
+                  Fuel level: {fuelLevel[0]}%
                 </Label>
                 <Slider
+                  thumbLabel="Fuel level"
                   value={fuelLevel}
                   onValueChange={setFuelLevel}
                   max={100}
@@ -653,9 +656,9 @@ export const CheckInOutDialog = ({
               <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/10">
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">Set date manually (historical)</span>
+                  <span id={`${fieldId}-manual-date`} className="text-sm">Set date manually (historical)</span>
                 </div>
-                <Switch checked={manualDate} onCheckedChange={setManualDate} />
+                <Switch aria-labelledby={`${fieldId}-manual-date`} checked={manualDate} onCheckedChange={setManualDate} />
               </div>
 
               {manualDate && (
@@ -683,7 +686,7 @@ export const CheckInOutDialog = ({
                       />
                     </PopoverContent>
                   </Popover>
-                  <TimeInput value={timeOverride} onValueChange={setTimeOverride} />
+                  <TimeInput value={timeOverride} onValueChange={setTimeOverride} aria-label="Time" />
                 </div>
               )}
             </div>

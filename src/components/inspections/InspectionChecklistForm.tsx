@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,6 +52,7 @@ export const InspectionChecklistForm = ({
   onBack,
   isSubmitting = false,
 }: InspectionChecklistFormProps) => {
+  const fieldId = useId();
   const [fuelLevel, setFuelLevel] = useState([checklist.fuelLevel]);
 
   const updateChecklist = (updates: Partial<InspectionChecklist>) => {
@@ -160,6 +161,7 @@ export const InspectionChecklistForm = ({
             </Badge>
           </div>
           <Slider
+            thumbLabel="Fuel level"
             value={fuelLevel}
             onValueChange={handleFuelChange}
             max={100}
@@ -194,9 +196,9 @@ export const InspectionChecklistForm = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Key className="h-4 w-4 text-muted-foreground" />
-              <Label className="text-base font-medium">Number of keys</Label>
+              <Label id={`${fieldId}-keys`} className="text-base font-medium">Number of keys</Label>
             </div>
-            <div className="flex items-center gap-2">
+            <div role="group" aria-labelledby={`${fieldId}-keys`} className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -229,9 +231,9 @@ export const InspectionChecklistForm = ({
         <Card className="p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-muted-foreground" />
-            <Label className="text-base font-medium">Cleanliness rating</Label>
+            <Label id={`${fieldId}-clean`} className="text-base font-medium">Cleanliness rating</Label>
           </div>
-          <div className="flex justify-center gap-2">
+          <div role="group" aria-labelledby={`${fieldId}-clean`} className="flex justify-center gap-2">
             {[1, 2, 3, 4, 5].map((rating) => (
               <button
                 key={rating}
@@ -256,19 +258,19 @@ export const InspectionChecklistForm = ({
 
         {/* Condition Assessments */}
         <Card className="p-4 space-y-4">
-          <Label className="text-base font-medium">Condition assessment</Label>
+          <Label id={`${fieldId}-condition`} className="text-base font-medium">Condition assessment</Label>
 
-          <div className="space-y-3">
+          <div role="group" aria-labelledby={`${fieldId}-condition`} className="space-y-3">
             {/* Exterior */}
             <div className="flex items-center justify-between">
-              <span className="text-sm">Exterior</span>
+              <span id={`${fieldId}-exterior`} className="text-sm">Exterior</span>
               <Select
                 value={checklist.exteriorCondition}
                 onValueChange={(value: typeof conditionOptions[number]) =>
                   updateChecklist({ exteriorCondition: value })
                 }
               >
-                <SelectTrigger className="w-36">
+                <SelectTrigger aria-labelledby={`${fieldId}-exterior`} className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -283,14 +285,14 @@ export const InspectionChecklistForm = ({
 
             {/* Interior */}
             <div className="flex items-center justify-between">
-              <span className="text-sm">Interior</span>
+              <span id={`${fieldId}-interior`} className="text-sm">Interior</span>
               <Select
                 value={checklist.interiorCondition}
                 onValueChange={(value: typeof conditionOptions[number]) =>
                   updateChecklist({ interiorCondition: value })
                 }
               >
-                <SelectTrigger className="w-36">
+                <SelectTrigger aria-labelledby={`${fieldId}-interior`} className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -305,14 +307,14 @@ export const InspectionChecklistForm = ({
 
             {/* Tires */}
             <div className="flex items-center justify-between">
-              <span className="text-sm">Tires</span>
+              <span id={`${fieldId}-tire`} className="text-sm">Tires</span>
               <Select
                 value={checklist.tireCondition}
                 onValueChange={(value: typeof conditionOptions[number]) =>
                   updateChecklist({ tireCondition: value })
                 }
               >
-                <SelectTrigger className="w-36">
+                <SelectTrigger aria-labelledby={`${fieldId}-tire`} className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

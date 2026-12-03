@@ -278,7 +278,7 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="edit-name">Vehicle Name *</Label>
+                <Label htmlFor="edit-name">Vehicle name *</Label>
                 <Input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} required />
               </div>
               <div className="space-y-2">
@@ -302,13 +302,13 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
                 <Input id="edit-vin" value={vin} onChange={(e) => setVin(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-rate">Daily Rate ({currency}) *</Label>
+                <Label htmlFor="edit-rate">Daily rate ({currency}) *</Label>
                 <Input id="edit-rate" type="number" value={currentRate} onChange={(e) => setCurrentRate(e.target.value)} required min="0" step="0.01" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-status">Status</Label>
                 <Select value={status} onValueChange={setStatus}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="edit-status"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="available">Available</SelectItem>
                     <SelectItem value="booked">Booked</SelectItem>
@@ -356,12 +356,12 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
 
             {/* Location */}
             <div className="space-y-2">
-              <Label className="flex items-center gap-2">
+              <Label htmlFor="edit-location" className="flex items-center gap-2">
                 <MapPin className="h-4 w-4" />
                 Location
               </Label>
               <Select value={locationId} onValueChange={setLocationId}>
-                <SelectTrigger><SelectValue placeholder="Select location" /></SelectTrigger>
+                <SelectTrigger id="edit-location"><SelectValue placeholder="Select location" /></SelectTrigger>
                 <SelectContent>
                   {locations.map((loc) => (
                     <SelectItem key={loc.id} value={loc.id}>
@@ -374,7 +374,7 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
 
             {/* Public booking site */}
             <div className="space-y-3 pt-2 border-t">
-              <Label className="flex items-center gap-2">
+              <Label id="edit-listing-label" className="flex items-center gap-2">
                 <Globe className="h-4 w-4" />
                 Public booking site
               </Label>
@@ -386,6 +386,7 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
               ) : (
                 <>
                   <RadioGroup
+                    aria-labelledby="edit-listing-label"
                     value={listingState}
                     onValueChange={(v) => setListingState(v as ListingState)}
                     className="space-y-2"
@@ -423,15 +424,15 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
 
 
             {/* Ownership */}
-            <div className="space-y-3 pt-2 border-t">
-              <Label className="flex items-center gap-2">
+            <div role="group" aria-labelledby="edit-ownership-label" className="space-y-3 pt-2 border-t">
+              <Label id="edit-ownership-label" className="flex items-center gap-2">
                 <Users className="h-4 w-4" />
                 Ownership
               </Label>
               <div className="space-y-2">
                 <Label htmlFor="edit-partner" className="text-xs text-muted-foreground">Partner</Label>
                 <Select value={partnerId} onValueChange={setPartnerId}>
-                  <SelectTrigger><SelectValue placeholder="Owned by tenant" /></SelectTrigger>
+                  <SelectTrigger id="edit-partner"><SelectValue placeholder="Owned by tenant" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Owned by tenant</SelectItem>
                     {activePartners.map((p) => (
@@ -446,9 +447,9 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
               {partnerId !== "none" && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">Split type</Label>
+                    <Label htmlFor="edit-split-type" className="text-xs text-muted-foreground">Split type</Label>
                     <Select value={splitType} onValueChange={setSplitType}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="edit-split-type"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="percentage">Percent of net</SelectItem>
                         <SelectItem value="flat">Flat amount per day</SelectItem>
@@ -456,10 +457,11 @@ export const EditVehicleDialog = ({ open, onOpenChange, vehicle, onSave }: EditV
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-xs text-muted-foreground">
+                    <Label htmlFor="edit-split-value" className="text-xs text-muted-foreground">
                       {splitType === "percentage" ? "Partner Share (%)" : `Flat ${currency} / day`}
                     </Label>
                     <Input
+                      id="edit-split-value"
                       type="number"
                       min="0"
                       max={splitType === "percentage" ? "100" : undefined}

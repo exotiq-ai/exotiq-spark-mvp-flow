@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,8 @@ import { toast } from "sonner";
 import { describeError } from "@/lib/describeError";
 import { useConfirmDialog } from "./useConfirmDialog";
 import { useIsDesktop } from "@/hooks/use-mobile";
-import { PAYOUT_PAGE_SIZE, defaultPayoutStatusFilter, reconcileNote } from "@/lib/marginSummary";
+import { PAYOUT_PAGE_SIZE, defaultPayoutStatusFilter, markPaidOutcome, reconcileNote } from "@/lib/marginSummary";
+import { localDay, localDayStartIso } from "@/lib/marginDates";
 import { formatDay, formatDayRange, payoutMethodLabel, payoutStatusBadge } from "@/lib/statusLabels";
 import { InlineList } from "@/components/common/InlineList";
 import { cn } from "@/lib/utils";
@@ -84,7 +85,12 @@ export function PartnerPayoutsTab() {
   const [visibleCount, setVisibleCount] = useState(PAYOUT_PAGE_SIZE);
   const isDesktop = useIsDesktop();
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkDate, setBulkDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  // A row's own "Mark paid" acts on that row and leaves the ticked rows alone (round 11, opus-B R11-3).
+  const [markTarget, setMarkTarget] = useState<string | null>(null);
+  // What a failed "Mark N paid" did, shown in the dialog, which stays open so Confirm retries the rest.
+  const [markError, setMarkError] = useState<string | null>(null);
+  // Set to today's local day each time the dialog opens (round 11, sonnet-B R11-4).
+  const [bulkDate, setBulkDate] = useState<string>(() => localDay(new Date()));
   const [bulkRef, setBulkRef] = useState("");
   const [bulkMethod, setBulkMethod] = useState<string>("ACH");
   const [voidOpen, setVoidOpen] = useState(false);
@@ -92,6 +98,7 @@ export function PartnerPayoutsTab() {
   const [voidReason, setVoidReason] = useState("");
   const [busy, setBusy] = useState(false);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const fieldId = useId();
 
   const refresh = async () => {
     if (!currentTeam?.id) return;
@@ -206,7 +213,7 @@ export function PartnerPayoutsTab() {
     const { error } = await supabase.rpc("fn_transition_payout", {
       p_payout_id: payoutId,
       p_action: action,
-      p_paid_at: extra.paidAt ? new Date(extra.paidAt).toISOString() : null,
+      p_paid_at: extra.paidAt || null,
       p_reference: extra.reference || null,
       p_method: extra.method || null,
       p_reason: extra.reason || null,
@@ -214,22 +221,44 @@ export function PartnerPayoutsTab() {
     if (error) throw error;
   };
 
-  const markPaid = async (ids: string[], paidAt: string, reference: string, method: string) => {
+  const openMarkPaid = (target: string | null) => {
+    setMarkTarget(target);
+    setMarkError(null);
+    setBulkDate(localDay(new Date()));
+    setBulkOpen(true);
+  };
+  const closeMarkPaid = () => {
+    setBulkOpen(false);
+    setMarkTarget(null);
+    setMarkError(null);
+  };
+
+  // Money path: each payout is marked by its own call, and only a call that succeeded counts as paid. After any
+  // failure the list is read again, only the payouts that were not marked stay ticked, the dialog says exactly
+  // what happened and stays open, so Confirm retries the rest (round 11, opus-B R11-1).
+  const markPaid = async (ids: string[], day: string, reference: string, method: string) => {
     setBusy(true);
-    try {
-      for (const id of ids) {
-        await transition(id, "mark_paid", { paidAt, reference, method });
+    setMarkError(null);
+    const paid = new Set<string>();
+    let firstError: unknown = null;
+    for (const id of ids) {
+      try {
+        await transition(id, "mark_paid", { paidAt: localDayStartIso(day), reference, method });
+        paid.add(id);
+      } catch (e: unknown) {
+        if (firstError === null) firstError = e;
       }
-      toast.success(`${ids.length} payout${ids.length === 1 ? "" : "s"} marked paid`);
-      setSelected(new Set());
-      setBulkOpen(false);
-      setBulkRef("");
-      refresh();
-    } catch (e: unknown) {
-      toast.error(describeError(e, "Could not mark the payout paid"));
-    } finally {
-      setBusy(false);
     }
+    setSelected((prev) => new Set(Array.from(prev).filter((id) => !paid.has(id))));
+    setBusy(false);
+    if (firstError === null) {
+      toast.success(`${ids.length} payout${ids.length === 1 ? "" : "s"} marked paid`);
+      closeMarkPaid();
+      setBulkRef("");
+    } else {
+      setMarkError(markPaidOutcome(paid.size, ids.length, describeError(firstError, "Could not mark the payout paid.")));
+    }
+    refresh();
   };
 
   const confirmVoid = async () => {
@@ -322,6 +351,8 @@ export function PartnerPayoutsTab() {
   };
 
   const selectedCount = selectedIds.length;
+  const markIds = markTarget ? [markTarget] : selectedIds;
+  const markCount = markIds.length;
   const pendingInView = visible.filter((r) => r.status === "pending");
   const allPendingSelected = pendingInView.length > 0 && pendingInView.every((r) => selected.has(r.id));
   const bookingRef = (r: Payout) => bookings[r.booking_id]?.reference || r.booking_id.slice(0, 8);
@@ -377,7 +408,7 @@ export function PartnerPayoutsTab() {
       label={`Actions for payout to ${partners[r.partner_id] || "partner"}, booking ${bookingRef(r)}`}
       isOwnerOrAdmin={isOwnerOrAdmin}
       busy={busy}
-      onMarkPaid={() => { setSelected(new Set([r.id])); setBulkOpen(true); }}
+      onMarkPaid={() => openMarkPaid(r.id)}
       onVoid={() => openVoid(r)}
       onReopen={() => reopen(r)}
       onRecompute={() => recompute(r)}
@@ -405,7 +436,7 @@ export function PartnerPayoutsTab() {
         <Stat label="Reference" value={r.payout_reference || "—"} />
         {r.paid_at && <Stat label="Paid" value={formatDay(r.paid_at)} />}
         {r.status === "voided" && r.void_reason && <Stat label="Void reason" value={r.void_reason} />}
-        {bk?.start_date && <Stat label="Booking dates" value={formatDayRange(bk.start_date.slice(0, 10), bk.end_date ? bk.end_date.slice(0, 10) : null)} />}
+        {bk?.start_date && <Stat label="Booking dates" value={formatDayRange(bk.start_date, bk.end_date)} />}
       </dl>
       </>
     );
@@ -465,7 +496,7 @@ export function PartnerPayoutsTab() {
               </SelectContent>
             </Select>
             {selectedCount > 0 && (
-              <Button size="sm" className={TOUCH_CONTROL} onClick={() => setBulkOpen(true)}>
+              <Button size="sm" className={TOUCH_CONTROL} onClick={() => openMarkPaid(null)}>
                 <Check className="h-4 w-4 mr-2" aria-hidden="true" /> Mark {selectedCount} paid
               </Button>
             )}
@@ -632,33 +663,34 @@ export function PartnerPayoutsTab() {
         </CardContent>
       </Card>
 
-      <Dialog open={bulkOpen} onOpenChange={setBulkOpen}>
+      <Dialog open={bulkOpen} onOpenChange={(open) => { if (!open && !busy) closeMarkPaid(); }}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle>Mark {selectedCount} payout{selectedCount === 1 ? "" : "s"} as paid</DialogTitle>
+            <DialogTitle>Mark {markCount} payout{markCount === 1 ? "" : "s"} as paid</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-2">
-              <Label>Payout date</Label>
-              <Input type="date" value={bulkDate} onChange={(e) => setBulkDate(e.target.value)} />
+              <Label htmlFor={`${fieldId}-date`}>Payout date</Label>
+              <Input id={`${fieldId}-date`} type="date" value={bulkDate} onChange={(e) => setBulkDate(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label>Method</Label>
+              <Label id={`${fieldId}-method`}>Method</Label>
               <Select value={bulkMethod} onValueChange={setBulkMethod}>
-                <SelectTrigger className="h-10 lg:h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-10 lg:h-9" aria-labelledby={`${fieldId}-method`}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {PAYOUT_METHODS.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Reference (optional)</Label>
-              <Input value={bulkRef} onChange={(e) => setBulkRef(e.target.value)} placeholder="ACH batch #, check #, …" />
+              <Label htmlFor={`${fieldId}-ref`}>Reference (optional)</Label>
+              <Input id={`${fieldId}-ref`} value={bulkRef} onChange={(e) => setBulkRef(e.target.value)} placeholder="ACH batch #, check #, …" />
             </div>
+            {markError && <p role="alert" className="text-sm text-destructive-text">{markError}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setBulkOpen(false)} disabled={busy}>Cancel</Button>
-            <Button onClick={() => markPaid(selectedIds, bulkDate, bulkRef, bulkMethod)} disabled={busy || selectedCount === 0}>Confirm</Button>
+            <Button variant="outline" onClick={closeMarkPaid} disabled={busy}>Cancel</Button>
+            <Button onClick={() => markPaid(markIds, bulkDate, bulkRef, bulkMethod)} disabled={busy || markCount === 0 || !bulkDate}>Confirm</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -672,8 +704,9 @@ export function PartnerPayoutsTab() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <Label>Reason</Label>
+            <Label htmlFor={`${fieldId}-void-reason`}>Reason</Label>
             <Textarea
+              id={`${fieldId}-void-reason`}
               value={voidReason}
               onChange={(e) => setVoidReason(e.target.value)}
               placeholder="e.g. Booking cancelled, duplicate, settled off-platform…"

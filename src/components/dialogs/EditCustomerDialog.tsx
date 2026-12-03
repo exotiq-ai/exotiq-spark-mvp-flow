@@ -161,7 +161,7 @@ export const EditCustomerDialog = ({
             <div className="space-y-2">
               <Label htmlFor="status">Customer status</Label>
               <Select value={formData.customer_status} onValueChange={(v) => updateField("customer_status", v)}>
-                <SelectTrigger>
+                <SelectTrigger id="status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -177,7 +177,7 @@ export const EditCustomerDialog = ({
               <h4 className="font-semibold text-sm text-muted-foreground">Basic information</h4>
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <Label htmlFor="edit_full_name">Full Name *</Label>
+                  <Label htmlFor="edit_full_name">Full name *</Label>
                   <Input id="edit_full_name" required value={formData.full_name} onChange={(e) => updateField("full_name", e.target.value)} />
                 </div>
                 <div>

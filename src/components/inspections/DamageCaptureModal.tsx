@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useId } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -47,6 +47,7 @@ export const DamageCaptureModal = ({
   const [vehicleLocation, setVehicleLocation] = useState<VehicleLocation>('front_bumper');
   const [severity, setSeverity] = useState<DamageSeverity>('minor');
   const [notes, setNotes] = useState('');
+  const fieldId = useId();
 
   const resetForm = useCallback(() => {
     setStep('capture');
@@ -148,11 +149,11 @@ export const DamageCaptureModal = ({
                 </div>
               )}
 
-              {/* Damage Type */}
+              {/* Damage type */}
               <div className="space-y-2">
-                <Label>Damage Type *</Label>
+                <Label htmlFor={`${fieldId}-type`}>Damage type *</Label>
                 <Select value={damageType} onValueChange={(v) => setDamageType(v as DamageType)}>
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-type`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -167,9 +168,9 @@ export const DamageCaptureModal = ({
 
               {/* Vehicle Location */}
               <div className="space-y-2">
-                <Label>Location on Vehicle *</Label>
+                <Label htmlFor={`${fieldId}-location`}>Location on Vehicle *</Label>
                 <Select value={vehicleLocation} onValueChange={(v) => setVehicleLocation(v as VehicleLocation)}>
-                  <SelectTrigger>
+                  <SelectTrigger id={`${fieldId}-location`}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
@@ -184,8 +185,8 @@ export const DamageCaptureModal = ({
 
               {/* Severity */}
               <div className="space-y-2">
-                <Label>Severity *</Label>
-                <div className="grid grid-cols-3 gap-2">
+                <Label id={`${fieldId}-severity`}>Severity *</Label>
+                <div role="group" aria-labelledby={`${fieldId}-severity`} className="grid grid-cols-3 gap-2">
                   {Object.entries(SEVERITY_CONFIG).map(([value, config]) => (
                     <Button
                       key={value}
@@ -202,8 +203,9 @@ export const DamageCaptureModal = ({
 
               {/* Notes */}
               <div className="space-y-2">
-                <Label>Additional Notes (Optional)</Label>
+                <Label htmlFor={`${fieldId}-notes`}>Additional notes (optional)</Label>
                 <Textarea
+                  id={`${fieldId}-notes`}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Describe the damage in more detail..."

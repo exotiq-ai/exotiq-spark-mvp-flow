@@ -25,7 +25,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 describe('useNotifications says when an action failed', () => {
   beforeEach(() => { toast.mockClear(); state.fail = false; });
 
-  const failing = async (run: (h: ReturnType<typeof useNotifications>) => Promise<void>) => {
+  const failing = async (run: (h: ReturnType<typeof useNotifications>) => Promise<unknown>) => {
     const { result } = renderHook(() => useNotifications());
     await waitFor(() => expect(result.current.loading).toBe(false));
     state.fail = true;

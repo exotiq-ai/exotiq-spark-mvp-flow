@@ -488,6 +488,27 @@ export const DashboardSidebarEnhanced = ({
           className="pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-background to-transparent"
         />
       )}
+      {/* The fade alone is no cue when the cut falls on the gap between groups (1024x768, 1280x800), so a small
+          chevron sits on the nav's bottom edge while there is more below. Placed over the nav, not in the flow:
+          nothing moves. Out of the Tab order (the links below are reached by Tab); a click scrolls the nav. */}
+      {navHasMore && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Scroll the menu down"
+          title="More below"
+          onClick={() => {
+            const el = navRef.current;
+            if (!el) return;
+            const top = Math.max(40, el.clientHeight - 80);
+            if (typeof el.scrollBy === "function") el.scrollBy({ top, behavior: "smooth" });
+            else el.scrollTop += top;
+          }}
+          className="absolute bottom-1 left-1/2 -translate-x-1/2 flex h-5 w-8 items-center justify-center rounded-full border border-sidebar-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground"
+        >
+          <ChevronDown className="h-3 w-3" aria-hidden="true" />
+        </button>
+      )}
       </div>
 
       {/* Rari Quick Access - Above User Profile */}

@@ -236,7 +236,7 @@ export const DocumentUploadDialog = ({
         <div className="space-y-4 py-4">
           {/* File Upload */}
           <div className="space-y-2">
-            <Label htmlFor="file-upload">
+            <Label id="doc-file-label">
               Document File *
               {isRentalAgreement && <span className="text-muted-foreground text-xs ml-1">(PDF only)</span>}
             </Label>
@@ -247,6 +247,7 @@ export const DocumentUploadDialog = ({
               onChange={handleFileUpload}
               className="hidden"
               id="doc-file-upload"
+              aria-labelledby="doc-file-label"
             />
             
             {uploadedFile ? (
@@ -290,9 +291,9 @@ export const DocumentUploadDialog = ({
             )}
           </div>
 
-          {/* Document Name */}
+          {/* Document name */}
           <div className="space-y-2">
-            <Label htmlFor="doc-name">Document Name *</Label>
+            <Label htmlFor="doc-name">Document name *</Label>
             <div className="relative">
               <FileText className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
@@ -305,9 +306,9 @@ export const DocumentUploadDialog = ({
             </div>
           </div>
 
-          {/* Document Type */}
+          {/* Document type */}
           <div className="space-y-2">
-            <Label htmlFor="doc-type">Document Type *</Label>
+            <Label htmlFor="doc-type">Document type *</Label>
             <Select value={type} onValueChange={handleTypeChange}>
               <SelectTrigger id="doc-type">
                 <SelectValue placeholder="Select type" />
@@ -324,9 +325,9 @@ export const DocumentUploadDialog = ({
 
           {/* Insurance premium (Insurance only) — feeds Margin P&L */}
           {isInsurance && (
-            <div className="grid grid-cols-2 gap-3 rounded-lg border p-4 bg-muted/30">
+            <div role="group" aria-labelledby="premium-tracking-label" className="grid grid-cols-2 gap-3 rounded-lg border p-4 bg-muted/30">
               <div className="col-span-2 space-y-0.5">
-                <Label className="text-sm font-medium">Premium Tracking (optional)</Label>
+                <Label id="premium-tracking-label" className="text-sm font-medium">Premium tracking (optional)</Label>
                 <p className="text-xs text-muted-foreground">
                   Recorded as an insurance expense in Margin.
                 </p>

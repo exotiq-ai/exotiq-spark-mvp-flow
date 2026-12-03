@@ -226,7 +226,7 @@ export const EditLocationDialog = ({
                 name="name"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Location Name *</FormLabel>
+                    <FormLabel>Location name *</FormLabel>
                     <FormControl>
                       <Input placeholder="e.g., Miami Downtown" {...field} />
                     </FormControl>

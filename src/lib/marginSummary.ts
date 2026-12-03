@@ -196,6 +196,15 @@ export function defaultPayoutStatusFilter(payouts: readonly PayoutRow[]): 'pendi
 }
 
 /**
+ * What a "Mark paid" run that did not fully succeed did, in one line: "2 of 3 marked paid. 1 failed: <reason>".
+ * One payout says only the reason (round 11, opus-B R11-1).
+ */
+export function markPaidOutcome(paid: number, total: number, reason: string): string {
+  if (total === 1) return reason;
+  return `${paid} of ${total} marked paid. ${total - paid} failed: ${reason}`;
+}
+
+/**
  * Whether Margin draws the period headline over a tab. Partners and Payouts are all-time ledgers with their
  * own summary row; the period figures over them stacked two summaries in two scopes (round 5, sonnet-B R5-3).
  * The same rule decides whether the period filters are offered: they change nothing on those two tabs.

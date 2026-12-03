@@ -28,9 +28,12 @@ interface DashboardHeaderProps {
   onOpenRari?: (query?: string) => void;
   /** Unread team messages, counted by the page (one conversations load, not two). */
   unreadMessages?: number;
+  /** The page's module handler, the same one the phone header hands its bell, so an insight's "View details"
+   *  opens its module at every width. */
+  onNavigate?: (module: string) => void;
 }
 
-export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: DashboardHeaderProps) => {
+export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0, onNavigate }: DashboardHeaderProps) => {
   const { user, signOut } = useAuth();
   const { profile, displayName } = useProfile();
   const { currentTeam, refreshTeam } = useTeam();
@@ -90,7 +93,7 @@ export const DashboardHeader = ({ onOpenChat, onOpenRari, unreadMessages = 0 }: 
             <Search className="h-5 w-5" aria-hidden="true" />
           </Button>
 
-          <UnifiedNotificationCenter />
+          <UnifiedNotificationCenter onNavigate={onNavigate} />
           
           {/* Team Chat Button */}
           <TooltipProvider delayDuration={300}>

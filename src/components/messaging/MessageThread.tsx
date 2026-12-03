@@ -560,6 +560,23 @@ export const MessageThread = ({
     lastShownRef.current = { first, last, fromBottom: el.scrollHeight - el.scrollTop };
   }, [messages, showSearch, user?.id, loading]);
 
+  // The composer grows with its text up to 120 px (about five lines), then scrolls inside; it shrinks back when
+  // the text is deleted or sent. A restored draft or an edit opens at its own height. scrollHeight leaves out the
+  // border, so it is added back (a one-line box stays 42 px at 16 px type). If the thread was at its newest
+  // message, it stays there while the composer takes the room.
+  useLayoutEffect(() => {
+    const box = textareaRef.current;
+    if (!box) return;
+    const before = box.style.height;
+    box.style.height = 'auto';
+    const border = box.offsetHeight - box.clientHeight;
+    box.style.height = `${Math.min(box.scrollHeight + border, 120)}px`;
+    if (box.style.height !== before && nearBottomRef.current) {
+      const el = viewport();
+      if (el) el.scrollTop = el.scrollHeight;
+    }
+  }, [newMessage]);
+
   const jumpToNewest = () => {
     const el = viewport();
     if (el) el.scrollTop = el.scrollHeight;

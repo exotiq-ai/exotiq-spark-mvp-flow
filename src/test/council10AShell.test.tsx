@@ -117,10 +117,10 @@ describe("the bell's panel (fable R9-2, R9-5, sonnet R9-3)", () => {
   const src = read('components/common/UnifiedNotificationCenter.tsx');
 
   it.each([
-    ['markAsRead(notification.id)', 'Mark as read: '],
-    ['deleteNotification(notification.id)', 'Delete notification: '],
+    ['markAsRead(notification)', 'Mark as read: '],
+    ['deleteNotification(notification)', 'Delete notification: '],
   ])('the %s button is named after the notification and is 40 px below lg', (call, label) => {
-    const at = src.indexOf(call);
+    const at = src.lastIndexOf(call); // the row button is the last call (round 12: the swipe calls it too)
     const tag = src.slice(src.lastIndexOf('<Button', at), at);
     expect(tag).toContain(`aria-label={\`${label}\${notification.title}\``);
     expect(tag).toContain('h-10 w-10 lg:h-7 lg:w-7');

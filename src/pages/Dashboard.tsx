@@ -484,6 +484,7 @@ const DashboardInner = () => {
         <div className="hidden md:block">
           <DashboardHeader 
             unreadMessages={totalUnread}
+            onNavigate={handleModuleChange}
             onOpenChat={() => {
               setChatOpen(true);
               setChatMinimized(false);

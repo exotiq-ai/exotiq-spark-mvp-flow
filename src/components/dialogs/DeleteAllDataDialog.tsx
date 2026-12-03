@@ -501,10 +501,11 @@ export const DeleteAllDataDialog = ({
 
               {/* Type to confirm */}
               <div className="space-y-3">
-                <Label className="text-sm font-medium">
+                <Label htmlFor="delete-all-confirm" className="text-sm font-medium">
                   Type <span className="font-mono font-bold text-destructive-text">{CONFIRMATION_PHRASE}</span> to confirm:
                 </Label>
                 <Input
+                  id="delete-all-confirm"
                   value={confirmationInput}
                   onChange={(e) => setConfirmationInput(e.target.value)}
                   placeholder={CONFIRMATION_PHRASE}
@@ -524,11 +525,11 @@ export const DeleteAllDataDialog = ({
 
               {/* Reason for leaving (optional) */}
               <div className="space-y-3">
-                <Label className="text-sm text-muted-foreground">
+                <Label htmlFor="delete-all-reason" className="text-sm text-muted-foreground">
                   Reason for leaving (optional)
                 </Label>
                 <Select value={leavingReason} onValueChange={setLeavingReason}>
-                  <SelectTrigger>
+                  <SelectTrigger id="delete-all-reason">
                     <SelectValue placeholder="Select a reason..." />
                   </SelectTrigger>
                   <SelectContent>

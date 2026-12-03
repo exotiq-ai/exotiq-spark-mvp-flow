@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -44,6 +44,7 @@ export const BlockDatesDialog = ({ open, onOpenChange, vehicle, onChanged }: Blo
   const [endDate, setEndDate] = useState<Date | undefined>();
   const [reason, setReason] = useState<BlockReason>('turo');
   const [note, setNote] = useState('');
+  const fieldId = useId();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,10 +129,11 @@ export const BlockDatesDialog = ({ open, onOpenChange, vehicle, onChanged }: Blo
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>From</Label>
+              <Label htmlFor={`${fieldId}-from`}>From</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
+                    id={`${fieldId}-from`}
                     variant="outline"
                     className={cn('w-full justify-start font-normal', !startDate && 'text-muted-foreground')}
                   >
@@ -155,10 +157,11 @@ export const BlockDatesDialog = ({ open, onOpenChange, vehicle, onChanged }: Blo
             </div>
 
             <div className="space-y-1.5">
-              <Label>Through</Label>
+              <Label htmlFor={`${fieldId}-through`}>Through</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
+                    id={`${fieldId}-through`}
                     variant="outline"
                     className={cn('w-full justify-start font-normal', !endDate && 'text-muted-foreground')}
                   >
@@ -181,9 +184,9 @@ export const BlockDatesDialog = ({ open, onOpenChange, vehicle, onChanged }: Blo
           </div>
 
           <div className="space-y-1.5">
-            <Label>Reason</Label>
+            <Label htmlFor={`${fieldId}-reason`}>Reason</Label>
             <Select value={reason} onValueChange={(v) => setReason(v as BlockReason)}>
-              <SelectTrigger>
+              <SelectTrigger id={`${fieldId}-reason`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="z-[60]">
@@ -195,8 +198,9 @@ export const BlockDatesDialog = ({ open, onOpenChange, vehicle, onChanged }: Blo
           </div>
 
           <div className="space-y-1.5">
-            <Label>Note (optional)</Label>
+            <Label htmlFor={`${fieldId}-note`}>Note (optional)</Label>
             <Input
+              id={`${fieldId}-note`}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. Turo trip #12345"

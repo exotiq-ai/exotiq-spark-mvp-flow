@@ -592,6 +592,7 @@ export const CustomerProfileDialog = ({
             {/* Add Note */}
             <div className="space-y-2">
               <Textarea
+                aria-label="New note"
                 placeholder="Add a note about this customer..."
                 value={newNote}
                 onChange={(e) => setNewNote(e.target.value)}

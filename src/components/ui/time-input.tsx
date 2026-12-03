@@ -84,6 +84,8 @@ interface TimeInputProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  /** Names the text field when no visible label points at it ("Pickup time"). */
+  "aria-label"?: string;
 }
 
 export function TimeInput({
@@ -92,6 +94,7 @@ export function TimeInput({
   placeholder = "9:00 AM",
   disabled = false,
   className,
+  "aria-label": ariaLabel,
 }: TimeInputProps) {
   const [open, setOpen] = useState(false);
   const [inputValue, setInputValue] = useState(() => formatTimeToDisplay(value));
@@ -167,9 +170,10 @@ export function TimeInput({
             onBlur={handleInputBlur}
             placeholder={placeholder}
             disabled={disabled}
+            aria-label={ariaLabel}
             className="pr-8"
           />
-          <Clock className="absolute right-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+          <Clock className="absolute right-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" aria-hidden="true" />
         </div>
       </PopoverTrigger>
       <PopoverContent

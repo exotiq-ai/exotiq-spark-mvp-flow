@@ -119,7 +119,10 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
   }, [dbNotifications]);
 
 
+  // AI insights are worked out here from fleet data, never stored: dismissing one or marking it read is held for
+  // this session only and never reaches the database.
   const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set());
+  const [readAlerts, setReadAlerts] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<string>("all");
   const [open, setOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -167,15 +170,16 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     // High: Unresolved damage claims
     const unresolvedClaims = damageClaims.filter(c => c.claim_status !== 'resolved').length;
     if (unresolvedClaims > 0) {
+      const id = 'unresolved-claims';
       alerts.push({
-        id: 'unresolved-claims',
+        id,
         type: 'high',
         category: 'damage',
         title: 'Unresolved damage claims',
         description: `${unresolvedClaims} damage claim${unresolvedClaims > 1 ? 's' : ''} require attention`,
         action: 'vault',
         timestamp: now,
-        read: false
+        read: readAlerts.has(id)
       });
     }
 
@@ -183,35 +187,37 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     const highValueVehicles = vehicles.filter(v => v.current_rate && v.current_rate > 1000);
     if (highValueVehicles.length > 0) {
       const potentialRevenue = Math.floor(highValueVehicles.length * 150);
+      const id = 'pricing-opportunity';
       alerts.push({
-        id: 'pricing-opportunity',
+        id,
         type: 'high',
         category: 'pricing',
         title: 'Dynamic pricing opportunity',
         description: `${highValueVehicles.length} premium vehicles could benefit from AI pricing optimization (+${money(potentialRevenue)}/week)`,
         action: 'motoriq',
         timestamp: now,
-        read: false
+        read: readAlerts.has(id)
       });
     }
 
     // Medium: Low utilization
     const availableVehicles = vehicles.filter(v => v.status === 'available');
     if (availableVehicles.length > vehicles.length * 0.4) {
+      const id = 'low-utilization';
       alerts.push({
-        id: 'low-utilization',
+        id,
         type: 'medium',
         category: 'utilization',
         title: 'Fleet utilization below target',
         description: `${availableVehicles.length} vehicles available - consider promotional pricing`,
         action: 'pulse',
         timestamp: now,
-        read: false
+        read: readAlerts.has(id)
       });
     }
 
     return alerts.filter(a => !dismissedAlerts.has(a.id));
-  }, [vehicles, damageClaims, dismissedAlerts, money]);
+  }, [vehicles, damageClaims, dismissedAlerts, readAlerts, money]);
 
   // Combine all notifications
   const allNotifications = useMemo(() => {
@@ -286,24 +292,34 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     }
   };
 
-  const markAsRead = (id: string) => {
-    markDbRead(id);
+  // Decided by the item's kind: an insight changes local state only; a stored notification goes to the
+  // database, and the insights change only once a mixed action ("Mark all read", "Clear all") has worked there.
+  const markAsRead = (notification: UnifiedNotification) => {
+    if (isAIAlert(notification)) {
+      setReadAlerts(prev => new Set([...prev, notification.id]));
+      return;
+    }
+    void markDbRead(notification.id);
   };
 
-  const markAllAsRead = () => {
+  const markAllAsRead = async () => {
     if (navigator.vibrate) navigator.vibrate(5);
-    markAllDbRead();
+    if (systemNotifications.some(n => !n.read) && !(await markAllDbRead())) return;
+    setReadAlerts(prev => new Set([...prev, ...aiAlerts.map(a => a.id)]));
   };
 
-  const deleteNotification = (id: string) => {
-    deleteDbNotification(id);
-    setDismissedAlerts(prev => new Set([...prev, id]));
+  const deleteNotification = (notification: UnifiedNotification) => {
+    if (isAIAlert(notification)) {
+      setDismissedAlerts(prev => new Set([...prev, notification.id]));
+      return;
+    }
+    void deleteDbNotification(notification.id);
   };
 
-  const clearAll = () => {
+  const clearAll = async () => {
     if (navigator.vibrate) navigator.vibrate([10, 50, 10]);
-    clearAllDb();
-    setDismissedAlerts(new Set(aiAlerts.map(a => a.id)));
+    if (systemNotifications.length > 0 && !(await clearAllDb())) return;
+    setDismissedAlerts(prev => new Set([...prev, ...aiAlerts.map(a => a.id)]));
   };
 
   const handleAlertAction = (alert: AIAlert) => {
@@ -366,7 +382,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     return `${days}d ago`;
   };
 
-  const handleSwipeDismiss = (notificationId: string, info: PanInfo) => {
+  const handleSwipeDismiss = (notification: UnifiedNotification, info: PanInfo) => {
     const swipeThreshold = 100;
     const velocity = info.velocity.x;
     const offset = info.offset.x;
@@ -377,7 +393,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
       if (navigator.vibrate) {
         navigator.vibrate(10);
       }
-      deleteNotification(notificationId);
+      deleteNotification(notification);
     }
   };
 
@@ -407,7 +423,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
               drag={isMobile ? "x" : false}
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={0.2}
-              onDragEnd={isMobile ? (_: any, info: PanInfo) => handleSwipeDismiss(notification.id, info) : undefined}
+              onDragEnd={isMobile ? (_: any, info: PanInfo) => handleSwipeDismiss(notification, info) : undefined}
               whileDrag={isMobile ? { cursor: "grabbing", scale: 0.98 } : undefined}
               className={`p-4 hover:bg-muted/30 transition-smooth ${
                 isMobile ? "cursor-grab active:cursor-grabbing touch-manipulation" : ""
@@ -467,7 +483,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                   </div>
                 </div>
                 <div className="flex items-center space-x-1 ml-2">
-                  {!notification.read && !isAI && (
+                  {!notification.read && (
                     <Button
                       variant="ghost"
                       size="icon"
@@ -475,7 +491,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                       aria-label={`Mark as read: ${notification.title}`}
                       onClick={() => {
                         if (navigator.vibrate) navigator.vibrate(5);
-                        markAsRead(notification.id);
+                        markAsRead(notification);
                       }}
                     >
                       <Check className="h-3 w-3" />
@@ -488,7 +504,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                     aria-label={`Delete notification: ${notification.title}`}
                     onClick={() => {
                       if (navigator.vibrate) navigator.vibrate(10);
-                      deleteNotification(notification.id);
+                      deleteNotification(notification);
                     }}
                   >
                     <X className="h-3 w-3" />

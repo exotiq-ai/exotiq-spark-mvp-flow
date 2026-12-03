@@ -31,6 +31,7 @@ interface Expense {
 import { useMarginFilters } from "./MarginFiltersContext";
 import { MarginLoadError } from "./MarginLoadError";
 import { describeError } from "@/lib/describeError";
+import { localDay } from "@/lib/marginDates";
 import { expenseCounts, expenseInScope, uncountedExpenseBadge, uncountedExpenseNote } from "@/lib/marginSummary";
 
 const ALL: string[] = [];
@@ -68,8 +69,8 @@ export function ExpensesTab() {
         .from("vehicle_expenses")
         .select("id, expense_type, amount, expense_date, vendor, notes, vehicle_id, location_id, source_module, status")
         .eq("team_id", currentTeam.id)
-        .gte("expense_date", start.toISOString().slice(0, 10))
-        .lte("expense_date", end.toISOString().slice(0, 10))
+        .gte("expense_date", localDay(start))
+        .lte("expense_date", localDay(end))
         .order("expense_date", { ascending: false }),
       supabase.from("vehicles").select("id, make, model, location_id").eq("team_id", currentTeam.id),
     ]);

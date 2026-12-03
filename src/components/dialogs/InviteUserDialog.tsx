@@ -159,9 +159,9 @@ export function InviteUserDialog({ open, onOpenChange, onSuccess }: InviteUserDi
 
           {/* Role Selection */}
           <div className="space-y-2">
-            <Label>Role</Label>
+            <Label htmlFor="invite-role">Role</Label>
             <Select value={selectedRole} onValueChange={(value) => handleRoleChange(value as AppRole)}>
-              <SelectTrigger>
+              <SelectTrigger id="invite-role">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -181,8 +181,8 @@ export function InviteUserDialog({ open, onOpenChange, onSuccess }: InviteUserDi
 
           {/* Permissions */}
           <div className="space-y-3">
-            <Label>Permissions</Label>
-            <div className="grid grid-cols-2 gap-2">
+            <Label id="invite-permissions-label">Permissions</Label>
+            <div role="group" aria-labelledby="invite-permissions-label" className="grid grid-cols-2 gap-2">
               {ALL_PERMISSIONS.map((permission) => (
                 <div key={permission.id} className="flex items-center space-x-2">
                   <Checkbox

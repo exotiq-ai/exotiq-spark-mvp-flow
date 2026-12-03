@@ -218,8 +218,9 @@ export const PaymentExportDialog = ({
 
         <div className="space-y-6 py-4">
           <div className="space-y-3">
-            <Label>Export format</Label>
+            <Label id="payment-export-format-label">Export format</Label>
             <RadioGroup
+              aria-labelledby="payment-export-format-label"
               value={format_}
               onValueChange={(value) => setFormat(value as typeof format_)}
               className="space-y-2"
@@ -261,7 +262,7 @@ export const PaymentExportDialog = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="start-date">Start Date (Optional)</Label>
+              <Label htmlFor="start-date">Start date (optional)</Label>
               <Input
                 id="start-date"
                 type="date"
@@ -270,7 +271,7 @@ export const PaymentExportDialog = ({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="end-date">End Date (Optional)</Label>
+              <Label htmlFor="end-date">End date (optional)</Label>
               <Input
                 id="end-date"
                 type="date"

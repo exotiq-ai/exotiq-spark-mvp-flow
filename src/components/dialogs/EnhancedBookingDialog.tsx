@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useId } from "react";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   Dialog,
@@ -117,6 +117,7 @@ export const EnhancedBookingDialog = ({
   const gasFeeSettings = useTeamGasFeeSettings();
   const teamGasFee = getGasFeeForTeam(gasFeeSettings.gasFeeAmount);
   
+  const fieldId = useId();
   const [showVehicleImage, setShowVehicleImage] = useState(false);
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   // Check-in time, handed to the payment dialog so a late return widens the mileage allowance.
@@ -808,13 +809,14 @@ export const EnhancedBookingDialog = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     {/* Pickup Date */}
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium flex items-center gap-2">
+                      <Label htmlFor={`${fieldId}-start-date`} className="text-sm font-medium flex items-center gap-2">
                         <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                         Pickup date
                       </Label>
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button
+                            id={`${fieldId}-start-date`}
                             variant="outline"
                             className={cn(
                               "w-full justify-start text-left font-normal",
@@ -839,7 +841,7 @@ export const EnhancedBookingDialog = ({
 
                     {/* Pickup Time */}
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium flex items-center gap-2">
+                      <Label htmlFor={`${fieldId}-start-time`} className="text-sm font-medium flex items-center gap-2">
                         <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                         Pickup time
                       </Label>
@@ -847,7 +849,7 @@ export const EnhancedBookingDialog = ({
                         value={editValues.startTime}
                         onValueChange={(val) => setEditValues(prev => ({ ...prev, startTime: val }))}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger id={`${fieldId}-start-time`} className="w-full">
                           <SelectValue placeholder="Select time" />
                         </SelectTrigger>
                         <SelectContent>
@@ -862,13 +864,14 @@ export const EnhancedBookingDialog = ({
 
                     {/* Return Date */}
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium flex items-center gap-2">
+                      <Label htmlFor={`${fieldId}-end-date`} className="text-sm font-medium flex items-center gap-2">
                         <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                         Return date
                       </Label>
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button
+                            id={`${fieldId}-end-date`}
                             variant="outline"
                             className={cn(
                               "w-full justify-start text-left font-normal",
@@ -894,7 +897,7 @@ export const EnhancedBookingDialog = ({
 
                     {/* Return Time */}
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium flex items-center gap-2">
+                      <Label htmlFor={`${fieldId}-end-time`} className="text-sm font-medium flex items-center gap-2">
                         <Clock className="h-3.5 w-3.5 text-muted-foreground" />
                         Return time
                       </Label>
@@ -902,7 +905,7 @@ export const EnhancedBookingDialog = ({
                         value={editValues.endTime}
                         onValueChange={(val) => setEditValues(prev => ({ ...prev, endTime: val }))}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger id={`${fieldId}-end-time`} className="w-full">
                           <SelectValue placeholder="Select time" />
                         </SelectTrigger>
                         <SelectContent>
@@ -934,7 +937,7 @@ export const EnhancedBookingDialog = ({
                     )}
                     {currentPricing.gasFee > 0 && (
                       <div className="flex items-center justify-between text-muted-foreground">
-                        <span>Gas/Re-fueling Fee</span>
+                        <span>Gas/re-fueling fee</span>
                         <span className="font-medium text-foreground">{fmt(currentPricing.gasFee)}</span>
                       </div>
                     )}
@@ -994,13 +997,13 @@ export const EnhancedBookingDialog = ({
                   {/* Location Fields */}
                   <div className="space-y-3">
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium">Pickup location</Label>
+                      <Label htmlFor={`${fieldId}-pickup`} className="text-sm font-medium">Pickup location</Label>
                       {locations && locations.length > 0 ? (
                         <Select
                           value={editValues.pickupLocation}
                           onValueChange={(val) => setEditValues(prev => ({ ...prev, pickupLocation: val }))}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id={`${fieldId}-pickup`}>
                             <SelectValue placeholder="Select location" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1013,6 +1016,7 @@ export const EnhancedBookingDialog = ({
                         </Select>
                       ) : (
                         <Input
+                          id={`${fieldId}-pickup`}
                           value={editValues.pickupLocation}
                           onChange={(e) => setEditValues(prev => ({ ...prev, pickupLocation: e.target.value }))}
                           placeholder="Enter pickup location"
@@ -1021,13 +1025,13 @@ export const EnhancedBookingDialog = ({
                     </div>
 
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium">Return location</Label>
+                      <Label htmlFor={`${fieldId}-dropoff`} className="text-sm font-medium">Return location</Label>
                       {locations && locations.length > 0 ? (
                         <Select
                           value={editValues.dropoffLocation || "same"}
                           onValueChange={(val) => setEditValues(prev => ({ ...prev, dropoffLocation: val === "same" ? "" : val }))}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id={`${fieldId}-dropoff`}>
                             <SelectValue placeholder="Same as pickup" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1041,6 +1045,7 @@ export const EnhancedBookingDialog = ({
                         </Select>
                       ) : (
                         <Input
+                          id={`${fieldId}-dropoff`}
                           value={editValues.dropoffLocation}
                           onChange={(e) => setEditValues(prev => ({ ...prev, dropoffLocation: e.target.value }))}
                           placeholder="Same as pickup (leave empty)"
@@ -1051,8 +1056,9 @@ export const EnhancedBookingDialog = ({
 
                   {/* Notes */}
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium">Notes</Label>
+                    <Label htmlFor={`${fieldId}-notes`} className="text-sm font-medium">Notes</Label>
                     <Textarea
+                      id={`${fieldId}-notes`}
                       value={editValues.notes}
                       onChange={(e) => setEditValues(prev => ({ ...prev, notes: e.target.value }))}
                       placeholder="Add any notes about this booking..."
@@ -1439,6 +1445,7 @@ export const EnhancedBookingDialog = ({
 
                       <div className="flex gap-2">
                         <Textarea
+                          aria-label="New note"
                           placeholder="Add a note about this booking..."
                           value={newNote}
                           onChange={(e) => setNewNote(e.target.value)}

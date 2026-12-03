@@ -3,7 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 import { useMarginData } from "./useMarginData";
 import { useMarginFilters } from "./MarginFiltersContext";
-import { differenceInDays, format, startOfWeek, startOfDay } from "date-fns";
+import { differenceInDays, format, parseISO, startOfWeek, startOfDay } from "date-fns";
+import { localDay } from "@/lib/marginDates";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/utils";
 
 export function RevenueExpenseTrendChart() {
@@ -14,7 +15,7 @@ export function RevenueExpenseTrendChart() {
     const days = differenceInDays(end, start);
     const useWeekly = days > 45;
     const bucket = (d: Date) =>
-      useWeekly ? startOfWeek(d, { weekStartsOn: 1 }).toISOString().slice(0, 10) : startOfDay(d).toISOString().slice(0, 10);
+      localDay(useWeekly ? startOfWeek(d, { weekStartsOn: 1 }) : startOfDay(d));
 
     const map = new Map<string, { period: string; revenue: number; expenses: number }>();
     bookings
@@ -28,14 +29,15 @@ export function RevenueExpenseTrendChart() {
     expenses
       .filter((e) => e.vehicle_id != null)
       .forEach((e) => {
-        const key = bucket(new Date(e.expense_date));
+        // A date-only value is that calendar day, not midnight UTC (the day before in the Americas).
+        const key = bucket(parseISO(e.expense_date));
         const row = map.get(key) || { period: key, revenue: 0, expenses: 0 };
         row.expenses += Number(e.amount || 0) - Number(e.reimbursed_amount || 0);
         map.set(key, row);
       });
     return Array.from(map.values())
       .sort((a, b) => a.period.localeCompare(b.period))
-      .map((r) => ({ ...r, label: format(new Date(r.period), useWeekly ? "MMM d" : "MMM d") }));
+      .map((r) => ({ ...r, label: format(parseISO(r.period), useWeekly ? "MMM d" : "MMM d") }));
   }, [bookings, expenses, start, end]);
 
   return (

@@ -243,8 +243,8 @@ export const EditUserRoleDialog = ({
 
           {/* Permissions */}
           <div className="space-y-3">
-            <Label>Permissions</Label>
-            <div className="grid grid-cols-2 gap-3">
+            <Label id="edit-role-permissions-label">Permissions</Label>
+            <div role="group" aria-labelledby="edit-role-permissions-label" className="grid grid-cols-2 gap-3">
               {ALL_PERMISSIONS.map((permission) => (
                 <div key={permission.id} className="flex items-center space-x-2">
                   <Checkbox

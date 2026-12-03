@@ -4,6 +4,7 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useMarginFilters } from "./MarginFiltersContext";
 import { operatorPayments } from "@/lib/paymentLegs";
 import { describeError } from "@/lib/describeError";
+import { localDay } from "@/lib/marginDates";
 import { COUNTED_EXPENSE_STATUS, bookingInScope, expenseInScope, payoutInScope } from "@/lib/marginSummary";
 
 export interface FilteredBooking {
@@ -113,8 +114,9 @@ function useMarginDataFetch(enabled: boolean): State {
       setState((s) => ({ ...s, loading: true, error: null }));
       const startIso = f.start.toISOString();
       const endIso = f.end.toISOString();
-      const startDay = startIso.slice(0, 10);
-      const endDay = endIso.slice(0, 10);
+      // Date-only columns take the operator's calendar day, not the UTC one (round 11, sonnet-B R11-2).
+      const startDay = localDay(f.start);
+      const endDay = localDay(f.end);
 
       const [vehRes, bRes, expRes, payoutRes, pendingPayoutRes] = await Promise.all([
         supabase.from("vehicles").select("id, location_id").eq("team_id", currentTeam.id),

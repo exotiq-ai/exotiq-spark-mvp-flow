@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,6 +42,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
   const { updateWorkOrderStatus, toggleOutOfRotation, fetchEvents, updateWorkOrder } = useWorkOrders();
   const { bookings } = useLocationFilteredFleet();
   const { currency, money } = useMoney();
+  const fieldId = useId();
   const [events, setEvents] = useState<WorkOrderEvent[]>([]);
   const [showComplete, setShowComplete] = useState(false);
   const [resolutionSummary, setResolutionSummary] = useState('');
@@ -186,16 +187,17 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
               <div className="flex items-center gap-2">
                 <Ban className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <div className="text-sm font-medium">Out of service</div>
+                  <div id={`${fieldId}-oor`} className="text-sm font-medium">Out of service</div>
                   <div className="text-xs text-muted-foreground">Blocks this vehicle from new bookings until the expected return date.</div>
                 </div>
               </div>
-              <Switch checked={workOrder.out_of_rotation} onCheckedChange={handleOORToggle} disabled={isTerminal} aria-label="Toggle out of service" />
+              <Switch checked={workOrder.out_of_rotation} onCheckedChange={handleOORToggle} disabled={isTerminal} aria-labelledby={`${fieldId}-oor`} />
             </div>
             {workOrder.out_of_rotation && (
               <div className="space-y-2">
-                <Label className="text-xs">Expected return date</Label>
+                <Label htmlFor={`${fieldId}-return`} className="text-xs">Expected return date</Label>
                 <Input
+                  id={`${fieldId}-return`}
                   type="datetime-local"
                   value={expectedReturn || (workOrder.expected_return_at ? workOrder.expected_return_at.slice(0, 16) : '')}
                   onChange={(e) => {
@@ -276,12 +278,12 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
             <div className="space-y-4 p-4 rounded-lg border border-success/30 bg-success/5">
               <h4 className="font-medium">Complete work order</h4>
               <div className="space-y-2">
-                <Label>Resolution summary</Label>
-                <Textarea placeholder="Describe what was done..." value={resolutionSummary} onChange={(e) => setResolutionSummary(e.target.value)} rows={3} />
+                <Label htmlFor={`${fieldId}-resolution`}>Resolution summary</Label>
+                <Textarea id={`${fieldId}-resolution`} placeholder="Describe what was done..." value={resolutionSummary} onChange={(e) => setResolutionSummary(e.target.value)} rows={3} />
               </div>
               <div className="space-y-2">
-                <Label>Actual Cost ({currency})</Label>
-                <Input type="number" placeholder="0.00" value={actualCost} onChange={(e) => setActualCost(e.target.value)} min="0" step="0.01" />
+                <Label htmlFor={`${fieldId}-cost`}>Actual cost ({currency})</Label>
+                <Input id={`${fieldId}-cost`} type="number" placeholder="0.00" value={actualCost} onChange={(e) => setActualCost(e.target.value)} min="0" step="0.01" />
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setShowComplete(false)} className="flex-1">Cancel</Button>

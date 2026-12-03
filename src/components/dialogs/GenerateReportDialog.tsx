@@ -123,8 +123,8 @@ export const GenerateReportDialog = ({
           <form onSubmit={handleGenerate} className="space-y-4 px-1">
             {/* Report Type Selection */}
             <div className="space-y-2">
-              <Label>Report type</Label>
-              <div className="grid grid-cols-1 gap-2">
+              <Label id="report-type-label">Report type</Label>
+              <div role="group" aria-labelledby="report-type-label" className="grid grid-cols-1 gap-2">
                 {reportTypes.map((type) => {
                   const Icon = type.icon;
                   const isSelected = reportType === type.value;
@@ -178,9 +178,9 @@ export const GenerateReportDialog = ({
 
             {/* Export Format */}
             <div className="space-y-2">
-              <Label>Export format</Label>
+              <Label htmlFor="export-format">Export format</Label>
               <Select value={exportFormat} onValueChange={setExportFormat}>
-                <SelectTrigger>
+                <SelectTrigger id="export-format">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

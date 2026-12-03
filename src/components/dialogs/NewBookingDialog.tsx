@@ -425,8 +425,8 @@ export const NewBookingDialog = ({
             {/* Duration Selector - shown after vehicle selection */}
             {selectedVehicle && (
               <div className="space-y-2">
-                <Label>Rental duration</Label>
-                <div className="flex flex-wrap gap-2">
+                <Label id="rental-duration-label">Rental duration</Label>
+                <div role="group" aria-labelledby="rental-duration-label" className="flex flex-wrap gap-2">
                   {getAvailableDurations(
                     (selectedVehicle as any).rate_3hr,
                     (selectedVehicle as any).rate_6hr,
@@ -529,9 +529,9 @@ export const NewBookingDialog = ({
 
             {/* Customer Selection */}
             <div className="space-y-2">
-              <Label>Customer</Label>
+              <Label htmlFor="customer-select">Customer</Label>
               <Select value={selectedCustomerId} onValueChange={handleCustomerSelect}>
-                <SelectTrigger>
+                <SelectTrigger id="customer-select">
                   <SelectValue placeholder={loadingCustomers ? "Loading customers..." : "Select or add customer"} />
                 </SelectTrigger>
                 <SelectContent>
@@ -609,11 +609,12 @@ export const NewBookingDialog = ({
 
             {/* Start Date & Time */}
             <div className="space-y-2">
-              <Label>Pickup date</Label>
+              <Label htmlFor="pickup-date">Pickup date</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
+                      id="pickup-date"
                       variant="outline"
                       className={cn(
                         "w-full justify-start text-left font-normal",
@@ -647,6 +648,7 @@ export const NewBookingDialog = ({
                   </PopoverContent>
                 </Popover>
                 <TimeInput
+                  aria-label="Pickup time"
                   value={startTime}
                   onValueChange={(val) => {
                     setStartTime(val);
@@ -665,11 +667,12 @@ export const NewBookingDialog = ({
 
             {/* End Date & Time */}
             <div className="space-y-2">
-              <Label>Return date</Label>
+              <Label htmlFor="return-date">Return date</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
+                      id="return-date"
                       variant="outline"
                       className={cn(
                         "w-full justify-start text-left font-normal",
@@ -695,6 +698,7 @@ export const NewBookingDialog = ({
                   </PopoverContent>
                 </Popover>
                 <TimeInput
+                  aria-label="Return time"
                   value={endTime}
                   onValueChange={(val) => {
                     setEndTime(val);
@@ -793,7 +797,7 @@ export const NewBookingDialog = ({
                       )}
                       {pricing.gasFee > 0 && (
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Gas/Re-fueling Fee</span>
+                          <span className="text-muted-foreground">Gas/re-fueling fee</span>
                           <span>{money(pricing.gasFee)}</span>
                         </div>
                       )}
@@ -814,13 +818,13 @@ export const NewBookingDialog = ({
               <div className="flex items-center gap-2">
                 <DollarSign className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <span className="text-sm font-medium">Gas/Re-fueling Fee</span>
+                  <span id="gas-fee-label" className="text-sm font-medium">Gas/re-fueling fee</span>
                   <p className="text-xs text-muted-foreground">{money(teamGasFee)} standard fee</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {gasFeeWaived && <span className="text-xs text-warning-text">Waived</span>}
-                <Switch checked={!gasFeeWaived} onCheckedChange={(checked) => setGasFeeWaived(!checked)} />
+                <Switch aria-labelledby="gas-fee-label" checked={!gasFeeWaived} onCheckedChange={(checked) => setGasFeeWaived(!checked)} />
               </div>
             </div>
             )}
@@ -832,7 +836,7 @@ export const NewBookingDialog = ({
                 {locations.length > 0 ? (
                   <>
                     <Select value={effectivePickupLocationId} onValueChange={setPickupLocationId}>
-                      <SelectTrigger>
+                      <SelectTrigger id="pickup">
                         <SelectValue placeholder="Select pickup location" />
                       </SelectTrigger>
                       <SelectContent>

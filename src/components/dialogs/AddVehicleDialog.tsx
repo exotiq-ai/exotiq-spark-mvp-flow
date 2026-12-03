@@ -197,7 +197,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="name">Vehicle Name *</Label>
+                    <Label htmlFor="name">Vehicle name *</Label>
                     <Input
                       id="name"
                       placeholder="e.g., McLaren 720S"
@@ -263,7 +263,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="currentRate">Daily Rate ($) *</Label>
+                    <Label htmlFor="currentRate">Daily rate ($) *</Label>
                     <Input
                       id="currentRate"
                       type="number"
@@ -279,7 +279,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
                   <div className="space-y-2">
                     <Label htmlFor="status">Status</Label>
                     <Select value={status} onValueChange={setStatus}>
-                      <SelectTrigger>
+                      <SelectTrigger id="status">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -335,7 +335,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
                     Location
                   </Label>
                   <Select value={effectiveLocationId} onValueChange={setLocationId}>
-                    <SelectTrigger>
+                    <SelectTrigger id="location">
                       <SelectValue placeholder="Select location" />
                     </SelectTrigger>
                     <SelectContent>
