@@ -16,6 +16,8 @@ declare
   x numeric;
   checked integer := 0;
   test_cars uuid[];
+  kept uuid[];
+  last_run timestamptz;
 begin
   for t in select r.team_id, r.settings from public.demo_reset_teams r where r.enabled loop
     select coalesce(nullif(timezone, ''), 'America/Phoenix') into tz from public.teams where id = t.team_id;
@@ -25,14 +27,40 @@ begin
      where team_id = t.team_id and archived_at is null and trashed_at is null and coalesce(status, '') <> 'retired'
        and coalesce(current_rate, 0) >= 100;
     assert fleet >= 6, format('team %s: at least 6 rentable cars (found %s)', t.team_id, fleet);
-    -- the team's test cars (rented under 100 a day) are not part of the demo: a test running on one is not counted
+    -- the team's test cars (rented under 100 a day) are not part of the demo, and the reset keeps its hands off their
+    -- bookings and off any booking with a Stripe id (demo_reset_kept_bookings): those are not counted here
     test_cars := array(select id from public.vehicles where team_id = t.team_id and coalesce(current_rate, 0) < 100);
+    kept := array(select k.id from public.demo_reset_kept_bookings(t.team_id) k);
+    -- what the latest reset (and the ticks since) did to them: only the canary's went, and stale ones were cancelled
+    -- with no money
+    select max(l.run_at) into last_run from public.demo_refresh_log l
+     where l.team_id = t.team_id and l.action not like 'tick_%';
+    select count(*) into n from public.demo_refresh_log l
+     where l.team_id = t.team_id and l.run_at >= last_run and l.table_name = 'bookings' and l.row_id = any(kept)
+       and l.action not in ('test_car_rental_closed', 'stale_request_cancelled');
+    assert n = 0, format('hands-off bookings were changed by a reset (found %s log rows)', n);
+    select count(*) into n from public.demo_refresh_log l join public.payments p on p.id = l.row_id
+     where l.team_id = t.team_id and l.run_at >= last_run and l.table_name = 'payments' and p.booking_id = any(kept);
+    assert n = 0, format('payments of hands-off bookings were changed by a reset (found %s log rows)', n);
+    select count(*) into n from public.demo_refresh_log l
+     where l.team_id = t.team_id and l.run_at >= last_run and l.table_name = 'payments' and l.before is not null
+       and (l.before ->> 'stripe_payment_intent_id' is not null or l.before ->> 'stripe_charge_id' is not null
+            or l.before ->> 'stripe_refund_id' is not null);
+    assert n = 0, format('payments with a Stripe id were changed or removed by a reset (found %s log rows)', n);
+    -- hands-off bookings the app still shows (a test in progress, a paid test that was never closed): not the
+    -- reset's to change; listed for the reader
+    select count(*) into n from public.bookings
+     where id = any(kept) and (status in ('pending', 'pending_payment', 'pending_documents', 'requested')
+                               or (status in ('confirmed', 'active') and end_date < now_ts));
+    if n > 0 then
+      raise notice 'team %: % hands-off booking(s) still show in the app (test car or Stripe id; left as they are)', t.team_id, n;
+    end if;
 
     -- the five red flags, exactly
-    select count(*) into n from public.bookings where team_id = t.team_id and status = 'active' and end_date < now_ts and (vehicle_id is null or not (vehicle_id = any(test_cars)));
+    select count(*) into n from public.bookings where team_id = t.team_id and status = 'active' and end_date < now_ts and not (id = any(kept));
     assert n = 1, format('one late return (found %s)', n);
     select count(*) into n from public.bookings b
-     where b.team_id = t.team_id and b.status in ('pending', 'pending_payment', 'confirmed', 'active') and (b.vehicle_id is null or not (b.vehicle_id = any(test_cars)))
+     where b.team_id = t.team_id and b.status in ('pending', 'pending_payment', 'confirmed', 'active') and not (b.id = any(kept))
        and not (b.booking_source = 'marketplace'
                 and (b.operator_payment_intent_id is not null or b.exotiq_payment_intent_id is not null or b.paid_at is not null))
        and coalesce((select sum(p.amount) from public.payments p
@@ -40,7 +68,7 @@ begin
                         and coalesce(p.payment_type, '') not in ('fee', 'extension_fees')), 0) < b.total_value - 0.01;
     assert n = 1, format('one balance outstanding (found %s)', n);
     select count(*) into n from public.bookings b
-     where b.team_id = t.team_id and b.status = 'active' and b.start_date < now_ts and coalesce(b.balance_due, 0) > 0 and (b.vehicle_id is null or not (b.vehicle_id = any(test_cars)))
+     where b.team_id = t.team_id and b.status = 'active' and b.start_date < now_ts and coalesce(b.balance_due, 0) > 0 and not (b.id = any(kept))
        and not exists (select 1 from public.payments p where p.booking_id = b.id and p.payment_type = 'deposit'
                          and p.payment_status = 'completed');
     assert n = 1, format('that balance is overdue: the car is out and nothing was paid (found %s)', n);
@@ -51,13 +79,13 @@ begin
     assert n = 1, format('and it is a vehicle insurance policy (found %s)', n);
     select count(*) into n from public.maintenance_schedules where team_id = t.team_id and status in ('scheduled', 'in_progress');
     assert n = 1, format('one maintenance due (found %s)', n);
-    select count(*) into n from public.bookings where team_id = t.team_id and status = 'requested' and (vehicle_id is null or not (vehicle_id = any(test_cars)));
+    select count(*) into n from public.bookings where team_id = t.team_id and status = 'requested' and not (id = any(kept));
     assert n = 1, format('one booking request waiting (found %s)', n);
 
     -- nothing else
-    select count(*) into n from public.bookings where team_id = t.team_id and status = 'confirmed' and end_date < now_ts and (vehicle_id is null or not (vehicle_id = any(test_cars)));
+    select count(*) into n from public.bookings where team_id = t.team_id and status = 'confirmed' and end_date < now_ts and not (id = any(kept));
     assert n = 0, format('no booking never picked up (found %s)', n);
-    select count(*) into n from public.bookings where team_id = t.team_id and status in ('pending', 'pending_documents', 'pending_payment') and (vehicle_id is null or not (vehicle_id = any(test_cars)));
+    select count(*) into n from public.bookings where team_id = t.team_id and status in ('pending', 'pending_documents', 'pending_payment') and not (id = any(kept));
     assert n = 0, format('no booking waiting to be confirmed (found %s)', n);
     select count(*) into n from public.vehicle_tasks where team_id = t.team_id and status in ('pending', 'in_progress') and due_at < now_ts;
     assert n = 0, format('no overdue task (found %s)', n);
@@ -75,18 +103,19 @@ begin
     select count(*) into n from public.partner_payouts where team_id = t.team_id and reconcile_flag;
     assert n = 0, format('no partner payout flagged for review (found %s)', n);
     select count(*) into n from public.customers
-     where team_id = t.team_id and full_name ~* '\m(qa|e2e|smoke|redteam|test|verify|dummy)\M';
-    assert n = 0, format('no QA / test customers (found %s)', n);
+     where team_id = t.team_id and full_name ~* '\m(qa|e2e|smoke|redteam|test|verify|dummy|canary)\M'
+       and not exists (select 1 from public.bookings b where b.customer_id = customers.id and b.id = any(kept));
+    assert n = 0, format('no QA / test customers, but those of hands-off bookings (found %s)', n);
 
     -- today
     select count(*) into n from public.bookings
-     where team_id = t.team_id and status in ('confirmed', 'pending', 'active') and start_date >= d0 and start_date < d1 and (vehicle_id is null or not (vehicle_id = any(test_cars)));
+     where team_id = t.team_id and status in ('confirmed', 'pending', 'active') and start_date >= d0 and start_date < d1 and not (id = any(kept));
     assert n between 2 and 4, format('2–4 pickups today (found %s)', n);
     select count(*) into n from public.bookings
-     where team_id = t.team_id and status in ('confirmed', 'active', 'completed') and end_date >= d0 and end_date < d1 and (vehicle_id is null or not (vehicle_id = any(test_cars)));
+     where team_id = t.team_id and status in ('confirmed', 'active', 'completed') and end_date >= d0 and end_date < d1 and not (id = any(kept));
     assert n between 2 and 4, format('2–4 returns today (found %s)', n);
     select count(distinct vehicle_id) into n from public.bookings
-     where team_id = t.team_id and status = 'active' and vehicle_id is not null and (vehicle_id is null or not (vehicle_id = any(test_cars)));
+     where team_id = t.team_id and status = 'active' and vehicle_id is not null and not (id = any(kept));
     assert n between round(fleet * 0.45) and round(fleet * 0.8), format('45–80%% of the fleet out (found %s of %s)', n, fleet);
 
     -- a busy, paid business
@@ -98,7 +127,7 @@ begin
        and v.archived_at is null and v.trashed_at is null and coalesce(v.status, '') <> 'retired' and coalesce(v.current_rate, 0) >= 100;
     assert x between 45 and 75, format('30-day utilization 45–75%% (found %s%%)', x);
     select count(*) into n from public.bookings b
-     where b.team_id = t.team_id and b.status = 'completed'
+     where b.team_id = t.team_id and b.status = 'completed' and not (b.id = any(kept))
        and coalesce((select sum(p.amount) from public.payments p
                       where p.booking_id = b.id and p.payment_status = 'completed'
                         and coalesce(p.payment_type, '') not in ('fee', 'extension_fees')
@@ -107,8 +136,9 @@ begin
     select count(*) into n from public.bookings a join public.bookings b
         on a.vehicle_id = b.vehicle_id and a.id < b.id and a.start_date < b.end_date and b.start_date < a.end_date
      where a.team_id = t.team_id and a.status in ('confirmed', 'active', 'completed', 'requested')
-       and b.status in ('confirmed', 'active', 'completed', 'requested') and a.end_date > now_ts - interval '120 days';
-    assert n = 0, format('no car is booked twice at once (found %s overlapping pairs)', n);
+       and b.status in ('confirmed', 'active', 'completed', 'requested') and a.end_date > now_ts - interval '120 days'
+       and not (a.vehicle_id = any(test_cars));
+    assert n = 0, format('no demo car is booked twice at once (found %s overlapping pairs)', n);
     select count(*) into n from public.bookings where team_id = t.team_id and status = 'confirmed' and start_date > now_ts;
     assert n > 0, 'rentals are booked ahead';
     checked := checked + 1;

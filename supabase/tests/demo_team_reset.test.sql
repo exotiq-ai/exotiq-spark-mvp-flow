@@ -8,6 +8,7 @@ declare
   f_add oid := to_regprocedure('public.demo_reset_add_booking(uuid, uuid, uuid, uuid, uuid, timestamptz, timestamptz, timestamptz, timestamptz, text, text)');
   f_log oid := to_regprocedure('public.demo_reset_log_rows(uuid, text, uuid[], text, boolean)');
   f_guard oid := to_regprocedure('public.demo_reset_caller_allowed()');
+  f_kept oid := to_regprocedure('public.demo_reset_kept_bookings(uuid)');
   f_rand oid := to_regprocedure('public.demo_rand(text)');
   f_ts oid := to_regprocedure('public.demo_reset_local_ts(date, numeric, text)');
   src text;
@@ -29,7 +30,7 @@ begin
     'demo_refresh_log knows the team of each row';
 
   -- the functions
-  foreach f in array array[f_reset, f_tick, f_add, f_log, f_guard, f_rand, f_ts] loop
+  foreach f in array array[f_reset, f_tick, f_add, f_log, f_guard, f_kept, f_rand, f_ts] loop
     assert f is not null, 'every demo reset function exists';
   end loop;
   assert (select prosecdef from pg_proc where oid = f_reset) and (select prosecdef from pg_proc where oid = f_tick),
@@ -43,7 +44,7 @@ begin
     'anon cannot run reset or tick';
   assert has_function_privilege('authenticated', f_reset, 'execute') and has_function_privilege('service_role', f_reset, 'execute'),
     'signed-in callers and the service role reach reset_demo_team';
-  foreach f in array array[f_add, f_log, f_guard, f_rand, f_ts] loop
+  foreach f in array array[f_add, f_log, f_guard, f_kept, f_rand, f_ts] loop
     assert not has_function_privilege('anon', f, 'execute') and not has_function_privilege('authenticated', f, 'execute'),
       format('helper %s is internal', f::regprocedure);
   end loop;
@@ -51,7 +52,22 @@ begin
   assert src like '%is_super_admin%' and src like '%authenticator%' and src like '%service_role%',
     'the caller check refuses API callers who are neither a super admin nor the service role';
 
+  -- hands off: the test cars' bookings (the owner's live payment tests) and any booking with a Stripe id
+  select prosrc into src from pg_proc where oid = f_kept;
+  assert src like '%current_rate, 0) < 100%' and src like '%operator_payment_intent_id is not null%'
+     and src like '%exotiq_payment_intent_id is not null%' and src like '%stripe_payment_intent_id is not null%'
+     and src like '%stripe_charge_id is not null%' and src like '%stripe_refund_id is not null%',
+    'demo_reset_kept_bookings lists the test cars'' bookings and every booking with a Stripe id';
+
   select prosrc into src from pg_proc where oid = f_reset;
+  assert src like '%demo_reset_kept_bookings(p_team)%'
+     and (length(src) - length(replace(src, 'from demo_kept k', ''))) / length('from demo_kept k') >= 15,
+    'reset_demo_team keeps its hands off the test cars'' bookings and Stripe-linked bookings in every step';
+  assert src like '%Test car — closed by the demo reset%' and src like '%k.test_car and not k.stripe%',
+    'stale rentals on a test car are cancelled (no Stripe id), with no money';
+  assert src like '%c_canary%' and src like '%k.stripe%',
+    'on a test car only the canary''s bookings are removed, and never one with a Stripe id';
+  assert src like '%not (v.id = any(v_test))%', 'the test cars keep their totals';
   assert src like '%demo_reset_caller_allowed()%' and src like '%from demo_reset_teams where team_id = p_team and enabled%',
     'reset_demo_team checks the caller and that the team is listed';
   assert src like '%pg_advisory_xact_lock%', 'one run at a time per team';
@@ -64,6 +80,8 @@ begin
   assert src like '%overdue_balance%' and src like '%insurance_expiring%' and src like '%maintenance_due%'
      and src like '%''request''%', 'the other four red flags are planted';
   select prosrc into src from pg_proc where oid = f_tick;
+  assert src like '%demo_reset_kept_bookings(p_team)%' and src like '%not (id = any(v_kept))%',
+    'tick_demo_team never picks up or returns a hands-off booking';
   assert src like '%demo_reset_caller_allowed()%' and src like '%from demo_reset_teams where team_id = p_team and enabled%',
     'tick_demo_team checks the caller and that the team is listed';
   select prosrc into src from pg_proc where oid = f_add;

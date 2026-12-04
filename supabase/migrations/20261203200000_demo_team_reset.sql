@@ -21,23 +21,30 @@
 -- every row it adds is logged, so supabase/snippets/undo_demo_team_reset.sql can put a run back):
 --   1. Drops rows a previous reset added that have not happened yet (ending today or later, and a planted late
 --      return or overdue balance still open), so today and the weeks ahead are planned again from scratch.
+--   0. Hands off: the team's test cars (rented under 100 a day; the owner runs live payment tests on them) are not
+--      part of the demo. Their bookings and payments are never deleted or changed, with two exceptions: the automated
+--      canary's bookings go with the canary (step 2), and stale ones (requests whose pickup passed, rentals that ended
+--      while confirmed or active) are cancelled, with no payment added, changed or refunded (step 3). Anywhere in the
+--      team, a booking or payment that carries a Stripe id is never deleted or changed (demo_reset_kept_bookings).
+--      The cars themselves keep their rate and totals; their upkeep (tasks, work orders, maintenance, documents,
+--      claims) is tidied like any other car's, and their status follows their own bookings.
 --   2. Takes the cars listed in settings.archive_vehicle_ids out of the demo (archived and retired, like a car the
---      operator sold) with all their bookings and payments. Removes QA / test records that are over (a test still in
---      progress, on the team's $2 test cars say, is left alone): test customers (names with qa, e2e, smoke, redteam, test, verify, dummy, or a
---      placeholder name; placeholder.com or exotiq.ai addresses), their bookings and payments; test charges (a
---      booking under 50); marketplace bookings that never went ahead (cancelled / declined / expired / refunded) and
---      were not made by a reset; payments noted "test". A booking with a legal assent is cancelled instead
---      (assents are append-only).
+--      operator sold) with all their bookings and payments (none of the hands-off ones). Removes QA / test records
+--      that are over (a test still in progress is left alone): test customers (names with qa, e2e, smoke, redteam,
+--      test, verify, dummy, canary, or a placeholder name; placeholder.com or exotiq.ai addresses), their bookings and
+--      payments; test charges (a booking under 50); marketplace bookings that never went ahead (cancelled / declined
+--      / expired / refunded) and were not made by a reset; payments noted "test". A booking with a legal assent is
+--      cancelled instead (assents are append-only).
 --   3. Closes stale bookings: requests whose pickup passed are cancelled ("Request expired"); confirmed / active
 --      rentals that ended are about 91.5% completed, 5% cancelled by the customer (payments refunded), 3.5% no-show
 --      (cancelled, deposit kept); one overlapping a kept rental on the same car, or on another team's car, is
---      cancelled.
+--      cancelled. On a test car they are cancelled ("Test car — closed by the demo reset"), money untouched.
 --   4. Money: payment rows in statuses the app does not count ('succeeded', 'paid', 'deposit_paid', 'partial')
 --      become 'completed'; pending rows are settled on completed rentals and voided on cancelled ones; seeded rows
 --      recorded twice are removed; every completed rental is then paid in full (a deposit at booking, the rest before
 --      pickup). Held security deposits on finished rentals are released. Exotiq's charge rows (payment_type 'fee' /
 --      'extension_fees', src/lib/paymentLegs.ts) are never changed and never counted as the operator's money; rows
---      with Stripe ids are never changed (only deleted with QA records).
+--      with Stripe ids, and every payment on a hands-off booking, are never changed or deleted.
 --   5. Plans today, each car's rentals fitting around its others: about the target share of the fleet out, 3
 --      pickups (1 already out once the morning has passed) and 3 returns (1 back once the morning has passed).
 --   6. Fills the last 90 days around existing bookings so each car lands near its own target (team 62%, pricier
@@ -58,7 +65,7 @@
 -- Settings (demo_reset_teams.settings, all optional): target_utilization (0.62), history_days (90), horizon_days
 -- (45), pickups_today (3), returns_today (3), marketplace_share (0.10), archive_vehicle_ids (cars to take out of the
 -- demo; row ids, set at run time, never in code). Cars rented under 100 a day are the team's test cars: they stay,
--- are never planned on and are not counted in the fleet.
+-- are never planned on, are not counted in the fleet, and their bookings and payments are hands off (step 0).
 --
 -- Who can run it: a direct database session (the migration session, pg_cron), the service role, or a signed-in super
 -- admin (for a "Refresh demo data" button). A signed-in user who is not a super admin never; never a team that is not
@@ -177,6 +184,30 @@ begin
   end if;
   return true;
 end
+$fn$;
+
+-- The team's bookings the reset and the tick keep their hands off: every booking on a test car (rented under 100 a
+-- day: the owner's live payment tests run there), and every booking that carries a Stripe id, on the booking or on
+-- one of its payments (a real or Stripe test-mode charge). test_car / stripe say which.
+create or replace function public.demo_reset_kept_bookings(p_team uuid)
+returns table (id uuid, test_car boolean, stripe boolean)
+language sql
+stable
+set search_path = public, pg_temp
+as $fn$
+  with test as (
+    select array(select v.id from vehicles v where v.team_id = p_team and coalesce(v.current_rate, 0) < 100) as cars
+  ), b as (
+    select b.id, coalesce(b.vehicle_id = any(test.cars), false) as test_car,
+           (b.operator_payment_intent_id is not null or b.exotiq_payment_intent_id is not null
+            or exists (select 1 from payments p
+                        where p.booking_id = b.id
+                          and (p.stripe_payment_intent_id is not null or p.stripe_charge_id is not null
+                               or p.stripe_refund_id is not null))) as stripe
+      from bookings b, test
+     where b.team_id = p_team
+  )
+  select b.id, b.test_car, b.stripe from b where b.test_car or b.stripe
 $fn$;
 
 -- Adds one rental (booking + its payment rows) for reset_demo_team(). Returns the booking id.
@@ -313,7 +344,9 @@ declare
   c_open constant text[] := array['pending', 'pending_payment', 'requested', 'pending_documents', 'confirmed', 'active'];
   c_active_wo constant text[] := array['new', 'triaged', 'scheduled', 'in_progress', 'blocked_parts', 'blocked_vendor', 'qa_review'];
   c_note constant text := 'Demo record — no Stripe charge';
-  c_qa_name constant text := '(\m(qa|e2e|smoke|redteam|test|verify|dummy)\M|^\s*(customer name|john doe|jane doe)\s*$)';
+  c_qa_name constant text := '(\m(qa|e2e|smoke|redteam|test|verify|dummy|canary)\M|^\s*(customer name|john doe|jane doe)\s*$)';
+  c_canary constant text := '\mcanary\M';
+  c_test_car_reason constant text := 'Test car — closed by the demo reset';
   c_qa_email constant text := '(@placeholder\.com$|@exotiq\.ai$|^(qa|e2e|smoke|test)[-.+_])';
   v_run uuid := gen_random_uuid();
   v_cfg record;
@@ -335,6 +368,7 @@ declare
   v_expenses_before uuid[];
   v_payouts_before uuid[];
   v_archive uuid[];
+  v_test uuid[];
   v_f integer;
   v_out integer;
   v_i integer;
@@ -405,12 +439,22 @@ begin
   -- partner payouts react to booking changes through a trigger: keep them all as they were, for the undo
   perform demo_reset_log_rows(v_run, 'partner_payouts', v_payouts_before, 'payout_before_run');
 
+  -- 0. Hands off: bookings on the test cars and bookings with a Stripe id (see the header). demo_kept holds them for
+  -- the whole run; every step below leaves them and their payments alone, except where it says otherwise.
+  v_test := array(select id from vehicles where team_id = p_team and coalesce(current_rate, 0) < 100);
+  drop table if exists demo_kept;
+  create temp table demo_kept on commit drop as select * from demo_reset_kept_bookings(p_team);
+  alter table demo_kept add primary key (id);
+  summary := summary || jsonb_build_object('test_cars', cardinality(v_test),
+                                           'hands_off_bookings', (select count(*) from demo_kept),
+                                           'hands_off_with_stripe_ids', (select count(*) from demo_kept where stripe));
+
   ---------------------------------------------------------------------------------------------------------------
   -- 1. What a previous reset added that has not happened yet is planned again
   ---------------------------------------------------------------------------------------------------------------
   -- (and a planted late return or overdue balance still open: they are planted again, not closed)
   ids := array(select b.id from bookings b
-                where b.team_id = p_team
+                where b.team_id = p_team and not exists (select 1 from demo_kept k where k.id = b.id)
                   and exists (select 1 from demo_refresh_log l where l.table_name = 'bookings' and l.row_id = b.id
                                 and l.action like 'generated:%' and l.before is null
                                 and (b.end_date >= v_day0
@@ -459,11 +503,18 @@ begin
    where team_id = p_team and (coalesce(full_name, '') ~* c_qa_name or coalesce(email, '') ~* c_qa_email);
 
   -- the bookings to remove: every booking on a car taken out of the demo, and QA / test bookings that are over
-  -- (a test still in progress, on the team's test cars say, is left alone)
+  -- (a test still in progress is left alone). Never a hands-off booking, except the automated canary's on a test
+  -- car (none of them carries a Stripe id): the canary goes, the owner's own tests stay.
   drop table if exists demo_qa_bookings;
   create temp table demo_qa_bookings on commit drop as
   select b.id from bookings b
    where b.team_id = p_team
+     and not exists (select 1 from demo_kept k
+                      where k.id = b.id
+                        and (k.stripe
+                             or not (coalesce(b.customer_name, '') ~* c_canary
+                                     or b.customer_id in (select c.id from customers c
+                                                           where c.team_id = p_team and c.full_name ~* c_canary))))
      and (b.vehicle_id = any(v_archive)
           or ((b.end_date < p_now or b.status in ('cancelled', 'declined', 'payment_expired', 'refunded'))
               and (b.customer_id in (select id from demo_qa_customers)
@@ -484,6 +535,13 @@ begin
      where id = any(ids) and status <> 'cancelled';
     delete from demo_qa_bookings where id = any(ids);
   end if;
+  -- the QA customers that go are those left with no booking once these are gone, and with no payment carrying a
+  -- Stripe id; the others keep their records
+  delete from demo_qa_customers q
+   where exists (select 1 from bookings b where b.customer_id = q.id
+                   and not exists (select 1 from demo_qa_bookings x where x.id = b.id))
+      or exists (select 1 from payments p where p.customer_id = q.id
+                   and (p.stripe_payment_intent_id is not null or p.stripe_charge_id is not null or p.stripe_refund_id is not null));
 
   ids := array(select id from customer_notes
                 where booking_id in (select id from demo_qa_bookings) or customer_id in (select id from demo_qa_customers));
@@ -493,10 +551,12 @@ begin
   perform demo_reset_log_rows(v_run, 'identity_verifications', ids, 'deleted:qa');
   delete from identity_verifications where id = any(ids);
 
-  ids := array(select id from payments
-                where team_id = p_team
-                  and (booking_id in (select id from demo_qa_bookings) or customer_id in (select id from demo_qa_customers)
-                       or coalesce(notes, '') ~* '\m(test|qa)\M'));
+  ids := array(select p.id from payments p
+                where p.team_id = p_team
+                  and (p.booking_id in (select id from demo_qa_bookings)
+                       or ((p.customer_id in (select id from demo_qa_customers) or coalesce(p.notes, '') ~* '\m(test|qa)\M')
+                           and p.stripe_payment_intent_id is null and p.stripe_charge_id is null and p.stripe_refund_id is null
+                           and not exists (select 1 from demo_kept k where k.id = p.booking_id))));
   perform demo_reset_log_rows(v_run, 'payments', ids, 'deleted:qa');
   delete from payments where id = any(ids);
   summary := summary || jsonb_build_object('qa_payments_removed', cardinality(ids));
@@ -531,18 +591,33 @@ begin
   ---------------------------------------------------------------------------------------------------------------
   -- 3. Stale bookings are closed
   ---------------------------------------------------------------------------------------------------------------
-  -- Requests and unpaid holds whose pickup has passed were never answered: cancelled
-  ids := array(select id from bookings
-                where team_id = p_team and status in ('pending', 'pending_payment', 'requested', 'pending_documents')
-                  and start_date < p_now);
+  -- Requests and unpaid holds whose pickup has passed were never answered: cancelled (on a test car too; never one
+  -- with a Stripe id)
+  ids := array(select b.id from bookings b
+                where b.team_id = p_team and b.status in ('pending', 'pending_payment', 'requested', 'pending_documents')
+                  and b.start_date < p_now
+                  and not exists (select 1 from demo_kept k where k.id = b.id and k.stripe));
   perform demo_reset_log_rows(v_run, 'bookings', ids, 'stale_request_cancelled');
   update bookings set status = 'cancelled', cancelled_at = coalesce(cancelled_at, least(start_date, p_now)),
                       cancellation_reason = coalesce(cancellation_reason, 'Request expired')
    where id = any(ids);
   summary := summary || jsonb_build_object('stale_requests_cancelled', cardinality(ids));
 
+  -- On a test car, confirmed / active rentals that have ended (old seeded ones; the owner's own tests carry Stripe
+  -- ids and are not touched) are cancelled: no payment is added, changed or refunded
+  ids := array(select b.id from bookings b join demo_kept k on k.id = b.id
+                where b.team_id = p_team and k.test_car and not k.stripe
+                  and b.status in ('confirmed', 'active') and b.end_date < p_now);
+  perform demo_reset_log_rows(v_run, 'bookings', ids, 'test_car_rental_closed');
+  update bookings set status = 'cancelled', cancelled_at = coalesce(cancelled_at, end_date),
+                      cancellation_reason = coalesce(cancellation_reason, c_test_car_reason)
+   where id = any(ids);
+  summary := summary || jsonb_build_object('test_car_rentals_closed', cardinality(ids));
+
   -- Confirmed / active rentals that have ended: completed, or (a few) cancelled / no-show
-  ids := array(select id from bookings where team_id = p_team and status in ('confirmed', 'active') and end_date < p_now);
+  ids := array(select b.id from bookings b
+                where b.team_id = p_team and b.status in ('confirmed', 'active') and b.end_date < p_now
+                  and not exists (select 1 from demo_kept k where k.id = b.id));
   perform demo_reset_log_rows(v_run, 'bookings', ids, 'stale_rental_closed');
   perform demo_reset_log_rows(v_run, 'partner_payouts',
                               array(select id from partner_payouts where booking_id = any(ids)), 'payout_before_close');
@@ -562,7 +637,9 @@ begin
     elsif r.vehicle_id is not null
        and ((r.vehicle_id = v_last_vehicle and r.start_date < v_last_end)
             or exists (select 1 from bookings o
-                        where o.vehicle_id = r.vehicle_id and o.id <> r.id and o.status = 'completed'
+                        where o.vehicle_id = r.vehicle_id and o.id <> r.id
+                          and (o.status = 'completed'
+                               or (o.status in ('confirmed', 'active') and exists (select 1 from demo_kept k where k.id = o.id)))
                           and not (o.id = any(ids)) and o.start_date < r.end_date and r.start_date < o.end_date)) then
       v_outcome := 'overlap';
     elsif r.status = 'active' then
@@ -612,10 +689,13 @@ begin
   ---------------------------------------------------------------------------------------------------------------
   -- 4. Money
   ---------------------------------------------------------------------------------------------------------------
+  -- (every step here leaves the payments of hands-off bookings, and any row with a Stripe id, as they are)
   -- statuses the app does not count as money in
-  ids := array(select id from payments
-                where team_id = p_team and payment_status in ('succeeded', 'paid', 'deposit_paid', 'partial')
-                  and coalesce(payment_type, '') not in ('fee', 'extension_fees') and stripe_payment_intent_id is null);
+  ids := array(select p.id from payments p
+                where p.team_id = p_team and p.payment_status in ('succeeded', 'paid', 'deposit_paid', 'partial')
+                  and coalesce(p.payment_type, '') not in ('fee', 'extension_fees')
+                  and p.stripe_payment_intent_id is null and p.stripe_charge_id is null and p.stripe_refund_id is null
+                  and not exists (select 1 from demo_kept k where k.id = p.booking_id));
   perform demo_reset_log_rows(v_run, 'payments', ids, 'status_normalized');
   update payments set payment_status = 'completed' where id = any(ids);
   summary := summary || jsonb_build_object('payment_statuses_normalized', cardinality(ids));
@@ -623,14 +703,18 @@ begin
   -- held security deposits on finished rentals are released
   ids := array(select p.id from payments p join bookings b on b.id = p.booking_id
                 where p.team_id = p_team and p.payment_type ilike 'security%' and p.payment_status = 'held'
-                  and (b.status not in ('active', 'confirmed') or b.end_date < p_now));
+                  and (b.status not in ('active', 'confirmed') or b.end_date < p_now)
+                  and p.stripe_payment_intent_id is null and p.stripe_charge_id is null and p.stripe_refund_id is null
+                  and not exists (select 1 from demo_kept k where k.id = b.id));
   perform demo_reset_log_rows(v_run, 'payments', ids, 'security_deposit_released');
   update payments set payment_status = 'cancelled', hold_status = 'released' where id = any(ids);
 
   -- pending rows: settled on finished rentals, voided on cancelled ones
   ids := array(select p.id from payments p join bookings b on b.id = p.booking_id
                 where p.team_id = p_team and p.payment_status in ('pending', 'overdue')
-                  and coalesce(p.payment_type, '') not in ('fee', 'extension_fees') and b.status = 'completed');
+                  and coalesce(p.payment_type, '') not in ('fee', 'extension_fees') and b.status = 'completed'
+                  and p.stripe_payment_intent_id is null and p.stripe_charge_id is null and p.stripe_refund_id is null
+                  and not exists (select 1 from demo_kept k where k.id = b.id));
   perform demo_reset_log_rows(v_run, 'payments', ids, 'pending_settled');
   update payments p set payment_status = 'completed',
                         transaction_date = coalesce(p.transaction_date, b.end_date)
@@ -638,7 +722,9 @@ begin
   ids := array(select p.id from payments p join bookings b on b.id = p.booking_id
                 where p.team_id = p_team and p.payment_status in ('pending', 'overdue')
                   and coalesce(p.payment_type, '') not in ('fee', 'extension_fees')
-                  and b.status in ('cancelled', 'declined', 'refunded', 'payment_expired'));
+                  and b.status in ('cancelled', 'declined', 'refunded', 'payment_expired')
+                  and p.stripe_payment_intent_id is null and p.stripe_charge_id is null and p.stripe_refund_id is null
+                  and not exists (select 1 from demo_kept k where k.id = b.id));
   perform demo_reset_log_rows(v_run, 'payments', ids, 'pending_voided');
   update payments set payment_status = 'cancelled' where id = any(ids);
 
@@ -651,7 +737,8 @@ begin
         from payments p join bookings b on b.id = p.booking_id
        where b.team_id = p_team and b.status = 'completed' and p.payment_status = 'completed'
          and coalesce(p.payment_type, '') not in ('fee', 'extension_fees') and coalesce(p.payment_type, '') not ilike 'security%'
-         and p.stripe_payment_intent_id is null and p.stripe_charge_id is null) w
+         and p.stripe_payment_intent_id is null and p.stripe_charge_id is null and p.stripe_refund_id is null
+         and not exists (select 1 from demo_kept k where k.id = b.id)) w
      where w.running > w.total + 0.005);
   perform demo_reset_log_rows(v_run, 'payments', ids, 'deleted:duplicate_payment');
   delete from payments where id = any(ids);
@@ -666,6 +753,7 @@ begin
                                          and coalesce(p.payment_type, '') not ilike 'security%'), 0) as paid
     from bookings b left join payments p on p.booking_id = b.id
    where b.team_id = p_team and b.status = 'completed'
+     and not exists (select 1 from demo_kept k where k.id = b.id)
    group by b.id;
 
   with ins as (
@@ -690,7 +778,8 @@ begin
 
   ids := array(select b.id from bookings b
                 where b.team_id = p_team and b.status = 'completed'
-                  and (b.payment_status is distinct from 'paid' or coalesce(b.balance_due, 0) <> 0 or b.paid_at is null));
+                  and (b.payment_status is distinct from 'paid' or coalesce(b.balance_due, 0) <> 0 or b.paid_at is null)
+                  and not exists (select 1 from demo_kept k where k.id = b.id));
   perform demo_reset_log_rows(v_run, 'bookings', ids, 'marked_paid');
   update bookings set payment_status = 'paid', balance_due = 0, paid_at = coalesce(paid_at, start_date)
    where id = any(ids);
@@ -703,9 +792,11 @@ begin
                       and coalesce(status, '') <> 'retired' and coalesce(current_rate, 0) >= 100
                     order by id);
   v_f := coalesce(cardinality(v_fleet), 0);
+  -- the demo's renters: never a QA / test customer (one that stays because of a hands-off booking, say)
   v_cust := array(select id from customers c
                    where c.team_id = p_team and coalesce(c.customer_status, 'active') not in ('blacklisted', 'inactive')
                      and c.email is distinct from 'avery.collins@example.com'
+                     and coalesce(c.full_name, '') !~* c_qa_name and coalesce(c.email, '') !~* c_qa_email
                    order by id);
   summary := summary || jsonb_build_object('fleet', v_f, 'customers', coalesce(cardinality(v_cust), 0));
   if v_f < 6 or coalesce(cardinality(v_cust), 0) = 0 then
@@ -913,7 +1004,8 @@ begin
   -- completed rentals on partner cars get their partner payout (the trigger runs on update, not insert)
   ids := array(select b.id from bookings b join vehicles v on v.id = b.vehicle_id
                 where b.team_id = p_team and b.status = 'completed' and v.ownership_type = 'partnered'
-                  and not exists (select 1 from partner_payouts p where p.booking_id = b.id));
+                  and not exists (select 1 from partner_payouts p where p.booking_id = b.id)
+                  and not exists (select 1 from demo_kept k where k.id = b.id));
   update bookings set status = status where id = any(ids);
   ids := array(select p.id from partner_payouts p where p.team_id = p_team and not (p.id = any(v_payouts_before)));
   perform demo_reset_log_rows(v_run, 'partner_payouts', ids, 'generated:partner_payout', true);
@@ -921,7 +1013,8 @@ begin
   -- rentals returned over 14 days ago have been paid out (demo record, no transfer)
   ids := array(select p.id from partner_payouts p join bookings b on b.id = p.booking_id
                 where p.team_id = p_team and p.status in ('pending', 'scheduled') and b.status = 'completed'
-                  and b.end_date < p_now - interval '14 days');
+                  and b.end_date < p_now - interval '14 days'
+                  and not exists (select 1 from demo_kept k where k.id = b.id));
   perform demo_reset_log_rows(v_run, 'partner_payouts', ids, 'payout_marked_paid');
   update partner_payouts p
      set status = 'paid', paid_at = least(b.end_date + interval '7 days', p_now),
@@ -931,11 +1024,13 @@ begin
    where b.id = p.booking_id and p.id = any(ids);
   -- "review this payout" flags: seeded payouts whose figures disagree with their booking (the payout trigger also
   -- raises one when this run closes such a booking). Not one of the demo's red flags; cleared.
-  update partner_payouts set reconcile_flag = false, reconcile_note = null
-   where team_id = p_team and reconcile_flag;
+  update partner_payouts p set reconcile_flag = false, reconcile_note = null
+   where p.team_id = p_team and p.reconcile_flag
+     and not exists (select 1 from demo_kept k where k.id = p.booking_id);
   -- payouts on rentals that did not happen are void
   ids := array(select p.id from partner_payouts p join bookings b on b.id = p.booking_id
-                where p.team_id = p_team and p.status in ('pending', 'scheduled') and b.status <> 'completed');
+                where p.team_id = p_team and p.status in ('pending', 'scheduled') and b.status <> 'completed'
+                  and not exists (select 1 from demo_kept k where k.id = b.id));
   perform demo_reset_log_rows(v_run, 'partner_payouts', ids, 'payout_voided');
   update partner_payouts set status = 'voided', voided_at = p_now, void_reason = coalesce(void_reason, 'Booking cancelled')
    where id = any(ids);
@@ -961,6 +1056,7 @@ begin
       from bookings b join vehicles v on v.id = b.vehicle_id
      where b.team_id = p_team and b.status in ('confirmed', 'active')
        and ((b.start_date > p_now and b.start_date < v_day1) or (b.end_date > p_now and b.end_date < v_day1))
+       and not exists (select 1 from demo_kept k where k.id = b.id)
     returning id
   )
   select array_agg(id) into ids from ins;
@@ -974,11 +1070,16 @@ begin
                          completed_at = least(coalesce(due_at, created_at + interval '3 days', p_now), p_now),
                          resolution_summary = coalesce(resolution_summary, 'Completed')
    where id = any(ids);
-  ids := array(select id from vehicles where team_id = p_team and status in ('maintenance', 'booked'));
+  -- a car's status follows its own bookings (a test car's too: booked while one of its rentals is out)
+  ids := array(select v.id from vehicles v
+                where v.team_id = p_team and v.status in ('maintenance', 'booked')
+                  and not (v.status = 'booked' and (v.id = any(v_fleet) or v.id = any(v_test))
+                           and exists (select 1 from bookings b where b.vehicle_id = v.id and b.status = 'active')));
   perform demo_reset_log_rows(v_run, 'vehicles', ids, 'vehicle_status_reset');
   update vehicles set status = 'available' where id = any(ids);
   ids := array(select v.id from vehicles v
-                where v.team_id = p_team and v.id = any(v_fleet) and v.status is distinct from 'booked'
+                where v.team_id = p_team and (v.id = any(v_fleet) or v.id = any(v_test)) and v.status is distinct from 'booked'
+                  and coalesce(v.status, '') not in ('retired', 'sold')
                   and exists (select 1 from bookings b where b.vehicle_id = v.id and b.status = 'active'));
   perform demo_reset_log_rows(v_run, 'vehicles', ids, 'vehicle_out');
   update vehicles set status = 'booked' where id = any(ids);
@@ -1047,7 +1148,7 @@ begin
              from bookings b
             where b.vehicle_id = v.id and b.status in ('active', 'completed')
               and b.start_date < p_now and b.end_date > p_now - interval '30 days'), 0)
-   where v.team_id = p_team;
+   where v.team_id = p_team and not (v.id = any(v_test));
 
   -- expenses the completed work orders and maintenance logged (for undo)
   ids := array(select e.id from vehicle_expenses e where e.team_id = p_team and not (e.id = any(v_expenses_before)));
@@ -1081,6 +1182,7 @@ as $fn$
 declare
   v_run uuid := gen_random_uuid();
   v_late uuid;
+  v_kept uuid[];
   ids uuid[];
   n_out integer;
   n_back integer;
@@ -1103,9 +1205,12 @@ begin
      and b.team_id = p_team and b.status = 'active'
    order by l.run_at desc limit 1;
 
+  -- hands off: the test cars' bookings and any booking with a Stripe id
+  v_kept := array(select k.id from demo_reset_kept_bookings(p_team) k);
+
   -- pickups whose time has come: picked up
   ids := array(select id from bookings where team_id = p_team and status = 'confirmed'
-                  and start_date <= p_now and end_date > p_now);
+                  and start_date <= p_now and end_date > p_now and not (id = any(v_kept)));
   perform demo_reset_log_rows(v_run, 'bookings', ids, 'tick_picked_up');
   update bookings set status = 'active' where id = any(ids);
   n_out := cardinality(ids);
@@ -1113,7 +1218,7 @@ begin
   -- returns more than 30 minutes past due (not the planted late one): back, and paid
   ids := array(select id from bookings where team_id = p_team and status = 'active'
                   and end_date < p_now - interval '30 minutes' and id is distinct from v_late
-                  and coalesce(balance_due, 0) = 0);
+                  and coalesce(balance_due, 0) = 0 and not (id = any(v_kept)));
   perform demo_reset_log_rows(v_run, 'bookings', ids, 'tick_returned');
   update bookings set status = 'completed' where id = any(ids);
   n_back := cardinality(ids);
@@ -1125,11 +1230,15 @@ begin
   update vehicle_tasks set status = 'completed', completed_at = due_at where id = any(ids);
   n_tasks := cardinality(ids);
 
+  -- a car's status follows its bookings (logged, so the undo puts it back)
+  ids := array(select v.id from vehicles v
+                where v.team_id = p_team and v.status in ('available', 'booked')
+                  and v.status is distinct from case when exists (select 1 from bookings b where b.vehicle_id = v.id and b.status = 'active')
+                                                     then 'booked' else 'available' end);
+  perform demo_reset_log_rows(v_run, 'vehicles', ids, 'tick_vehicle_status');
   update vehicles v set status = case when exists (select 1 from bookings b where b.vehicle_id = v.id and b.status = 'active')
                                       then 'booked' else 'available' end
-   where v.team_id = p_team and v.status in ('available', 'booked')
-     and v.status is distinct from case when exists (select 1 from bookings b where b.vehicle_id = v.id and b.status = 'active')
-                                        then 'booked' else 'available' end;
+   where v.id = any(ids);
 
   delete from notifications
    where xmin = pg_current_xact_id()::xid
@@ -1145,6 +1254,7 @@ $fn$;
 ---------------------------------------------------------------------------------------------------------------------
 
 revoke all on function public.demo_reset_caller_allowed() from public, anon, authenticated;
+revoke all on function public.demo_reset_kept_bookings(uuid) from public, anon, authenticated;
 revoke all on function public.demo_rand(text) from public, anon, authenticated;
 revoke all on function public.demo_reset_local_ts(date, numeric, text) from public, anon, authenticated;
 revoke all on function public.demo_reset_log_rows(uuid, text, uuid[], text, boolean) from public, anon, authenticated;
@@ -1155,6 +1265,7 @@ revoke all on function public.tick_demo_team(uuid, timestamptz) from public, ano
 grant execute on function public.reset_demo_team(uuid, timestamptz) to authenticated, service_role;
 grant execute on function public.tick_demo_team(uuid, timestamptz) to authenticated, service_role;
 grant execute on function public.demo_reset_caller_allowed() to service_role;
+grant execute on function public.demo_reset_kept_bookings(uuid) to service_role;
 grant execute on function public.demo_rand(text) to service_role;
 grant execute on function public.demo_reset_local_ts(date, numeric, text) to service_role;
 grant execute on function public.demo_reset_log_rows(uuid, text, uuid[], text, boolean) to service_role;
