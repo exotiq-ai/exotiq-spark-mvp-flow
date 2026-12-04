@@ -65,6 +65,10 @@ begin
     'reset_demo_team keeps its hands off the test cars'' bookings and Stripe-linked bookings in every step';
   assert src like '%Test car — closed by the demo reset%' and src like '%k.test_car and not k.stripe%',
     'stale rentals on a test car are cancelled (no Stripe id), with no money';
+  assert src like '%k.stripe and b.status = ''confirmed'' and b.end_date < p_now%'
+     and src like '%paid_test_completed%' and src like '%platform_fee_amount = (l.before ->> ''platform_fee_amount'')::numeric%'
+     and src like '%ownership_type = ''partnered''%',
+    'a paid Stripe-linked booking that ended while confirmed is marked completed, status only (fee snapshot put back, no partner car)';
   assert src like '%c_canary%' and src like '%k.stripe%',
     'on a test car only the canary''s bookings are removed, and never one with a Stripe id';
   assert src like '%not (v.id = any(v_test))%', 'the test cars keep their totals';

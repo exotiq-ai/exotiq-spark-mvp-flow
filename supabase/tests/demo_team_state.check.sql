@@ -31,17 +31,21 @@ begin
     -- bookings and off any booking with a Stripe id (demo_reset_kept_bookings): those are not counted here
     test_cars := array(select id from public.vehicles where team_id = t.team_id and coalesce(current_rate, 0) < 100);
     kept := array(select k.id from public.demo_reset_kept_bookings(t.team_id) k);
-    -- what the latest reset (and the ticks since) did to them: only the canary's went, and stale ones were cancelled
-    -- with no money
+    -- what the latest reset (and the ticks since) did to them: only the canary's went, stale ones were cancelled
+    -- with no money, and paid Stripe-linked ones that ended while confirmed were marked completed (status only)
     select max(l.run_at) into last_run from public.demo_refresh_log l
      where l.team_id = t.team_id and l.action not like 'tick_%';
     select count(*) into n from public.demo_refresh_log l
      where l.team_id = t.team_id and l.run_at >= last_run and l.table_name = 'bookings' and l.row_id = any(kept)
-       and l.action not in ('test_car_rental_closed', 'stale_request_cancelled');
+       and l.action not in ('test_car_rental_closed', 'stale_request_cancelled', 'paid_test_completed');
     assert n = 0, format('hands-off bookings were changed by a reset (found %s log rows)', n);
     select count(*) into n from public.demo_refresh_log l join public.payments p on p.id = l.row_id
      where l.team_id = t.team_id and l.run_at >= last_run and l.table_name = 'payments' and p.booking_id = any(kept);
     assert n = 0, format('payments of hands-off bookings were changed by a reset (found %s log rows)', n);
+    select count(*) into n from public.demo_refresh_log l join public.bookings b on b.id = l.row_id
+     where l.team_id = t.team_id and l.run_at >= last_run and l.table_name = 'bookings' and l.action = 'paid_test_completed'
+       and (to_jsonb(b) - 'status' - 'updated_at') is distinct from (l.before - 'status' - 'updated_at');
+    assert n = 0, format('a paid test marked completed changed in more than its status (found %s)', n);
     select count(*) into n from public.demo_refresh_log l
      where l.team_id = t.team_id and l.run_at >= last_run and l.table_name = 'payments' and l.before is not null
        and (l.before ->> 'stripe_payment_intent_id' is not null or l.before ->> 'stripe_charge_id' is not null

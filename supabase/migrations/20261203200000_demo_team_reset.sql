@@ -25,7 +25,9 @@
 --      part of the demo. Their bookings and payments are never deleted or changed, with two exceptions: the automated
 --      canary's bookings go with the canary (step 2), and stale ones (requests whose pickup passed, rentals that ended
 --      while confirmed or active) are cancelled, with no payment added, changed or refunded (step 3). Anywhere in the
---      team, a booking or payment that carries a Stripe id is never deleted or changed (demo_reset_kept_bookings).
+--      team, a booking or payment that carries a Stripe id is never deleted or changed (demo_reset_kept_bookings),
+--      with one exception: a paid one that ended while still confirmed (a payment test nobody closed) is marked
+--      completed, its status and nothing else (step 3; not on a partner's car, where completing adds a payout).
 --      The cars themselves keep their rate and totals; their upkeep (tasks, work orders, maintenance, documents,
 --      claims) is tidied like any other car's, and their status follows their own bookings.
 --   2. Takes the cars listed in settings.archive_vehicle_ids out of the demo (archived and retired, like a car the
@@ -38,7 +40,8 @@
 --   3. Closes stale bookings: requests whose pickup passed are cancelled ("Request expired"); confirmed / active
 --      rentals that ended are about 91.5% completed, 5% cancelled by the customer (payments refunded), 3.5% no-show
 --      (cancelled, deposit kept); one overlapping a kept rental on the same car, or on another team's car, is
---      cancelled. On a test car they are cancelled ("Test car — closed by the demo reset"), money untouched.
+--      cancelled. On a test car they are cancelled ("Test car — closed by the demo reset"), money untouched. A paid
+--      booking with a Stripe id that ended while confirmed is marked completed (status only; payments untouched).
 --   4. Money: payment rows in statuses the app does not count ('succeeded', 'paid', 'deposit_paid', 'partial')
 --      become 'completed'; pending rows are settled on completed rentals and voided on cancelled ones; seeded rows
 --      recorded twice are removed; every completed rental is then paid in full (a deposit at booking, the rest before
@@ -613,6 +616,31 @@ begin
                       cancellation_reason = coalesce(cancellation_reason, c_test_car_reason)
    where id = any(ids);
   summary := summary || jsonb_build_object('test_car_rentals_closed', cardinality(ids));
+
+  -- A paid booking with a Stripe id (the owner's live or test-mode payment test) that ended while still confirmed
+  -- shows as "never picked up": marked completed, the status and nothing else (owner, 2026-12-03). Its payments are
+  -- not touched; the fee snapshot the status trigger recomputes is put back as it was. Not on a partner's car, where
+  -- completing a booking adds a partner payout.
+  ids := array(select b.id from bookings b join demo_kept k on k.id = b.id
+                where b.team_id = p_team and k.stripe and b.status = 'confirmed' and b.end_date < p_now
+                  and (b.paid_at is not null
+                       or coalesce((select sum(p.amount) from payments p
+                                     where p.booking_id = b.id and p.payment_status = 'completed'
+                                       and coalesce(p.payment_type, '') not in ('fee', 'extension_fees')), 0)
+                          >= b.total_value - 0.01)
+                  and not exists (select 1 from vehicles v where v.id = b.vehicle_id and v.ownership_type = 'partnered'));
+  perform demo_reset_log_rows(v_run, 'bookings', ids, 'paid_test_completed');
+  update bookings set status = 'completed' where id = any(ids);
+  update bookings b
+     set platform_fee_base = (l.before ->> 'platform_fee_base')::numeric,
+         platform_fee_percent_snapshot = (l.before ->> 'platform_fee_percent_snapshot')::numeric,
+         platform_fee_amount = (l.before ->> 'platform_fee_amount')::numeric
+    from demo_refresh_log l
+   where l.run_id = v_run and l.table_name = 'bookings' and l.action = 'paid_test_completed' and l.row_id = b.id
+     and (b.platform_fee_base, b.platform_fee_percent_snapshot, b.platform_fee_amount)
+         is distinct from ((l.before ->> 'platform_fee_base')::numeric, (l.before ->> 'platform_fee_percent_snapshot')::numeric,
+                           (l.before ->> 'platform_fee_amount')::numeric);
+  summary := summary || jsonb_build_object('paid_tests_completed', cardinality(ids));
 
   -- Confirmed / active rentals that have ended: completed, or (a few) cancelled / no-show
   ids := array(select b.id from bookings b
