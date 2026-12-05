@@ -21,8 +21,11 @@ import {
 } from '@/lib/validationSchemas';
 import { operatorPayments, exotiqFeePayments } from '@/lib/paymentLegs';
 import { fetchAllPages } from '@/lib/fetchAllPages';
+import { bookingsInViewFilter } from '@/lib/outstandingBalances';
 
-// Bookings that ended more than this many days ago are not loaded with the fleet.
+// Bookings that ended more than this many days ago are not loaded with the fleet, unless they are still in an
+// owed status (pending, awaiting payment, confirmed, out): those load whatever their end date, so what the
+// operator is owed (Home, Bookings → Payments, Vault) never loses a debt for being old (bookingsInViewFilter).
 const BOOKINGS_WINDOW_DAYS = 90;
 
 type Vehicle = Database['public']['Tables']['vehicles']['Row'];
@@ -266,7 +269,7 @@ export const FleetProvider = ({ children }: { children: ReactNode }) => {
           fetchAllPages(
             (from, to) =>
               supabase.from('bookings').select('*').eq(filterCol, filterVal)
-                .gte('end_date', bookingsWindowStart)
+                .or(bookingsInViewFilter(bookingsWindowStart))
                 .order('start_date', { ascending: false }).order('id', { ascending: true })
                 .range(from, to),
             { maxRows: 5000 },
@@ -460,7 +463,7 @@ export const FleetProvider = ({ children }: { children: ReactNode }) => {
         } else {
           query = query.eq('user_id', currentUser.id);
         }
-        return query.gte('end_date', windowStart)
+        return query.or(bookingsInViewFilter(windowStart))
           .order('start_date', { ascending: false }).order('id', { ascending: true })
           .range(from, to);
       },
