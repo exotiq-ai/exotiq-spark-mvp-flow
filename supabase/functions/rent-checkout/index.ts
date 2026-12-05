@@ -28,6 +28,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.77.0";
 import { resolveStripeMode, teamConnectedAccountId } from "../_shared/stripeMode.ts";
 import { checkRateLimit, clientIp } from "../_shared/rateLimit.ts";
 import { separateChargeNotice } from "../_shared/checkoutDisclosure.ts";
+import { driveExotiqCheckoutBranding } from "../_shared/checkoutBranding.ts";
 import { vehicleNameForEmail } from "../_shared/renterEmailVars.ts";
 
 const corsHeaders = {
@@ -191,6 +192,9 @@ serve(async (req) => {
           },
         },
         ...(notice ? { custom_text: { submit: { message: notice } } } : {}),
+        // The Drive Exotiq look for this page only (on_behalf_of would otherwise show the rental company's account
+        // look). Checked in Stripe test mode at API version 2025-08-27.basil.
+        branding_settings: driveExotiqCheckoutBranding(),
         success_url: `${returnBase}&payment=success`,
         cancel_url: `${returnBase}&payment=cancelled`,
         metadata: {
