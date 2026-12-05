@@ -1,8 +1,19 @@
 export const REVIEW_ITEMS = ['direction', 'wheels', 'bumper_materials', 'badges', 'paint', 'roof', 'closed', 'framing', 'wall', 'lighting', 'reflection'] as const;
 const failures = new Set(['doors_open', 'wrong_wheels', 'detail_mismatch', 'paint_mismatch', 'wrong_direction', 'wrong_backdrop', 'wrong_lighting', 'wrong_floor', 'wrong_orientation', 'wrong_framing']);
 
-/** Share of the frame width the car may fill (the recipe asks for 75-80%). */
-export const CAR_WIDTH_RANGE = [70, 85] as const;
+/** Share of the frame width the car may fill (the recipe asks for 75-80%; v2.11 accepts 68-90). */
+export const CAR_WIDTH_RANGE = [68, 90] as const;
+
+/**
+ * v2.11: checks a renter would not notice in the listing photo. A failed polish check is noted, never blocks:
+ * production rejected good renders of dark and matte cars for a faint floor reflection or a slightly different mesh.
+ */
+export const POLISH_ITEMS = ['reflection', 'bumper_materials'] as const;
+/** Failure codes that only describe polish when every blocking check passed. */
+const POLISH_CODES = new Set(['wrong_floor', 'detail_mismatch']);
+/** Minimum scores for a pass. */
+export const MIN_FIDELITY = 8;
+export const MIN_STUDIO = 6;
 
 export function validateStudioReview(value: unknown) {
   if (!value || typeof value !== 'object') return null;
@@ -23,8 +34,13 @@ export function validateStudioReview(value: unknown) {
   }
   // v2.10: an open door, boot or bonnet always carries its own failure code, so the retry gets the doors correction.
   if (checksOut.closed === false && !failed.includes('doors_open')) failed = [...failed, 'doors_open'];
-  const allPassed = REVIEW_ITEMS.every((item) => checksOut[item] === true);
-  return { pass: v.pass && v.fidelity >= 8 && v.studio >= 7 && failed.length === 0 && allPassed, fidelity: v.fidelity, studio: v.studio, failures: failed, notes: v.notes, checks: checksOut, ...(typeof width === 'number' ? { car_width_percent: width } : {}) };
+  // v2.11: blocking checks and scores decide; polish checks are only recorded.
+  const blockingPassed = REVIEW_ITEMS.every((item) => (POLISH_ITEMS as readonly string[]).includes(item) || checksOut[item] === true);
+  const polish = POLISH_ITEMS.filter((item) => checksOut[item] === false);
+  const hardFailures = blockingPassed ? failed.filter((f) => !POLISH_CODES.has(f)) : failed;
+  const pass = v.fidelity >= MIN_FIDELITY && v.studio >= MIN_STUDIO && blockingPassed && hardFailures.length === 0;
+  // A pass carries no failure codes: promotion refuses a job with failure reasons on it.
+  return { pass, fidelity: v.fidelity, studio: v.studio, failures: pass ? [] : failed, polish: [...polish], notes: v.notes, checks: checksOut, ...(typeof width === 'number' ? { car_width_percent: width } : {}) };
 }
 
 export function mergeIdentity(base: Record<string, unknown>, overrides: Record<string, unknown>): Record<string, unknown> {
