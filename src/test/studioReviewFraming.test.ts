@@ -174,3 +174,11 @@ describe('calmer review (v2.11): blocking checks decide, polish checks are only 
     expect(v2).toMatch(/faint or missing reflection.*is not a failure/i);
   });
 });
+
+describe('brake calipers (v2.11)', () => {
+  const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
+  it('copies the caliper colour from the photos and never invents red ones', () => {
+    expect(v2).toMatch(/BRAKE CALIPERS/);
+    expect(v2).toMatch(/never paint them red/i);
+  });
+});
