@@ -183,10 +183,11 @@ export function ExtendBookingDialog({
 
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>New return date</Label>
+            <Label htmlFor="ext-new-end">New return date</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
+                  id="ext-new-end"
                   variant="outline"
                   className={cn(
                     "w-full justify-start text-left font-normal",
@@ -281,8 +282,8 @@ export function ExtendBookingDialog({
           )}
 
           <div className="space-y-2">
-            <Label>Charge method</Label>
-            <RadioGroup value={chargeMethod} onValueChange={(v) => setChargeMethod(v as any)}>
+            <Label id="ext-charge-method-label">Charge method</Label>
+            <RadioGroup aria-labelledby="ext-charge-method-label" value={chargeMethod} onValueChange={(v) => setChargeMethod(v as any)}>
               <div className="flex items-start gap-2 rounded-md border p-3">
                 <RadioGroupItem value="card_on_file" id="card_on_file" disabled={!hasSavedCard} className="mt-1" />
                 <Label htmlFor="card_on_file" className={cn("flex-1 cursor-pointer", !hasSavedCard && "opacity-50")}>

@@ -158,7 +158,7 @@ export const DeleteAllDataDialog = ({
       setStep(2);
 
       toast({
-        title: "Confirmation Email Sent",
+        title: "Confirmation email sent",
         description: "Please check your inbox to continue.",
       });
     } catch (error: unknown) {
@@ -192,7 +192,7 @@ export const DeleteAllDataDialog = ({
       if (error) throw error;
 
       toast({
-        title: "Email Resent",
+        title: "Email resent",
         description: "Please check your inbox.",
       });
     } catch (error: unknown) {
@@ -227,7 +227,7 @@ export const DeleteAllDataDialog = ({
       if (error) throw error;
 
       toast({
-        title: "Account Deleted",
+        title: "Account deleted",
         description: "All your data has been permanently deleted.",
         variant: "destructive",
       });
@@ -238,7 +238,7 @@ export const DeleteAllDataDialog = ({
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : "Failed to delete data";
       toast({
-        title: "Deletion Failed",
+        title: "Deletion failed",
         description: errorMessage,
         variant: "destructive",
       });
@@ -257,9 +257,9 @@ export const DeleteAllDataDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-destructive">
+          <DialogTitle className="flex items-center gap-2 text-destructive-text">
             <AlertTriangle className="w-5 h-5" />
-            Delete All Data
+            Delete all data
           </DialogTitle>
           <DialogDescription>
             This action is permanent and cannot be undone.
@@ -304,7 +304,7 @@ export const DeleteAllDataDialog = ({
             >
               {/* What will be deleted */}
               <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20">
-                <h4 className="font-semibold text-destructive mb-3">
+                <h4 className="font-semibold text-destructive-text mb-3">
                   The following will be permanently deleted:
                 </h4>
                 <ul className="space-y-2 text-sm">
@@ -397,7 +397,7 @@ export const DeleteAllDataDialog = ({
                   ) : (
                     <Mail className="w-4 h-4 mr-2" />
                   )}
-                  Request Data Deletion
+                  Request data deletion
                 </Button>
               </div>
             </motion.div>
@@ -419,11 +419,11 @@ export const DeleteAllDataDialog = ({
               </div>
 
               <div className="space-y-2">
-                <h3 className="text-lg font-semibold">Check Your Email</h3>
+                <h3 className="text-lg font-semibold">Check your email</h3>
                 <p className="text-muted-foreground">
                   We&apos;ve sent a confirmation email to:
                 </p>
-                <Badge variant="secondary" className="text-base font-mono">
+                <Badge variant="neutral" className="text-base font-mono">
                   {maskedEmail}
                 </Badge>
               </div>
@@ -449,7 +449,7 @@ export const DeleteAllDataDialog = ({
                   ) : (
                     <RefreshCw className="w-4 h-4 mr-2" />
                   )}
-                  Resend Email
+                  Resend email
                 </Button>
               </div>
 
@@ -478,7 +478,7 @@ export const DeleteAllDataDialog = ({
               <div className="p-4 rounded-lg bg-destructive text-destructive-foreground">
                 <h4 className="font-semibold mb-3 flex items-center gap-2">
                   <AlertTriangle className="w-5 h-5" />
-                  Final Warning
+                  Final warning
                 </h4>
                 <p className="text-sm mb-3">
                   This will permanently delete:
@@ -501,10 +501,11 @@ export const DeleteAllDataDialog = ({
 
               {/* Type to confirm */}
               <div className="space-y-3">
-                <Label className="text-sm font-medium">
-                  Type <span className="font-mono font-bold text-destructive">{CONFIRMATION_PHRASE}</span> to confirm:
+                <Label htmlFor="delete-all-confirm" className="text-sm font-medium">
+                  Type <span className="font-mono font-bold text-destructive-text">{CONFIRMATION_PHRASE}</span> to confirm:
                 </Label>
                 <Input
+                  id="delete-all-confirm"
                   value={confirmationInput}
                   onChange={(e) => setConfirmationInput(e.target.value)}
                   placeholder={CONFIRMATION_PHRASE}
@@ -516,7 +517,7 @@ export const DeleteAllDataDialog = ({
                 />
                 {confirmationInput.length > 0 &&
                   confirmationInput !== CONFIRMATION_PHRASE && (
-                    <p className="text-xs text-destructive">
+                    <p className="text-xs text-destructive-text">
                       Phrase must match exactly (case-sensitive)
                     </p>
                   )}
@@ -524,11 +525,11 @@ export const DeleteAllDataDialog = ({
 
               {/* Reason for leaving (optional) */}
               <div className="space-y-3">
-                <Label className="text-sm text-muted-foreground">
+                <Label htmlFor="delete-all-reason" className="text-sm text-muted-foreground">
                   Reason for leaving (optional)
                 </Label>
                 <Select value={leavingReason} onValueChange={setLeavingReason}>
-                  <SelectTrigger>
+                  <SelectTrigger id="delete-all-reason">
                     <SelectValue placeholder="Select a reason..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -560,7 +561,7 @@ export const DeleteAllDataDialog = ({
                   ) : (
                     <Trash2 className="w-4 h-4 mr-2" />
                   )}
-                  Permanently Delete All Data
+                  Permanently delete all data
                 </Button>
               </div>
             </motion.div>

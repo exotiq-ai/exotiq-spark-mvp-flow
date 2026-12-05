@@ -159,14 +159,14 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[500px] max-h-[85vh] flex flex-col p-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
-          <DialogTitle>{createdVehicle ? "Vehicle Added!" : "Add New Vehicle"}</DialogTitle>
+          <DialogTitle>{createdVehicle ? "Vehicle added!" : "Add new vehicle"}</DialogTitle>
         </DialogHeader>
 
         {createdVehicle ? (
           // Success state with photo prompt
           <div className="flex-1 flex flex-col items-center justify-center px-6 py-8 text-center">
-            <CheckCircle2 className="h-16 w-16 text-success mb-4" />
-            <h3 className="text-xl font-semibold mb-2">Vehicle Added Successfully!</h3>
+            <CheckCircle2 className="h-16 w-16 text-success-text mb-4" />
+            <h3 className="text-xl font-semibold mb-2">Vehicle added successfully!</h3>
             
             
             <p className="text-muted-foreground mb-6">
@@ -174,12 +174,12 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
             </p>
             <div className="flex gap-3">
               <Button variant="outline" onClick={handleClose}>
-                Skip for Now
+                Skip for now
               </Button>
               {onAddPhotos && (
                 <Button onClick={handleAddPhotos}>
                   <Camera className="h-4 w-4 mr-2" />
-                  Add Photos
+                  Add photos
                 </Button>
               )}
             </div>
@@ -197,7 +197,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="name">Vehicle Name *</Label>
+                    <Label htmlFor="name">Vehicle name *</Label>
                     <Input
                       id="name"
                       placeholder="e.g., McLaren 720S"
@@ -243,7 +243,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="licensePlate">License Plate</Label>
+                    <Label htmlFor="licensePlate">License plate</Label>
                     <Input
                       id="licensePlate"
                       placeholder="ABC-1234"
@@ -263,7 +263,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="currentRate">Daily Rate ($) *</Label>
+                    <Label htmlFor="currentRate">Daily rate ($) *</Label>
                     <Input
                       id="currentRate"
                       type="number"
@@ -279,7 +279,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
                   <div className="space-y-2">
                     <Label htmlFor="status">Status</Label>
                     <Select value={status} onValueChange={setStatus}>
-                      <SelectTrigger>
+                      <SelectTrigger id="status">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -335,7 +335,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
                     Location
                   </Label>
                   <Select value={effectiveLocationId} onValueChange={setLocationId}>
-                    <SelectTrigger>
+                    <SelectTrigger id="location">
                       <SelectValue placeholder="Select location" />
                     </SelectTrigger>
                     <SelectContent>
@@ -367,7 +367,7 @@ export const AddVehicleDialog = ({ open, onOpenChange, onSubmit, onAddPhotos }: 
                     Adding...
                   </>
                 ) : (
-                  "Add Vehicle"
+                  "Add vehicle"
                 )}
               </Button>
             </DialogFooter>

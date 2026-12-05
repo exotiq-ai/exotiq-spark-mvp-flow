@@ -1509,6 +1509,7 @@ export const FleetProvider = ({ children }: { children: ReactNode }) => {
 
     let success = 0;
     let failed = 0;
+    const deletedIds = new Set<string>();
 
     // Delete in batches to avoid overwhelming the database
     for (const id of vehicleIds) {
@@ -1522,11 +1523,12 @@ export const FleetProvider = ({ children }: { children: ReactNode }) => {
         failed++;
       } else {
         success++;
+        deletedIds.add(id);
       }
     }
 
-    // Update local state
-    setVehicles(prev => prev.filter(v => !vehicleIds.includes(v.id)));
+    // Update local state: only the vehicles that were really deleted leave the list.
+    setVehicles(prev => prev.filter(v => !deletedIds.has(v.id)));
     
     if (failed === 0) {
       toast({ 

@@ -93,9 +93,9 @@ export function ColumnMapper({
   const usedColumns = getUsedColumns();
 
   const getConfidenceColor = (confidence: number) => {
-    if (confidence >= 90) return 'text-green-500';
-    if (confidence >= 70) return 'text-yellow-500';
-    if (confidence >= 50) return 'text-orange-500';
+    if (confidence >= 90) return 'text-success-text';
+    if (confidence >= 70) return 'text-warning-text';
+    if (confidence >= 50) return 'text-warning-text';
     return 'text-muted-foreground';
   };
 
@@ -107,9 +107,9 @@ export function ColumnMapper({
     <div className="space-y-4">
       {/* Warning for dropped blank headers */}
       {droppedHeaderCount > 0 && (
-        <Alert variant="default" className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-amber-800 dark:text-amber-200">
+        <Alert variant="default" className="border-warning/40 bg-warning/10">
+          <AlertTriangle className="h-4 w-4 text-warning-text" />
+          <AlertDescription className="text-foreground">
             We detected {droppedHeaderCount} unnamed column{droppedHeaderCount > 1 ? 's' : ''} in your file and ignored them. 
             If something is missing, please delete blank columns from your file and retry.
           </AlertDescription>
@@ -121,7 +121,7 @@ export function ColumnMapper({
         <div className="flex items-start gap-3 p-4 rounded-lg bg-destructive/10 border border-destructive/20">
           <AlertCircle className="h-5 w-5 text-destructive mt-0.5" />
           <div className="space-y-1">
-            <p className="font-medium text-sm text-destructive">Missing Required Fields</p>
+            <p className="font-medium text-sm text-destructive-text">Missing Required Fields</p>
             <p className="text-sm text-muted-foreground">
               Please map these required fields: {requiredCheck.missingFields.join(', ')}
             </p>
@@ -245,7 +245,7 @@ export function ColumnMapper({
                         <p className="text-xs text-muted-foreground">Sample values:</p>
                         <div className="flex flex-wrap gap-1">
                           {mapping.sampleValues.slice(0, 3).map((value, i) => (
-                            <Badge key={i} variant="secondary" className="text-xs font-normal">
+                            <Badge key={i} variant="neutral" className="text-xs font-normal">
                               {value}
                             </Badge>
                           ))}
@@ -257,7 +257,7 @@ export function ColumnMapper({
                   {/* Status Icon */}
                   <div className="flex items-center">
                     {isMapped ? (
-                      <Check className="h-5 w-5 text-green-500" />
+                      <Check className="h-5 w-5 text-success" />
                     ) : isRequired ? (
                       <X className="h-5 w-5 text-destructive" />
                     ) : (

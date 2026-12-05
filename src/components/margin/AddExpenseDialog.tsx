@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,9 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMoney } from "@/hooks/useMoney";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
+import { sentenceCase } from "@/lib/statusLabels";
+import { localDay } from "@/lib/marginDates";
 
 const TYPES = [
   "fuel", "insurance", "maintenance", "cleaning", "storage", "registration",
@@ -27,12 +30,14 @@ export function AddExpenseDialog({
   const [form, setForm] = useState({
     expense_type: "maintenance",
     amount: "",
-    expense_date: new Date().toISOString().slice(0, 10),
+    expense_date: localDay(new Date()),
     vehicle_id: "",
     vendor: "",
     notes: "",
   });
   const [receipt, setReceipt] = useState<File | null>(null);
+  // Every field is named by its visible label (round 11, fable-B R11-1); a Select trigger by aria-labelledby.
+  const id = useId();
 
   useEffect(() => {
     if (!open || !currentTeam?.id) return;
@@ -53,7 +58,7 @@ export function AddExpenseDialog({
       const path = `${currentTeam.id}/${Date.now()}-${receipt.name}`;
       const { error: upErr } = await supabase.storage.from("expense-receipts").upload(path, receipt);
       if (upErr) {
-        toast.error(`Receipt upload failed: ${upErr.message}`);
+        toast.error(`Receipt upload failed: ${describeError(upErr, "the file could not be saved")}`);
         setSaving(false);
         return;
       }
@@ -73,44 +78,44 @@ export function AddExpenseDialog({
     });
     setSaving(false);
     if (error) {
-      toast.error(error.message);
+      toast.error(describeError(error, "Could not add the expense"));
       return;
     }
     toast.success("Expense added");
     onCreated();
     onOpenChange(false);
-    setForm({ expense_type: "maintenance", amount: "", expense_date: new Date().toISOString().slice(0, 10), vehicle_id: "", vendor: "", notes: "" });
+    setForm({ expense_type: "maintenance", amount: "", expense_date: localDay(new Date()), vehicle_id: "", vendor: "", notes: "" });
     setReceipt(null);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Add Expense</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Add expense</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Type</Label>
+              <Label id={`${id}-type`}>Type</Label>
               <Select value={form.expense_type} onValueChange={(v) => setForm({ ...form, expense_type: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-labelledby={`${id}-type`}><SelectValue /></SelectTrigger>
                 <SelectContent className="z-[60]">
-                  {TYPES.map((t) => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}
+                  {TYPES.map((t) => <SelectItem key={t} value={t}>{sentenceCase(t)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Amount ({currency})</Label>
-              <Input type="number" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+              <Label htmlFor={`${id}-amount`}>Amount ({currency})</Label>
+              <Input id={`${id}-amount`} type="number" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Date</Label>
-            <Input type="date" value={form.expense_date} onChange={(e) => setForm({ ...form, expense_date: e.target.value })} />
+            <Label htmlFor={`${id}-date`}>Date</Label>
+            <Input id={`${id}-date`} type="date" value={form.expense_date} onChange={(e) => setForm({ ...form, expense_date: e.target.value })} />
           </div>
           <div className="space-y-1.5">
-            <Label>Vehicle (optional — leave blank for overhead)</Label>
+            <Label id={`${id}-vehicle`}>Vehicle (optional — leave blank for overhead)</Label>
             <Select value={form.vehicle_id || "none"} onValueChange={(v) => setForm({ ...form, vehicle_id: v === "none" ? "" : v })}>
-              <SelectTrigger><SelectValue placeholder="Overhead" /></SelectTrigger>
+              <SelectTrigger aria-labelledby={`${id}-vehicle`}><SelectValue placeholder="Overhead" /></SelectTrigger>
               <SelectContent className="z-[60]">
                 <SelectItem value="none">Overhead (no specific vehicle)</SelectItem>
                 {vehicles.map((v) => <SelectItem key={v.id} value={v.id}>{v.label}</SelectItem>)}
@@ -118,16 +123,16 @@ export function AddExpenseDialog({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Vendor</Label>
-            <Input value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} />
+            <Label htmlFor={`${id}-vendor`}>Vendor</Label>
+            <Input id={`${id}-vendor`} value={form.vendor} onChange={(e) => setForm({ ...form, vendor: e.target.value })} />
           </div>
           <div className="space-y-1.5">
-            <Label>Notes</Label>
-            <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2} />
+            <Label htmlFor={`${id}-notes`}>Notes</Label>
+            <Textarea id={`${id}-notes`} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} rows={2} />
           </div>
           <div className="space-y-1.5">
-            <Label>Receipt (optional)</Label>
-            <Input type="file" accept="image/*,application/pdf" onChange={(e) => setReceipt(e.target.files?.[0] || null)} />
+            <Label htmlFor={`${id}-receipt`}>Receipt (optional)</Label>
+            <Input id={`${id}-receipt`} type="file" accept="image/*,application/pdf" onChange={(e) => setReceipt(e.target.files?.[0] || null)} />
           </div>
         </div>
         <DialogFooter>

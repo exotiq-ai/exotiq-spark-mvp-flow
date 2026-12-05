@@ -105,7 +105,7 @@ function DuplicateCard({ duplicate, resolution, onResolutionChange }: DuplicateC
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="secondary" className="text-xs">
+          <Badge variant="neutral" className="text-xs">
             {differences} {differences === 1 ? 'difference' : 'differences'}
           </Badge>
         </div>

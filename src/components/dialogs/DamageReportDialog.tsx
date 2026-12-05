@@ -198,7 +198,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Report Damage Claim</DialogTitle>
+          <DialogTitle>Report damage claim</DialogTitle>
           <DialogDescription>
             Create a new damage claim report for a vehicle
           </DialogDescription>
@@ -223,7 +223,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
           <div className="space-y-2">
             <Label htmlFor="vehicle">Vehicle *</Label>
             <Select value={formData.vehicle_id} onValueChange={(value) => setFormData({ ...formData, vehicle_id: value })}>
-              <SelectTrigger>
+              <SelectTrigger id="vehicle">
                 <SelectValue placeholder="Select vehicle" />
               </SelectTrigger>
               <SelectContent>
@@ -236,11 +236,11 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
             </Select>
           </div>
 
-          {/* Claim Type */}
+          {/* Claim type */}
           <div className="space-y-2">
-            <Label htmlFor="claim_type">Claim Type *</Label>
+            <Label htmlFor="claim_type">Claim type *</Label>
             <Select value={formData.claim_type} onValueChange={(value) => setFormData({ ...formData, claim_type: value })}>
-              <SelectTrigger>
+              <SelectTrigger id="claim_type">
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
@@ -248,7 +248,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
                 <SelectItem value="vandalism">Vandalism</SelectItem>
                 <SelectItem value="theft">Theft</SelectItem>
                 <SelectItem value="mechanical">Mechanical</SelectItem>
-                <SelectItem value="weather">Weather Damage</SelectItem>
+                <SelectItem value="weather">Weather damage</SelectItem>
                 <SelectItem value="other">Other</SelectItem>
               </SelectContent>
             </Select>
@@ -258,14 +258,14 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
           <div className="space-y-2">
             <Label htmlFor="severity">Severity *</Label>
             <Select value={formData.severity} onValueChange={(value) => setFormData({ ...formData, severity: value })}>
-              <SelectTrigger>
+              <SelectTrigger id="severity">
                 <SelectValue placeholder="Select severity" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="minor">Minor - Cosmetic only</SelectItem>
-                <SelectItem value="moderate">Moderate - Requires repair</SelectItem>
-                <SelectItem value="severe">Severe - Vehicle out of service</SelectItem>
-                <SelectItem value="total_loss">Total Loss - Unrepairable</SelectItem>
+                <SelectItem value="minor">Minor, cosmetic only</SelectItem>
+                <SelectItem value="moderate">Moderate, requires repair</SelectItem>
+                <SelectItem value="severe">Severe, vehicle out of service</SelectItem>
+                <SelectItem value="total_loss">Total loss, unrepairable</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -289,7 +289,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
 
           {/* Photo Upload */}
           <div className="space-y-2">
-            <Label>Damage Photos</Label>
+            <Label id="damage-photos-label">Damage photos</Label>
             <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-4 text-center hover:border-primary/50 transition-colors">
               <input
                 ref={fileInputRef}
@@ -299,10 +299,13 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
                 onChange={handlePhotoUpload}
                 className="hidden"
                 id="damage-photo-upload"
+                aria-labelledby="damage-photos-label"
               />
-              <label
-                htmlFor="damage-photo-upload"
-                className="cursor-pointer flex flex-col items-center gap-2"
+              {/* A real button, so Tab reaches the picker and Enter / Space open it (R12-10). */}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full cursor-pointer flex flex-col items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 {isUploading ? (
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -315,25 +318,30 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
                 <span className="text-xs text-muted-foreground">
                   JPG, PNG up to 10MB each
                 </span>
-              </label>
+              </button>
             </div>
 
             {/* Uploaded Photos Preview */}
             {uploadedPhotos.length > 0 && (
               <div className="grid grid-cols-3 gap-2 mt-2">
                 {uploadedPhotos.map((photo, index) => (
-                  <div key={index} className="relative group">
+                  <div key={index} className="relative">
                     <img
                       src={photo.url}
                       alt={photo.name}
                       className="w-full h-24 object-cover rounded-md border"
                     />
+                    {/* Always visible (a phone has no hover): a 40 px touch target below lg, 24 px from lg, in the
+                        corner; the red dot inside stays 20 px (R12-7). */}
                     <button
                       type="button"
                       onClick={() => removePhoto(index)}
-                      className="absolute top-1 right-1 bg-destructive text-destructive-foreground rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                      aria-label={`Remove photo ${index + 1}`}
+                      className="absolute top-0 right-0 flex h-10 w-10 items-center justify-center rounded-full lg:h-6 lg:w-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <X className="h-3 w-3" />
+                      <span className="rounded-full bg-destructive p-1 text-destructive-foreground">
+                        <X className="h-3 w-3" aria-hidden="true" />
+                      </span>
                     </button>
                   </div>
                 ))}
@@ -344,9 +352,9 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
             </p>
           </div>
 
-          {/* Estimated Cost */}
+          {/* Estimated cost */}
           <div className="space-y-2">
-            <Label htmlFor="estimated_cost">Estimated Cost</Label>
+            <Label htmlFor="estimated_cost">Estimated cost</Label>
             <Input
               id="estimated_cost"
               type="number"
@@ -361,7 +369,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
 
           {/* Insurance Claim Number */}
           <div className="space-y-2">
-            <Label htmlFor="insurance_claim_number">Insurance Claim Number</Label>
+            <Label htmlFor="insurance_claim_number">Insurance claim number</Label>
             <Input
               id="insurance_claim_number"
               placeholder="Optional"
@@ -377,7 +385,7 @@ export const DamageReportDialog = ({ open, onOpenChange, vehicles, prefill }: Da
               Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting || isUploading}>
-              {isSubmitting ? "Creating..." : "Create Claim"}
+              {isSubmitting ? "Creating..." : "Create claim"}
             </Button>
           </div>
         </form>

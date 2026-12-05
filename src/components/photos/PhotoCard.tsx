@@ -34,11 +34,11 @@ interface PhotoCardProps {
 }
 
 const TYPE_COLORS: Record<PhotoType, string> = {
-  hero: 'bg-amber-500/10 text-amber-600 border-amber-500/30',
-  exterior: 'bg-blue-500/10 text-blue-600 border-blue-500/30',
-  interior: 'bg-purple-500/10 text-purple-600 border-purple-500/30',
-  detail: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30',
-  document: 'bg-slate-500/10 text-slate-600 border-slate-500/30',
+  hero: 'bg-primary/10 text-primary border-primary/30',
+  exterior: 'bg-muted text-muted-foreground border-border',
+  interior: 'bg-muted text-muted-foreground border-border',
+  detail: 'bg-muted text-muted-foreground border-border',
+  document: 'bg-muted text-muted-foreground border-border',
 };
 
 const TYPE_LABELS: Record<PhotoType, string> = {
@@ -65,20 +65,19 @@ export const PhotoCard = ({
   const hasQualityIssues = photo.quality_issues && photo.quality_issues.length > 0;
   const isHero = photo.photo_type === 'hero';
   const qualityColor = photo.quality_score >= 80 
-    ? 'text-success' 
+    ? 'text-success-text' 
     : photo.quality_score >= 50 
-      ? 'text-amber-500' 
-      : 'text-destructive';
+      ? 'text-warning-text' 
+      : 'text-destructive-text';
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
-      animate={{ opacity: 1, scale: 1 }}
+      initial={false}
       className={className}
     >
       <Card className={cn(
         'overflow-hidden group relative',
-        isHero && 'ring-2 ring-amber-500/50',
+        isHero && 'ring-2 ring-primary/50',
         isLoading && 'opacity-50 pointer-events-none'
       )}>
         {/* Image Container */}
@@ -119,7 +118,7 @@ export const PhotoCard = ({
           {/* Hero star badge */}
           {isHero && (
             <div className="absolute top-2 left-2">
-              <Badge className="bg-amber-500 text-white border-0 gap-1">
+              <Badge className="bg-primary text-primary-foreground border-0 gap-1">
                 <Star className="h-3 w-3 fill-current" />
                 Hero
               </Badge>
@@ -178,19 +177,19 @@ export const PhotoCard = ({
                 {!isHero && onSetHero && (
                   <DropdownMenuItem onClick={() => onSetHero(photo.id)}>
                     <Star className="h-4 w-4 mr-2" />
-                    Set as Hero
+                    Set as hero
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={() => onView?.(photo)}>
                   <ZoomIn className="h-4 w-4 mr-2" />
-                  View Full Size
+                  View full size
                 </DropdownMenuItem>
                 {onDelete && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem 
                       onClick={() => onDelete(photo.id)}
-                      className="text-destructive focus:text-destructive"
+                      className="text-destructive-text focus:text-destructive-text"
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Delete

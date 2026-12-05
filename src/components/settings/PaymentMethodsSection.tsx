@@ -1,35 +1,27 @@
 import { useState, useEffect } from "react";
-import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { SettingSwitchRow } from "@/components/dashboard/settings/SettingSwitchRow";
+import { SettingsBlock, SettingsRow, SettingsSection } from "@/components/dashboard/settings/SettingsSection";
 import { useTeam } from "@/contexts/TeamContext";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
-import { 
-  Banknote, 
-  Building2, 
-  CreditCard, 
-  Smartphone, 
-  Loader2,
-  Info,
-  CheckCircle2,
-  AlertCircle,
-  ExternalLink,
-  Link2
-} from "lucide-react";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
+import { stripeConfirmState, stripeStatusBadge } from "@/lib/stripeStatusDisplay";
+import { paymentProcessingDescription, toggledPaymentMethods } from "@/lib/paymentMethodsToggle";
+import { CreditCard, Loader2, AlertCircle, ExternalLink } from "lucide-react";
 
 const PAYMENT_METHOD_OPTIONS = [
-  { id: "cash", label: "Cash", icon: Banknote, description: "Accept cash payments" },
-  { id: "bank_transfer", label: "Bank Transfer", icon: Building2, description: "Wire or ACH transfer" },
-  { id: "credit_card", label: "Credit/Debit Card", icon: CreditCard, description: "Process card payments via Stripe" },
-  { id: "zelle", label: "Zelle", icon: Smartphone, description: "Zelle transfers" },
-  { id: "venmo", label: "Venmo", icon: Smartphone, description: "Venmo payments" },
-  { id: "paypal", label: "PayPal", icon: Smartphone, description: "PayPal payments" },
-  { id: "other", label: "Other", icon: Banknote, description: "Custom payment method" },
+  { id: "cash", label: "Cash", description: "Accept cash payments" },
+  { id: "bank_transfer", label: "Bank transfer", description: "Wire or ACH transfer" },
+  { id: "credit_card", label: "Credit/debit card", description: "Process card payments via Stripe" },
+  { id: "zelle", label: "Zelle", description: "Zelle transfers" },
+  { id: "venmo", label: "Venmo", description: "Venmo payments" },
+  { id: "paypal", label: "PayPal", description: "PayPal payments" },
+  { id: "other", label: "Other", description: "Custom payment method" },
 ];
 
 const DEFAULT_METHODS = ["cash", "bank_transfer", "credit_card"];
@@ -45,6 +37,13 @@ export const PaymentMethodsSection = () => {
   const [syncing, setSyncing] = useState(false);
   const [requirements, setRequirements] = useState<string[]>([]);
   const [disabledReason, setDisabledReason] = useState<string | null>(null);
+  // Set when the live check with Stripe failed, so the card says the status shown is the last known
+  // one instead of silently presenting it as current.
+  const [syncError, setSyncError] = useState<string | null>(null);
+  // True once Stripe has answered in this visit. Until then (and after a failed check) the stored status is
+  // drawn as "Last recorded: …" in the neutral badge, never as a confirmed green state.
+  const [confirmed, setConfirmed] = useState(false);
+  const confirm = stripeConfirmState({ confirmed, failed: syncError !== null });
 
   const stripeAccountId = currentTeam?.stripe_account_id ?? null;
   const chargesEnabled = currentTeam?.stripe_charges_enabled ?? false;
@@ -61,39 +60,41 @@ export const PaymentMethodsSection = () => {
 
   useEffect(() => {
     if (currentTeam) {
-      const settings = (currentTeam.settings as Record<string, any> | null) || null;
+      const settings = (currentTeam.settings as Record<string, unknown> | null) || null;
       const saved = settings?.accepted_payment_methods;
       if (Array.isArray(saved) && saved.length > 0) {
-        setEnabledMethods(saved);
+        setEnabledMethods(saved as string[]);
       }
     }
   }, [currentTeam]);
 
-  const toggleMethod = (methodId: string) => {
-    setEnabledMethods(prev => 
-      prev.includes(methodId) 
-        ? prev.filter(m => m !== methodId)
-        : [...prev, methodId]
-    );
-  };
-
-  const handleSave = async () => {
-    if (!currentTeam) return;
+  // A switch is saved the moment it is flipped, with a toast, like every other switch in Settings. The switch
+  // moves at once; a refused write puts it back. The last method cannot be switched off.
+  const toggleMethod = async (methodId: string) => {
+    if (!currentTeam || saving) return;
+    const { next, refused } = toggledPaymentMethods(enabledMethods, methodId);
+    if (refused) {
+      toast({ title: "Keep at least one payment method", description: "Switch another one on first." });
+      return;
+    }
+    const previous = enabledMethods;
+    setEnabledMethods(next);
     setSaving(true);
     try {
-      const currentSettings = (currentTeam.settings as Record<string, any>) || {};
+      const currentSettings = (currentTeam.settings as Record<string, unknown>) || {};
       const { error } = await supabase
         .from('teams')
-        .update({ 
-          settings: { ...currentSettings, accepted_payment_methods: enabledMethods } 
-        } as any)
+        .update({
+          settings: { ...currentSettings, accepted_payment_methods: next } as Json,
+        })
         .eq('id', currentTeam.id);
 
       if (error) throw error;
       await refreshTeam();
-      toast({ title: "Payment Methods Updated", description: "Your accepted payment methods have been saved." });
+      toast({ title: "Payment methods saved" });
     } catch (err) {
-      toast({ title: "Error", description: "Failed to save payment methods.", variant: "destructive" });
+      setEnabledMethods(previous);
+      toast({ title: "Couldn't save payment methods", description: describeError(err), variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -106,13 +107,17 @@ export const PaymentMethodsSection = () => {
         body: { team_id: currentTeam?.id },
       });
 
-      // Extract structured error body from non-2xx responses
+      // Extract structured error body from non-2xx responses. The response is the error's `context`; it is
+      // read from a clone so describeFunctionError below can still read the original.
       let errorBody: { error?: string; error_code?: string; action_url?: string } | null = null;
       if (error) {
         try {
-          const ctx = (error as any)?.context;
-          if (ctx?.response && typeof ctx.response.json === 'function') {
-            errorBody = await ctx.response.clone().json();
+          const ctx = (error as { context?: unknown })?.context as
+            | { response?: unknown; clone?: unknown }
+            | undefined;
+          const response = (ctx?.response ?? ctx) as { clone?: () => { json: () => Promise<unknown> } } | undefined;
+          if (response && typeof response.clone === 'function') {
+            errorBody = (await response.clone().json()) as typeof errorBody;
           }
         } catch { /* ignore parse failure */ }
       }
@@ -133,16 +138,19 @@ export const PaymentMethodsSection = () => {
         return;
       }
 
-      if (error) {
-        throw new Error(errorBody?.error || (error as Error).message || 'Failed to start Stripe onboarding.');
-      }
+      if (error) throw error;
 
       if (data?.url) {
         window.open(data.url, '_blank');
-        toast({ title: "Stripe Onboarding", description: "Complete your Stripe setup in the new tab. Refresh this page when done." });
+        toast({ title: "Stripe setup opened", description: "Complete your Stripe setup in the new tab. Refresh this page when done." });
       }
     } catch (err) {
-      toast({ title: "Error", description: err instanceof Error ? err.message : "Failed to start Stripe onboarding.", variant: "destructive" });
+      // A plain title and the function's own reason: never "Error" over the client's "non-2xx status code".
+      toast({
+        title: "Couldn't open Stripe setup",
+        description: await describeFunctionError(err, "Stripe setup didn't start. Please try again."),
+        variant: "destructive",
+      });
     } finally {
       setConnecting(false);
     }
@@ -159,7 +167,11 @@ export const PaymentMethodsSection = () => {
         window.open(data.url, '_blank');
       }
     } catch (err) {
-      toast({ title: "Error", description: "Failed to refresh onboarding link.", variant: "destructive" });
+      toast({
+        title: "Couldn't open Stripe setup",
+        description: await describeFunctionError(err),
+        variant: "destructive",
+      });
     } finally {
       setConnecting(false);
     }
@@ -175,7 +187,11 @@ export const PaymentMethodsSection = () => {
         window.open(data.url, '_blank');
       }
     } catch (err) {
-      toast({ title: "Error", description: "Failed to open Stripe Dashboard.", variant: "destructive" });
+      toast({
+        title: "Couldn't open the Stripe Dashboard",
+        description: await describeFunctionError(err),
+        variant: "destructive",
+      });
     }
   };
 
@@ -191,11 +207,13 @@ export const PaymentMethodsSection = () => {
 
       setDisabledReason(data?.disabled_reason ?? null);
       setRequirements([...(data?.past_due ?? []), ...(data?.currently_due ?? [])]);
+      setSyncError(null);
+      setConfirmed(true);
       await refreshTeam();
 
       if (!silent) {
         toast({
-          title: data?.status === 'active' ? "Payments Active" : "Status Refreshed",
+          title: data?.status === 'active' ? "Payments active" : "Status refreshed",
           description:
             data?.status === 'active'
               ? "Card payments and payouts are enabled."
@@ -205,10 +223,13 @@ export const PaymentMethodsSection = () => {
         });
       }
     } catch (err) {
+      const message = await describeFunctionError(err, "Failed to check Stripe status.");
+      // Always recorded, including the check on mount: it is shown inline under the header.
+      setSyncError(message);
       if (!silent) {
         toast({
-          title: "Error",
-          description: err instanceof Error ? err.message : "Failed to check Stripe status.",
+          title: "Couldn't check your Stripe status",
+          description: message,
           variant: "destructive",
         });
       }
@@ -226,39 +247,69 @@ export const PaymentMethodsSection = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTeam?.id]);
 
+  // The account's status as stored, drawn as a state only once Stripe has confirmed it in this visit.
+  const recordedAccountBadge =
+    connectStatus === "active"
+      ? ({ label: "Active", variant: "success" } as const)
+      : connectStatus === "onboarding"
+      ? ({ label: "Onboarding", variant: "neutral" } as const)
+      : connectStatus === "restricted"
+      ? ({ label: "Restricted", variant: "warning" } as const)
+      : null;
+  const accountBadge = recordedAccountBadge ? stripeStatusBadge(recordedAccountBadge, confirm) : null;
+  const enabledBadge = stripeStatusBadge({ label: "Enabled", variant: "success" }, confirm);
+
   return (
-    <div className="space-y-6">
-      {/* Stripe Connect Card */}
-      <Card className="p-4 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-semibold">Payment Processing</h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Connect your Stripe account to accept card payments, process holds, and receive payouts.
-            </p>
-          </div>
-          {connectStatus === "active" && (
-            <Badge className="bg-success/10 text-success border-success/30">
-              <CheckCircle2 className="w-3 h-3 mr-1" />
-              Active
+    <div className="space-y-8">
+      {/* Stripe Connect */}
+      <SettingsSection
+        title="Payment processing"
+        description={paymentProcessingDescription(connectStatus)}
+        action={
+          accountBadge ? (
+            <Badge variant={accountBadge.variant}>
+              {connectStatus === "onboarding" && (
+                <Loader2 className="w-3 h-3 mr-1 animate-spin" aria-hidden="true" />
+              )}
+              {accountBadge.label}
             </Badge>
-          )}
-          {connectStatus === "onboarding" && (
-            <Badge variant="secondary">
-              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-              Onboarding
-            </Badge>
-          )}
-          {connectStatus === "restricted" && (
-            <Badge variant="destructive">
-              <AlertCircle className="w-3 h-3 mr-1" />
-              Restricted
-            </Badge>
-          )}
-        </div>
+          ) : undefined
+        }
+      >
+        {/* Shown whenever the check failed, at every width: the status below is then the last one recorded. */}
+        {confirm === "failed" && connectStatus !== "not_connected" && (
+          <SettingsBlock
+            role="alert"
+            className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-2 text-sm">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-warning-text" aria-hidden="true" />
+              <p className="min-w-0 break-words">
+                Couldn't confirm this with Stripe just now, so the status below is the last one we recorded.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 self-start min-h-[40px] lg:min-h-0"
+              onClick={handleRefreshStatus}
+              disabled={syncing}
+            >
+              {syncing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+              Retry
+            </Button>
+          </SettingsBlock>
+        )}
+
+        {confirm === "pending" && connectStatus !== "not_connected" && (
+          <SettingsBlock role="status" className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="w-4 h-4 shrink-0 animate-spin" aria-hidden="true" />
+            Confirming with Stripe…
+          </SettingsBlock>
+        )}
 
         {(requirements.length > 0 || disabledReason) && connectStatus !== "not_connected" && (
-          <div className="p-3 rounded-lg bg-muted/50 border border-border space-y-1">
+          <SettingsBlock className="space-y-1 py-4">
             <p className="text-sm font-medium">Stripe still needs:</p>
             <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5">
               {requirements.slice(0, 8).map((item) => (
@@ -268,154 +319,108 @@ export const PaymentMethodsSection = () => {
                 <li>{disabledReason.replace(/[._]/g, ' ')}</li>
               )}
             </ul>
-          </div>
+          </SettingsBlock>
         )}
 
         {connectStatus === "not_connected" && (
-          <div className="p-4 rounded-lg bg-primary/5 border border-primary/20 space-y-3">
-            <div className="flex items-start gap-2">
-              <Link2 className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="font-medium text-sm">Connect Your Stripe Account</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Set up your own Stripe Express account to accept card payments from your customers, 
-                  place authorization holds for security deposits, and receive payouts directly to your bank account.
-                </p>
-              </div>
-            </div>
-            <Button onClick={handleConnectStripe} disabled={connecting}>
-              {connecting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CreditCard className="w-4 h-4 mr-2" />}
-              Connect Stripe Account
+          <SettingsRow
+            label="Connect your Stripe account"
+            description="Set up your own Stripe Express account to accept card payments from your customers, place authorization holds for security deposits, and receive payouts directly to your bank account."
+          >
+            <Button onClick={handleConnectStripe} disabled={connecting} className="w-full sm:w-auto">
+              {connecting ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />
+              ) : (
+                <CreditCard className="w-4 h-4 mr-2" aria-hidden="true" />
+              )}
+              Connect Stripe account
             </Button>
-          </div>
+          </SettingsRow>
         )}
 
         {connectStatus === "onboarding" && (
-          <div className="p-4 rounded-lg bg-warning/5 border border-warning/20 space-y-3">
-            <div className="flex items-start gap-2">
-              <AlertCircle className="w-5 h-5 text-warning mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="font-medium text-sm">Complete Your Setup</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Your Stripe account has been created but onboarding is not complete. 
-                  Please finish the setup to start accepting payments.
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={handleRefreshOnboarding} disabled={connecting} variant="outline">
-                {connecting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                Continue Setup
-              </Button>
-              <Button onClick={handleRefreshStatus} variant="ghost" size="sm" disabled={syncing}>
-                {syncing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                Refresh Status
-              </Button>
-            </div>
-          </div>
+          <SettingsRow
+            label="Complete your setup"
+            description="Your Stripe account has been created but onboarding is not complete. Please finish the setup to start accepting payments."
+          >
+            <Button onClick={handleRefreshOnboarding} disabled={connecting} variant="outline">
+              {connecting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+              Continue setup
+            </Button>
+            <Button onClick={handleRefreshStatus} variant="ghost" size="sm" className="min-h-[40px] lg:min-h-0" disabled={syncing}>
+              {syncing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+              Refresh status
+            </Button>
+          </SettingsRow>
         )}
 
         {connectStatus === "active" && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-lg bg-success/5 border border-success/20">
-                <div className="flex items-center gap-2 mb-1">
-                  <CheckCircle2 className="w-4 h-4 text-success" />
-                  <span className="text-sm font-medium">Card Payments</span>
-                </div>
-                <p className="text-xs text-muted-foreground">Enabled</p>
-              </div>
-              <div className="p-3 rounded-lg bg-success/5 border border-success/20">
-                <div className="flex items-center gap-2 mb-1">
-                  <CheckCircle2 className="w-4 h-4 text-success" />
-                  <span className="text-sm font-medium">Payouts</span>
-                </div>
-                <p className="text-xs text-muted-foreground">Enabled</p>
-              </div>
-            </div>
-            <Button onClick={handleOpenDashboard} variant="outline" className="w-full sm:w-auto">
-              <ExternalLink className="w-4 h-4 mr-2" />
-              View Stripe Dashboard
-            </Button>
-          </div>
+          <>
+            <SettingsRow inline label="Card payments">
+              <Badge variant={enabledBadge.variant}>{enabledBadge.label}</Badge>
+            </SettingsRow>
+            <SettingsRow inline label="Payouts">
+              <Badge variant={enabledBadge.variant}>{enabledBadge.label}</Badge>
+            </SettingsRow>
+            <SettingsBlock className="py-4">
+              <Button onClick={handleOpenDashboard} variant="outline" className="w-full sm:w-auto">
+                <ExternalLink className="w-4 h-4 mr-2" aria-hidden="true" />
+                View Stripe Dashboard
+              </Button>
+            </SettingsBlock>
+          </>
         )}
 
         {connectStatus === "restricted" && (
-          <div className="p-4 rounded-lg bg-destructive/5 border border-destructive/20 space-y-3">
-            <div className="flex items-start gap-2">
-              <AlertCircle className="w-5 h-5 text-destructive mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="font-medium text-sm">Account Restricted</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Your Stripe account has restrictions. This may be due to pending verification. 
-                  Please check your Stripe Dashboard for details.
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <Button onClick={handleOpenDashboard} variant="outline">
-                <ExternalLink className="w-4 h-4 mr-2" />
-                View Dashboard
-              </Button>
-              <Button onClick={handleRefreshStatus} variant="ghost" size="sm">
-                Refresh Status
-              </Button>
-            </div>
-          </div>
+          <SettingsRow
+            label="Account restricted"
+            description="Your Stripe account has restrictions. This may be due to pending verification. Please check your Stripe Dashboard for details."
+          >
+            <Button onClick={handleOpenDashboard} variant="outline">
+              <ExternalLink className="w-4 h-4 mr-2" aria-hidden="true" />
+              View Stripe Dashboard
+            </Button>
+            <Button onClick={handleRefreshStatus} variant="ghost" size="sm" className="min-h-[40px] lg:min-h-0" disabled={syncing}>
+              {syncing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+              Refresh status
+            </Button>
+          </SettingsRow>
         )}
-      </Card>
+      </SettingsSection>
 
-      {/* Payment Methods Card */}
-      <Card className="p-4 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-base font-semibold">Accepted Payment Methods</h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Choose which payment methods your business accepts.
-            </p>
-          </div>
-        </div>
-
+      {/* Accepted payment methods */}
+      <SettingsSection
+        title="Accepted payment methods"
+        description="Choose which payment methods your business accepts."
+      >
         {connectStatus !== "active" && (
-          <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 text-sm flex items-start gap-2">
-            <Info className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
-            <p className="text-muted-foreground">
-              Connect your Stripe account above to enable card payment processing. Until then, card details are recorded as reference only.
-            </p>
-          </div>
+          <SettingsBlock className="py-4 text-sm text-muted-foreground">
+            Connect your Stripe account above to enable card payment processing. Until then, card details are recorded as reference only.
+          </SettingsBlock>
         )}
 
-        <div className="space-y-3">
-          {PAYMENT_METHOD_OPTIONS.map((method) => (
-            <div 
-              key={method.id}
-              className="flex items-center justify-between p-3 rounded-lg border border-border hover:bg-muted/30 transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <method.icon className="w-5 h-5 text-muted-foreground" />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-sm">{method.label}</span>
-                    {method.id === "credit_card" && connectStatus === "active" && (
-                      <Badge className="bg-success/10 text-success border-success/30 text-[10px]">Live</Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">{method.description}</p>
-                </div>
-              </div>
-              <Switch
-                checked={enabledMethods.includes(method.id)}
-                onCheckedChange={() => toggleMethod(method.id)}
-              />
-            </div>
-          ))}
-        </div>
-
-        <Button onClick={handleSave} disabled={saving || enabledMethods.length === 0} className="w-full sm:w-auto">
-          {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-          Save Payment Methods
-        </Button>
-      </Card>
+        {PAYMENT_METHOD_OPTIONS.map((method) => (
+          // The text is the switch's label: it names the switch and makes the whole row tappable.
+          <SettingSwitchRow
+            key={method.id}
+            id={`payment-method-${method.id}`}
+            label={
+              <span className="flex items-center gap-2">
+                <span>{method.label}</span>
+                {method.id === "credit_card" && connectStatus === "active" && confirm === "confirmed" && (
+                  <span className="rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success-text">
+                    Live
+                  </span>
+                )}
+              </span>
+            }
+            description={method.description}
+            checked={enabledMethods.includes(method.id)}
+            onCheckedChange={() => void toggleMethod(method.id)}
+            disabled={saving}
+          />
+        ))}
+      </SettingsSection>
     </div>
   );
 };

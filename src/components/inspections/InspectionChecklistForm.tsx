@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,6 +52,7 @@ export const InspectionChecklistForm = ({
   onBack,
   isSubmitting = false,
 }: InspectionChecklistFormProps) => {
+  const fieldId = useId();
   const [fuelLevel, setFuelLevel] = useState([checklist.fuelLevel]);
 
   const updateChecklist = (updates: Partial<InspectionChecklist>) => {
@@ -67,26 +68,26 @@ export const InspectionChecklistForm = ({
     switch (condition) {
       case 'excellent':
         return (
-          <Badge className="bg-green-500/10 text-green-600 border-green-500/30">
+          <Badge className="bg-success/10 text-success-text border-success/30">
             <CheckCircle className="w-3 h-3 mr-1" />
             Excellent
           </Badge>
         );
       case 'good':
         return (
-          <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/30">
+          <Badge className="bg-primary/10 text-primary border-primary/30">
             Good
           </Badge>
         );
       case 'fair':
         return (
-          <Badge className="bg-yellow-500/10 text-yellow-600 border-yellow-500/30">
+          <Badge className="bg-warning/10 text-warning-text border-warning/30">
             Fair
           </Badge>
         );
       case 'poor':
         return (
-          <Badge className="bg-red-500/10 text-red-600 border-red-500/30">
+          <Badge className="bg-destructive/10 text-destructive-text border-destructive/30">
             <AlertTriangle className="w-3 h-3 mr-1" />
             Poor
           </Badge>
@@ -107,7 +108,7 @@ export const InspectionChecklistForm = ({
           Back
         </Button>
         <h2 className="flex-1 text-center font-semibold pr-16">
-          Inspection Checklist
+          Inspection checklist
         </h2>
       </div>
 
@@ -116,7 +117,7 @@ export const InspectionChecklistForm = ({
         {/* Inspector Name */}
         <Card className="p-4">
           <Label htmlFor="inspector_name" className="text-base font-medium">
-            Inspector Name *
+            Inspector name *
           </Label>
           <Input
             id="inspector_name"
@@ -130,7 +131,7 @@ export const InspectionChecklistForm = ({
         {/* Odometer Reading */}
         <Card className="p-4">
           <Label htmlFor="odometer" className="text-base font-medium">
-            Odometer Reading (miles) *
+            Odometer reading (miles) *
           </Label>
           <div className="relative mt-2">
             <Gauge className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -153,13 +154,14 @@ export const InspectionChecklistForm = ({
         {/* Fuel Level */}
         <Card className="p-4 space-y-4">
           <div className="flex items-center justify-between">
-            <Label className="text-base font-medium">Fuel Level</Label>
+            <Label className="text-base font-medium">Fuel level</Label>
             <Badge variant="outline">
               <Fuel className="w-3 h-3 mr-1" />
               {fuelLevel[0]}%
             </Badge>
           </div>
           <Slider
+            thumbLabel="Fuel level"
             value={fuelLevel}
             onValueChange={handleFuelChange}
             max={100}
@@ -179,10 +181,10 @@ export const InspectionChecklistForm = ({
               className={cn(
                 'h-full transition-all duration-300',
                 fuelLevel[0] <= 25
-                  ? 'bg-red-500'
+                  ? 'bg-destructive'
                   : fuelLevel[0] <= 50
-                  ? 'bg-yellow-500'
-                  : 'bg-green-500'
+                  ? 'bg-warning'
+                  : 'bg-success'
               )}
               style={{ width: `${fuelLevel[0]}%` }}
             />
@@ -194,9 +196,9 @@ export const InspectionChecklistForm = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Key className="h-4 w-4 text-muted-foreground" />
-              <Label className="text-base font-medium">Number of Keys</Label>
+              <Label id={`${fieldId}-keys`} className="text-base font-medium">Number of keys</Label>
             </div>
-            <div className="flex items-center gap-2">
+            <div role="group" aria-labelledby={`${fieldId}-keys`} className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -229,9 +231,9 @@ export const InspectionChecklistForm = ({
         <Card className="p-4 space-y-3">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-muted-foreground" />
-            <Label className="text-base font-medium">Cleanliness Rating</Label>
+            <Label id={`${fieldId}-clean`} className="text-base font-medium">Cleanliness rating</Label>
           </div>
-          <div className="flex justify-center gap-2">
+          <div role="group" aria-labelledby={`${fieldId}-clean`} className="flex justify-center gap-2">
             {[1, 2, 3, 4, 5].map((rating) => (
               <button
                 key={rating}
@@ -239,7 +241,7 @@ export const InspectionChecklistForm = ({
                 className={cn(
                   'p-2 rounded-full transition-all',
                   checklist.cleanlinessRating >= rating
-                    ? 'text-yellow-500'
+                    ? 'text-primary'
                     : 'text-muted-foreground/30'
                 )}
               >
@@ -256,19 +258,19 @@ export const InspectionChecklistForm = ({
 
         {/* Condition Assessments */}
         <Card className="p-4 space-y-4">
-          <Label className="text-base font-medium">Condition Assessment</Label>
+          <Label id={`${fieldId}-condition`} className="text-base font-medium">Condition assessment</Label>
 
-          <div className="space-y-3">
+          <div role="group" aria-labelledby={`${fieldId}-condition`} className="space-y-3">
             {/* Exterior */}
             <div className="flex items-center justify-between">
-              <span className="text-sm">Exterior</span>
+              <span id={`${fieldId}-exterior`} className="text-sm">Exterior</span>
               <Select
                 value={checklist.exteriorCondition}
                 onValueChange={(value: typeof conditionOptions[number]) =>
                   updateChecklist({ exteriorCondition: value })
                 }
               >
-                <SelectTrigger className="w-36">
+                <SelectTrigger aria-labelledby={`${fieldId}-exterior`} className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -283,14 +285,14 @@ export const InspectionChecklistForm = ({
 
             {/* Interior */}
             <div className="flex items-center justify-between">
-              <span className="text-sm">Interior</span>
+              <span id={`${fieldId}-interior`} className="text-sm">Interior</span>
               <Select
                 value={checklist.interiorCondition}
                 onValueChange={(value: typeof conditionOptions[number]) =>
                   updateChecklist({ interiorCondition: value })
                 }
               >
-                <SelectTrigger className="w-36">
+                <SelectTrigger aria-labelledby={`${fieldId}-interior`} className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -305,14 +307,14 @@ export const InspectionChecklistForm = ({
 
             {/* Tires */}
             <div className="flex items-center justify-between">
-              <span className="text-sm">Tires</span>
+              <span id={`${fieldId}-tire`} className="text-sm">Tires</span>
               <Select
                 value={checklist.tireCondition}
                 onValueChange={(value: typeof conditionOptions[number]) =>
                   updateChecklist({ tireCondition: value })
                 }
               >
-                <SelectTrigger className="w-36">
+                <SelectTrigger aria-labelledby={`${fieldId}-tire`} className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -346,7 +348,7 @@ export const InspectionChecklistForm = ({
         {/* Notes */}
         <Card className="p-4 space-y-2">
           <Label htmlFor="notes" className="text-base font-medium">
-            Additional Notes
+            Additional notes
           </Label>
           <Textarea
             id="notes"
@@ -370,7 +372,7 @@ export const InspectionChecklistForm = ({
           ) : (
             <>
               <Check className="h-4 w-4 mr-2" />
-              Complete Inspection
+              Complete inspection
             </>
           )}
         </Button>

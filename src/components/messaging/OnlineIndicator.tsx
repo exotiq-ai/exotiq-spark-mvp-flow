@@ -18,9 +18,11 @@ export const OnlineIndicator = ({ isOnline, size = 'sm', className }: OnlineIndi
       className={cn(
         'rounded-full border-2 border-background',
         sizeClasses[size],
-        isOnline ? 'bg-green-500' : 'bg-muted-foreground/40',
+        isOnline ? 'bg-success' : 'bg-muted-foreground/40',
         className
       )}
+      role="img"
+      aria-label={isOnline ? 'Online' : 'Offline'}
       title={isOnline ? 'Online' : 'Offline'}
     />
   );

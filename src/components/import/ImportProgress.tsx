@@ -30,7 +30,7 @@ export function ImportProgress({ progress }: ImportProgressProps) {
       case 'importing':
         return <Loader2 className="h-8 w-8 text-primary animate-spin" />;
       case 'completed':
-        return <CheckCircle2 className="h-8 w-8 text-green-500" />;
+        return <CheckCircle2 className="h-8 w-8 text-success" />;
       case 'error':
         return <XCircle className="h-8 w-8 text-destructive" />;
       default:
@@ -84,16 +84,16 @@ export function ImportProgress({ progress }: ImportProgressProps) {
       <div className="grid grid-cols-3 gap-4">
         <Card className="p-4 text-center">
           <div className="flex flex-col items-center">
-            <CheckCircle2 className="h-6 w-6 text-green-500 mb-2" />
-            <p className="text-2xl font-bold text-green-500">{progress.importedCount}</p>
+            <CheckCircle2 className="h-6 w-6 text-success mb-2" />
+            <p className="text-2xl font-semibold tabular-nums text-success-text">{progress.importedCount}</p>
             <p className="text-sm text-muted-foreground">Imported</p>
           </div>
         </Card>
         
         <Card className="p-4 text-center">
           <div className="flex flex-col items-center">
-            <AlertCircle className="h-6 w-6 text-yellow-500 mb-2" />
-            <p className="text-2xl font-bold text-yellow-500">{progress.skippedCount}</p>
+            <AlertCircle className="h-6 w-6 text-warning mb-2" />
+            <p className="text-2xl font-semibold tabular-nums text-warning-text">{progress.skippedCount}</p>
             <p className="text-sm text-muted-foreground">Skipped</p>
           </div>
         </Card>
@@ -101,7 +101,7 @@ export function ImportProgress({ progress }: ImportProgressProps) {
         <Card className="p-4 text-center">
           <div className="flex flex-col items-center">
             <XCircle className="h-6 w-6 text-destructive mb-2" />
-            <p className="text-2xl font-bold text-destructive">{progress.failedCount}</p>
+            <p className="text-2xl font-semibold tabular-nums text-destructive-text">{progress.failedCount}</p>
             <p className="text-sm text-muted-foreground">Failed</p>
           </div>
         </Card>
@@ -112,7 +112,7 @@ export function ImportProgress({ progress }: ImportProgressProps) {
         <div className="flex items-start gap-3 p-4 rounded-lg bg-destructive/10 border border-destructive/20">
           <XCircle className="h-5 w-5 text-destructive mt-0.5" />
           <div className="space-y-1">
-            <p className="font-medium text-sm text-destructive">Error Details</p>
+            <p className="font-medium text-sm text-destructive-text">Error Details</p>
             <p className="text-sm text-muted-foreground">{progress.errorMessage}</p>
           </div>
         </div>
@@ -120,10 +120,10 @@ export function ImportProgress({ progress }: ImportProgressProps) {
 
       {/* Success Message */}
       {progress.status === 'completed' && progress.importedCount > 0 && (
-        <div className="flex items-start gap-3 p-4 rounded-lg bg-green-500/10 border border-green-500/20">
-          <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
+        <div className="flex items-start gap-3 p-4 rounded-lg bg-success/10 border border-success/20">
+          <CheckCircle2 className="h-5 w-5 text-success mt-0.5" />
           <div className="space-y-1">
-            <p className="font-medium text-sm text-green-500">Import Successful</p>
+            <p className="font-medium text-sm text-success-text">Import Successful</p>
             <p className="text-sm text-muted-foreground">
               Successfully imported {progress.importedCount} records.
               {progress.skippedCount > 0 && ` ${progress.skippedCount} records were skipped due to validation errors.`}

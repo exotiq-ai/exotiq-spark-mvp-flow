@@ -1,34 +1,29 @@
 import { TodaySnapshot } from "./TodaySnapshot";
 import { VehiclesOutNow } from "./VehiclesOutNow";
 import { NextFourHours } from "./NextFourHours";
-import { FleetStatusDonut } from "@/components/charts/FleetStatusDonut";
-import { CollapsibleSection } from "./CollapsibleSection";
-import { PieChart } from "lucide-react";
+import { FleetStatusRows } from "./FleetStatusRows";
+import { PulseSection } from "./PulseSection";
 
+/**
+ * Happening now: the day's figures on the page, then one card per section (PulseSection; no collapsible cards, no
+ * icon chips). A section with nothing in it keeps its card and heading, with one muted line. Fleet status and
+ * Next 4 hours sit side by side from lg and stack below it; each card is as tall as its own rows, so an empty
+ * Next 4 hours is not stretched into a tall blank card beside Fleet status.
+ */
 export const HappeningNow = () => {
   return (
-    <div className="space-y-4">
-      {/* Today's Snapshot - Compact metrics row */}
-      <div data-tour="fleet-snapshot">
+    <div className="space-y-6">
+      <div data-tour="fleet-snapshot" className="border-b border-border pb-4">
         <TodaySnapshot />
       </div>
 
-      {/* Two column layout: Fleet Status + Next 4 Hours */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Fleet Status */}
-        <CollapsibleSection
-          id="fleet-status"
-          title="Fleet Status"
-          icon={<PieChart className="h-4 w-4 text-primary" />}
-        >
-          <FleetStatusDonut />
-        </CollapsibleSection>
-
-        {/* Next 4 Hours */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <PulseSection title="Fleet status">
+          <FleetStatusRows />
+        </PulseSection>
         <NextFourHours />
       </div>
 
-      {/* Vehicles Out Now - Moved below for better hierarchy */}
       <VehiclesOutNow />
     </div>
   );

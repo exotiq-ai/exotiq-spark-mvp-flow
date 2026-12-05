@@ -102,11 +102,11 @@ export const EntityCommentItem = ({
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-2 mb-0.5">
           <span className="text-sm font-medium">{authorName}</span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
           </span>
           {comment.is_resolved && (
-            <span className="text-[10px] text-success flex items-center gap-0.5">
+            <span className="text-xs text-success-text flex items-center gap-0.5">
               <Check className="h-3 w-3" /> Resolved
             </span>
           )}
@@ -115,11 +115,12 @@ export const EntityCommentItem = ({
           {rendered}
         </div>
       </div>
-      <div className="flex items-start opacity-0 group-hover:opacity-100 transition-opacity">
+      {/* Visible on touch widths (no hover there); from lg it shows on hover or keyboard focus (R12-8). */}
+      <div className="flex items-start lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7">
-              <MoreHorizontal className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-7 lg:w-7" aria-label="Comment actions">
+              <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">

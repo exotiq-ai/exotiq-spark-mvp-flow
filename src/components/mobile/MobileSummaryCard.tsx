@@ -34,7 +34,7 @@ export const MobileSummaryCard = ({
   expandable = false,
   defaultExpanded = false,
   onViewAll,
-  viewAllLabel = "View All",
+  viewAllLabel = "View all",
   className,
 }: MobileSummaryCardProps) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
@@ -93,7 +93,7 @@ export const MobileSummaryCard = ({
             <div className="text-right">
               <p className="font-bold text-lg tabular-nums">{value}</p>
               {valueLabel && (
-                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">
+                <p className="text-xs text-muted-foreground font-medium">
                   {valueLabel}
                 </p>
               )}
@@ -137,7 +137,7 @@ export const MobileSummaryCard = ({
               if (navigator.vibrate) navigator.vibrate(5);
               onViewAll();
             }}
-            className="w-full justify-between text-primary hover:text-primary/80 font-medium"
+            className="w-full justify-between text-primary-text hover:text-primary-text font-medium"
           >
             {viewAllLabel}
             <ChevronRight className="h-4 w-4" />

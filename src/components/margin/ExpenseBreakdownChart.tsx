@@ -26,9 +26,9 @@ export function ExpenseBreakdownChart() {
   const label = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).replace("_", " ");
 
   return (
-    <Card>
+    <Card variant="flat">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Expense Breakdown</CardTitle>
+        <CardTitle as="h2" className="text-base">Expense breakdown</CardTitle>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -38,7 +38,7 @@ export function ExpenseBreakdownChart() {
         ) : data.rows.length === 0 ? (
           <div className="h-20 md:h-[240px] flex flex-col items-center justify-center gap-1 text-center">
             <div className="text-sm text-muted-foreground">No expenses logged yet</div>
-            <div className="text-xs text-muted-foreground/70">
+            <div className="text-xs text-muted-foreground">
               Log fuel, maintenance, or detailing to see where the money goes.
             </div>
           </div>

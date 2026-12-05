@@ -31,10 +31,10 @@ export const LocationSwitcher = ({ onAddLocation }: LocationSwitcherProps) => {
   // Get display name for current selection
   const getDisplayName = () => {
     if (selectedLocationId === 'all') {
-      return `All Locations (${accessibleLocations.length})`;
+      return `All locations (${accessibleLocations.length})`;
     }
     const location = locations.find(l => l.id === selectedLocationId);
-    return location?.name || 'Select Location';
+    return location?.name || 'Select location';
   };
 
   // Don't show if loading or no locations
@@ -45,9 +45,9 @@ export const LocationSwitcher = ({ onAddLocation }: LocationSwitcherProps) => {
   // If only one location and user can't access all, don't show dropdown
   if (accessibleLocations.length === 1 && !canAccessAllLocations) {
     return (
-      <div className="hidden md:flex items-center gap-2 px-3 py-1.5 text-sm text-muted-foreground">
-        <MapPin className="h-4 w-4" />
-        <span>{accessibleLocations[0].name}</span>
+      <div className="hidden md:flex min-w-0 items-center gap-2 px-3 py-1.5 text-sm text-muted-foreground">
+        <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 truncate">{accessibleLocations[0].name}</span>
       </div>
     );
   }
@@ -55,13 +55,16 @@ export const LocationSwitcher = ({ onAddLocation }: LocationSwitcherProps) => {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
+        {/* May shrink below its label (min-w-0) and then truncates it; the icons keep their size.
+            40 px tall until lg: a 768 px tablet is a touch device. */}
         <Button 
           variant="ghost" 
-          className="hidden md:flex items-center gap-2 px-3 h-9 text-sm font-medium"
+          className="hidden md:flex min-w-0 max-w-full items-center gap-2 px-3 h-10 lg:h-9 text-sm font-medium"
+          title={getDisplayName()}
         >
-          <MapPin className="h-4 w-4 text-muted-foreground" />
-          <span className="max-w-[150px] truncate">{getDisplayName()}</span>
-          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+          <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0 max-w-[150px] truncate">{getDisplayName()}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[220px]">
@@ -72,9 +75,9 @@ export const LocationSwitcher = ({ onAddLocation }: LocationSwitcherProps) => {
               onClick={() => switchLocation('all')}
               className="flex items-center justify-between"
             >
-              <span>All Locations ({accessibleLocations.length})</span>
+              <span>All locations ({accessibleLocations.length})</span>
               {selectedLocationId === 'all' && (
-                <Check className="h-4 w-4 text-primary" />
+                <Check className="h-4 w-4 text-primary-text" aria-hidden="true" />
               )}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -94,13 +97,13 @@ export const LocationSwitcher = ({ onAddLocation }: LocationSwitcherProps) => {
             <div className="flex items-center gap-2">
               <span className="truncate max-w-[150px]">{location.name}</span>
               {location.is_default && (
-                <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+                <span className="text-xs bg-muted px-1.5 py-0.5 rounded text-foreground/70">
                   Default
                 </span>
               )}
             </div>
             {selectedLocationId === location.id && (
-              <Check className="h-4 w-4 text-primary flex-shrink-0" />
+              <Check className="h-4 w-4 text-primary-text flex-shrink-0" aria-hidden="true" />
             )}
           </DropdownMenuItem>
         ))}
@@ -109,9 +112,9 @@ export const LocationSwitcher = ({ onAddLocation }: LocationSwitcherProps) => {
         {isOwner && onAddLocation && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onAddLocation} className="text-primary">
+            <DropdownMenuItem onClick={onAddLocation} className="text-primary-text focus:text-primary-text">
               <Plus className="h-4 w-4 mr-2" />
-              Add Location
+              Add location
             </DropdownMenuItem>
           </>
         )}

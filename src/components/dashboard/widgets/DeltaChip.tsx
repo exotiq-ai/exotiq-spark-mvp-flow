@@ -36,17 +36,19 @@ export const DeltaChip = ({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 text-[10.5px] font-medium tabular-nums px-1.5 py-0.5 rounded-full",
+        "inline-flex items-center gap-0.5 text-xs font-medium tabular-nums px-1.5 py-0.5 rounded-full",
         positive
-          ? "text-success bg-success/10"
+          ? "text-success-text bg-success/10"
           : "text-muted-foreground bg-muted/60",
         className,
       )}
       title={title}
     >
-      <Icon className="h-2.5 w-2.5" strokeWidth={2.5} />
+      <Icon className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden />
+      <span className="sr-only">{positive ? "up" : "down"} </span>
       {display}
       {unit}
+      <span className="sr-only"> {title}</span>
     </span>
   );
 };

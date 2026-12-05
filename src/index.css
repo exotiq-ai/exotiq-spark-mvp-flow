@@ -1,4 +1,4 @@
-/* Exotiq.ai Design System - Luxury Tech Aesthetic */
+/* Exotiq design system — Gulf Blue, one orange accent, hairlines */
 @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap');
 @import './styles/fonts.css';
 
@@ -9,134 +9,175 @@
 @layer base {
   :root {
     /* ============================================
-       RATIONALIZED COLOR SYSTEM
+       COLOUR SYSTEM — Gulf Blue + one orange accent
        ============================================
-       USE THESE COLORS SEMANTICALLY:
-       
-       PRIMARY: Main brand actions, primary CTAs, key features
-       SECONDARY: Less prominent actions, supporting UI elements
-       ACCENT: Special highlights (AI features, premium elements)
-       SUCCESS: Positive states, confirmations, completed actions
-       WARNING: Cautionary states, pending items, attention needed
-       DESTRUCTIVE: Errors, deletions, critical warnings
+       PRIMARY (Gulf Blue #0B3D91): primary buttons, links, active navigation,
+         selected states, focus rings, the current-period data series.
+       ACCENT (Performance Orange #FF6B35): three jobs only —
+         (a) the active-tab underline / the active marker in the phone bar,
+         (b) Rari / AI affordances, (c) at most one highlighted chart series.
+         Never a button fill, never body text, never a warning.
+         When orange carries words use text-accent-text (the fill fails on white).
+       MUTED: every neutral hover / selected surface (menus, selects, rows).
+       SUCCESS / WARNING / DESTRUCTIVE: status only.
        ============================================ */
-    
+
     /* Core Surfaces */
     --background: 0 0% 100%;
+    /* The operator app's canvas (bg-page on the shell): a faint cool grey so white cards, fields and the
+       sidebar stand off it (owner, 2026-12-03: hairlines on an all-white page were too faint to see on
+       three displays). Every surface that is meant to be white keeps bg-background or bg-card. */
+    --page: 220 16% 97%;
     --foreground: 220 13% 9%;
-    
-    /* Primary Brand - Deep Slate Blue
-       USE FOR: Main navigation, primary buttons, key actions, module highlights */
-    --primary: 221 83% 53%;
+
+    /* Primary — Gulf Blue #0B3D91. White on it: 9.99:1. */
+    --primary: 218 86% 31%;
     --primary-foreground: 0 0% 100%;
-    --primary-dark: 221 83% 43%;
-    --primary-light: 221 83% 63%;
-    
-    /* Secondary - Refined Gray
-       USE FOR: Secondary buttons, less prominent actions, supporting UI */
+    --primary-dark: 218 86% 24%;
+    --primary-light: 216 80% 45%;
+    /* Gulf Blue as small TEXT (text-primary-text). Same as --primary here; in the dark
+       theme it is lighter, because one blue cannot carry white button text and also
+       read as body-size link text on the dark surfaces. */
+    --primary-text: 218 86% 31%;
+
+    /* Secondary — neutral grey: secondary buttons, supporting UI */
     --secondary: 220 9% 46%;
     --secondary-foreground: 0 0% 100%;
-    
-    /* Accent - Vibrant Highlight
-       USE FOR: AI features, special promotions, premium highlights only */
-    --accent: 262 83% 58%;
-    --accent-foreground: 0 0% 100%;
-    
-    /* Gulf Blue - Heritage Racing Color (Primary Brand)
-       USE FOR: Primary actions, key features, brand moments */
-    --gulf-blue: 211 100% 29%;
-    --gulf-blue-light: 211 100% 45%;
-    --gulf-blue-dark: 211 100% 20%;
-    
-    /* Rari Teal - AI Assistant Color (Legacy)
-       USE FOR: Rari AI components, AI features, intelligent insights */
-    --rari-teal: 174 62% 47%;
-    --rari-teal-light: 174 62% 57%;
-    --rari-teal-dark: 174 62% 37%;
-    --rari-teal-foreground: 0 0% 100%;
-    
-    /* Rari Blue - Soft AI Color #A4C3CB
-       USE FOR: Rari button, AI assistant UI, gentle AI accents */
-    --rari-blue: 192 26% 72%;
-    --rari-blue-light: 192 26% 82%;
-    --rari-blue-dark: 192 26% 62%;
-    
-    /* Performance Orange - Racing Accent
-       USE FOR: Highlights, CTAs, speed indicators */
-    --performance-orange: 18 100% 65%;
-    --performance-orange-light: 18 100% 75%;
-    --performance-orange-dark: 18 100% 55%;
-    
+
+    /* Accent — Performance Orange #FF6B35. White on it is only 2.86:1, so its
+       foreground is near-black (6.33:1). */
+    --accent: 16 100% 60%;
+    --accent-foreground: 220 13% 9%;
+    /* Orange as TEXT (text-accent-text): 6.06:1 on white, 5.14:1 on muted. */
+    --accent-text: 16 100% 36%;
+
+    /* Legacy names, kept so existing classes keep working. All point at the palette. */
+    --gulf-blue: 218 86% 31%;
+    --gulf-blue-light: 216 80% 45%;
+    --gulf-blue-dark: 218 86% 24%;
+
+    /* Rari / AI mark, under a name that says what it holds: orange. The base value is the
+       readable text orange, because these classes mostly colour icons and words. */
+    --rari-accent: 16 100% 36%;
+    --rari-accent-light: 16 100% 60%;
+    --rari-accent-dark: 16 100% 30%;
+    --rari-accent-foreground: 0 0% 100%;
+
+    /* The plain light neutral surface Rari panels sit on (its users pair it with dark text). */
+    --rari-surface: 220 14% 93%;
+    --rari-surface-light: 220 14% 96%;
+    --rari-surface-dark: 220 13% 88%;
+
+    /* Old names, aliases only. "rari-teal" is orange and "rari-blue" is grey, so the names say the
+       opposite of the values: do not use them in new code (use rari-accent / rari-surface, or
+       better accent-text / muted). They stay so existing classes keep resolving. */
+    --rari-teal: var(--rari-accent);
+    --rari-teal-light: var(--rari-accent-light);
+    --rari-teal-dark: var(--rari-accent-dark);
+    --rari-teal-foreground: var(--rari-accent-foreground);
+    --rari-blue: var(--rari-surface);
+    --rari-blue-light: var(--rari-surface-light);
+    --rari-blue-dark: var(--rari-surface-dark);
+
+    --performance-orange: 16 100% 60%;
+    --performance-orange-light: 16 100% 70%;
+    --performance-orange-dark: 16 100% 36%;
+
     /* Semantic Colors - State Indicators */
-    
+
     /* Success - Green
        USE FOR: Success states, confirmations, positive metrics only */
     --success: 142 71% 45%;
     --success-foreground: 0 0% 100%;
-    
-    /* Warning - Orange
+
+    /* Warning - Amber
        USE FOR: Warnings, pending states, caution notices only */
     --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
+    /* Near-black: white on this amber is only about 2:1 */
+    --warning-foreground: 220 13% 9%;
     /* Readable text colour for low-opacity warning surfaces (bg-warning/10) */
     --warning-tinted-foreground: 30 90% 26%;
-    
+
     /* Destructive - Red
        USE FOR: Errors, deletions, critical warnings only */
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
+    /* State colours as TEXT (text-success-text, text-warning-text, text-destructive-text).
+       The three above are tuned as fills: as words or numbers on white they reach only
+       2.1–3.8:1. These partners are the same hues, dark enough for 4.5:1 on the page
+       background and on a 10% tint of the fill. */
+    --success-text: 142 72% 29%;
+    --warning-text: 32 95% 34%;
+    --destructive-text: 0 72% 45%;
+
     /* UI Elements */
     --card: 0 0% 100%;
     --card-foreground: 220 13% 9%;
-    
+
     --popover: 0 0% 100%;
     --popover-foreground: 220 13% 9%;
-    
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;
-    
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 221 83% 53%;
-    
-    /* Shadows - Clean and Refined */
+
+    /* A visible step below the grey page (1.10:1, the step it had on the old white page) and a white card
+       (1.18:1): skeletons, neutral pills, avatar discs, progress and segmented tracks and row hovers read on
+       both. At 96% it was one point from the page and they vanished there (council 14). */
+    --muted: 220 14% 93%;
+    /* 5:1 on the toned page, 5.4:1 on a white card, 4.6:1 on muted. */
+    --muted-foreground: 220 9% 43%;
+
+    /* Card edges and dividers you can see (91% read as nothing on a white page); field outlines a step
+       darker, since an input with no visible edge does not read as something to type in. */
+    --border: 220 13% 86%;
+    --input: 220 12% 80%;
+    /* A switch's off track: >= 3:1 on the page, a card and a muted surface, so off never reads as disabled. */
+    --switch-off: 220 9% 54%;
+    --ring: 218 86% 31%;
+    /* The light plate behind the team's own logo in the dark header (dark:bg-logo-plate): most logos are dark
+       artwork on a transparent ground and vanished on the dark bar. White in both themes, as on paper. */
+    --logo-plate: 0 0% 100%;
+
+    /* Shadows - neutral only (no colour-tinted glow) */
     --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
     --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
     --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
     --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-    --shadow-premium: 0 25px 50px -12px hsl(var(--primary) / 0.25);
-    
+    --shadow-premium: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+    --shadow-glass: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+
     /* Animations */
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     --transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
     --transition-bounce: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-    
+
     --radius: 0.75rem;
-    
-    /* Chart Colors - Data Visualization Palette */
-    --chart-1: 221 83% 53%;
-    --chart-2: 142 71% 45%;
-    --chart-3: 38 92% 50%;
-    --chart-4: 262 83% 58%;
-    --chart-5: 200 72% 49%;
-    --chart-gradient-start: 221 83% 53%;
-    --chart-gradient-end: 262 83% 58%;
-    
+
+    /* Chart series: Gulf Blue first, then blue tints and a neutral grey.
+       --chart-4 is the ONE orange highlight; use it for at most one series or marker.
+       State in a chart (paid / overdue …) uses the success / warning / destructive tokens. */
+    --chart-1: 218 86% 31%;
+    --chart-2: 216 75% 50%;
+    --chart-3: 220 9% 46%;
+    --chart-4: 16 100% 60%;
+    --chart-5: 216 30% 60%;
+    --chart-gradient-start: 218 86% 31%;
+    --chart-gradient-end: 216 80% 45%;
+
     /* Sidebar */
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-primary: 218 86% 31%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 14% 96%;
+    --sidebar-accent-foreground: 220 13% 9%;
+    --sidebar-border: 220 13% 86%;
+    --sidebar-ring: 218 86% 31%;
   }
 
   .dark {
     /* Dark mode - High contrast for better visibility */
     --background: 220 15% 8%;
+    /* Dark cards already stand off the page by tone (12% on 8%): the canvas is the page colour. */
+    --page: 220 15% 8%;
     --foreground: 210 40% 98%;
 
     --card: 220 15% 12%;
@@ -145,67 +186,98 @@
     --popover: 220 15% 14%;
     --popover-foreground: 210 40% 98%;
 
-    /* Same color strategy applies in dark mode */
-    --primary: 221 83% 53%;
+    /* A lighter Gulf Blue. White on it: 4.59:1 (button text). As a link colour it is
+       4.04:1 on the page and 3.68:1 on a card — enough for icons, large text and
+       controls, not for body-size words: use text-primary-text for those. */
+    --primary: 216 85% 52%;
     --primary-foreground: 0 0% 100%;
-    --primary-dark: 221 83% 43%;
-    --primary-light: 221 83% 63%;
+    --primary-dark: 216 85% 44%;
+    --primary-light: 216 88% 62%;
+    /* 7.39:1 on the page, 6.72:1 on a card, 5.59:1 on muted */
+    --primary-text: 216 90% 70%;
 
     --secondary: 220 13% 25%;
     --secondary-foreground: 210 40% 98%;
 
-    --accent: 262 83% 58%;
-    --accent-foreground: 0 0% 100%;
+    /* Same orange; 6.48:1 against the page as a marker. Foreground stays near-black. */
+    --accent: 16 100% 60%;
+    --accent-foreground: 220 13% 9%;
+    /* 7.85:1 on the page, 7.14:1 on a card, 5.93:1 on muted */
+    --accent-text: 16 100% 68%;
 
-    --gulf-blue: 211 100% 45%;
-    --gulf-blue-light: 211 100% 55%;
-    --gulf-blue-dark: 211 100% 35%;
-    
-    /* Rari Teal - AI Assistant Color (Dark Mode) */
-    --rari-teal: 174 62% 57%;
-    --rari-teal-light: 174 62% 67%;
-    --rari-teal-dark: 174 62% 47%;
-    --rari-teal-foreground: 220 15% 8%;
-    
-    /* Rari Blue - Soft AI Color (Dark Mode) */
-    --rari-blue: 192 26% 72%;
-    --rari-blue-light: 192 26% 82%;
-    --rari-blue-dark: 192 26% 62%;
+    --gulf-blue: 216 85% 52%;
+    --gulf-blue-light: 216 88% 62%;
+    --gulf-blue-dark: 216 85% 44%;
+
+    /* Rari / AI mark (orange) and its surface; see the light theme note. */
+    --rari-accent: 16 100% 68%;
+    --rari-accent-light: 16 100% 76%;
+    --rari-accent-dark: 16 100% 60%;
+    --rari-accent-foreground: 220 15% 8%;
+
+    /* Stays a LIGHT neutral in the dark theme too: its users pair it with fixed dark text. */
+    --rari-surface: 220 14% 90%;
+    --rari-surface-light: 220 14% 94%;
+    --rari-surface-dark: 220 13% 84%;
+
+    /* Old names, aliases only (see the light theme note). */
+    --rari-teal: var(--rari-accent);
+    --rari-teal-light: var(--rari-accent-light);
+    --rari-teal-dark: var(--rari-accent-dark);
+    --rari-teal-foreground: var(--rari-accent-foreground);
+    --rari-blue: var(--rari-surface);
+    --rari-blue-light: var(--rari-surface-light);
+    --rari-blue-dark: var(--rari-surface-dark);
+
+    --performance-orange: 16 100% 60%;
+    --performance-orange-light: 16 100% 70%;
+    --performance-orange-dark: 16 100% 68%;
 
     --success: 142 71% 45%;
     --success-foreground: 0 0% 100%;
 
     --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
+    --warning-foreground: 220 13% 9%;
     --warning-tinted-foreground: 40 95% 78%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
+
+    /* State colours as text, on the dark surfaces */
+    --success-text: 142 69% 58%;
+    --warning-text: 38 92% 62%;
+    --destructive-text: 0 91% 74%;
 
     --muted: 220 13% 18%;
     --muted-foreground: 215 20% 72%;
 
     --border: 220 13% 25%;
     --input: 220 13% 25%;
-    --ring: 221 83% 53%;
-    
-    /* Chart Colors - Data Visualization Palette (Dark) */
-    --chart-1: 221 83% 60%;
-    --chart-2: 142 71% 50%;
-    --chart-3: 38 92% 55%;
-    --chart-4: 262 83% 65%;
-    --chart-5: 200 72% 55%;
-    --chart-gradient-start: 221 83% 60%;
-    --chart-gradient-end: 262 83% 65%;
-    
+    --switch-off: 220 10% 50%;
+    /* The focus ring is a line, not a fill: the lighter blue shows better on dark. */
+    --ring: 216 90% 70%;
+    --logo-plate: 0 0% 100%;
+
+    --shadow-premium: 0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.4);
+    --shadow-glass: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+
+    /* Chart series (dark): same order as the light theme */
+    --chart-1: 216 88% 62%;
+    --chart-2: 216 60% 78%;
+    --chart-3: 220 10% 62%;
+    --chart-4: 16 100% 60%;
+    --chart-5: 216 22% 46%;
+    --chart-gradient-start: 216 88% 62%;
+    --chart-gradient-end: 216 60% 78%;
+
     --sidebar-background: 220 15% 12%;
     --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 221 83% 53%;
+    --sidebar-primary: 216 85% 52%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 220 13% 18%;
     --sidebar-accent-foreground: 210 40% 98%;
     --sidebar-border: 220 13% 25%;
-    --sidebar-ring: 221 83% 53%;
+    --sidebar-ring: 216 90% 70%;
   }
 }
 
@@ -233,11 +305,43 @@
     font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     overflow-x: hidden;
   }
+
+  /* While the operator shell is mounted (useOperatorCanvas, src/pages/Dashboard.tsx) the root is the canvas
+     too: the reserved scrollbar gutter and the overscroll area showed the body's white beside the grey page.
+     Public pages never get the class. In the dark theme --page is the background, so nothing changes there. */
+  html.operator-canvas,
+  html.operator-canvas body {
+    background-color: hsl(var(--page));
+  }
   
+  /* Headings, size-proof. The display face has a narrow space, and with negative tracking below
+     about 20 px the words ran together ("Today'sschedule", "Profileinformation", "FleetManagement",
+     customer names). Which tag a heading uses says nothing about its size (section titles and names
+     are 14–18 px h2s), so the rule is keyed to the size class, not the tag:
+       - every heading level (here): no negative tracking, a little extra room between words;
+       - only a heading that is explicitly large (text-2xl and up, at the breakpoint where that
+         applies) gets the tight display tracking: see "Heading tracking by size" at the end of
+         this file.
+     Nothing needs a per-component patch (`tracking-normal [word-spacing:…]`). */
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Dfaalt', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    /* 0 or 1: whether `tracking-tight` / `tracking-tighter` may tighten this heading (see utilities). */
+    --heading-tight: 0;
+    letter-spacing: var(--heading-tracking);
+    word-spacing: var(--heading-word-spacing);
+  }
+
+  /* Text selection: a Gulf Blue tint instead of the browser default. */
+  ::selection {
+    background-color: hsl(var(--primary) / 0.2);
+    color: inherit;
+  }
+
+  .dark ::selection {
+    background-color: hsl(var(--primary) / 0.4);
   }
 }
 
@@ -266,8 +370,9 @@
   }
   
   /* H3 - Card titles and subsection headers */
+  /* 20 px: no tight tracking (the display face runs words together below text-2xl). */
   .text-h3 {
-    @apply text-xl font-semibold tracking-tight;
+    @apply text-xl font-semibold;
   }
   
   /* Body - Base text (default, no class needed) */
@@ -306,29 +411,31 @@
      ============================================ */
   
   .btn-premium {
-    @apply bg-primary text-primary-foreground px-6 py-3 rounded-xl font-medium shadow-md hover:shadow-lg transition-smooth hover:bg-primary-dark;
+    @apply bg-primary text-primary-foreground px-6 py-3 rounded-xl font-medium transition-colors hover:bg-primary-dark;
   }
   
   /* ============================================
      CARD PATTERNS
      ============================================ */
   
+  /* Containers, not controls: no lift or deeper shadow on hover. (They used to react to the
+     pointer although nothing happens when they are pressed.) */
+  /* One elevation device per surface: a hairline border, no shadow. */
   .card-premium {
-    @apply bg-card border-2 border-border rounded-2xl p-6 shadow-sm hover:shadow-md transition-smooth;
+    @apply bg-card border border-border rounded-2xl p-6;
   }
   
   .card-module {
-    @apply bg-card border-2 border-border rounded-2xl p-8 shadow-md hover:shadow-lg transition-smooth transform hover:-translate-y-1;
+    @apply bg-card border border-border rounded-2xl p-8;
   }
 
-  /* Glassmorphism Components */
+  /* Formerly "glass": the names are kept, the surfaces are solid (no blur, no translucency). */
   .glass-card {
-    @apply bg-background/60 backdrop-blur-xl border border-border/50 rounded-2xl;
-    box-shadow: var(--shadow-glass);
+    @apply bg-card border border-border rounded-2xl;
   }
 
   .glass-nav {
-    @apply bg-background/80 backdrop-blur-lg border-b border-border/50;
+    @apply bg-background border-b border-border;
   }
   
   /* ============================================
@@ -336,20 +443,25 @@
      ============================================ */
   
   .stat-card {
-    @apply bg-card border-2 border-border rounded-xl p-6 shadow-sm hover:shadow-md transition-smooth;
+    @apply bg-card border border-border rounded-xl p-6;
+  }
+
+  /* Figures that should line up digit under digit: money, counts, dates in a column. */
+  .num {
+    font-variant-numeric: tabular-nums;
   }
   
-  /* Use semantic colors for metrics */
+  /* State colours on figures: the readable text partners, not the fills */
   .metric-positive {
-    @apply text-success;
+    @apply text-success-text;
   }
   
   .metric-negative {
-    @apply text-destructive;
+    @apply text-destructive-text;
   }
   
   .metric-neutral {
-    @apply text-warning;
+    @apply text-warning-text;
   }
   
   /* Mobile Optimizations */
@@ -358,10 +470,9 @@
     -webkit-tap-highlight-color: transparent;
   }
   
+  /* Solid bar with a hairline on top: no blur, no translucency. */
   .mobile-nav {
-    @apply fixed bottom-0 left-0 right-0 backdrop-blur-md border-t z-50 md:hidden;
-    background-color: hsl(var(--background) / 0.98);
-    border-color: hsl(var(--border) / 0.6);
+    @apply fixed bottom-0 left-0 right-0 bg-background border-t border-border z-50 md:hidden;
     padding-bottom: max(env(safe-area-inset-bottom), 8px);
   }
   
@@ -394,6 +505,48 @@
   .touch-target {
     @apply min-h-[44px] min-w-[44px];
   }
+
+  /* An inline text link that is an action ("Learn how →", "View booking"): a 40 px tall, at least
+     40 px wide hit area on touch widths WITHOUT changing the line it sits in. The link stays inline
+     at its text size; an invisible ::after box centred on it takes the touches. Compact from lg, like
+     every other control. Use it instead of `inline-flex min-h-10` on a link inside a sentence, which
+     made that line 40 px tall. */
+  .link-hit {
+    position: relative;
+  }
+  .link-hit::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100% + 8px, 40px);
+    height: 40px;
+    transform: translate(-50%, -50%);
+  }
+  @media (min-width: 1024px) {
+    .link-hit::after {
+      content: none;
+    }
+  }
+
+  /* The title of a row in a flat list (a work order, a car, a customer): the body face at medium
+     weight, whatever the tag. Row titles are not headings; section titles above a list are. */
+  .row-title {
+    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: 500;
+    letter-spacing: normal;
+    word-spacing: normal;
+  }
+
+  /* The section heading above a list or table inside a module tab: one size in every module. */
+  .section-title {
+    @apply text-base font-semibold;
+    /* The heading face whatever the tag, so a title drawn as a span (a collapsible list's button)
+       matches its h2 siblings. */
+    font-family: 'Dfaalt', 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: 0em;
+    word-spacing: 0.08em;
+  }
   
   .mobile-button {
     @apply px-4 py-3 text-sm font-medium touch-target;
@@ -422,7 +575,8 @@
   @media (prefers-contrast: high) {
     .card-premium,
     .card-module,
-    .stat-card {
+    .stat-card,
+    .glass-card {
       @apply border-2;
     }
   }
@@ -443,7 +597,7 @@
   }
 
   .mobile-nav-button span {
-    @apply truncate max-w-full text-[10px] font-semibold tracking-tight;
+    @apply truncate max-w-full text-xs font-semibold tracking-tight;
   }
 
   /* Hover and scale effects */
@@ -643,7 +797,7 @@
     @apply shadow-lg -translate-y-0.5;
   }
   
-  /* Interactive card with subtle glow */
+  /* Interactive card */
   .card-interactive {
     @apply transition-all duration-300 ease-out cursor-pointer;
   }
@@ -664,11 +818,6 @@
   /* Button press animation */
   .btn-press {
     @apply transition-all duration-150 ease-out active:scale-[0.96] active:shadow-sm;
-  }
-  
-  /* Premium gradient text */
-  .gradient-text {
-    @apply bg-gradient-to-r from-primary via-accent to-gulf-blue bg-clip-text text-transparent;
   }
   
   /* Icon hover effects */
@@ -743,7 +892,7 @@
   
   /* Apple-style section dividers */
   .section-divider {
-    @apply h-px bg-gradient-to-r from-transparent via-border to-transparent;
+    @apply h-px bg-border;
   }
   
   /* Breathing animation for AI elements */
@@ -786,37 +935,15 @@
     background-size: 4px 4px;
   }
   
-  /* Speed Divider with Arrow - Racing Aesthetic */
+  /* Formerly a gradient rule with an arrow head: now a plain hairline. */
   .speed-divider {
-    position: relative;
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      hsl(var(--gulf-blue)) 50%,
-      transparent
-    );
+    height: 1px;
+    background: hsl(var(--border));
   }
   
-  .speed-divider::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    top: -3px;
-    border-left: 12px solid hsl(var(--gulf-blue));
-    border-top: 4px solid transparent;
-    border-bottom: 4px solid transparent;
-  }
-  
-  /* Dark Mode Card Glow - Subtle Depth Enhancement */
+  /* Formerly a coloured glow around cards in the dark theme: now only the hairline. */
   .dark .card-glow {
-    box-shadow: 0 0 0 1px hsl(var(--border)), 
-                0 0 20px hsl(var(--primary) / 0.1);
-  }
-  
-  .dark .card-glow:hover {
-    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.5), 
-                0 0 30px hsl(var(--primary) / 0.15);
+    box-shadow: 0 0 0 1px hsl(var(--border));
   }
   
   /* Dark Mode Button Enhancements */
@@ -824,22 +951,16 @@
     transition: all 0.2s ease;
   }
   
-  /* Dark Mode Input Focus Glow */
+  /* Dark theme field focus: a solid 2 px ring, no halo */
   .dark input:focus,
   .dark textarea:focus,
   .dark select:focus {
-    box-shadow: 0 0 0 2px hsl(var(--ring)), 
-                0 0 10px hsl(var(--ring) / 0.2);
+    box-shadow: 0 0 0 2px hsl(var(--ring));
   }
   
-  /* Dark Mode Link Hover */
-  .dark a:hover {
-    text-shadow: 0 0 8px hsl(var(--primary) / 0.5);
-  }
-  
-  /* Glow effect on focus */
+  /* Solid focus ring (the name is historical: there is no glow) */
   .focus-glow:focus {
-    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.2);
+    box-shadow: 0 0 0 2px hsl(var(--ring));
   }
   
   /* Magnetic hover effect */
@@ -900,4 +1021,103 @@
   @keyframes drawCheck {
     to { stroke-dashoffset: 0; }
   }
+}
+
+/* ============================================
+   Heading tracking by size
+   ============================================
+   The second half of the heading rule in the base layer. Deliberately NOT inside an @layer:
+   Tailwind rewrites layered rules that mention utility classes (it drops the ones it thinks are
+   unused and generates variants of the rest), and these selectors must reach the browser exactly
+   as written. Nothing here competes with a utility on order: the size rules only set custom
+   properties, and the tracking-tight guard wins on specificity.
+
+   1. A heading that is explicitly large (text-2xl and up) takes the tight display tracking.
+      A responsive size class switches it on or off at its breakpoint. */
+:is(h1, h2, h3, h4, h5, h6):is(.text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-6xl, .text-7xl, .text-8xl, .text-9xl) {
+  --heading-tracking: -0.02em;
+  --heading-word-spacing: normal;
+  --heading-tight: 1;
+}
+@media (min-width: 475px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.xs\:text-xs, .xs\:text-sm, .xs\:text-base, .xs\:text-lg, .xs\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.xs\:text-2xl, .xs\:text-3xl, .xs\:text-4xl, .xs\:text-5xl, .xs\:text-6xl, .xs\:text-7xl, .xs\:text-8xl, .xs\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 640px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.sm\:text-xs, .sm\:text-sm, .sm\:text-base, .sm\:text-lg, .sm\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.sm\:text-2xl, .sm\:text-3xl, .sm\:text-4xl, .sm\:text-5xl, .sm\:text-6xl, .sm\:text-7xl, .sm\:text-8xl, .sm\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 768px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.md\:text-xs, .md\:text-sm, .md\:text-base, .md\:text-lg, .md\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.md\:text-2xl, .md\:text-3xl, .md\:text-4xl, .md\:text-5xl, .md\:text-6xl, .md\:text-7xl, .md\:text-8xl, .md\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 1024px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.lg\:text-xs, .lg\:text-sm, .lg\:text-base, .lg\:text-lg, .lg\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.lg\:text-2xl, .lg\:text-3xl, .lg\:text-4xl, .lg\:text-5xl, .lg\:text-6xl, .lg\:text-7xl, .lg\:text-8xl, .lg\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 1280px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.xl\:text-xs, .xl\:text-sm, .xl\:text-base, .xl\:text-lg, .xl\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.xl\:text-2xl, .xl\:text-3xl, .xl\:text-4xl, .xl\:text-5xl, .xl\:text-6xl, .xl\:text-7xl, .xl\:text-8xl, .xl\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+@media (min-width: 1536px) {
+  :is(h1, h2, h3, h4, h5, h6):is(.\32xl\:text-xs, .\32xl\:text-sm, .\32xl\:text-base, .\32xl\:text-lg, .\32xl\:text-xl) {
+    --heading-tracking: 0em;
+    --heading-word-spacing: 0.08em;
+    --heading-tight: 0;
+  }
+  :is(h1, h2, h3, h4, h5, h6):is(.\32xl\:text-2xl, .\32xl\:text-3xl, .\32xl\:text-4xl, .\32xl\:text-5xl, .\32xl\:text-6xl, .\32xl\:text-7xl, .\32xl\:text-8xl, .\32xl\:text-9xl) {
+    --heading-tracking: -0.02em;
+    --heading-word-spacing: normal;
+    --heading-tight: 1;
+  }
+}
+
+/* 2. A heading below text-2xl never takes negative tracking, even when it carries `tracking-tight`
+      or `tracking-tighter`. Headings sized with an arbitrary value (`text-[2.5rem]`) are left to
+      their author. */
+:is(h1, h2, h3, h4, h5, h6).tracking-tight:not([class*="text-["]) {
+  letter-spacing: calc(-0.025em * var(--heading-tight, 0));
+}
+:is(h1, h2, h3, h4, h5, h6).tracking-tighter:not([class*="text-["]) {
+  letter-spacing: calc(-0.05em * var(--heading-tight, 0));
 }

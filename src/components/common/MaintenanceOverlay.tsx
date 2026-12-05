@@ -80,8 +80,8 @@ export const MaintenanceOverlay = () => {
     "We apologise for the short downtime. Our team is rolling out improvements and we'll be back shortly. Leave your email and we'll let you know the moment service is restored.";
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-background/95 backdrop-blur-md p-4">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl p-8 text-center">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-background p-4">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center">
         <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10">
           <Wrench className="h-6 w-6 text-primary" />
         </div>
@@ -133,7 +133,7 @@ export const MaintenanceOverlay = () => {
 
         <p className="text-xs text-muted-foreground mt-6">
           Need urgent help?{' '}
-          <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary hover:underline">
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="text-primary-text hover:underline">
             {SUPPORT_EMAIL}
           </a>
         </p>

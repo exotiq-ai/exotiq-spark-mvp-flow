@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,13 +8,14 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { VehicleThumbnail } from '@/components/common/VehicleThumbnail';
-import { useWorkOrders, WorkOrder, WorkOrderEvent, WORK_ORDER_STATUSES, type WorkOrderStatus } from '@/hooks/useWorkOrders';
+import { useWorkOrders, WorkOrder, WorkOrderEvent, type WorkOrderStatus } from '@/hooks/useWorkOrders';
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
 import { useMoney } from '@/hooks/useMoney';
 import {
   Clock, AlertTriangle, CheckCircle2, Ban,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { sentenceCaseKey, workOrderPriorityLabel, workOrderStatusLabel } from '@/lib/workOrderLabels';
 import { EntityCommentThread } from '@/components/comments/EntityCommentThread';
 import { format, formatDistanceToNow, isPast } from 'date-fns';
 
@@ -22,7 +23,7 @@ interface WorkOrderDetailSheetProps {
   workOrder: WorkOrder | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  vehicleMap: Record<string, any>;
+  vehicleMap: Record<string, { name?: string | null; image_url?: string | null }>;
 }
 
 const STATUS_FLOW: Record<string, WorkOrderStatus[]> = {
@@ -40,7 +41,8 @@ const STATUS_FLOW: Record<string, WorkOrderStatus[]> = {
 export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap }: WorkOrderDetailSheetProps) => {
   const { updateWorkOrderStatus, toggleOutOfRotation, fetchEvents, updateWorkOrder } = useWorkOrders();
   const { bookings } = useLocationFilteredFleet();
-  const { currency } = useMoney();
+  const { currency, money } = useMoney();
+  const fieldId = useId();
   const [events, setEvents] = useState<WorkOrderEvent[]>([]);
   const [showComplete, setShowComplete] = useState(false);
   const [resolutionSummary, setResolutionSummary] = useState('');
@@ -64,7 +66,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
   const isOverdue = workOrder.due_at && isPast(new Date(workOrder.due_at)) && !['completed', 'cancelled'].includes(workOrder.status);
   const nextStatuses = STATUS_FLOW[workOrder.status] || [];
   const isTerminal = workOrder.status === 'completed' || workOrder.status === 'cancelled';
-  const statusLabel = WORK_ORDER_STATUSES.find(s => s.value === workOrder.status)?.label || workOrder.status;
+  const statusLabel = workOrderStatusLabel(workOrder.status);
 
   const conflictingBookings = workOrder.out_of_rotation && workOrder.expected_return_at
     ? bookings.filter(b =>
@@ -102,20 +104,28 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
             <VehicleThumbnail vehicleName={vehicle?.name || 'Unknown'} imageUrl={vehicle?.image_url} size="lg" />
             <div className="flex-1 min-w-0">
               <SheetTitle className="text-lg leading-tight">{workOrder.title}</SheetTitle>
-              <p className="text-sm text-muted-foreground mt-1">{vehicle?.name || 'Unknown Vehicle'}</p>
+              <p className="text-sm text-muted-foreground mt-1">{vehicle?.name || 'Unknown vehicle'}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline" className={cn('text-xs',
-              workOrder.status.includes('blocked') ? 'bg-destructive/10 text-destructive border-destructive/30' :
-              workOrder.status === 'completed' ? 'bg-success/10 text-success border-success/30' :
-              'bg-primary/10 text-primary border-primary/30'
+              workOrder.status.includes('blocked') ? 'bg-destructive/10 text-destructive-text border-destructive/30' :
+              workOrder.status === 'completed' ? 'bg-success/10 text-success-text border-success/30' :
+              'bg-primary/10 text-primary-text border-primary/30'
             )}>{statusLabel}</Badge>
-            <Badge variant={workOrder.priority === 'urgent' ? 'destructive' : 'outline'} className="capitalize">{workOrder.priority}</Badge>
-            <Badge variant="outline" className="capitalize">{workOrder.issue_type}</Badge>
+            {/* Normal is the default and gets no badge, as in the list. */}
+            {workOrder.priority && workOrder.priority !== 'normal' && (
+              <Badge
+                variant="outline"
+                className={workOrder.priority === 'urgent' ? 'border-transparent bg-destructive/10 text-destructive-text' : 'border-transparent bg-muted text-muted-foreground'}
+              >
+                {workOrderPriorityLabel(workOrder.priority)}
+              </Badge>
+            )}
+            <Badge variant="outline">{sentenceCaseKey(workOrder.issue_type)}</Badge>
             <Badge variant="outline">{workOrder.internal_or_outsourced === 'outsourced' ? 'Outsourced' : 'Internal'}</Badge>
             {workOrder.out_of_rotation && (
-              <Badge variant="outline" className="border-amber-500/50 text-amber-600"><Ban className="h-3 w-3 mr-1" />Out of Service</Badge>
+              <Badge variant="outline" className="border-warning/50 text-warning-text"><Ban className="h-3 w-3 mr-1" />Out of service</Badge>
             )}
           </div>
         </SheetHeader>
@@ -126,9 +136,9 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {isOverdue && (
             <div className="flex items-center gap-3 p-3 rounded-lg bg-destructive/5 border border-destructive/20">
-              <AlertTriangle className="h-5 w-5 text-destructive flex-shrink-0" />
+              <AlertTriangle className="h-5 w-5 text-destructive-text flex-shrink-0" />
               <div>
-                <p className="text-sm font-medium text-destructive">Overdue</p>
+                <p className="text-sm font-medium text-destructive-text">Overdue</p>
                 <p className="text-xs text-muted-foreground">
                   Due {formatDistanceToNow(new Date(workOrder.due_at!), { addSuffix: true })}
                 </p>
@@ -149,15 +159,15 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
 
           {/* Cost */}
           <div className="space-y-2">
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Cost</h4>
+            <h4 className="text-xs font-medium text-muted-foreground">Cost</h4>
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3 rounded-lg bg-muted/30">
                 <p className="text-xs text-muted-foreground">Estimated</p>
-                <p className="text-lg font-semibold">{workOrder.estimate_cost ? `$${Number(workOrder.estimate_cost).toLocaleString()}` : '—'}</p>
+                <p className="text-lg font-semibold">{workOrder.estimate_cost ? money(workOrder.estimate_cost) : '—'}</p>
               </div>
               <div className="p-3 rounded-lg bg-muted/30">
                 <p className="text-xs text-muted-foreground">Actual</p>
-                <p className="text-lg font-semibold">{workOrder.actual_cost ? `$${Number(workOrder.actual_cost).toLocaleString()}` : '—'}</p>
+                <p className="text-lg font-semibold">{workOrder.actual_cost ? money(workOrder.actual_cost) : '—'}</p>
               </div>
             </div>
           </div>
@@ -165,28 +175,29 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
           {/* Vendor */}
           {workOrder.vendor_name && (
             <div className="space-y-2">
-              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Vendor</h4>
+              <h4 className="text-xs font-medium text-muted-foreground">Vendor</h4>
               <p className="text-sm p-3 rounded-lg bg-muted/30">{workOrder.vendor_name}</p>
             </div>
           )}
 
           {/* Out of Service */}
           <div className="space-y-3">
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Availability</h4>
+            <h4 className="text-xs font-medium text-muted-foreground">Availability</h4>
             <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/10">
               <div className="flex items-center gap-2">
                 <Ban className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <div className="text-sm font-medium">Out of Service</div>
+                  <div id={`${fieldId}-oor`} className="text-sm font-medium">Out of service</div>
                   <div className="text-xs text-muted-foreground">Blocks this vehicle from new bookings until the expected return date.</div>
                 </div>
               </div>
-              <Switch checked={workOrder.out_of_rotation} onCheckedChange={handleOORToggle} disabled={isTerminal} aria-label="Toggle out of service" />
+              <Switch checked={workOrder.out_of_rotation} onCheckedChange={handleOORToggle} disabled={isTerminal} aria-labelledby={`${fieldId}-oor`} />
             </div>
             {workOrder.out_of_rotation && (
               <div className="space-y-2">
-                <Label className="text-xs">Expected Return Date</Label>
+                <Label htmlFor={`${fieldId}-return`} className="text-xs">Expected return date</Label>
                 <Input
+                  id={`${fieldId}-return`}
                   type="datetime-local"
                   value={expectedReturn || (workOrder.expected_return_at ? workOrder.expected_return_at.slice(0, 16) : '')}
                   onChange={(e) => {
@@ -199,7 +210,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
                 />
                 {conflictingBookings.length > 0 && (
                   <div className="p-2 rounded-lg bg-warning/10 border border-warning/20 text-xs">
-                    <div className="flex items-center gap-1 text-warning font-medium">
+                    <div className="flex items-center gap-1 text-warning-text font-medium">
                       <AlertTriangle className="h-3 w-3" />
                       {conflictingBookings.length} booking{conflictingBookings.length > 1 ? 's' : ''} may need rebooking
                     </div>
@@ -212,7 +223,7 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
           {/* Notes */}
           {workOrder.notes && (
             <div className="space-y-2">
-              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Notes</h4>
+              <h4 className="text-xs font-medium text-muted-foreground">Notes</h4>
               <p className="text-sm whitespace-pre-wrap p-3 rounded-lg bg-muted/30">{workOrder.notes}</p>
             </div>
           )}
@@ -220,20 +231,20 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
           {/* Resolution */}
           {workOrder.resolution_summary && (
             <div className="space-y-2">
-              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Resolution</h4>
+              <h4 className="text-xs font-medium text-muted-foreground">Resolution</h4>
               <p className="text-sm whitespace-pre-wrap p-3 rounded-lg bg-success/5 border border-success/20">{workOrder.resolution_summary}</p>
             </div>
           )}
 
           {/* Timeline */}
           <div className="space-y-2">
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Timeline</h4>
+            <h4 className="text-xs font-medium text-muted-foreground">Timeline</h4>
             <div className="space-y-3">
               {events.map(event => (
                 <div key={event.id} className="flex items-start gap-3 text-sm">
                   <div className="w-2 h-2 rounded-full bg-primary mt-1.5 flex-shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <span className="text-muted-foreground capitalize">{event.event_type.replace(/_/g, ' ')}</span>
+                    <span className="text-muted-foreground">{sentenceCaseKey(event.event_type)}</span>
                     {event.old_value && event.new_value && (
                       <span className="text-muted-foreground"> — {event.old_value} → {event.new_value}</span>
                     )}
@@ -265,14 +276,14 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
           {/* Completion Form */}
           {showComplete && (
             <div className="space-y-4 p-4 rounded-lg border border-success/30 bg-success/5">
-              <h4 className="font-medium">Complete Work Order</h4>
+              <h4 className="font-medium">Complete work order</h4>
               <div className="space-y-2">
-                <Label>Resolution Summary</Label>
-                <Textarea placeholder="Describe what was done..." value={resolutionSummary} onChange={(e) => setResolutionSummary(e.target.value)} rows={3} />
+                <Label htmlFor={`${fieldId}-resolution`}>Resolution summary</Label>
+                <Textarea id={`${fieldId}-resolution`} placeholder="Describe what was done..." value={resolutionSummary} onChange={(e) => setResolutionSummary(e.target.value)} rows={3} />
               </div>
               <div className="space-y-2">
-                <Label>Actual Cost ({currency})</Label>
-                <Input type="number" placeholder="0.00" value={actualCost} onChange={(e) => setActualCost(e.target.value)} min="0" step="0.01" />
+                <Label htmlFor={`${fieldId}-cost`}>Actual cost ({currency})</Label>
+                <Input id={`${fieldId}-cost`} type="number" placeholder="0.00" value={actualCost} onChange={(e) => setActualCost(e.target.value)} min="0" step="0.01" />
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" onClick={() => setShowComplete(false)} className="flex-1">Cancel</Button>
@@ -290,7 +301,6 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
             <Separator />
             <div className="p-4 flex flex-wrap gap-2 bg-background">
               {nextStatuses.map(status => {
-                const meta = WORK_ORDER_STATUSES.find(s => s.value === status);
                 const isComplete = status === 'completed';
                 const isCancel = status === 'cancelled';
                 return (
@@ -301,12 +311,12 @@ export const WorkOrderDetailSheet = ({ workOrder, open, onOpenChange, vehicleMap
                     className={cn(
                       'flex-1 min-w-[100px]',
                       isComplete && 'bg-success hover:bg-success/90 text-success-foreground',
-                      isCancel && 'text-destructive hover:text-destructive'
+                      isCancel && 'text-destructive-text hover:text-destructive-text'
                     )}
                     onClick={() => handleStatusChange(status)}
                   >
                     {isComplete && <CheckCircle2 className="h-4 w-4 mr-1" />}
-                    {meta?.label || status}
+                    {workOrderStatusLabel(status)}
                   </Button>
                 );
               })}

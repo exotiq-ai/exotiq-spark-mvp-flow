@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { useWorkOrders, type CreateWorkOrderInput, ISSUE_TYPES } from '@/hooks/u
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { workOrderPriorityLabel } from '@/lib/workOrderLabels';
 
 interface CreateWorkOrderDialogProps {
   open: boolean;
@@ -22,6 +23,7 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
   const { createWorkOrder } = useWorkOrders();
   const { vehicles } = useLocationFilteredFleet();
 
+  const fieldId = useId();
   const [vehicleId, setVehicleId] = useState(prefill?.vehicle_id || '');
   const [title, setTitle] = useState(prefill?.title || '');
   const [issueType, setIssueType] = useState(prefill?.issue_type || 'general');
@@ -90,15 +92,15 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create Work Order</DialogTitle>
+          <DialogTitle>Create work order</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Vehicle */}
           <div className="space-y-2">
-            <Label>Vehicle *</Label>
+            <Label htmlFor={`${fieldId}-vehicle`}>Vehicle *</Label>
             <Select value={vehicleId} onValueChange={setVehicleId}>
-              <SelectTrigger><SelectValue placeholder="Select vehicle" /></SelectTrigger>
+              <SelectTrigger id={`${fieldId}-vehicle`}><SelectValue placeholder="Select vehicle" /></SelectTrigger>
               <SelectContent>
                 {vehicles.map(v => (
                   <SelectItem key={v.id} value={v.id}>{v.name} ({v.make} {v.model})</SelectItem>
@@ -109,16 +111,16 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
 
           {/* Title */}
           <div className="space-y-2">
-            <Label>Title *</Label>
-            <Input placeholder="e.g., Replace brake pads" value={title} onChange={(e) => setTitle(e.target.value)} required />
+            <Label htmlFor={`${fieldId}-title`}>Title *</Label>
+            <Input id={`${fieldId}-title`} placeholder="e.g., Replace brake pads" value={title} onChange={(e) => setTitle(e.target.value)} required />
           </div>
 
           {/* Issue Type + Priority */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Issue Type</Label>
+              <Label htmlFor={`${fieldId}-issue`}>Issue type</Label>
               <Select value={issueType} onValueChange={setIssueType}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id={`${fieldId}-issue`}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {ISSUE_TYPES.map(t => (
                     <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
@@ -128,18 +130,19 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
             </div>
 
             <div className="space-y-2">
-              <Label>Priority</Label>
-              <div className="flex gap-1">
+              <Label id={`${fieldId}-priority`}>Priority</Label>
+              <div role="group" aria-labelledby={`${fieldId}-priority`} className="flex gap-1">
                 {(['low', 'normal', 'urgent'] as const).map(p => (
                   <Button
                     key={p}
                     type="button"
                     variant={priority === p ? 'default' : 'outline'}
                     size="sm"
-                    className={cn('flex-1 capitalize', priority === p && p === 'urgent' && 'bg-destructive hover:bg-destructive/90')}
+                    aria-pressed={priority === p}
+                    className={cn('flex-1', priority === p && p === 'urgent' && 'bg-destructive hover:bg-destructive/90')}
                     onClick={() => setPriority(p)}
                   >
-                    {p}
+                    {workOrderPriorityLabel(p)}
                   </Button>
                 ))}
               </div>
@@ -149,41 +152,41 @@ export const CreateWorkOrderDialog = ({ open, onOpenChange, prefill, onCreated }
           {/* Internal vs Outsourced */}
           <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/10">
             <div>
-              <p className="text-sm font-medium">Outsource to Vendor</p>
+              <p id={`${fieldId}-outsource`} className="text-sm font-medium">Outsource to vendor</p>
               <p className="text-xs text-muted-foreground">Send to external service provider</p>
             </div>
-            <Switch checked={isOutsourced} onCheckedChange={setIsOutsourced} aria-label="Toggle outsource" />
+            <Switch checked={isOutsourced} onCheckedChange={setIsOutsourced} aria-labelledby={`${fieldId}-outsource`} />
           </div>
 
           {isOutsourced && (
             <div className="space-y-2">
-              <Label>Vendor Name</Label>
-              <Input placeholder="e.g., Premium Auto Care" value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
+              <Label htmlFor={`${fieldId}-vendor`}>Vendor name</Label>
+              <Input id={`${fieldId}-vendor`} placeholder="e.g., Premium Auto Care" value={vendorName} onChange={(e) => setVendorName(e.target.value)} />
             </div>
           )}
 
           {/* Cost + Due Date */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Estimated Cost ($)</Label>
-              <Input type="number" placeholder="0.00" value={estimateCost} onChange={(e) => setEstimateCost(e.target.value)} min="0" step="0.01" />
+              <Label htmlFor={`${fieldId}-cost`}>Estimated cost ($)</Label>
+              <Input id={`${fieldId}-cost`} type="number" placeholder="0.00" value={estimateCost} onChange={(e) => setEstimateCost(e.target.value)} min="0" step="0.01" />
             </div>
             <div className="space-y-2">
-              <Label>Due Date</Label>
-              <Input type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+              <Label htmlFor={`${fieldId}-due`}>Due date</Label>
+              <Input id={`${fieldId}-due`} type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
             </div>
           </div>
 
           {/* Notes */}
           <div className="space-y-2">
-            <Label>Notes</Label>
-            <Textarea placeholder="Additional details..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+            <Label htmlFor={`${fieldId}-notes`}>Notes</Label>
+            <Textarea id={`${fieldId}-notes`} placeholder="Additional details..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={loading || !vehicleId || !title}>
-              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating...</> : 'Create Work Order'}
+              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Creating...</> : 'Create work order'}
             </Button>
           </DialogFooter>
         </form>

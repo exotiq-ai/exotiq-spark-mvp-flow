@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { describeError } from '@/lib/describeError';
 
 export const useMessageActions = () => {
   const { user } = useAuth();
@@ -13,11 +14,13 @@ export const useMessageActions = () => {
     setIsEditing(true);
 
     try {
-      const { data: msg } = await supabase
+      const { data: msg, error: readError } = await supabase
         .from('team_messages')
         .select('sender_id')
         .eq('id', messageId)
         .single();
+      // Offline or refused: say why, not "only your own messages".
+      if (readError) throw readError;
 
       if (msg?.sender_id !== user.id) {
         toast.error('You can only edit your own messages');
@@ -35,11 +38,11 @@ export const useMessageActions = () => {
         .eq('sender_id', user.id);
 
       if (error) throw error;
-      toast.success('Message updated');
+      toast.success('Message edited');
       return true;
     } catch (error) {
       console.error('Error editing message:', error);
-      toast.error('Failed to edit message');
+      toast.error(`Couldn't save your edit: ${describeError(error)}`);
       return false;
     } finally {
       setIsEditing(false);
@@ -51,11 +54,13 @@ export const useMessageActions = () => {
     setIsDeleting(true);
 
     try {
-      const { data: msg } = await supabase
+      const { data: msg, error: readError } = await supabase
         .from('team_messages')
         .select('sender_id')
         .eq('id', messageId)
         .single();
+      // Offline or refused: say why, not "only your own messages".
+      if (readError) throw readError;
 
       if (msg?.sender_id !== user.id) {
         toast.error('You can only delete your own messages');
@@ -73,7 +78,7 @@ export const useMessageActions = () => {
       return true;
     } catch (error) {
       console.error('Error deleting message:', error);
-      toast.error('Failed to delete message');
+      toast.error(`Couldn't delete the message: ${describeError(error)}`);
       return false;
     } finally {
       setIsDeleting(false);

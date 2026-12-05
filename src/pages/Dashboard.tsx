@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useProfile } from "@/hooks/useProfile";
 import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
-import { pathToModuleId, moduleIdToPath, MODULE_TITLES, moduleLabel } from "@/lib/moduleRoutes";
+import { pathToModuleId, moduleIdToPath, moduleRouteAction, MODULE_TITLES } from "@/lib/moduleRoutes";
+import { OPEN_TEAM_CHAT_EVENT } from "@/lib/shellEvents";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/ui/logo";
@@ -17,6 +18,7 @@ import {
   SkeletonDocumentRow
 } from "@/components/ui/skeleton-specialized";
 import { UnifiedNotificationCenter } from "@/components/common/UnifiedNotificationCenter";
+import { UnreadBadge } from "@/components/common/UnreadBadge";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { DelayedFallback } from "@/components/common/DelayedFallback";
 import { LocationContextBanner } from "@/components/common/LocationBadge";
@@ -30,17 +32,18 @@ import { useAnalytics } from "@/lib/analytics";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useRariSidebar } from "@/hooks/useRariSidebar";
+import { useOperatorCanvas } from "@/hooks/useOperatorCanvas";
 import { performance } from "@/lib/performance";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
   Calendar, 
-  Brain, 
+  Car,
   Users,
-  BarChart3,
   Home,
   Eye,
-  MessageSquare
+  MessageSquare,
+  type LucideIcon
 } from "lucide-react";
 // Lazy-loaded dashboard modules for code splitting
 const MotorIQEnhanced = lazyWithRetry(() => import('@/components/dashboard/MotorIQEnhanced'));
@@ -61,15 +64,30 @@ import { KeyboardShortcutsHelp } from "@/components/common/KeyboardShortcutsHelp
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { MobileMoreMenu } from "@/components/mobile/MobileMoreMenu";
 import { FloatingActionMenu } from "@/components/mobile/FloatingActionMenu";
+import { PHONE_TAB_MARKER_CLASS, phoneTabClass } from "@/components/mobile/phoneTabStyle";
+import { activePhoneTab, phoneNavTabs, showPhoneFab, PHONE_FAB_MIN_ROLE, type PhoneTabId } from "@/lib/phoneNav";
 import { useTeamMessaging } from "@/hooks/useTeamMessaging";
 import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { Calendar as CalendarIcon, DollarSign, UserPlus, FileText, Sparkles } from "lucide-react";
 import { RariSidebar } from "@/components/rari/RariSidebar";
 import { AddLocationDialog } from "@/components/dialogs/AddLocationDialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { TrialBanner } from "@/components/trial/TrialBanner";
+
+// Icons for the phone bottom bar; the sidebar's icons for the same pages.
+const PHONE_TAB_ICONS: Record<PhoneTabId, LucideIcon> = {
+  dashboard: Home,
+  book: Calendar,
+  fleet: Car,
+};
+
+// Tabs plus "More": the bar always fills its width, also when a role gets fewer tabs.
+const PHONE_BAR_COLUMNS: Record<number, string> = {
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+};
 
 const DashboardInner = () => {
   const [searchParams] = useSearchParams();
@@ -90,7 +108,33 @@ const DashboardInner = () => {
   useEffect(() => {
     setStoredModule(activeModule);
   }, [activeModule]);
+
+  // Addresses with no page of their own. /dashboard/messages (a bookmark, a link from search) opens
+  // the chat panel; an unknown address goes to the dashboard instead of drawing it under a wrong name.
+  useEffect(() => {
+    const action = moduleRouteAction(activeModule);
+    if (action.openChat) {
+      setChatOpen(true);
+      setChatMinimized(false);
+    }
+    if (action.redirectTo) {
+      nav({ pathname: action.redirectTo, search: location.search }, { replace: true });
+    }
+  }, [activeModule, location.search, nav]);
+
+  // Search and the phone menu ask for team chat with an event, so it opens over the current page.
+  useEffect(() => {
+    const openChat = () => {
+      setChatOpen(true);
+      setChatMinimized(false);
+    };
+    window.addEventListener(OPEN_TEAM_CHAT_EVENT, openChat);
+    return () => window.removeEventListener(OPEN_TEAM_CHAT_EVENT, openChat);
+  }, []);
   
+  // The scrollbar gutter and the overscroll area take the canvas colour while this shell is mounted.
+  useOperatorCanvas();
+
   // Keyboard shortcuts with Rari toggle
   useKeyboardShortcuts({ onToggleRari: rariSidebar.toggle });
   const { track, page } = useAnalytics();
@@ -244,30 +288,21 @@ const DashboardInner = () => {
   };
 
 
-  // FAB actions filtered by role - operational only (Rari has dedicated FAB on desktop, AI tab on mobile)
-  const allFabActions = [
-    {
-      id: "new-booking",
-      label: "New Booking",
-      icon: <CalendarIcon className="h-4 w-4" />,
-      onClick: () => handleModuleChange("book"),
-      color: "bg-primary text-primary-foreground",
-      minRole: 'operator' as const,
-    },
-    {
-      id: "insights",
-      label: "View Insights",
-      icon: <BarChart3 className="h-4 w-4" />,
-      onClick: () => handleModuleChange("pulse"),
-      color: "bg-accent text-accent-foreground",
-      minRole: 'operator' as const,
-    },
-  ];
+  // Starts a new booking from any page: Bookings opens its "new booking" dialog for ?action=new.
+  const startNewBooking = () => {
+    track('fab_new_booking_direct', { from_module: activeModule });
+    nav(moduleIdToPath('book', { action: 'new' }));
+  };
 
-  // Filter FAB actions based on role
-  const fabActions = allFabActions.filter(action => 
-    !action.minRole || hasRoleOrHigher(action.minRole)
-  );
+  // The phone "+" does one thing: it starts a booking. ("View Insights" was navigation inside a
+  // create menu and is gone; with one action left there is no menu to open.) A role that cannot
+  // create a booking gets no "+" at all.
+  const canUsePhoneFab = hasRoleOrHigher(PHONE_FAB_MIN_ROLE);
+
+  // Phone bottom bar: Home / Bookings / Fleet, then More. Which tabs this role gets and which
+  // one is lit are decided in phoneNav.ts.
+  const phoneTabs = phoneNavTabs(hasRoleOrHigher, { roleLoading });
+  const activePhoneTabId = activePhoneTab(activeModule, phoneTabs);
 
   const getModuleSkeleton = (moduleId: string) => {
     switch (moduleId) {
@@ -389,7 +424,7 @@ const DashboardInner = () => {
 
 
   return (
-    <div className="min-h-screen bg-background mobile-friendly flex">
+    <div className="min-h-screen bg-page mobile-friendly flex">
       <KeyboardShortcutsHelp />
       
       {/* Interactive Module Tour */}
@@ -427,9 +462,9 @@ const DashboardInner = () => {
       {/* View Only Badge for Viewers */}
       {isReadOnly && !roleLoading && (
         <div className="fixed top-4 right-4 z-50 md:top-20">
-          <Badge variant="secondary" className="flex items-center gap-1.5 px-3 py-1.5 shadow-lg">
-            <Eye className="h-3.5 w-3.5" />
-            View Only Mode
+          <Badge variant="outline" className="flex items-center gap-1.5 px-3 py-1.5 bg-card shadow-md">
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            View only
           </Badge>
         </div>
       )}
@@ -453,6 +488,7 @@ const DashboardInner = () => {
         <div className="hidden md:block">
           <DashboardHeader 
             unreadMessages={totalUnread}
+            onNavigate={handleModuleChange}
             onOpenChat={() => {
               setChatOpen(true);
               setChatMinimized(false);
@@ -469,13 +505,10 @@ const DashboardInner = () => {
         <nav className="bg-background border-b border-border sticky top-0 z-40 md:hidden">
         <div className="mobile-padding py-3 sm:py-4">
           <div className="flex items-center justify-between">
+            {/* The mark only. The module-name chip that sat beside it is gone: every page now opens
+                with its own h1, so the name was printed twice in the first 120 px. */}
             <div className="flex items-center">
               <Logo size="md" className="h-8 sm:h-10" />
-              {activeModule !== "dashboard" && (
-                <Badge variant="outline" className="ml-2 sm:ml-4 text-xs sm:text-sm">
-                  {moduleLabel(activeModule)}
-                </Badge>
-              )}
             </div>
             <div className="flex items-center space-x-2 sm:space-x-4">
               <UnifiedNotificationCenter onNavigate={handleModuleChange} />
@@ -489,15 +522,12 @@ const DashboardInner = () => {
                   setChatMinimized(false);
                 }}
               >
-                <MessageSquare className="h-4 w-4" />
-                {totalUnread > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] font-bold min-w-[16px] h-4 rounded-full flex items-center justify-center px-1">
-                    {totalUnread > 99 ? '99+' : totalUnread}
-                  </span>
-                )}
+                <MessageSquare className="h-5 w-5" aria-hidden="true" />
+                {/* The same badge as the desktop header and the bell. */}
+                <UnreadBadge count={totalUnread} />
               </Button>
               <div className="hidden sm:flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-primary rounded-full flex items-center justify-center">
+                <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
                   <Users className="h-4 w-4 text-primary-foreground" />
                 </div>
                 <span className="text-sm font-medium">{displayName}</span>
@@ -507,40 +537,37 @@ const DashboardInner = () => {
         </div>
       </nav>
 
-        {/* Mobile Bottom Navigation - 4 Items + More Menu */}
-        <div className="mobile-nav">
-          <div className="grid grid-cols-4 gap-1 px-2 py-2.5">
-            {[
-              { id: "dashboard", label: "Home", icon: Home },
-              { id: "book", label: "Book", icon: Calendar },
-              { id: "core", label: "AI", icon: Brain },
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = activeModule === item.id;
+        {/* Phone bottom bar: Home / Bookings / Fleet / More. Same names as the sidebar; a tab the
+            role cannot open is not drawn (see phoneNav.ts). FleetCopilot lives in More.
+            The current tab is Gulf Blue words under a small orange marker (phoneTabStyle.ts). */}
+        <nav className="mobile-nav" aria-label="Primary">
+          <div className={cn("grid gap-1 px-2 py-2.5", PHONE_BAR_COLUMNS[phoneTabs.length + 1] ?? "grid-cols-4")}>
+            {phoneTabs.map((item) => {
+              const Icon = PHONE_TAB_ICONS[item.id];
+              const isActive = activePhoneTabId === item.id;
               
               return (
                 <motion.button
                   key={item.id}
+                  type="button"
                   onClick={() => {
                     handleModuleChange(item.id);
                     if (navigator.vibrate) navigator.vibrate(10);
                   }}
                   whileTap={{ scale: 0.92 }}
-                  className={cn(
-                    "flex flex-col items-center justify-center py-2 px-1 rounded-2xl transition-colors min-h-[56px]",
-                    isActive 
-                      ? "bg-primary text-primary-foreground shadow-sm" 
-                      : "text-muted-foreground active:bg-muted/50"
-                  )}
-                  aria-label={item.label}
+                  className={phoneTabClass(isActive)}
+                  aria-current={isActive ? "page" : undefined}
+                  data-testid={`phone-nav-${item.id}`}
                 >
-                  <Icon className="h-5 w-5 mb-0.5" strokeWidth={isActive ? 2.5 : 2} />
-                  <span className="text-[10px] font-semibold tracking-tight">{item.label}</span>
+                  {isActive && <span className={PHONE_TAB_MARKER_CLASS} aria-hidden="true" />}
+                  <Icon className="h-5 w-5 mb-0.5" strokeWidth={isActive ? 2.5 : 2} aria-hidden="true" />
+                  <span className="text-xs font-semibold tracking-tight">{item.label}</span>
                 </motion.button>
               );
             })}
 
-            {/* More Menu - Contains Vault, Settings, Profile */}
+            {/* More: every other page, grouped as in the sidebar. Lit when the page on screen is
+                not one of the tabs above. */}
             <MobileMoreMenu 
               activeModule={activeModule}
               onModuleChange={handleModuleChange}
@@ -548,17 +575,12 @@ const DashboardInner = () => {
               isSuperAdmin={isSuperAdmin}
             />
           </div>
-        </div>
+        </nav>
 
-        {/* Floating Action Button for quick actions - hide in Settings */}
-        {activeModule !== "settings" && (
-          <FloatingActionMenu
-            actions={fabActions}
-            onMainClick={activeModule === "book" ? () => {
-              track('fab_new_booking_direct', { from_module: activeModule });
-              nav(moduleIdToPath('book', { action: 'new' }));
-            } : undefined}
-          />
+        {/* Phone "+" button: starts a new booking. Which pages draw it is decided in phoneNav.ts
+            (not Bookings, Fleet, Customers, FleetCopilot or Settings); a view-only role never gets it. */}
+        {showPhoneFab(activeModule) && canUsePhoneFab && (
+          <FloatingActionMenu onMainClick={startNewBooking} mainLabel="New booking" />
         )}
 
         {/* Main Content */}

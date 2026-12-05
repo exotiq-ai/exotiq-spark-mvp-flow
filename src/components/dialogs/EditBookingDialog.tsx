@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useId } from "react";
 import {
   Dialog,
   DialogContent,
@@ -50,6 +50,7 @@ export const EditBookingDialog = ({
   const teamGasFee = getGasFeeForTeam(gasFeeSettings.gasFeeAmount);
   
   const [startDate, setStartDate] = useState<Date>(new Date(booking.start_date));
+  const fieldId = useId();
   const [startTime, setStartTime] = useState(() => {
     const d = new Date(booking.start_date);
     return `${String(d.getHours()).padStart(2, '0')}:${String(Math.floor(d.getMinutes() / 30) * 30).padStart(2, '0')}`;
@@ -118,7 +119,7 @@ export const EditBookingDialog = ({
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <CalendarIcon className="h-5 w-5" />
-            Edit Booking
+            Edit booking
           </DialogTitle>
           <DialogDescription>
             Update booking dates, location, and notes.
@@ -133,11 +134,12 @@ export const EditBookingDialog = ({
           <div className="px-6 py-4 space-y-4">
             {/* Pickup Date & Time */}
             <div className="space-y-2">
-              <Label>Pickup Date & Time</Label>
+              <Label htmlFor={`${fieldId}-start-date`}>Pickup date & time</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
+                      id={`${fieldId}-start-date`}
                       variant="outline"
                       className={cn(
                         "w-full justify-start text-left font-normal",
@@ -158,17 +160,18 @@ export const EditBookingDialog = ({
                     />
                   </PopoverContent>
                 </Popover>
-                <TimeInput value={startTime} onValueChange={setStartTime} />
+                <TimeInput value={startTime} onValueChange={setStartTime} aria-label="Pickup time" />
               </div>
             </div>
 
             {/* Return Date & Time */}
             <div className="space-y-2">
-              <Label>Return Date & Time</Label>
+              <Label htmlFor={`${fieldId}-end-date`}>Return date & time</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
+                      id={`${fieldId}-end-date`}
                       variant="outline"
                       className={cn(
                         "w-full justify-start text-left font-normal",
@@ -190,7 +193,7 @@ export const EditBookingDialog = ({
                     />
                   </PopoverContent>
                 </Popover>
-                <TimeInput value={endTime} onValueChange={setEndTime} />
+                <TimeInput value={endTime} onValueChange={setEndTime} aria-label="Return time" />
               </div>
             </div>
 
@@ -204,20 +207,20 @@ export const EditBookingDialog = ({
                 <span className="font-medium">{money(pricing.rentalSubtotal)}</span>
               </div>
               {pricing.discountAmount > 0 && (
-                <div className="flex items-center justify-between text-success">
+                <div className="flex items-center justify-between text-success-text">
                   <span>Discount {booking.discount_reason && `(${booking.discount_reason})`}</span>
                   <span>-{money(pricing.discountAmount)}</span>
                 </div>
               )}
               {pricing.gasFee > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Gas/Re-fueling Fee</span>
+                  <span className="text-muted-foreground">Gas/re-fueling fee</span>
                   <span className="font-medium">{money(pricing.gasFee)}</span>
                 </div>
               )}
               {pricing.deliveryFee > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Delivery Fee</span>
+                  <span className="text-muted-foreground">Delivery fee</span>
                   <span className="font-medium">{money(pricing.deliveryFee)}</span>
                 </div>
               )}
@@ -230,7 +233,7 @@ export const EditBookingDialog = ({
                 <span>{money(pricing.grandTotal)}</span>
               </div>
               {totalDiff !== 0 && (
-                <div className={`text-xs text-right ${totalDiff > 0 ? "text-success" : "text-warning"}`}>
+                <div className={`text-xs text-right ${totalDiff > 0 ? "text-success-text" : "text-warning-text"}`}>
                   {totalDiff > 0 ? "+" : ""}{money(totalDiff)} from original
                 </div>
               )}
@@ -240,23 +243,24 @@ export const EditBookingDialog = ({
             {gasFeeSettings.gasFeeEnabled && (
             <div className="flex items-center justify-between p-3 rounded-lg bg-muted/30 border border-border">
               <div>
-                <span className="text-sm font-medium">Gas/Re-fueling Fee</span>
+                <span id={`${fieldId}-gas`} className="text-sm font-medium">Gas/re-fueling fee</span>
                 <p className="text-xs text-muted-foreground">{money(teamGasFee)} standard fee</p>
               </div>
               <div className="flex items-center gap-2">
-                {gasFeeWaived && <span className="text-xs text-warning">Waived</span>}
-                <Switch checked={!gasFeeWaived} onCheckedChange={(checked) => setGasFeeWaived(!checked)} />
+                {gasFeeWaived && <span className="text-xs text-warning-text">Waived</span>}
+                <Switch aria-labelledby={`${fieldId}-gas`} checked={!gasFeeWaived} onCheckedChange={(checked) => setGasFeeWaived(!checked)} />
               </div>
             </div>
             )}
 
             {/* Locations */}
             <div className="space-y-2">
-              <Label className="flex items-center gap-2">
+              <Label htmlFor={`${fieldId}-pickup`} className="flex items-center gap-2">
                 <MapPin className="h-4 w-4" />
-                Pickup Location
+                Pickup location
               </Label>
               <Input
+                id={`${fieldId}-pickup`}
                 value={pickupLocation}
                 onChange={(e) => setPickupLocation(e.target.value)}
                 placeholder="Enter pickup location"
@@ -264,11 +268,12 @@ export const EditBookingDialog = ({
             </div>
 
             <div className="space-y-2">
-              <Label className="flex items-center gap-2">
+              <Label htmlFor={`${fieldId}-dropoff`} className="flex items-center gap-2">
                 <MapPin className="h-4 w-4" />
-                Drop-off Location
+                Drop-off location
               </Label>
               <Input
+                id={`${fieldId}-dropoff`}
                 value={dropoffLocation}
                 onChange={(e) => setDropoffLocation(e.target.value)}
                 placeholder="Enter drop-off location (same as pickup if blank)"
@@ -277,8 +282,9 @@ export const EditBookingDialog = ({
 
             {/* Notes */}
             <div className="space-y-2">
-              <Label>Notes</Label>
+              <Label htmlFor={`${fieldId}-notes`}>Notes</Label>
               <Textarea
+                id={`${fieldId}-notes`}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Add any special instructions..."
@@ -293,7 +299,7 @@ export const EditBookingDialog = ({
             Cancel
           </Button>
           <Button onClick={handleUpdate} disabled={isUpdating} className="min-h-[44px]">
-            {isUpdating ? "Updating..." : "Save Changes"}
+            {isUpdating ? "Updating..." : "Save changes"}
           </Button>
         </DialogFooter>
         </PaymentDueGuard>

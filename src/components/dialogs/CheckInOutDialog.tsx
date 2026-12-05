@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useId } from "react";
 import {
   Dialog,
   DialogContent,
@@ -90,10 +90,11 @@ export const CheckInOutDialog = ({
   const resolvedVehicleName = vehicleName || vehicle?.name || booking.vehicle_name || "Vehicle";
 
   const isCheckIn = mode === "check-in";
-  const title = isCheckIn ? "Check In Vehicle" : "Check Out Vehicle";
+  const title = isCheckIn ? "Check in vehicle" : "Check out vehicle";
 
   // Wizard step state
   const [step, setStep] = useState<WizardStep>("basics");
+  const fieldId = useId();
   const [showDamageClaimDialog, setShowDamageClaimDialog] = useState(false);
   const [completedInspectionId, setCompletedInspectionId] = useState<string | null>(null);
 
@@ -394,7 +395,7 @@ export const CheckInOutDialog = ({
       }
 
       toast({
-        title: isCheckIn ? "Vehicle Checked In" : "Vehicle Checked Out",
+        title: isCheckIn ? "Vehicle checked in" : "Vehicle checked out",
         description: `${resolvedVehicleName} ${isCheckIn ? "returned" : "dispatched"} successfully`,
       });
 
@@ -487,7 +488,7 @@ export const CheckInOutDialog = ({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 {isCheckIn ? (
-                  <CheckCircle2 className="h-5 w-5 text-success" />
+                  <CheckCircle2 className="h-5 w-5 text-success-text" />
                 ) : (
                   <Car className="h-5 w-5 text-primary" />
                 )}
@@ -550,7 +551,7 @@ export const CheckInOutDialog = ({
                     <div className="flex items-center gap-2">
                       <Gauge className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <div className="text-muted-foreground text-xs">Pickup Odometer</div>
+                        <div className="text-muted-foreground text-xs">Pickup odometer</div>
                         <div className="font-medium">
                           {Number(booking.pickup_odometer).toLocaleString()} mi
                         </div>
@@ -562,11 +563,12 @@ export const CheckInOutDialog = ({
 
               {/* Odometer Reading */}
               <div className="space-y-2">
-                <Label className="flex items-center gap-2">
+                <Label htmlFor={`${fieldId}-odometer`} className="flex items-center gap-2">
                   <Gauge className="h-4 w-4" />
-                  Odometer Reading (miles) *
+                  Odometer reading (miles) *
                 </Label>
                 <Input
+                  id={`${fieldId}-odometer`}
                   type="number"
                   placeholder="e.g., 45230"
                   value={odometer}
@@ -580,9 +582,10 @@ export const CheckInOutDialog = ({
               <div className="space-y-3">
                 <Label className="flex items-center gap-2">
                   <Fuel className="h-4 w-4" />
-                  Fuel Level: {fuelLevel[0]}%
+                  Fuel level: {fuelLevel[0]}%
                 </Label>
                 <Slider
+                  thumbLabel="Fuel level"
                   value={fuelLevel}
                   onValueChange={setFuelLevel}
                   max={100}
@@ -610,7 +613,7 @@ export const CheckInOutDialog = ({
                   )}
                 >
                   <div className="flex justify-between">
-                    <span>Miles Driven</span>
+                    <span>Miles driven</span>
                     <span className="font-medium">
                       {mileageInfo.milesDriven.toLocaleString()} mi
                     </span>
@@ -638,7 +641,7 @@ export const CheckInOutDialog = ({
                   {mileageInfo.overage > 0 && (
                     <>
                       <Separator />
-                      <div className="flex justify-between gap-3 font-semibold text-warning">
+                      <div className="flex justify-between gap-3 font-semibold text-warning-text">
                         <span>
                           Overage ({mileageInfo.overage.toLocaleString()} mi × {money(mileageInfo.rate)}/mi)
                         </span>
@@ -653,9 +656,9 @@ export const CheckInOutDialog = ({
               <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/10">
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">Set date manually (historical)</span>
+                  <span id={`${fieldId}-manual-date`} className="text-sm">Set date manually (historical)</span>
                 </div>
-                <Switch checked={manualDate} onCheckedChange={setManualDate} />
+                <Switch aria-labelledby={`${fieldId}-manual-date`} checked={manualDate} onCheckedChange={setManualDate} />
               </div>
 
               {manualDate && (
@@ -683,7 +686,7 @@ export const CheckInOutDialog = ({
                       />
                     </PopoverContent>
                   </Popover>
-                  <TimeInput value={timeOverride} onValueChange={setTimeOverride} />
+                  <TimeInput value={timeOverride} onValueChange={setTimeOverride} aria-label="Time" />
                 </div>
               )}
             </div>
@@ -703,7 +706,7 @@ export const CheckInOutDialog = ({
                 ) : (
                   <Zap className="w-4 h-4" />
                 )}
-                Quick Complete
+                Quick complete
               </Button>
               <Button
                 onClick={handleNextToPhotos}
@@ -757,7 +760,7 @@ export const CheckInOutDialog = ({
         {step === "done" && (
           <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
             <div className="p-4 rounded-full bg-success/10">
-              <Check className="h-12 w-12 text-success" />
+              <Check className="h-12 w-12 text-success-text" />
             </div>
             <h2 className="text-xl font-semibold">
               {isCheckIn ? "Check-In" : "Check-Out"} Complete!
@@ -777,7 +780,7 @@ export const CheckInOutDialog = ({
               {damageItems.length > 0 && (
                 <Badge
                   variant="outline"
-                  className="border-destructive/50 text-destructive"
+                  className="border-destructive/50 text-destructive-text"
                 >
                   <AlertCircle className="h-3 w-3 mr-1" />
                   {damageItems.length} damage items
@@ -786,20 +789,20 @@ export const CheckInOutDialog = ({
               {mileageInfo && mileageInfo.overage > 0 && (
                 <Badge
                   variant="outline"
-                  className="border-warning/50 text-warning"
+                  className="border-warning/50 text-warning-text"
                 >
                   {money(mileageInfo.charge)} overage
                 </Badge>
               )}
             </div>
             {(damageItems.length > 0 || checklist.exteriorCondition === 'poor' || checklist.interiorCondition === 'poor' || checklist.tireCondition === 'poor') && (
-              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-center space-y-2">
+              <div className="p-3 rounded-lg bg-warning/10 border border-warning/20 text-center space-y-2">
                 {damageItems.length > 0 ? (
-                  <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                  <p className="text-sm font-medium text-warning-text">
                     {damageItems.length} damage item{damageItems.length > 1 ? 's' : ''} documented — file a claim to link to this reservation
                   </p>
                 ) : (
-                  <p className="text-sm text-amber-700 dark:text-amber-400">Issues found during inspection</p>
+                  <p className="text-sm text-warning-text">Issues found during inspection</p>
                 )}
                 <div className="flex gap-2 justify-center flex-wrap">
                   <Button
@@ -825,10 +828,10 @@ export const CheckInOutDialog = ({
                         }
                       }));
                     }}
-                    className="border-amber-500/30 text-amber-700 dark:text-amber-400"
+                    className="border-warning/30 text-warning-text"
                   >
                     <Wrench className="h-4 w-4 mr-2" />
-                    Create Work Order
+                    Create work order
                   </Button>
                   {damageItems.length > 0 && (
                     <Button
@@ -838,7 +841,7 @@ export const CheckInOutDialog = ({
                       className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                     >
                       <AlertTriangle className="h-4 w-4 mr-2" />
-                      File Damage Claim
+                      File damage claim
                     </Button>
                   )}
                 </div>

@@ -15,14 +15,14 @@ import { cn } from '@/lib/utils';
 import { format, formatDistanceToNow, isPast } from 'date-fns';
 
 const TASK_TYPE_META: Record<TaskType, { icon: any; label: string; color: string }> = {
-  wash: { icon: Droplets, label: 'Wash', color: 'text-blue-500' },
-  fuel: { icon: Fuel, label: 'Fuel', color: 'text-orange-500' },
-  inspection: { icon: ClipboardCheck, label: 'Inspection', color: 'text-amber-500' },
-  maintenance: { icon: Wrench, label: 'Maintenance', color: 'text-slate-500' },
-  check_in: { icon: LogIn, label: 'Check In', color: 'text-rose-500' },
-  check_out: { icon: LogOut, label: 'Check Out', color: 'text-purple-500' },
-  detail: { icon: Sparkles, label: 'Detail', color: 'text-cyan-500' },
-  repair: { icon: Wrench, label: 'Repair', color: 'text-red-500' },
+  wash: { icon: Droplets, label: 'Wash', color: 'text-muted-foreground' },
+  fuel: { icon: Fuel, label: 'Fuel', color: 'text-muted-foreground' },
+  inspection: { icon: ClipboardCheck, label: 'Inspection', color: 'text-muted-foreground' },
+  maintenance: { icon: Wrench, label: 'Maintenance', color: 'text-muted-foreground' },
+  check_in: { icon: LogIn, label: 'Check in', color: 'text-muted-foreground' },
+  check_out: { icon: LogOut, label: 'Check out', color: 'text-muted-foreground' },
+  detail: { icon: Sparkles, label: 'Detail', color: 'text-muted-foreground' },
+  repair: { icon: Wrench, label: 'Repair', color: 'text-muted-foreground' },
   other: { icon: AlertCircle, label: 'Other', color: 'text-muted-foreground' },
 };
 
@@ -34,9 +34,9 @@ const PRIORITY_META: Record<TaskPriority, { label: string; variant: 'default' | 
 
 const STATUS_META: Record<TaskStatus, { label: string; color: string }> = {
   pending: { label: 'Pending', color: 'bg-muted text-muted-foreground' },
-  in_progress: { label: 'In Progress', color: 'bg-primary/10 text-primary' },
-  completed: { label: 'Completed', color: 'bg-success/10 text-success' },
-  cancelled: { label: 'Cancelled', color: 'bg-destructive/10 text-destructive' },
+  in_progress: { label: 'In progress', color: 'bg-primary/10 text-primary' },
+  completed: { label: 'Completed', color: 'bg-success/10 text-success-text' },
+  cancelled: { label: 'Cancelled', color: 'bg-destructive/10 text-destructive-text' },
 };
 
 interface TaskDetailSheetProps {
@@ -61,7 +61,7 @@ export const TaskDetailSheet = ({
   const priorityMeta = PRIORITY_META[task.priority];
   const statusMeta = STATUS_META[task.status];
   const TypeIcon = typeMeta.icon;
-  const vehicleName = vehicleMap[task.vehicle_id]?.name || 'Unknown Vehicle';
+  const vehicleName = vehicleMap[task.vehicle_id]?.name || 'Unknown vehicle';
   const isOverdue = task.due_at && isPast(new Date(task.due_at)) && task.status !== 'completed';
   const isMyTask = task.assigned_to === user?.id;
   const isUnassigned = !task.assigned_to;
@@ -106,9 +106,9 @@ export const TaskDetailSheet = ({
               'flex items-center gap-3 p-3 rounded-lg border',
               isOverdue ? 'bg-destructive/5 border-destructive/20' : 'bg-muted/30'
             )}>
-              <Clock className={cn('h-5 w-5', isOverdue ? 'text-destructive' : 'text-muted-foreground')} />
+              <Clock className={cn('h-5 w-5', isOverdue ? 'text-destructive-text' : 'text-muted-foreground')} />
               <div>
-                <p className={cn('text-sm font-medium', isOverdue && 'text-destructive')}>
+                <p className={cn('text-sm font-medium', isOverdue && 'text-destructive-text')}>
                   {isOverdue ? 'Overdue' : 'Due'} {formatDistanceToNow(new Date(task.due_at), { addSuffix: true })}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -120,7 +120,7 @@ export const TaskDetailSheet = ({
 
           {/* Assignment */}
           <div className="space-y-2">
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Assignment</h4>
+            <h4 className="text-xs font-medium text-muted-foreground">Assignment</h4>
             <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
               <div className="p-2 rounded-full bg-muted">
                 <User className="h-4 w-4 text-muted-foreground" />
@@ -139,7 +139,7 @@ export const TaskDetailSheet = ({
           {/* Notes */}
           {task.notes && (
             <div className="space-y-2">
-              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Notes</h4>
+              <h4 className="text-xs font-medium text-muted-foreground">Notes</h4>
               <div className="p-3 rounded-lg bg-muted/30 text-sm whitespace-pre-wrap">
                 {task.notes}
               </div>
@@ -148,7 +148,7 @@ export const TaskDetailSheet = ({
 
           {/* Timeline */}
           <div className="space-y-2">
-            <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Timeline</h4>
+            <h4 className="text-xs font-medium text-muted-foreground">Timeline</h4>
             <div className="space-y-3">
               <div className="flex items-center gap-3 text-sm">
                 <div className="w-2 h-2 rounded-full bg-muted-foreground flex-shrink-0" />
@@ -172,7 +172,7 @@ export const TaskDetailSheet = ({
           {/* Activity / @mentions */}
           {currentTeam?.id && (
             <div className="space-y-2">
-              <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Activity</h4>
+              <h4 className="text-xs font-medium text-muted-foreground">Activity</h4>
               <EntityCommentThread
                 entityType="vehicle_task"
                 entityId={task.id}
@@ -192,7 +192,7 @@ export const TaskDetailSheet = ({
               {isUnassigned && (
                 <Button onClick={handleClaim} className="flex-1" size="lg">
                   <UserPlus className="h-4 w-4 mr-2" />
-                  Claim Task
+                  Claim task
                 </Button>
               )}
               {task.status === 'pending' && isMyTask && (
@@ -201,7 +201,7 @@ export const TaskDetailSheet = ({
                   className="flex-1" size="lg"
                 >
                   <Play className="h-4 w-4 mr-2" />
-                  Start Task
+                  Start task
                 </Button>
               )}
               {task.status === 'in_progress' && (
@@ -216,7 +216,7 @@ export const TaskDetailSheet = ({
               {onConvertToWorkOrder && (
                 <Button variant="outline" size="lg" onClick={() => onConvertToWorkOrder(task)}>
                   <ArrowUpRight className="h-4 w-4 mr-2" />
-                  Work Order
+                  Work order
                 </Button>
               )}
             </div>

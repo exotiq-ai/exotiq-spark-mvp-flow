@@ -101,7 +101,7 @@ export const WelcomeVideoModal = ({
         <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden bg-gradient-to-br from-background to-muted border-2 border-primary/20">
           <div className="p-8 text-center">
             {/* Icon */}
-            <div className="flex items-center justify-center w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-primary to-accent mb-6">
+            <div className="flex items-center justify-center w-20 h-20 mx-auto rounded-full bg-primary mb-6">
               <Sparkles className="h-10 w-10 text-white" />
             </div>
 
@@ -170,7 +170,7 @@ export const WelcomeVideoModal = ({
                 {/* Top Bar */}
                 <div className="absolute top-0 left-0 right-0 p-4 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                       <Sparkles className="h-4 w-4 text-white" />
                     </div>
                     <span className="text-white font-medium text-sm">

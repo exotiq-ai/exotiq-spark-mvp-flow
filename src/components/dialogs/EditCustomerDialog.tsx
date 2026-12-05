@@ -142,7 +142,7 @@ export const EditCustomerDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit Customer</DialogTitle>
+          <DialogTitle>Edit customer</DialogTitle>
           <DialogDescription>
             Update information for {customer.full_name}
           </DialogDescription>
@@ -159,9 +159,9 @@ export const EditCustomerDialog = ({
           <div className="space-y-6 py-4">
             {/* Status */}
             <div className="space-y-2">
-              <Label htmlFor="status">Customer Status</Label>
+              <Label htmlFor="status">Customer status</Label>
               <Select value={formData.customer_status} onValueChange={(v) => updateField("customer_status", v)}>
-                <SelectTrigger>
+                <SelectTrigger id="status">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -174,10 +174,10 @@ export const EditCustomerDialog = ({
 
             {/* Basic Info */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Basic Information</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Basic information</h4>
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <Label htmlFor="edit_full_name">Full Name *</Label>
+                  <Label htmlFor="edit_full_name">Full name *</Label>
                   <Input id="edit_full_name" required value={formData.full_name} onChange={(e) => updateField("full_name", e.target.value)} />
                 </div>
                 <div>
@@ -189,11 +189,11 @@ export const EditCustomerDialog = ({
                   <Input id="edit_phone" type="tel" value={formData.phone} onChange={(e) => updateField("phone", e.target.value)} />
                 </div>
                 <div>
-                  <Label htmlFor="edit_secondary_phone">Secondary Phone</Label>
+                  <Label htmlFor="edit_secondary_phone">Secondary phone</Label>
                   <Input id="edit_secondary_phone" type="tel" value={formData.secondary_phone} onChange={(e) => updateField("secondary_phone", e.target.value)} />
                 </div>
                 <div>
-                  <Label htmlFor="edit_dob">Date of Birth</Label>
+                  <Label htmlFor="edit_dob">Date of birth</Label>
                   <Input id="edit_dob" type="date" value={formData.date_of_birth} onChange={(e) => updateField("date_of_birth", e.target.value)} />
                 </div>
                 <div className="col-span-2">
@@ -205,14 +205,14 @@ export const EditCustomerDialog = ({
 
             {/* Emergency Contact */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Emergency Contact</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Emergency contact</h4>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="edit_ec_name">Contact Name</Label>
+                  <Label htmlFor="edit_ec_name">Contact name</Label>
                   <Input id="edit_ec_name" value={formData.emergency_contact_name} onChange={(e) => updateField("emergency_contact_name", e.target.value)} placeholder="Jane Doe" />
                 </div>
                 <div>
-                  <Label htmlFor="edit_ec_phone">Contact Phone</Label>
+                  <Label htmlFor="edit_ec_phone">Contact phone</Label>
                   <Input id="edit_ec_phone" type="tel" value={formData.emergency_contact_phone} onChange={(e) => updateField("emergency_contact_phone", e.target.value)} placeholder="+1 555 000 0000" />
                 </div>
               </div>
@@ -223,16 +223,16 @@ export const EditCustomerDialog = ({
                 Existing stored values are preserved on save — we just hide the
                 form input so new values can't be added via this path. */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Driver's License</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Driver's license</h4>
               <div className={isFeatureEnabled('driversLicenseNumberField') ? "grid grid-cols-2 gap-4" : "grid grid-cols-1 gap-4"}>
                 {isFeatureEnabled('driversLicenseNumberField') && (
                   <div>
-                    <Label htmlFor="edit_license">License Number</Label>
+                    <Label htmlFor="edit_license">License number</Label>
                     <Input id="edit_license" value={formData.drivers_license} onChange={(e) => updateField("drivers_license", e.target.value)} />
                   </div>
                 )}
                 <div>
-                  <Label htmlFor="edit_license_exp">Expiry Date</Label>
+                  <Label htmlFor="edit_license_exp">Expiry date</Label>
                   <Input id="edit_license_exp" type="date" value={formData.license_expiry} onChange={(e) => updateField("license_expiry", e.target.value)} />
                 </div>
               </div>
@@ -241,18 +241,18 @@ export const EditCustomerDialog = ({
 
             {/* Insurance */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Insurance Information</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Insurance information</h4>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="edit_ins_provider">Provider</Label>
                   <Input id="edit_ins_provider" value={formData.insurance_provider} onChange={(e) => updateField("insurance_provider", e.target.value)} />
                 </div>
                 <div>
-                  <Label htmlFor="edit_ins_policy">Policy Number</Label>
+                  <Label htmlFor="edit_ins_policy">Policy number</Label>
                   <Input id="edit_ins_policy" value={formData.insurance_policy} onChange={(e) => updateField("insurance_policy", e.target.value)} />
                 </div>
                 <div className="col-span-2">
-                  <Label htmlFor="edit_ins_exp">Expiry Date</Label>
+                  <Label htmlFor="edit_ins_exp">Expiry date</Label>
                   <Input id="edit_ins_exp" type="date" value={formData.insurance_expiry} onChange={(e) => updateField("insurance_expiry", e.target.value)} />
                 </div>
               </div>

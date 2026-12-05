@@ -1,5 +1,6 @@
 import { Database } from '@/integrations/supabase/types';
 import { blockReasonLabel } from '@/lib/blockedDates';
+import { isCancelledStatus } from '@/lib/bookingStatus';
 
 type Booking = Database['public']['Tables']['bookings']['Row'];
 type Maintenance = Database['public']['Tables']['maintenance_schedules']['Row'];
@@ -10,6 +11,50 @@ type Maintenance = Database['public']['Tables']['maintenance_schedules']['Row'];
  */
 export const isBlockingBooking = (status: string | null): boolean =>
   status !== 'cancelled' && status !== 'completed';
+
+// ─── Calendar conflicts ─────────────────────────────────────────────────────
+// A conflict is two bookings that both still hold the same car and overlap in time. Cancelled and
+// completed bookings never count (isBlockingBooking), and neither do the other ended states
+// (declined, refunded, payment window expired).
+
+export interface ConflictBookingLike {
+  id: string;
+  vehicle_id: string | null;
+  status: string | null;
+  start_date: string;
+  end_date: string;
+}
+
+export const countsTowardConflict = (status: string | null | undefined): boolean =>
+  isBlockingBooking(status ?? null) && !isCancelledStatus(status);
+
+const overlaps = (a: ConflictBookingLike, b: ConflictBookingLike): boolean =>
+  new Date(a.start_date) < new Date(b.end_date) && new Date(b.start_date) < new Date(a.end_date);
+
+/** Ids of every booking that overlaps another live booking for the same car. */
+export function findOverlappingBookingIds(bookings: ConflictBookingLike[]): Set<string> {
+  const ids = new Set<string>();
+  const byVehicle: Record<string, ConflictBookingLike[]> = {};
+  bookings.forEach((b) => {
+    if (!b.vehicle_id || !countsTowardConflict(b.status)) return;
+    (byVehicle[b.vehicle_id] ||= []).push(b);
+  });
+  Object.values(byVehicle).forEach((list) => {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        if (overlaps(list[i], list[j])) {
+          ids.add(list[i].id);
+          ids.add(list[j].id);
+        }
+      }
+    }
+  });
+  return ids;
+}
+
+/** True when two of the bookings shown on one day are live, for the same car, and overlap. */
+export const dayHasBookingConflict = (dayBookings: ConflictBookingLike[]): boolean =>
+  findOverlappingBookingIds(dayBookings).size > 0;
 
 /**
  * Returns true if any blocking booking for the given vehicle overlaps [start, end)

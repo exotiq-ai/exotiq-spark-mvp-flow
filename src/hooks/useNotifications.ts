@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
+import { describeError } from "@/lib/describeError";
 
 export interface Notification {
   id: string;
@@ -66,7 +67,8 @@ export const useNotifications = () => {
     }
   }, [user]);
 
-  const markAsRead = useCallback(async (id: string) => {
+  // Each action resolves to whether it worked, so the panel changes nothing on screen when the database refused.
+  const markAsRead = useCallback(async (id: string): Promise<boolean> => {
     try {
       const { error } = await supabase
         .from("notifications")
@@ -78,13 +80,16 @@ export const useNotifications = () => {
       setNotifications((prev) =>
         prev.map((n) => (n.id === id ? { ...n, read: true } : n))
       );
+      return true;
     } catch (error) {
       console.error("Error marking notification as read:", error);
+      toast({ title: "Couldn't mark the notification as read", description: describeError(error), variant: "destructive" });
+      return false;
     }
-  }, []);
+  }, [toast]);
 
-  const markAllAsRead = useCallback(async () => {
-    if (!user) return;
+  const markAllAsRead = useCallback(async (): Promise<boolean> => {
+    if (!user) return false;
 
     try {
       const { error } = await supabase
@@ -97,12 +102,15 @@ export const useNotifications = () => {
 
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
       toast({ title: "All notifications marked as read" });
+      return true;
     } catch (error) {
       console.error("Error marking all as read:", error);
+      toast({ title: "Couldn't mark notifications as read", description: describeError(error), variant: "destructive" });
+      return false;
     }
   }, [user, toast]);
 
-  const deleteNotification = useCallback(async (id: string) => {
+  const deleteNotification = useCallback(async (id: string): Promise<boolean> => {
     try {
       const { error } = await supabase
         .from("notifications")
@@ -113,13 +121,16 @@ export const useNotifications = () => {
 
       setNotifications((prev) => prev.filter((n) => n.id !== id));
       toast({ title: "Notification deleted" });
+      return true;
     } catch (error) {
       console.error("Error deleting notification:", error);
+      toast({ title: "Couldn't delete the notification", description: describeError(error), variant: "destructive" });
+      return false;
     }
   }, [toast]);
 
-  const clearAll = useCallback(async () => {
-    if (!user) return;
+  const clearAll = useCallback(async (): Promise<boolean> => {
+    if (!user) return false;
 
     try {
       const { error } = await supabase
@@ -131,8 +142,11 @@ export const useNotifications = () => {
 
       setNotifications([]);
       toast({ title: "All notifications cleared" });
+      return true;
     } catch (error) {
       console.error("Error clearing notifications:", error);
+      toast({ title: "Couldn't clear notifications", description: describeError(error), variant: "destructive" });
+      return false;
     }
   }, [user, toast]);
 

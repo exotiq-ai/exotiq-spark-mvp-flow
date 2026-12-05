@@ -46,15 +46,10 @@ export const AskRariButton = ({
         <Button
           onClick={() => setShowRari(true)}
           variant="outline"
-          className={cn(
-            "border-rari-teal/30 hover:border-rari-teal hover:bg-rari-teal/10",
-            "transition-all duration-300 hover:scale-105 active:scale-95",
-            "hover:shadow-[0_0_20px_hsl(var(--rari-teal)/0.25)]",
-            "backdrop-blur-sm",
-            className
-          )}
+          className={className}
         >
-          <Sparkles className="w-4 h-4 mr-2 text-rari-teal animate-pulse-soft" />
+          {/* Orange marks Rari / AI: the sparkle only, on an ordinary outline button. */}
+          <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
           Ask Rari AI
         </Button>
         
@@ -63,7 +58,7 @@ export const AskRariButton = ({
             <FocusTrap active={showRari}>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-rari-teal" aria-hidden="true" />
+                  <Sparkles className="w-5 h-5 text-accent" aria-hidden="true" />
                   Rari AI Assistant - {moduleName}
                 </DialogTitle>
                 <DialogDescription>
@@ -86,21 +81,19 @@ export const AskRariButton = ({
         data-tour="rari-button"
         onClick={() => setShowRari(true)}
         size="lg"
+        variant="outline"
+        // A neutral pill with the orange sparkle. It floats, so it keeps one plain shadow;
+        // no tinted fill, blur, glow or hover growth.
         className={cn(
           "fixed bottom-[88px] right-4 md:bottom-6 md:right-6 z-50",
-          "bg-rari-blue/90 hover:bg-rari-blue backdrop-blur-xl",
-          "border border-rari-blue/50 hover:border-rari-blue",
-          "text-slate-700 hover:text-slate-900",
           "rounded-full h-14 px-4 md:h-14 md:px-5",
-          "shadow-lg hover:shadow-xl",
-          "hover:scale-105 active:scale-95 transition-all duration-300 ease-out",
-          "will-change-transform animate-rari-glow",
+          "shadow-md",
           "flex items-center gap-2",
           className
         )}
         aria-label="Ask Rari AI"
       >
-        <Sparkles className="w-5 h-5" />
+        <Sparkles className="w-5 h-5 text-accent" aria-hidden="true" />
         <span className="font-medium text-sm">Ask Rari</span>
       </Button>
 
@@ -109,7 +102,7 @@ export const AskRariButton = ({
           <FocusTrap active={showRari}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-rari-teal" aria-hidden="true" />
+                <Sparkles className="w-5 h-5 text-accent" aria-hidden="true" />
                 Rari AI Assistant - {moduleName}
               </DialogTitle>
               <DialogDescription>

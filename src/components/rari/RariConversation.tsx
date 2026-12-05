@@ -28,8 +28,8 @@ export const RariConversation = ({ messages, isConnected = false, className }: R
           className
         )}
       >
-        <div className="p-4 rounded-full bg-gulf-blue/10 border border-gulf-blue/20">
-          <Bot className="h-8 w-8 text-gulf-blue" />
+        <div className="p-4 rounded-full bg-primary/10 border border-primary/20">
+          <Bot className="h-8 w-8 text-primary" />
         </div>
         <div className="space-y-1">
           <h4 className="font-medium text-foreground">Start a Conversation</h4>
@@ -50,8 +50,8 @@ export const RariConversation = ({ messages, isConnected = false, className }: R
           className
         )}
       >
-        <div className="p-3 rounded-full bg-gulf-blue/10 border border-gulf-blue/20 animate-pulse">
-          <MessageSquare className="h-6 w-6 text-gulf-blue" />
+        <div className="p-3 rounded-full bg-primary/10 border border-primary/20 animate-pulse">
+          <MessageSquare className="h-6 w-6 text-primary" />
         </div>
         <p className="text-sm text-muted-foreground">
           Speak to Rari — your words will appear here
@@ -65,7 +65,7 @@ export const RariConversation = ({ messages, isConnected = false, className }: R
       {/* Scrollable Container */}
       <div
         ref={scrollRef}
-        className="h-[280px] overflow-y-auto rounded-lg border bg-background/50 backdrop-blur-sm"
+        className="h-[280px] overflow-y-auto rounded-lg border bg-background"
       >
         <div ref={contentRef} className="p-4 space-y-4">
           {messages.map((msg, idx) => (

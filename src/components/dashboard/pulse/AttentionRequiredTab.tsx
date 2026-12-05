@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
@@ -10,20 +9,19 @@ import { useFleetTasks } from "@/hooks/useFleetTasks";
 import { useWorkOrders } from "@/hooks/useWorkOrders";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
-import { 
-  AlertTriangle, 
-  Clock, 
-  CreditCard,
-  FileWarning,
-  Wrench,
+import { lateReturnsAt, neverPickedUpAt, pickupsAwaitingCheckoutAt } from "@/lib/fleetMetrics";
+import {
   ChevronRight,
   ChevronDown,
   CheckCircle2,
-  User,
-  ClipboardList
+  type LucideIcon,
 } from "lucide-react";
 import { isPast, isToday, isTomorrow, addDays, isWithinInterval, format } from "date-fns";
-import { formatCurrency } from "@/lib/utils";
+import { unpaidPaymentRequests } from "@/lib/vaultPayments";
+import { useMoney } from "@/hooks/useMoney";
+import { sentenceCase } from "@/lib/statusLabels";
+import { EmptyState } from "@/components/common/EmptyState";
+import { ATTENTION_ICONS } from "./attentionIcons";
 
 interface AlertItem {
   id: string;
@@ -35,11 +33,14 @@ interface AlertItem {
 interface AlertCategory {
   id: string;
   label: string;
-  icon: typeof AlertTriangle;
+  icon: LucideIcon;
   count: number;
   color: string;
-  bgColor: string;
   action: () => void;
+  /** Where `action` really lands, said on the button: none of these destinations is pre-filtered. */
+  destination: string;
+  /** One sentence at the top of the opened row: what the count is and what to do. */
+  description?: string;
   items: AlertItem[];
 }
 
@@ -56,25 +57,20 @@ export const AttentionRequiredTab = () => {
   });
 
   const navigate = useNavigate();
+  const { money } = useMoney();
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
-  // Late returns with booking details
-  const lateReturns = bookings.filter(b => 
-    (b.status === 'active' || b.status === 'confirmed') && 
-    isPast(new Date(b.end_date)) &&
-    new Date(b.start_date) <= new Date()
-  );
+  // Late returns, never-picked-up bookings and pending pickups come from src/lib/fleetMetrics.ts: the same
+  // late-return list as Happening Now, and a booking is in at most one bucket. A late return is a car that
+  // went out and is not back; a confirmed booking whose dates passed without a check-out is paperwork to close.
+  const now = new Date();
+  const lateReturns = lateReturnsAt(bookings, now);
+  const neverPickedUp = neverPickedUpAt(bookings, now);
+  const pendingPickups = pickupsAwaitingCheckoutAt(bookings, now);
 
-  // Pending pickups with booking details
-  const pendingPickups = bookings.filter(b => {
-    const startDate = new Date(b.start_date);
-    return b.status === 'confirmed' && (isToday(startDate) || isPast(startDate));
-  });
-
-  // Overdue payments
-  const overduePayments = payments.filter(p => 
-    p.payment_status === 'pending' || p.payment_status === 'overdue'
-  );
+  // Payment requests not yet paid (src/lib/vaultPayments.ts). Not the same count as Vault's "Balance due",
+  // which counts open bookings with money owed, so the row is named for what it counts.
+  const unpaidPayments = unpaidPaymentRequests(payments);
 
   // Expiring documents
   const expiringDocs = customers.filter(c => {
@@ -101,142 +97,170 @@ export const AttentionRequiredTab = () => {
   const categories: AlertCategory[] = [
     { 
       id: 'late', 
-      label: 'Late Returns', 
-      icon: Clock, 
+      label: 'Late returns', 
+      icon: ATTENTION_ICONS['late'], 
       count: lateReturns.length, 
-      color: 'text-destructive',
-      bgColor: 'bg-destructive/10',
-      action: () => navigate(moduleIdToPath("book", { filter: "overdue" })),
+      color: 'text-destructive-text',
+      action: () => navigate(moduleIdToPath("book")),
+      destination: 'Bookings',
       items: lateReturns.slice(0, 5).map(b => {
         const vehicle = vehicles.find(v => v.id === b.vehicle_id);
         return {
           id: b.id,
-          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown Vehicle',
-          sublabel: `${b.customer_name} • Due ${format(new Date(b.end_date), 'MMM d')}`,
+          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
+          sublabel: `${b.customer_name} · Due ${format(new Date(b.end_date), 'MMM d, yyyy')}`,
+          onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
+        };
+      })
+    },
+    {
+      id: 'never-picked-up',
+      // Short enough for one line on a phone; what to do is the opened row's first line.
+      label: 'Never picked up',
+      description: 'No check-out was recorded and the dates have passed. Close or cancel these bookings.',
+      icon: ATTENTION_ICONS['never-picked-up'],
+      count: neverPickedUp.length,
+      color: 'text-warning-text',
+      action: () => navigate(moduleIdToPath("book")),
+      destination: 'Bookings',
+      items: neverPickedUp.slice(0, 5).map(b => {
+        const vehicle = vehicles.find(v => v.id === b.vehicle_id);
+        return {
+          id: b.id,
+          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
+          sublabel: `${b.customer_name} · Was due out ${format(new Date(b.start_date), 'MMM d, yyyy')}, no check-out recorded`,
           onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
         };
       })
     },
     { 
       id: 'pickups', 
-      label: 'Pending Pickups', 
-      icon: AlertTriangle, 
+      label: 'Pending pickups', 
+      icon: ATTENTION_ICONS['pickups'], 
       count: pendingPickups.length, 
-      color: 'text-warning',
-      bgColor: 'bg-warning/10',
-      action: () => navigate(moduleIdToPath("book", { filter: "pending-pickup" })),
+      color: 'text-warning-text',
+      action: () => navigate(moduleIdToPath("book")),
+      destination: 'Bookings',
       items: pendingPickups.slice(0, 5).map(b => {
         const vehicle = vehicles.find(v => v.id === b.vehicle_id);
         return {
           id: b.id,
-          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown Vehicle',
-          sublabel: `${b.customer_name} • ${format(new Date(b.start_date), 'h:mm a')}`,
+          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
+          sublabel: `${b.customer_name} · ${format(new Date(b.start_date), 'h:mm a')}`,
           onClick: () => navigate(moduleIdToPath("book", { bookingId: b.id }))
         };
       })
     },
     { 
       id: 'payments', 
-      label: 'Overdue Payments', 
-      icon: CreditCard, 
-      count: overduePayments.length, 
-      color: 'text-warning',
-      bgColor: 'bg-warning/10',
-      action: () => navigate(moduleIdToPath("vault", { tab: "payments", filter: "overdue" })),
-      items: overduePayments.slice(0, 5).map(p => {
+      label: 'Unpaid payment requests',
+      description: "Payment requests sent and not yet paid. Vault's balance due counts every open booking that still owes money, so it can be higher.",
+      icon: ATTENTION_ICONS['payments'], 
+      count: unpaidPayments.length, 
+      color: 'text-warning-text',
+      // Vault reads `view`, and its Payment history reads `filter`: the link opens on these same requests
+      // (one rule, unpaidPaymentRequests), not on every open booking. A single payment opens on its booking.
+      action: () => navigate(moduleIdToPath("vault", { view: "payments", filter: "requests" })),
+      destination: 'Vault payments',
+      items: unpaidPayments.slice(0, 5).map(p => {
         const booking = bookings.find(b => b.id === p.booking_id);
         return {
           id: p.id,
-          label: formatCurrency(p.amount || 0),
-          sublabel: booking?.customer_name || 'Unknown Customer',
-          onClick: () => navigate(moduleIdToPath("vault", { tab: "payments", paymentId: p.id }))
+          label: money(p.amount || 0),
+          sublabel: booking?.customer_name || 'Unknown customer',
+          onClick: () => navigate(
+            p.booking_id
+              ? moduleIdToPath("book", { paymentBookingId: p.booking_id })
+              : moduleIdToPath("vault", { view: "payments" }),
+          )
         };
       })
     },
     { 
       id: 'tasks', 
-      label: 'Overdue Tasks', 
-      icon: ClipboardList, 
+      label: 'Overdue tasks', 
+      icon: ATTENTION_ICONS['tasks'], 
       count: overdueTasks.length, 
-      color: 'text-destructive',
-      bgColor: 'bg-destructive/10',
-      action: () => navigate(moduleIdToPath("motoriq", { tab: "tasks" })),
+      color: 'text-destructive-text',
+      // Tasks live in Fleet → Maintenance (MotorIQ is pricing and has no task view).
+      action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
+      destination: 'Fleet maintenance',
       items: overdueTasks.slice(0, 5).map(t => {
         const vehicle = vehicles.find(v => v.id === t.vehicle_id);
         return {
           id: t.id,
-          label: `${t.task_type}: ${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'}`,
-          sublabel: t.due_at ? `Due ${format(new Date(t.due_at), 'MMM d')}` : 'No due date',
-          onClick: () => navigate(moduleIdToPath("motoriq", { tab: "tasks", taskId: t.id }))
+          label: `${sentenceCase(t.task_type)}: ${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'}`,
+          sublabel: t.due_at ? `Due ${format(new Date(t.due_at), 'MMM d, yyyy')}` : 'No due date',
+          onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", taskId: t.id }))
         };
       })
     },
     { 
       id: 'overdue_wo', 
-      label: 'Overdue Work Orders', 
-      icon: Wrench, 
+      label: 'Overdue work orders', 
+      icon: ATTENTION_ICONS['overdue_wo'], 
       count: overdueOrders.length, 
-      color: 'text-destructive',
-      bgColor: 'bg-destructive/10',
+      color: 'text-destructive-text',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
+      destination: 'Fleet maintenance',
       items: overdueOrders.slice(0, 5).map(wo => {
         const vehicle = vehicles.find(v => v.id === wo.vehicle_id);
         return {
           id: wo.id,
           label: wo.title,
-          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} • Due ${wo.due_at ? format(new Date(wo.due_at), 'MMM d') : 'N/A'}`,
+          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} · Due ${wo.due_at ? format(new Date(wo.due_at), 'MMM d, yyyy') : 'no due date'}`,
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", workOrderId: wo.id }))
         };
       })
     },
     { 
       id: 'blocked_wo', 
-      label: 'Blocked Work Orders', 
-      icon: AlertTriangle, 
+      label: 'Blocked work orders', 
+      icon: ATTENTION_ICONS['blocked_wo'], 
       count: blockedOrders.length, 
-      color: 'text-warning',
-      bgColor: 'bg-warning/10',
+      color: 'text-warning-text',
       action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
+      destination: 'Fleet maintenance',
       items: blockedOrders.slice(0, 5).map(wo => {
         const vehicle = vehicles.find(v => v.id === wo.vehicle_id);
         return {
           id: wo.id,
           label: wo.title,
-          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} • ${wo.status === 'blocked_parts' ? 'Waiting on parts' : 'Waiting on vendor'}`,
+          sublabel: `${vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown'} · ${wo.status === 'blocked_parts' ? 'Waiting on parts' : 'Waiting on vendor'}`,
           onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance", workOrderId: wo.id }))
         };
       })
     },
     { 
       id: 'docs', 
-      label: 'Expiring Docs', 
-      icon: FileWarning, 
+      label: 'Expiring documents', 
+      icon: ATTENTION_ICONS['docs'], 
       count: expiringDocs.length, 
       color: 'text-muted-foreground',
-      bgColor: 'bg-muted/50',
-      action: () => navigate(moduleIdToPath("book", { tab: "customers", filter: "expiring" })),
+      action: () => navigate(moduleIdToPath("customers")),
+      destination: 'Customers',
       items: expiringDocs.slice(0, 5).map(c => ({
         id: c.id,
         label: c.full_name,
-        sublabel: c.license_expiry ? `License expires ${format(new Date(c.license_expiry), 'MMM d')}` : 'Insurance expiring',
-        onClick: () => navigate(moduleIdToPath("book", { tab: "customers", customerId: c.id }))
+        sublabel: c.license_expiry ? `License expires ${format(new Date(c.license_expiry), 'MMM d, yyyy')}` : 'Insurance expiring',
+        onClick: () => navigate(moduleIdToPath("customers", { customerId: c.id }))
       }))
     },
     { 
       id: 'maintenance', 
-      label: 'Maintenance Due', 
-      icon: Wrench, 
+      label: 'Maintenance due', 
+      icon: ATTENTION_ICONS['maintenance'], 
       count: maintenanceDue.length, 
       color: 'text-muted-foreground',
-      bgColor: 'bg-muted/50',
-      action: () => navigate(moduleIdToPath("motoriq", { filter: "due" })),
+      action: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" })),
+      destination: 'Fleet maintenance',
       items: maintenanceDue.slice(0, 5).map(m => {
         const vehicle = vehicles.find(v => v.id === m.vehicle_id);
         return {
           id: m.id,
-          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown Vehicle',
-          sublabel: `${m.maintenance_type} • ${format(new Date(m.scheduled_date), 'MMM d')}`,
-          onClick: () => navigate(moduleIdToPath("motoriq", { maintenanceId: m.id }))
+          label: vehicle ? `${vehicle.make} ${vehicle.model}` : 'Unknown vehicle',
+          sublabel: `${sentenceCase(m.maintenance_type)} · ${format(new Date(m.scheduled_date), 'MMM d, yyyy')}`,
+          onClick: () => navigate(moduleIdToPath("fleet", { tab: "maintenance" }))
         };
       })
     },
@@ -250,97 +274,94 @@ export const AttentionRequiredTab = () => {
 
   if (totalAlerts === 0) {
     return (
-      <Card className="p-8 text-center">
-        <CheckCircle2 className="h-12 w-12 text-success mx-auto mb-4" />
-        <h3 className="text-lg font-semibold mb-2">All Clear</h3>
-        <p className="text-sm text-muted-foreground">No items require your attention right now.</p>
-      </Card>
+      <EmptyState icon={CheckCircle2} title="All clear" description="No items require your attention right now." />
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* Summary header */}
-      <Card className="p-4 bg-card/50">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-warning/10">
-              <AlertTriangle className="h-5 w-5 text-warning" />
-            </div>
-            <div>
-              <h3 className="font-semibold">{totalAlerts} Items Need Attention</h3>
-              <p className="text-sm text-muted-foreground">Review and resolve these issues</p>
-            </div>
-          </div>
-          <Badge variant="destructive" className="text-lg px-3 py-1">
-            {totalAlerts}
-          </Badge>
-        </div>
-      </Card>
+    <div className="space-y-3">
+      {/* The total is stated once, as the heading of the list */}
+      <div>
+        <h2 className="text-lg font-semibold">
+          <span className="tabular-nums">{totalAlerts}</span> {totalAlerts === 1 ? "item needs" : "items need"} attention
+        </h2>
+        <p className="text-sm text-muted-foreground">Open a row to see what is behind the count.</p>
+      </div>
 
-      {/* Category cards */}
-      <div className="grid gap-3">
+      {/* One surface, one row per kind of problem. Severity is the colour of the icon and the count. */}
+      <Card variant="flat" className="overflow-hidden">
+        <ul className="divide-y divide-border/60">
         {categories.map((category) => {
           const Icon = category.icon;
           const isExpanded = expandedCategory === category.id;
           
           return (
-            <Card key={category.id} className="overflow-hidden">
-              {/* Category header */}
+            <li key={category.id}>
               <button
+                type="button"
                 onClick={() => toggleCategory(category.id)}
-                className={`w-full flex items-center justify-between gap-2 px-4 py-3 ${category.bgColor} hover:opacity-90 transition-opacity`}
+                aria-expanded={isExpanded}
+                aria-controls={`attention-${category.id}`}
+                className="w-full flex items-center justify-between gap-3 px-4 py-3 min-h-12 text-left hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <div className="flex items-center gap-3">
-                  <Icon className={`h-5 w-5 ${category.color}`} />
-                  <span className="font-medium">{category.label}</span>
-                  <Badge variant="secondary" className="text-xs">
-                    {category.count}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-2">
+                <span className="flex min-w-0 items-center gap-3">
+                  <Icon className={`h-5 w-5 shrink-0 ${category.color}`} aria-hidden="true" />
+                  {/* The label wraps rather than being cut ("Unpaid payment reques…" on a phone). */}
+                  <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{category.label}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3">
+                  <span className={`text-base font-semibold tabular-nums ${category.color}`}>{category.count}</span>
                   {isExpanded ? (
-                    <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                    <ChevronDown className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   ) : (
-                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                    <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                   )}
-                </div>
+                </span>
               </button>
 
-              {/* Expanded items */}
+              {/* Expanded items: plain rows under the category, on the same surface */}
               {isExpanded && category.items.length > 0 && (
-                <div className="p-3 space-y-2 bg-background">
+                <div id={`attention-${category.id}`} className="border-t border-border/60 bg-muted/30 pl-12 pr-2">
+                  {category.description && (
+                    <p className="py-2 pr-2 text-xs text-muted-foreground">{category.description}</p>
+                  )}
+                  <ul className="divide-y divide-border/60">
                   {category.items.map((item) => (
+                    <li key={item.id}>
                     <button
-                      key={item.id}
+                      type="button"
                       onClick={item.onClick}
-                      className="w-full flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors text-left"
+                      className="w-full flex min-h-11 items-center justify-between rounded-md py-2 pr-2 text-left hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium truncate">{item.label}</p>
+                        <p className="row-title text-sm truncate">{item.label}</p>
                         {item.sublabel && (
-                          <p className="text-xs text-muted-foreground truncate">{item.sublabel}</p>
+                          <p className="text-xs text-muted-foreground truncate tabular-nums">{item.sublabel}</p>
                         )}
                       </div>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 ml-2" aria-hidden="true" />
                     </button>
+                    </li>
                   ))}
+                  </ul>
                   {category.count > 5 && (
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="w-full"
+                      className="w-full min-h-10"
                       onClick={category.action}
                     >
-                      View all {category.count} {category.label.toLowerCase()}
+                      {/* Says where it goes: the destination lists everything, not only these. */}
+                      <span className="tabular-nums">{category.count - 5}</span>&nbsp;more not listed here. Open {category.destination}
                     </Button>
                   )}
                 </div>
               )}
-            </Card>
+            </li>
           );
         })}
-      </div>
+        </ul>
+      </Card>
     </div>
   );
 };

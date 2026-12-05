@@ -1,36 +1,40 @@
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { HOME_CARD } from "@/lib/homeSurface";
 import {
   Calendar,
   Car,
-  Activity,
+  BarChart3,
   TrendingUp,
   ChevronRight,
 } from "lucide-react";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
+import { bookingsForToday } from "@/lib/todaysBookings";
 import { useMemo } from "react";
+
+/**
+ * What the Bookings tile counts, said in the words the Bookings page uses: the rows of Today's schedule
+ * (today's pickups and returns, late returns, and cars out). Home's summary row counts only pickups and
+ * returns due today, so a bare "1 today" beside "0 Pickups · 0 Returns" read as a contradiction.
+ */
+export function bookingsTileMeta(count: number): string {
+  return count === 0 ? "Nothing scheduled today" : `${count} on today's schedule`;
+}
 
 interface QuickJumpTilesProps {
   onModuleClick: (moduleId: string) => void;
 }
 
 /**
- * QuickJumpTiles — 2×2 grid of module shortcuts with live counts.
- * Sits to the right of the LiveActivityStrip in the dashboard's 3rd band.
+ * QuickJumpTiles — "Jump to": four module shortcuts with live counts, as rows in one Home card.
+ * Phone only, under Recent activity; from 768 px the sidebar rail lists every destination.
  */
 export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
   const { vehicles, bookings } = useLocationFilteredFleet();
 
   const { todayBookings, vehicleCount, pendingCount } = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    const todayB = bookings.filter((b) => {
-      const start = new Date(b.start_date);
-      return start >= today && start < tomorrow;
-    }).length;
+    // Same rule as the Bookings page's "Today" (cancelled bookings are not today's work), so
+    // the two screens show the same number.
+    const todayB = bookingsForToday(bookings).length;
 
     const pending = bookings.filter((b) => b.status === "pending").length;
 
@@ -45,14 +49,14 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
     {
       id: "book",
       label: "Bookings",
-      meta: `${todayBookings} today`,
+      meta: bookingsTileMeta(todayBookings),
       icon: Calendar,
       badge: pendingCount > 0 ? `${pendingCount} pending` : null,
     },
     {
       id: "fleet",
       label: "Fleet",
-      meta: `${vehicleCount} vehicles`,
+      meta: `${vehicleCount} ${vehicleCount === 1 ? "vehicle" : "vehicles"}`,
       icon: Car,
       badge: null,
     },
@@ -60,7 +64,7 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
       id: "pulse",
       label: "Pulse",
       meta: "Live ops",
-      icon: Activity,
+      icon: BarChart3, // the sidebar and More sheet mark Pulse with BarChart3
       badge: null,
     },
     {
@@ -74,48 +78,27 @@ export const QuickJumpTiles = ({ onModuleClick }: QuickJumpTilesProps) => {
 
   return (
     <section className="space-y-3" aria-label="Quick jump">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        Jump to
-      </h2>
-      <div className="grid grid-cols-2 gap-3">
-        {tiles.map((tile, i) => (
-          <motion.button
-            key={tile.id}
-            type="button"
-            onClick={() => onModuleClick(tile.id)}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, delay: i * 0.04 }}
-            className={cn(
-              "group relative text-left rounded-xl border border-border/60 bg-card/40 p-4",
-              "transition-all hover:border-border hover:bg-card",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              "min-h-[88px] flex flex-col justify-between",
-            )}
-          >
-            <tile.icon
-              className="absolute top-3 right-3 h-4 w-4 text-muted-foreground/40 group-hover:text-foreground/70 transition-colors"
-              strokeWidth={1.75}
-            />
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium text-foreground">{tile.label}</span>
-              <span className="text-[11px] text-muted-foreground tabular-nums">
-                {tile.meta}
+      <h2 className="section-title text-foreground">Jump to</h2>
+      {/* One card of rows (icon, name, what is there, chevron), not four same-size tiles. */}
+      <ul className={cn(HOME_CARD, "overflow-hidden divide-y divide-border/60")}>
+        {tiles.map((tile) => (
+          <li key={tile.id}>
+            <button
+              type="button"
+              onClick={() => onModuleClick(tile.id)}
+              className="group flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <tile.icon className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                <span className="text-sm font-medium text-foreground">{tile.label}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">{tile.meta}</span>
               </span>
-            </div>
-            <div className="flex items-center justify-between">
-              {tile.badge ? (
-                <span className="text-[10px] font-medium uppercase tracking-wider text-warning">
-                  {tile.badge}
-                </span>
-              ) : (
-                <span />
-              )}
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50 group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-            </div>
-          </motion.button>
+              {tile.badge && <span className="shrink-0 text-xs font-medium text-warning-text">{tile.badge}</span>}
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60 group-hover:text-foreground" aria-hidden="true" />
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 };

@@ -148,7 +148,7 @@ export const InsuranceUploadDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileCheck className="h-5 w-5" />
-            Upload Insurance Document
+            Upload insurance document
           </DialogTitle>
           <DialogDescription>
             Upload proof of insurance for {customer?.full_name}
@@ -157,11 +157,12 @@ export const InsuranceUploadDialog = ({
 
         <div className="space-y-6 py-4">
           {/* File Upload Area */}
+          {/* The picker is a real button, so Tab reaches it and Enter / Space open it; the preview's remove button
+              sits beside it, not inside it (R12-10). */}
           <div
-            className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors ${
-              file ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20" : "border-muted-foreground/25 hover:border-primary/50"
+            className={`relative border-2 border-dashed rounded-lg transition-colors ${
+              file ? "border-success bg-success/10" : "border-muted-foreground/25 hover:border-primary/50"
             }`}
-            onClick={() => fileInputRef.current?.click()}
           >
             <input
               ref={fileInputRef}
@@ -170,41 +171,48 @@ export const InsuranceUploadDialog = ({
               onChange={handleFileChange}
               className="hidden"
             />
-            
-            {preview ? (
-              <div className="relative">
-                <img src={preview} alt="Insurance Preview" className="max-h-40 mx-auto rounded" />
-                <Button
-                  size="icon"
-                  variant="destructive"
-                  className="absolute -top-2 -right-2 h-6 w-6"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setFile(null);
-                    setPreview(null);
-                  }}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            ) : file ? (
-              <div className="flex items-center justify-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                <span className="font-medium">{file.name}</span>
-              </div>
-            ) : (
-              <>
-                <Upload className="h-10 w-10 mx-auto mb-2 text-muted-foreground" />
-                <p className="font-medium">Click to upload or drag and drop</p>
-                <p className="text-sm text-muted-foreground">JPG, PNG, WebP, or PDF (max 10MB)</p>
-              </>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="block w-full p-6 text-center cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              {preview ? (
+                <img src={preview} alt="Insurance preview" className="max-h-40 mx-auto rounded" />
+              ) : file ? (
+                <span className="flex items-center justify-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-success-text" />
+                  <span className="font-medium">{file.name}</span>
+                </span>
+              ) : (
+                <>
+                  <Upload className="h-10 w-10 mx-auto mb-2 text-muted-foreground" />
+                  <span className="block font-medium">Click to upload or drag and drop</span>
+                  <span className="block text-sm text-muted-foreground">JPG, PNG, WebP, or PDF (max 10MB)</span>
+                </>
+              )}
+            </button>
+            {preview && (
+              <Button
+                type="button"
+                size="icon"
+                variant="destructive"
+                aria-label="Remove file"
+                className="absolute top-4 right-4 h-10 w-10 lg:h-6 lg:w-6"
+                onClick={() => {
+                  setFile(null);
+                  setPreview(null);
+                }}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
             )}
           </div>
 
           {/* Insurance Details */}
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="insurance-provider">Insurance Provider *</Label>
+              <Label htmlFor="insurance-provider">Insurance provider *</Label>
               <Input
                 id="insurance-provider"
                 placeholder="e.g., State Farm, GEICO, Progressive"
@@ -215,7 +223,7 @@ export const InsuranceUploadDialog = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="policy-number">Policy Number *</Label>
+              <Label htmlFor="policy-number">Policy number *</Label>
               <Input
                 id="policy-number"
                 placeholder="e.g., POL-123456789"
@@ -226,7 +234,7 @@ export const InsuranceUploadDialog = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="expiry-date">Policy Expiry Date</Label>
+              <Label htmlFor="expiry-date">Policy expiry date</Label>
               <Input
                 id="expiry-date"
                 type="date"
@@ -250,7 +258,7 @@ export const InsuranceUploadDialog = ({
             ) : (
               <>
                 <Upload className="h-4 w-4 mr-2" />
-                Upload & Verify
+                Upload & verify
               </>
             )}
           </Button>

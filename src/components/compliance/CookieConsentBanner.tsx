@@ -101,14 +101,23 @@ export const CookieConsentBanner = () => {
 
   return (
     <>
+      {/* Phones: 88 px up, clear of the bottom navigation bar. From 768 px there is no bottom bar,
+          so the banner sits at the bottom edge (it used to float 88 px up at every width, across
+          the middle of the page). z-[45]: above the phone "+" button (z-40), below the bottom
+          bar and dialogs (z-50). */}
       <div
-        className="fixed inset-x-0 z-40 px-3 sm:p-4 pointer-events-none"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 88px)" }}
+        className="fixed inset-x-0 z-[45] px-3 sm:p-4 pointer-events-none bottom-[calc(env(safe-area-inset-bottom,0px)_+_88px)] md:bottom-0"
         data-testid="cookie-consent-banner"
       >
-        <div className="mx-auto max-w-3xl rounded-lg border border-border bg-background/95 backdrop-blur shadow-lg p-3 sm:p-4 pointer-events-auto md:!mb-0" style={{ marginBottom: 0 }}>
+        {/* A named region, so a screen reader lists it and can jump to it (not a dialog: the page
+            stays usable behind it). */}
+        <div
+          role="region"
+          aria-label="Cookie preferences"
+          className="mx-auto max-w-3xl rounded-lg border border-border bg-background shadow-md p-3 sm:p-4 pointer-events-auto"
+        >
           <div className="flex items-start gap-3">
-            <Cookie className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+            <Cookie className="h-5 w-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium">Cookie preferences</p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -120,19 +129,25 @@ export const CookieConsentBanner = () => {
                 </a>
                 .
               </p>
-              <div className="flex flex-wrap gap-2 mt-3">
+              {/* Reject all and Accept all carry the same weight (owner decision, council round 4):
+                  on a phone they share the first row at equal width, and Customize, the quieter
+                  third option, sits on the row beneath. From 640 px one row, Customize first.
+                  40 px below lg. */}
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
                   data-testid="cookie-customize"
+                  className="order-last col-span-2 h-10 justify-self-start sm:order-first lg:h-9"
                   onClick={() => setCustomize(true)}
                 >
                   Customize
                 </Button>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   data-testid="cookie-reject-all"
+                  className="h-10 w-full sm:w-auto lg:h-9"
                   onClick={() =>
                     accept({
                       necessary: true,
@@ -146,7 +161,9 @@ export const CookieConsentBanner = () => {
                 </Button>
                 <Button
                   size="sm"
+                  variant="outline"
                   data-testid="cookie-accept-all"
+                  className="h-10 w-full sm:w-auto lg:h-9"
                   onClick={() =>
                     accept({
                       necessary: true,

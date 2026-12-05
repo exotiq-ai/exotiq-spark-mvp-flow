@@ -84,7 +84,7 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
   return (
     <section className="space-y-4" aria-labelledby="team-defaults-heading">
       <div>
-        <h3 id="team-defaults-heading" className="text-sm font-semibold">Team defaults</h3>
+        <h2 id="team-defaults-heading" className="section-title">Team defaults</h2>
         <p className="text-xs text-muted-foreground">
           {canEdit
             ? "The same for everyone on the team."
@@ -107,7 +107,10 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
         </div>
       </div>
 
-      <div className="rounded-lg border p-3 space-y-3">
+      {/* A plain settings row under a hairline, not a box inside the card. Each switch is drawn
+          24 px tall but answers a 40 px touch area below lg (the ::after layer), and its label is
+          a second way to flip it. */}
+      <div className="border-t border-border/60 pt-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Fuel className="h-4 w-4 text-muted-foreground" />
@@ -116,7 +119,7 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
               <p className="text-xs text-muted-foreground">A fee line on operator bookings and payments.</p>
             </div>
           </div>
-          <Switch id="team-gas-enabled" checked={form.gasEnabled} onCheckedChange={(v) => set({ gasEnabled: v })} disabled={!canEdit} />
+          <Switch id="team-gas-enabled" className="relative after:absolute after:-inset-y-2 after:-inset-x-1 after:content-[''] lg:after:hidden" checked={form.gasEnabled} onCheckedChange={(v) => set({ gasEnabled: v })} disabled={!canEdit} />
         </div>
         {form.gasEnabled && (
           <div className="grid gap-4 sm:grid-cols-2 items-end">
@@ -126,7 +129,7 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
             </div>
             <div className="flex items-center justify-between gap-3 sm:pb-2">
               <Label htmlFor="team-gas-default">Applied to new bookings by default</Label>
-              <Switch id="team-gas-default" checked={form.gasDefaultOn} onCheckedChange={(v) => set({ gasDefaultOn: v })} disabled={!canEdit} />
+              <Switch id="team-gas-default" className="relative after:absolute after:-inset-y-2 after:-inset-x-1 after:content-[''] lg:after:hidden" checked={form.gasDefaultOn} onCheckedChange={(v) => set({ gasDefaultOn: v })} disabled={!canEdit} />
             </div>
           </div>
         )}
@@ -141,7 +144,7 @@ export const TeamPricingDefaults = ({ currencySymbol = "$" }: { currencySymbol?:
           <Button variant="ghost" onClick={() => setForm(teamDefaultsFormFrom(currentTeam))} disabled={saving || !dirty}>
             <Undo2 className="h-4 w-4 mr-2" /> Discard
           </Button>
-          {result.ok === false && <p className="text-xs text-destructive self-center">{result.error}</p>}
+          {result.ok === false && <p className="text-xs text-destructive-text self-center">{result.error}</p>}
         </div>
       )}
     </section>

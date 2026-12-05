@@ -37,11 +37,11 @@ export const GenerateReportDialog = ({
   const [aiInsights, setAiInsights] = useState<string | null>(null);
 
   const reportTypes = [
-    { value: "revenue", label: "Revenue Report", icon: TrendingUp, description: "Revenue breakdown and payment analytics" },
-    { value: "utilization", label: "Fleet Utilization", icon: BarChart3, description: "Vehicle usage and performance metrics" },
-    { value: "bookings", label: "Booking History", icon: FileText, description: "Complete booking records and status" },
-    { value: "customers", label: "Customer Analytics", icon: Users, description: "Customer lifetime value and activity" },
-    { value: "documents", label: "Document Status", icon: FolderOpen, description: "Compliance and document expiry tracking" }
+    { value: "revenue", label: "Revenue report", icon: TrendingUp, description: "Revenue breakdown and payment analytics" },
+    { value: "utilization", label: "Fleet utilization", icon: BarChart3, description: "Vehicle usage and performance metrics" },
+    { value: "bookings", label: "Booking history", icon: FileText, description: "Complete booking records and status" },
+    { value: "customers", label: "Customer analytics", icon: Users, description: "Customer lifetime value and activity" },
+    { value: "documents", label: "Document status", icon: FolderOpen, description: "Compliance and document expiry tracking" }
   ];
 
   const handleGenerate = async (e: React.FormEvent) => {
@@ -115,7 +115,7 @@ export const GenerateReportDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
-            Generate Report
+            Generate report
           </DialogTitle>
         </DialogHeader>
 
@@ -123,8 +123,8 @@ export const GenerateReportDialog = ({
           <form onSubmit={handleGenerate} className="space-y-4 px-1">
             {/* Report Type Selection */}
             <div className="space-y-2">
-              <Label>Report Type</Label>
-              <div className="grid grid-cols-1 gap-2">
+              <Label id="report-type-label">Report type</Label>
+              <div role="group" aria-labelledby="report-type-label" className="grid grid-cols-1 gap-2">
                 {reportTypes.map((type) => {
                   const Icon = type.icon;
                   const isSelected = reportType === type.value;
@@ -155,7 +155,7 @@ export const GenerateReportDialog = ({
             {/* Date Range */}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="startDate">Start Date</Label>
+                <Label htmlFor="startDate">Start date</Label>
                 <Input
                   id="startDate"
                   type="date"
@@ -165,7 +165,7 @@ export const GenerateReportDialog = ({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="endDate">End Date</Label>
+                <Label htmlFor="endDate">End date</Label>
                 <Input
                   id="endDate"
                   type="date"
@@ -178,28 +178,28 @@ export const GenerateReportDialog = ({
 
             {/* Export Format */}
             <div className="space-y-2">
-              <Label>Export Format</Label>
+              <Label htmlFor="export-format">Export format</Label>
               <Select value={exportFormat} onValueChange={setExportFormat}>
-                <SelectTrigger>
+                <SelectTrigger id="export-format">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="csv">
                     <div className="flex items-center gap-2">
                       <FileSpreadsheet className="h-4 w-4" />
-                      CSV Spreadsheet
+                      CSV spreadsheet
                     </div>
                   </SelectItem>
                   <SelectItem value="json">
                     <div className="flex items-center gap-2">
                       <FileJson className="h-4 w-4" />
-                      JSON Data
+                      JSON data
                     </div>
                   </SelectItem>
                   <SelectItem value="pdf">
                     <div className="flex items-center gap-2">
                       <FileText className="h-4 w-4" />
-                      PDF Document
+                      PDF document
                     </div>
                   </SelectItem>
                 </SelectContent>
@@ -215,7 +215,7 @@ export const GenerateReportDialog = ({
               ) : (
                 <>
                   <Sparkles className="h-4 w-4 mr-2" />
-                  Generate Report
+                  Generate report
                 </>
               )}
             </Button>
@@ -227,7 +227,7 @@ export const GenerateReportDialog = ({
                 
                 {/* Summary */}
                 <div className="space-y-3">
-                  <h4 className="font-semibold">Report Summary</h4>
+                  <h4 className="font-semibold">Report summary</h4>
                   <div className="grid grid-cols-2 gap-3">
                     {reportData.summary && Object.entries(reportData.summary).map(([key, value]) => (
                       <div key={key} className="p-3 rounded-lg bg-muted/30 border">
@@ -248,10 +248,10 @@ export const GenerateReportDialog = ({
 
                 {/* AI Insights */}
                 {aiInsights && (
-                  <div className="p-4 rounded-lg bg-gradient-to-r from-primary/10 to-accent/10 border border-primary/20">
+                  <div className="p-4 rounded-lg bg-primary/5 border border-primary/20">
                     <div className="flex items-center gap-2 mb-2">
-                      <Sparkles className="h-4 w-4 text-primary" />
-                      <span className="font-semibold text-sm">AI Insights</span>
+                      <Sparkles className="h-4 w-4 text-accent-text" />
+                      <span className="font-semibold text-sm">AI insights</span>
                     </div>
                     <p className="text-sm text-muted-foreground whitespace-pre-wrap">{aiInsights}</p>
                   </div>

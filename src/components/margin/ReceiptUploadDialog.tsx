@@ -20,6 +20,7 @@ import { useTeam } from "@/contexts/TeamContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Upload, Sparkles, Check, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
 import { isFeatureEnabled } from "@/lib/featureFlags";
 
 type Status = "queued" | "uploading" | "parsing" | "done" | "error";
@@ -83,9 +84,9 @@ export function ReceiptUploadDialog({
       if (error) throw error;
       set({ status: "done", expenseId: data?.expense_id });
       return { ok: true };
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error("parse-expense-receipt invoke failed:", e);
-      set({ status: "error", error: e?.message || "AI could not read this file" });
+      set({ status: "error", error: describeError(e, "AI could not read this file") });
       return { ok: false };
     }
   };
@@ -129,7 +130,7 @@ export function ReceiptUploadDialog({
       <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4" /> Upload Receipts
+            <Sparkles className="h-4 w-4" /> Upload receipts
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
@@ -162,9 +163,9 @@ export function ReceiptUploadDialog({
                     <span className="ml-2 shrink-0">
                       {it.status === "queued" && <span className="text-muted-foreground">Queued</span>}
                       {it.status === "uploading" && <Loader2 className="h-3 w-3 animate-spin" />}
-                      {it.status === "parsing" && <span className="text-primary flex items-center gap-1"><Sparkles className="h-3 w-3" /> Parsing</span>}
-                      {it.status === "done" && <Check className="h-3 w-3 text-success" />}
-                      {it.status === "error" && <span className="text-destructive flex items-center gap-1"><X className="h-3 w-3" /> {it.error}</span>}
+                      {it.status === "parsing" && <span className="text-primary-text flex items-center gap-1"><Sparkles className="h-3 w-3" aria-hidden="true" /> Parsing</span>}
+                      {it.status === "done" && <Check className="h-3 w-3 text-success-text" />}
+                      {it.status === "error" && <span className="text-destructive-text flex items-center gap-1"><X className="h-3 w-3" /> {it.error}</span>}
                     </span>
                   </div>
                 ))}

@@ -259,7 +259,7 @@ export const InspectionWidget = ({
       }
 
       toast({
-        title: 'Inspection Complete',
+        title: 'Inspection complete',
         description: `${direction === 'check_in' ? 'Check-in' : 'Check-out'} inspection saved successfully.`,
       });
 
@@ -336,15 +336,15 @@ export const InspectionWidget = ({
                 
                 <div className="space-y-2 text-sm text-left w-full max-w-xs">
                   <div className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-green-500" />
+                    <Check className="h-4 w-4 text-success-text" />
                     <span>{photos.length} guided photo angles</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-green-500" />
+                    <Check className="h-4 w-4 text-success-text" />
                     <span>Unlimited damage documentation</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Check className="h-4 w-4 text-green-500" />
+                    <Check className="h-4 w-4 text-success-text" />
                     <span>Quick condition checklist</span>
                   </div>
                 </div>
@@ -356,7 +356,7 @@ export const InspectionWidget = ({
                   className="w-full btn-premium"
                 >
                   <Camera className="h-4 w-4 mr-2" />
-                  Start Inspection
+                  Start inspection
                 </Button>
                 <Button 
                   variant="outline" 
@@ -400,10 +400,10 @@ export const InspectionWidget = ({
 
           {step === 'complete' && (
             <div className="flex flex-col h-full items-center justify-center p-6 text-center">
-              <div className="p-4 rounded-full bg-green-500/10 mb-4">
-                <Check className="h-12 w-12 text-green-500" />
+              <div className="p-4 rounded-full bg-success/10 mb-4">
+                <Check className="h-12 w-12 text-success-text" />
               </div>
-              <h2 className="text-xl font-semibold mb-2">Inspection Complete!</h2>
+              <h2 className="text-xl font-semibold mb-2">Inspection complete!</h2>
               <p className="text-muted-foreground mb-4">
                 The {direction === 'check_in' ? 'check-in' : 'check-out'} inspection 
                 has been saved successfully.
@@ -413,7 +413,7 @@ export const InspectionWidget = ({
                   {capturedCount} photos
                 </Badge>
                 {damageItems.length > 0 && (
-                  <Badge variant="outline" className="border-red-500/50 text-red-600">
+                  <Badge variant="outline" className="border-destructive/50 text-destructive-text">
                     <AlertCircle className="h-3 w-3 mr-1" />
                     {damageItems.length} damage items
                   </Badge>

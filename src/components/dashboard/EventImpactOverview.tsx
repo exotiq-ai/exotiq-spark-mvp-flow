@@ -1,11 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { format } from "date-fns";
 import {
-  Briefcase, CalendarCheck, ChevronDown, CircleDot, CircleHelp, ExternalLink, Gauge, Info, MapPin, PartyPopper, ShieldCheck,
-  Sparkles, Star, Trophy, Users, X,
+  Briefcase, CalendarCheck, ChevronDown, ChevronRight, CircleDot, CircleHelp, ExternalLink, Gauge, MapPin, PartyPopper, ShieldCheck,
+  Star, Trophy, Users, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import {
   AUDIENCE_GROUPS,
@@ -14,7 +17,6 @@ import {
   EVIDENCE_LABELS,
   SEGMENT_KEYS,
   SEGMENT_LABELS,
-  SEGMENT_STYLE,
   buildHeadline,
   compactNumber,
   datesCheckNote,
@@ -24,18 +26,24 @@ import {
   eventsOnDay,
   evidenceOf,
   explainImpact,
+  formatAttendance,
   groupOf,
   maxUplift,
   pct,
-  pctRange,
+  plainEventName,
+  segmentRangesDiffer,
   windowPeaks,
   type Evidence,
   type ImpactEvent,
   type SegmentKey,
   type SegmentMap,
+  upliftText,
 } from "@/lib/eventImpact";
 import type { EventHistory } from "@/hooks/useEventHistory";
 import type { LiftResult } from "@/lib/eventLift";
+import { formatDayRange } from "@/lib/statusLabels";
+import { InlineList } from "@/components/common/InlineList";
+import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
 
 interface DayInfo {
   /** yyyy-MM-dd */
@@ -66,7 +74,7 @@ const dayDate = (iso: string) => {
 };
 const fmtDay = (iso: string, f = "EEE, MMM d") => format(dayDate(iso), f);
 const fmtRange = (e: { date: string; endDate?: string }) =>
-  !e.endDate || e.endDate === e.date ? fmtDay(e.date) : `${fmtDay(e.date, "MMM d")} – ${fmtDay(e.endDate, "MMM d")}`;
+  !e.endDate || e.endDate === e.date ? fmtDay(e.date) : formatDayRange(e.date, e.endDate);
 const signed = (n: number) => `${n >= 0 ? "+" : ""}${n}%`;
 
 const GROUP_ICONS: Record<string, typeof Users> = {
@@ -85,10 +93,21 @@ const EVIDENCE_ICON: Record<Evidence, typeof ShieldCheck> = {
   unconfirmed: CircleHelp,
 };
 const EVIDENCE_TONE: Record<Evidence, string> = {
-  curated: "text-primary",
-  verified: "text-success",
+  curated: "text-primary-text",
+  verified: "text-success-text",
   listed: "text-muted-foreground",
-  unconfirmed: "text-warning",
+  unconfirmed: "text-warning-text",
+};
+
+/**
+ * One look for every car class. Each meter and pill is labelled with its class, so a hue per class added
+ * nothing (and two of the four had become the same orange): the bar is Gulf Blue, the figure is plain text.
+ */
+const SEGMENT_STYLE: Record<SegmentKey, { bar: string; text: string }> = {
+  exotic: { bar: "bg-primary", text: "text-foreground" },
+  sports: { bar: "bg-primary", text: "text-foreground" },
+  luxury: { bar: "bg-primary", text: "text-foreground" },
+  suv: { bar: "bg-primary", text: "text-foreground" },
 };
 
 /** Effect of one event on a class: what pricing uses, or the potential for unconfirmed events. */
@@ -108,111 +127,119 @@ const strongest = (e: ImpactEvent): { key: SegmentKey; pct: number } | null => {
 // Small parts
 // ---------------------------------------------------------------------------
 
-const EvidenceBadge = ({ evidence, compact = false, note }: { evidence: Evidence; compact?: boolean; note?: string | null }) => {
+/**
+ * How well an event is confirmed: its icon and word, always written out (an icon-only "Listed" circle on the
+ * compact rows explained itself on hover only). A button that opens a popover, so tap and keyboard reach the
+ * explanation too (round 5, opus-B R5-6). Plain coloured text, not a pill: the row's figures stay the loudest.
+ */
+const EvidenceBadge = ({ evidence, note }: { evidence: Evidence; note?: string | null }) => {
   const Icon = EVIDENCE_ICON[evidence];
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
-              evidence === "verified" && "border-success/30 bg-success/10",
-              evidence === "curated" && "border-primary/30 bg-primary/10",
-              evidence === "listed" && "bg-muted/40",
-              evidence === "unconfirmed" && "border-dashed border-warning/40 bg-warning/5",
-              EVIDENCE_TONE[evidence],
-            )}
-          >
-            <Icon className="h-3 w-3" />
-            {!compact && EVIDENCE_LABELS[evidence]}
-            {compact && <span className="sr-only">{EVIDENCE_LABELS[evidence]}</span>}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-[240px]">
-          <p className="text-xs font-medium">{EVIDENCE_LABELS[evidence]}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{EVIDENCE_HELP[evidence]}</p>
-          {note && <p className="mt-1 text-xs">{note}</p>}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${EVIDENCE_LABELS[evidence]}: what this means`}
+          className={cn(
+            "link-hit inline-flex items-center gap-1 rounded-sm text-xs font-medium underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            EVIDENCE_TONE[evidence],
+          )}
+        >
+          <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {EVIDENCE_LABELS[evidence]}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto max-w-[260px] p-3" align="start">
+        <p className="text-xs font-medium">{EVIDENCE_LABELS[evidence]}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{EVIDENCE_HELP[evidence]}</p>
+        {note && <p className="mt-1 text-xs">{note}</p>}
+      </PopoverContent>
+    </Popover>
   );
 };
 
 const ATTENDANCE_NOTE = "Estimated from the venue, organizer or news pages. Not a ticket count.";
 
-/** "76K expected", or "up to 19.6K" when the number is the venue's capacity. */
+/**
+ * "76K expected", or "up to 19.6K" when the number is the venue's capacity. What the figure is (an estimate,
+ * or a capacity that turnout may not reach) opens on tap or keyboard, like the evidence word beside it; it was
+ * a hover-only tooltip on a span (round 6, opus-B R6-5).
+ */
 const Attendance = ({ e, className }: { e: ImpactEvent; className?: string }) => {
   const n = e.attendance;
   if (!n || n <= 0) return null;
   const cap = e.attendanceBasis === "capacity";
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className={cn("inline-flex items-center gap-1 tabular-nums", className)}>
-            <Users className="h-3 w-3 shrink-0" />
-            {cap ? `up to ${compactNumber(n)}` : `${compactNumber(n)} expected`}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-[240px]">
-          <p className="text-xs">
-            {n.toLocaleString()} {cap ? "(venue capacity, approximate; actual turnout may be lower)" : `attendees (estimate). ${ATTENDANCE_NOTE}`}
-          </p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${formatAttendance(e)}: what this number is`}
+          className={cn(
+            "link-hit inline-flex items-center gap-1 rounded-sm text-left tabular-nums underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            className,
+          )}
+        >
+          <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {formatAttendance(e)}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto max-w-[260px] p-3" align="start">
+        <p className="text-xs">
+          {n.toLocaleString("en-US")}{" "}
+          {cap ? "is the venue's capacity, approximate; actual turnout may be lower." : `attendees (estimate). ${ATTENDANCE_NOTE}`}
+        </p>
+      </PopoverContent>
+    </Popover>
   );
 };
 
-/** Four meters: how much the window's events lift each vehicle class, as 5-point ranges. */
-const SegmentMeters = ({ segments }: { segments: SegmentMap | null }) => {
-  const scale = 35; // a +35% lift fills the bar (it is also the ceiling)
-  return (
-    <div className="grid gap-x-6 gap-y-3 [grid-template-columns:repeat(auto-fit,minmax(118px,1fr))]">
-      {SEGMENT_KEYS.map((k) => {
-        const p = pct(segments?.[k]);
-        const style = SEGMENT_STYLE[k];
-        return (
-          <div key={k} className="min-w-0">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-xs text-muted-foreground">{SEGMENT_LABELS[k]}</span>
-              <span className={cn("text-lg font-semibold tabular-nums", p > 0 ? style.text : "text-muted-foreground")}>
-                {p > 0 ? `+${pctRange(p)}` : "0%"}
-              </span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted/50">
-              <div className={cn("h-full rounded-full transition-all duration-700", style.bar)} style={{ width: `${Math.min(100, (Math.max(p, 0) / scale) * 100)}%` }} />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
+/**
+ * How much the window's events lift each vehicle class, as 5-point ranges: four figures on one line.
+ * They used to sit over bars scaled to the +35% ceiling, so four classes at the ceiling drew four identical
+ * full-width bars that said nothing the figures did not.
+ */
+const SegmentMeters = ({ segments }: { segments: SegmentMap | null }) => (
+  <dl className="grid gap-x-6 gap-y-3 [grid-template-columns:repeat(auto-fit,minmax(120px,1fr))]">
+    {SEGMENT_KEYS.map((k) => {
+      const p = pct(segments?.[k]);
+      return (
+        <div key={k} className="min-w-0">
+          <dd className={cn("m-0 whitespace-nowrap text-lg font-semibold leading-none tabular-nums", p > 0 ? "text-foreground" : "text-muted-foreground")}>
+            {p > 0 ? upliftText(p) : "0%"}
+          </dd>
+          <dt className="mt-1 text-xs text-muted-foreground">{SEGMENT_LABELS[k]}</dt>
+        </div>
+      );
+    })}
+  </dl>
+);
 
-const SegmentPills = ({ e }: { e: ImpactEvent }) => {
+/** The house disclosure: a chevron that turns, never the browser's triangle (same as InsightCard). */
+const DISCLOSURE = "flex min-h-10 cursor-pointer select-none list-none items-center gap-1 py-1.5 hover:text-foreground lg:min-h-8 [&::-webkit-details-marker]:hidden";
+const DisclosureSummary = ({ children }: { children: ReactNode }) => (
+  <summary className={DISCLOSURE}>
+    <ChevronRight className="h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />
+    <span>{children}</span>
+  </summary>
+);
+
+/**
+ * The other car groups an event lifts, as one muted line of plain figures under the row ("Also: Sports cars
+ * +30–35% · Luxury +20–25%"). It was a cloud of four pills repeating the row's own top figure (round 5,
+ * opus-B R5-11).
+ */
+const OtherGroups = ({ e }: { e: ImpactEvent }) => {
   const top = strongest(e);
-  const unconfirmed = evidenceOf(e) === "unconfirmed";
+  const others = SEGMENT_KEYS.filter((k) => k !== top?.key)
+    .map((k) => ({ k, p: effectFor(e, k) }))
+    .filter((x) => x.p > 0);
+  if (others.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-1">
-      {SEGMENT_KEYS.map((k) => {
-        const p = effectFor(e, k);
-        if (p <= 0) return null;
-        const isTop = top?.key === k;
-        return (
-          <span
-            key={k}
-            className={cn(
-              "rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums",
-              unconfirmed ? "border border-dashed bg-transparent text-muted-foreground" : isTop ? cn(SEGMENT_STYLE[k].soft, SEGMENT_STYLE[k].text) : "bg-muted/40 text-muted-foreground",
-            )}
-          >
-            {SEGMENT_LABELS[k]} {unconfirmed ? "if confirmed " : ""}+{pctRange(p)}
-          </span>
-        );
-      })}
-    </div>
+    <InlineList
+      className="mt-1 text-xs text-muted-foreground tabular-nums"
+      items={others.map(({ k, p }, i) => `${i === 0 ? "Also " : ""}${SEGMENT_LABELS[k]} ${upliftText(p)}`)}
+    />
   );
 };
 
@@ -224,10 +251,10 @@ const SourceLink = ({ e }: { e: ImpactEvent }) => {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-8 items-center gap-0.5 px-1 text-[11px] text-muted-foreground hover:text-foreground"
-      aria-label={`Source page for ${e.name}`}
+      className="inline-flex min-h-10 items-center gap-0.5 px-1 text-xs text-muted-foreground hover:text-foreground lg:min-h-8"
+      aria-label={`Source page for ${plainEventName(e.name)}`}
     >
-      source <ExternalLink className="h-3 w-3" />
+      source <ExternalLink className="h-3 w-3" aria-hidden="true" />
     </a>
   );
 };
@@ -236,46 +263,44 @@ const MajorCard = ({ e }: { e: ImpactEvent }) => {
   const top = strongest(e);
   const ev = evidenceOf(e);
   return (
-    <div className={cn("rounded-xl border p-3.5", ev === "unconfirmed" ? "border-dashed bg-muted/10" : "bg-gradient-to-br from-primary/5 via-transparent to-transparent")}>
+    // A flat row in the "What is driving it" list (it was one bordered card per event in a three-column grid).
+    <div className="py-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="break-words font-semibold leading-tight">{e.name}</div>
+          <p className="row-title break-words text-sm leading-tight">{plainEventName(e.name)}</p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             <span>{fmtRange(e)}</span>
             {e.venue && (
               <span className="inline-flex min-w-0 items-center gap-0.5">
-                <MapPin className="h-3 w-3 shrink-0" />
+                <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span className="truncate">{e.venue}</span>
               </span>
             )}
             {e.audience && <span>{AUDIENCE_LABELS[e.audience] ?? e.audience}</span>}
+            {/* How well it is confirmed, and where from: on the date line, as words, not a pill row. */}
+            <EvidenceBadge evidence={ev} note={datesCheckNote(e)} />
+            <SourceLink e={e} />
           </div>
           <Attendance e={e} className="mt-1.5 text-sm font-semibold text-foreground" />
         </div>
         {top && (
           <div className="shrink-0 text-right">
             <div className={cn("text-xl font-bold leading-none tabular-nums", ev === "unconfirmed" ? "text-muted-foreground" : SEGMENT_STYLE[top.key].text)}>
-              +{pctRange(top.pct)}
+              {upliftText(top.pct)}
             </div>
-            <div className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">{SEGMENT_LABELS[top.key]}{ev === "unconfirmed" ? " if confirmed" : ""}</div>
+            <div className="mt-0.5 text-xs text-muted-foreground">{SEGMENT_LABELS[top.key]}{ev === "unconfirmed" ? " if confirmed" : ""}</div>
           </div>
         )}
       </div>
+      <OtherGroups e={e} />
       {top && (
-        <details className="mt-2 text-xs text-muted-foreground">
-          <summary className="min-h-8 cursor-pointer select-none py-1.5 hover:text-foreground">How is this calculated?</summary>
+        <details className="group mt-1 text-xs text-muted-foreground">
+          <DisclosureSummary>How is this calculated?</DisclosureSummary>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {explainImpact(e, top.key).map((line, i) => <li key={i}>{line}</li>)}
           </ul>
         </details>
       )}
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <SegmentPills e={e} />
-        <div className="flex items-center gap-1.5">
-          <EvidenceBadge evidence={ev} note={datesCheckNote(e)} />
-          <SourceLink e={e} />
-        </div>
-      </div>
     </div>
   );
 };
@@ -284,24 +309,20 @@ const NotableRow = ({ e }: { e: ImpactEvent }) => {
   const top = strongest(e);
   const ev = evidenceOf(e);
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg px-2.5 py-2 hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+    <div className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <div className="min-w-0">
-        <div className="line-clamp-2 break-words text-sm font-medium sm:truncate">{e.name}</div>
-        <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          <span className="sm:truncate">{fmtRange(e)}{e.venue ? ` · ${e.venue}` : ""}</span>
+        <p className="row-title line-clamp-2 break-words text-sm sm:truncate">{plainEventName(e.name)}</p>
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <InlineList className="min-w-0 sm:truncate" items={[fmtRange(e), e.venue]} />
+          <EvidenceBadge evidence={ev} note={datesCheckNote(e)} />
         </div>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-        <Attendance e={e} className="text-xs text-muted-foreground" />
-        <EvidenceBadge evidence={ev} compact note={datesCheckNote(e)} />
+      {/* The figures as plain text: the crowd, then the strongest effect (it was a tinted pill). */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+        <Attendance e={e} className="text-muted-foreground" />
         {top && (
-          <span
-            className={cn(
-              "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-              ev === "unconfirmed" ? "border border-dashed text-muted-foreground" : cn(SEGMENT_STYLE[top.key].soft, SEGMENT_STYLE[top.key].text),
-            )}
-          >
-            {SEGMENT_LABELS[top.key]} +{pctRange(top.pct)}
+          <span className={cn("font-medium tabular-nums", ev === "unconfirmed" ? "text-muted-foreground" : "text-foreground")}>
+            {SEGMENT_LABELS[top.key]} {ev === "unconfirmed" ? "if confirmed " : ""}{upliftText(top.pct)}
           </span>
         )}
       </div>
@@ -314,9 +335,9 @@ const NotableRow = ({ e }: { e: ImpactEvent }) => {
 // ---------------------------------------------------------------------------
 
 const VERDICT_LABEL: Record<LiftResult["verdict"], { text: string; cls: string }> = {
-  "clear-lift": { text: "Clear lift", cls: "bg-success/15 text-success" },
-  "no-clear-lift": { text: "No clear lift", cls: "bg-muted/50 text-muted-foreground" },
-  lower: { text: "Lower than usual", cls: "bg-destructive/10 text-destructive" },
+  "clear-lift": { text: "Clear lift", cls: "bg-success/15 text-success-text" },
+  "no-clear-lift": { text: "No clear lift", cls: "bg-muted text-muted-foreground" },
+  lower: { text: "Lower than usual", cls: "bg-destructive/10 text-destructive-text" },
   "not-enough-data": { text: "Not enough bookings yet", cls: "border border-dashed text-muted-foreground" },
 };
 
@@ -333,7 +354,7 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
 
   let body: JSX.Element;
   if (history.status === "loading") {
-    body = <div className="h-12 animate-pulse rounded-lg bg-muted/20" />;
+    body = <div className="h-12 animate-pulse rounded-lg bg-muted" />;
   } else if (history.status === "no-fleet") {
     body = <p className="text-sm text-muted-foreground">Add cars located in this market and their bookings will be measured around each event.</p>;
   } else if (history.status === "no-bookings") {
@@ -344,8 +365,8 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
     body = <p className="text-sm text-muted-foreground">No past events with enough cars in a class to measure yet (needs 3 or more cars of a type).</p>;
   } else {
     body = (
-      <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">
+      <div className="divide-y divide-border">
+        <p className="pb-2 text-xs text-muted-foreground">
           {measurable.length > 0
             ? `${measurable.length} of ${history.results.length} past event results have enough bookings to read.`
             : "No past event has enough bookings yet to read a result. Small fleets give wide ranges, so we say so."}
@@ -353,13 +374,21 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
         {shown.map((r) => {
           const v = VERDICT_LABEL[r.verdict];
           return (
-            <div key={`${r.event}-${r.start}-${r.segment}`} className="rounded-lg border p-3">
+            <div key={`${r.event}-${r.start}-${r.segment}`} className="py-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-sm font-medium leading-tight">{r.event} <span className="font-normal text-muted-foreground">· last held {fmtRange({ date: r.start, endDate: r.end })}</span></div>
-                  <div className="text-xs text-muted-foreground">{SEGMENT_LABELS[r.segment]} · {r.vehicles} cars · {r.bookingsInWindow} bookings around it</div>
+                  <p className="row-title text-sm leading-tight">{r.event}</p>
+                  <InlineList
+                    className="text-xs text-muted-foreground"
+                    items={[
+                      `Last held ${fmtRange({ date: r.start, endDate: r.end })}`,
+                      SEGMENT_LABELS[r.segment],
+                      `${r.vehicles} cars`,
+                      `${r.bookingsInWindow} bookings around it`,
+                    ]}
+                  />
                 </div>
-                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", v.cls)}>{v.text}</span>
+                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", v.cls)}>{v.text}</span>
               </div>
               {r.verdict !== "not-enough-data" && (
                 <div className="mt-2 grid gap-x-4 gap-y-1 text-xs [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
@@ -372,13 +401,13 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
           );
         })}
         {ordered.length > 3 && (
-          <Button variant="ghost" size="sm" className="h-9 w-full gap-1 text-xs" onClick={() => setOpen((v) => !v)}>
+          <Button variant="ghost" size="sm" className="h-10 w-full gap-1 text-xs lg:h-9" onClick={() => setOpen((v) => !v)}>
             {open ? "Show fewer" : `Show all ${ordered.length}`}
-            <ChevronDown className={cn("h-3 w-3 transition-transform", open && "rotate-180")} />
+            <ChevronDown className={cn("h-3 w-3 transition-transform", open && "rotate-180")} aria-hidden="true" />
           </Button>
         )}
-        <details className="text-xs text-muted-foreground">
-          <summary className="min-h-8 cursor-pointer select-none py-1.5 hover:text-foreground">How this is measured</summary>
+        <details className="group text-xs text-muted-foreground">
+          <DisclosureSummary>How this is measured</DisclosureSummary>
           <p className="mt-1">
             For each past event we compare your bookings during it with your bookings in the 28 days before and after (leaving out other events). Rates are compared to what each car normally charges, so a mix of cheap and expensive cars does not distort it. The brackets are a 90% range: we only say "clear lift" when the whole range is above zero, and we need at least 3 cars of a type and 8 bookings around the event.
           </p>
@@ -388,12 +417,10 @@ const YourResults = ({ history }: { history?: EventHistory }) => {
   }
 
   return (
-    <div className="rounded-xl border p-3.5">
-      <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary">
-        <Sparkles className="h-3.5 w-3.5" /> Your results, last time
-      </div>
+    <section aria-labelledby="forecast-your-results">
+      <h2 id="forecast-your-results" className="mb-2 text-sm font-semibold">Your results, last time</h2>
       {body}
-    </div>
+    </section>
   );
 };
 
@@ -468,66 +495,67 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
   const notableShown = showAllNotable ? notable : notable.slice(0, 6);
 
   const today = format(new Date(), "yyyy-MM-dd");
-  const scrollTimeline = timeline.length > 14;
+  // "Scroll" is said only when the day row really is wider than its box (15 days fit on a desktop).
+  // A callback ref: the row mounts only after loading, so a plain ref was still empty when the effect ran and
+  // the phone hint never learned that the row scrolls (round 3, F49).
+  const [timelineEl, setTimelineEl] = useState<HTMLDivElement | null>(null);
+  const [timelineScrolls, setTimelineScrolls] = useState(false);
+  useEffect(() => {
+    const box = timelineEl;
+    if (!box) return;
+    const measure = () => setTimelineScrolls(box.scrollWidth > box.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [timelineEl, timeline.length]);
 
   if (loading && allEvents.length === 0) {
-    return (
-      <div className="space-y-4" aria-busy="true">
-        <div className="h-24 animate-pulse rounded-xl bg-muted/30" />
-        <div className="h-16 animate-pulse rounded-xl bg-muted/20" />
-        <div className="h-40 animate-pulse rounded-xl bg-muted/20" />
-      </div>
-    );
+    // The shared tab-body skeleton on the full muted fill: a fraction of muted did not show on the grey page.
+    return <TabBodySkeleton figures={0} rows={5} label="Loading the forecast" />;
   }
 
   return (
     <div className="space-y-5">
       {/* Rate outlook */}
-      <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-primary/10 via-primary/5 to-transparent p-4">
-        <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary">
-          <Sparkles className="h-3.5 w-3.5" />
-          MotorIQ read
-        </div>
+      <div className="rounded-xl border bg-card p-4">
         <p className="text-base font-semibold leading-snug sm:text-lg">{headline.text}</p>
         {headline.detail && <p className="mt-0.5 text-sm text-muted-foreground">{headline.detail}</p>}
         <div className="mt-4">
-          <SegmentMeters segments={segmentMultipliers} />
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" className="mt-2 inline-flex min-h-8 items-center gap-1 text-left text-[11px] text-muted-foreground hover:text-foreground">
-                  <Info className="h-3 w-3 shrink-0" /> Modeled ranges: event size, who attends, how long, how well confirmed
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-[270px]">
-                <p className="text-xs">These premiums are modeled and capped at +35%. They are not yet calibrated on your results (see "Your results" below). Verified and curated events count in full, listed events at half, unconfirmed events not at all.</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          {/* The four figures only when they differ: four times "+35–40%" under a headline that says it once
+              added nothing (round 4, R4-8). */}
+          {segmentRangesDiffer(segmentMultipliers) && <SegmentMeters segments={segmentMultipliers} />}
+          {/* A disclosure, not a tooltip: a tooltip never opens on a phone or tablet. */}
+          <details className="group mt-2 text-xs text-muted-foreground">
+            <DisclosureSummary>Modeled ranges: event size, who attends, how long, how well confirmed</DisclosureSummary>
+            <p className="mt-1 max-w-prose">
+              These premiums are modeled and capped at +35%. They are not yet calibrated on your results (see "Your results" below). Verified and curated events count in full, listed events at half, unconfirmed events not at all.
+            </p>
+          </details>
         </div>
-        <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-2 border-t border-primary/10 pt-3">
-          <div>
-            <div className="flex items-center gap-1.5 text-3xl font-bold leading-none tabular-nums">
-              <Users className="h-6 w-6 text-primary" />
-              {compactNumber(totalAttendance)}
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">expected attendees across {events.length} events</div>
-          </div>
+        {/* Attendance as plain sentences: a "483K" hero figure made an estimate look like the headline. */}
+        {totalAttendance > 0 && (
+        <div className="mt-3 space-y-0.5 border-t border-border/60 pt-3 text-sm text-muted-foreground">
+          <p>
+            About <span className="font-medium tabular-nums text-foreground">{compactNumber(totalAttendance)}</span> people expected across{" "}
+            <span className="tabular-nums">{events.length}</span> {events.length === 1 ? "event" : "events"} (estimate).
+          </p>
           {events.some((e) => e.attendance > 0) && (() => {
             const biggest = [...events].sort((a, b) => b.attendance - a.attendance)[0];
             return (
-              <div className="min-w-0 text-xs text-muted-foreground">
-                Biggest draw
-                <div className="truncate text-sm font-medium text-foreground">{biggest.name}</div>
-                <div className="tabular-nums">{biggest.attendance.toLocaleString()} {biggest.attendanceBasis === "capacity" ? "venue capacity" : "expected"} · {fmtRange(biggest)}</div>
-              </div>
+              <p className="[overflow-wrap:anywhere]">
+                Biggest draw: <span className="font-medium text-foreground">{plainEventName(biggest.name)}</span>,{" "}
+                <span className="tabular-nums">{formatAttendance(biggest)}</span>, {fmtRange(biggest)}
+              </p>
             );
           })()}
         </div>
+        )}
       </div>
 
       {/* How sure are we */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           {(["curated", "verified", "listed", "unconfirmed"] as Evidence[]).map((k) => {
             const Icon = EVIDENCE_ICON[k];
@@ -539,27 +567,26 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
             ) : null;
           })}
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={confirmedOnly}
-          onClick={() => { setConfirmedOnly((v) => !v); setSelectedDay(null); }}
-          className="inline-flex min-h-9 items-center gap-2 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <span className={cn("relative inline-block h-5 w-9 rounded-full border transition-colors", confirmedOnly ? "border-primary bg-primary/30" : "bg-muted/40")}>
-            <span className={cn("absolute top-0.5 h-3.5 w-3.5 rounded-full bg-foreground transition-all", confirmedOnly ? "left-[18px]" : "left-0.5")} />
-          </span>
-          Confirmed only
-        </button>
+        {/* The shared switch, as on the Calendar's "Occupancy"; the label is a 40 px target for it. */}
+        <div className="flex items-center gap-2">
+          <Switch
+            id="forecast-confirmed-only"
+            checked={confirmedOnly}
+            onCheckedChange={(on) => { setConfirmedOnly(on); setSelectedDay(null); }}
+          />
+          <Label htmlFor="forecast-confirmed-only" className="inline-flex min-h-10 cursor-pointer items-center text-xs font-normal text-muted-foreground">
+            Confirmed only
+          </Label>
+        </div>
       </div>
 
       {/* Who is coming: audience filter */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-sm font-medium">Who is coming to town</span>
+          <h2 className="text-sm font-semibold">Who is coming to town</h2>
           {activeGroups.length > 0 && (
-            <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={() => { setActiveGroups([]); setSelectedDay(null); }}>
-              <X className="h-3 w-3" /> Everyone
+            <Button variant="ghost" size="sm" className="h-10 gap-1 px-2 text-xs lg:h-8" onClick={() => { setActiveGroups([]); setSelectedDay(null); }}>
+              <X className="h-3 w-3" aria-hidden="true" /> Everyone
             </Button>
           )}
         </div>
@@ -578,13 +605,13 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                       onClick={() => toggleGroup(g.id)}
                       aria-pressed={on}
                       className={cn(
-                        "inline-flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
-                        on ? "border-primary bg-primary/15 text-foreground" : "bg-background/40 text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                        "inline-flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                        on ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                       )}
                     >
                       <Icon className="h-3.5 w-3.5" />
                       {g.label}
-                      <span className="rounded-full bg-muted/60 px-1.5 text-[10px] tabular-nums">{count}</span>
+                      <span className="rounded-full bg-muted/60 px-1.5 text-xs tabular-nums">{count}</span>
                     </button>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-[240px]"><p className="text-xs">{g.hint}</p></TooltipContent>
@@ -598,15 +625,16 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       {/* Timeline */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <span className="text-sm font-medium">Day by day</span>
-          <span className="text-xs text-muted-foreground">{selectedDay ? "Showing one day" : scrollTimeline ? "Swipe, then tap a day" : "Tap a day to see what is on"}</span>
+          <h2 className="text-sm font-semibold">Day by day</h2>
+          <span className="text-xs text-muted-foreground">{selectedDay ? "Showing one day" : timelineScrolls ? "Scroll, then pick a day" : "Pick a day to see what is on"}</span>
         </div>
-        <div className={cn(scrollTimeline && "-mx-1 overflow-x-auto px-1 pb-1")}>
+        <div ref={setTimelineEl} className="-mx-1 overflow-x-auto px-1 pb-1">
           <div
             className="grid items-end gap-1"
             style={{
-              gridTemplateColumns: `repeat(${timeline.length}, minmax(32px, 1fr))`,
-              minWidth: `${timeline.length * 34}px`,
+              // Each day is at least 40 px wide: a touch target, not a 32 px sliver beside its neighbour.
+              gridTemplateColumns: `repeat(${timeline.length}, minmax(40px, 1fr))`,
+              minWidth: `${timeline.length * 44}px`,
             }}
           >
             {timeline.map((d) => {
@@ -626,8 +654,8 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                         aria-pressed={selected}
                         aria-label={`${fmtDay(d.date)}: ${d.events.length} events`}
                         className={cn(
-                          "group flex min-h-[88px] flex-col items-center gap-1 rounded-md px-0.5 pb-1.5 pt-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
-                          selected ? "bg-primary/10" : "hover:bg-muted/30",
+                          "group flex min-h-[88px] min-w-10 flex-col items-center gap-1 rounded-md px-0.5 pb-1.5 pt-0.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary",
+                          selected ? "bg-primary/10" : "hover:bg-muted/60",
                         )}
                       >
                         <div className="flex h-14 w-full items-end justify-center">
@@ -637,10 +665,10 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                             <div className={cn("w-full max-w-[22px] rounded-full", unpriced ? "h-1.5 bg-muted-foreground/40" : "h-0.5 bg-muted/60")} />
                           )}
                         </div>
-                        <span className={cn("text-[11px] leading-none tabular-nums", d.date === today ? "font-semibold text-primary" : weekend ? "text-foreground/80" : "text-muted-foreground")}>
+                        <span className={cn("text-xs leading-none tabular-nums", d.date === today ? "font-semibold text-primary-text" : weekend ? "text-foreground/80" : "text-muted-foreground")}>
                           {format(date, "d")}
                         </span>
-                        <span className="text-[10px] leading-none text-muted-foreground">{format(date, "EEEEE")}</span>
+                        <span className="text-xs leading-none text-muted-foreground">{format(date, "EEEEE")}</span>
                       </button>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-xs">
@@ -650,18 +678,18 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
                       ) : (
                         <ul className="mt-1 space-y-0.5">
                           {d.events.slice(0, 4).map((e) => (
-                            <li key={e.id} className="truncate text-xs text-muted-foreground">• {e.name}{evidenceOf(e) === "unconfirmed" ? " (unconfirmed)" : ""}</li>
+                            <li key={e.id} className="truncate text-xs text-muted-foreground">• {plainEventName(e.name)}{evidenceOf(e) === "unconfirmed" ? " (unconfirmed)" : ""}</li>
                           ))}
                           {d.events.length > 4 && <li className="text-xs text-muted-foreground">+{d.events.length - 4} more</li>}
                         </ul>
                       )}
                       {d.peak > 0 && (
                         <p className="mt-1 text-xs">
-                          {SEGMENT_KEYS.filter((k) => d.uplifts[k] > 0.005).map((k) => `${SEGMENT_LABELS[k]} +${pctRange(Math.round(d.uplifts[k] * 100))}`).join(" · ")}
+                          {SEGMENT_KEYS.filter((k) => d.uplifts[k] > 0.005).map((k) => `${SEGMENT_LABELS[k]} ${upliftText(Math.round(d.uplifts[k] * 100))}`).join(" · ")}
                         </p>
                       )}
                       {d.people > 0 && <p className="mt-1 text-xs">About {compactNumber(d.people)} people at events (estimate)</p>}
-                      <p className="mt-1 text-[11px] text-muted-foreground">Typical weekday demand {d.demand}%</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Typical weekday demand {d.demand}%</p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -674,52 +702,66 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       {/* What is driving it */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium">{selectedDay ? `On ${fmtDay(selectedDay)}` : "What is driving it"}</span>
+          <h2 className="text-sm font-semibold">{selectedDay ? `On ${fmtDay(selectedDay)}` : "What is driving it"}</h2>
           {selectedDay && (
-            <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs" onClick={() => setSelectedDay(null)}>
-              <X className="h-3 w-3" /> All days
+            <Button variant="ghost" size="sm" className="h-10 gap-1 px-2 text-xs lg:h-8" onClick={() => setSelectedDay(null)}>
+              <X className="h-3 w-3" aria-hidden="true" /> All days
             </Button>
           )}
         </div>
 
         {scoped.length === 0 && (
-          <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+          <div className="text-sm text-muted-foreground">
             {selectedDay ? "Nothing on this day." : confirmedOnly ? "No curated or verified events in this window. Turn off \"Confirmed only\" to see the rest." : "No events found for this market and window."}
           </div>
         )}
 
-        {major.length > 0 && <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fit,minmax(280px,1fr))]">{major.map((e) => <MajorCard key={e.id} e={e} />)}</div>}
+        {/* A flat list of the major events by date: one hairline row each (it was a grid of bordered cards). */}
+        {major.length > 0 && (
+          <ul className="divide-y divide-border border-y border-border">
+            {major.map((e) => <li key={e.id}><MajorCard e={e} /></li>)}
+          </ul>
+        )}
 
         {notable.length > 0 && (
-          <div className="rounded-xl border p-1.5">
-            <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Notable · {notable.length}</div>
-            {notableShown.map((e) => <NotableRow key={e.id} e={e} />)}
+          <div>
+            <div className="flex items-baseline gap-2 pb-1 pt-1.5">
+              <h3 className="text-sm font-medium">Notable events</h3>
+              <span className="text-sm text-muted-foreground tabular-nums">{notable.length}</span>
+            </div>
+            <ul className="divide-y divide-border border-t border-border">
+              {notableShown.map((e) => <li key={e.id}><NotableRow e={e} /></li>)}
+            </ul>
             {notable.length > 6 && (
-              <Button variant="ghost" size="sm" className="mt-1 h-9 w-full gap-1 text-xs" onClick={() => setShowAllNotable((v) => !v)}>
+              <Button variant="ghost" size="sm" className="mt-1 h-10 w-full gap-1 text-xs lg:h-9" aria-expanded={showAllNotable} onClick={() => setShowAllNotable((v) => !v)}>
                 {showAllNotable ? "Show fewer" : `Show all ${notable.length}`}
-                <ChevronDown className={cn("h-3 w-3 transition-transform", showAllNotable && "rotate-180")} />
+                <ChevronDown className={cn("h-3 w-3 transition-transform", showAllNotable && "rotate-180")} aria-hidden="true" />
               </Button>
             )}
           </div>
         )}
 
         {routine.length > 0 && (
-          <div className="rounded-xl border border-dashed p-1.5">
-            <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-2.5 text-left text-xs text-muted-foreground" onClick={() => setShowRoutine((v) => !v)}>
-              <span>Routine events · {routine.length} <span className="hidden sm:inline">(regular games, ordinary concerts; small effect)</span></span>
-              <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", showRoutine && "rotate-180")} />
+          <div className="border-t border-border">
+            <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-0 text-left text-xs text-muted-foreground hover:bg-transparent" aria-expanded={showRoutine} onClick={() => setShowRoutine((v) => !v)}>
+              <span>Routine events <span className="tabular-nums">({routine.length})</span> <span className="hidden sm:inline">regular games, ordinary concerts; small effect</span></span>
+              <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", showRoutine && "rotate-180")} aria-hidden="true" />
             </Button>
-            {showRoutine && routine.map((e) => <NotableRow key={e.id} e={e} />)}
+            {showRoutine && (
+              <ul className="divide-y divide-border">{routine.map((e) => <li key={e.id}><NotableRow e={e} /></li>)}</ul>
+            )}
           </div>
         )}
 
         {unconfirmed.length > 0 && !confirmedOnly && (
-          <div className="rounded-xl border border-dashed border-warning/40 p-1.5">
-            <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-2.5 text-left text-xs text-muted-foreground" onClick={() => setShowUnconfirmed((v) => !v)}>
-              <span>Unconfirmed · {unconfirmed.length} <span className="hidden sm:inline">(shown for context, never used for pricing)</span></span>
-              <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", showUnconfirmed && "rotate-180")} />
+          <div className="border-t border-border">
+            <Button variant="ghost" size="sm" className="h-10 w-full justify-between px-0 text-left text-xs text-muted-foreground hover:bg-transparent" aria-expanded={showUnconfirmed} onClick={() => setShowUnconfirmed((v) => !v)}>
+              <span>Unconfirmed <span className="tabular-nums">({unconfirmed.length})</span> <span className="hidden sm:inline">shown for context, never used for pricing</span></span>
+              <ChevronDown className={cn("h-3 w-3 shrink-0 transition-transform", showUnconfirmed && "rotate-180")} aria-hidden="true" />
             </Button>
-            {showUnconfirmed && unconfirmed.map((e) => <NotableRow key={e.id} e={e} />)}
+            {showUnconfirmed && (
+              <ul className="divide-y divide-border">{unconfirmed.map((e) => <li key={e.id}><NotableRow e={e} /></li>)}</ul>
+            )}
           </div>
         )}
       </div>
@@ -730,17 +772,17 @@ export const EventImpactOverview = ({ events: allEvents, segmentMultipliers: ser
       <div className="flex flex-wrap gap-x-6 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
         <span>
           Revenue vs last year{" "}
-          <strong className={cn("tabular-nums", facts.yoyChange !== null && facts.yoyChange >= 0 ? "text-success" : "text-foreground")}>
+          <strong className={cn("tabular-nums", facts.yoyChange !== null && facts.yoyChange < 0 ? "text-destructive-text" : "text-foreground")}>
             {facts.yoyChange !== null ? signed(facts.yoyChange) : "--"}
           </strong>
         </span>
         <span>
           vs last month{" "}
-          <strong className={cn("tabular-nums", facts.momChange !== null && facts.momChange >= 0 ? "text-success" : "text-foreground")}>
+          <strong className={cn("tabular-nums", facts.momChange !== null && facts.momChange < 0 ? "text-destructive-text" : "text-foreground")}>
             {facts.momChange !== null ? signed(facts.momChange) : "--"}
           </strong>
         </span>
-        <span>Average booking <strong className="text-foreground">{facts.avgBookingDuration}</strong></span>
+        <span>Average booking <strong className="tabular-nums text-foreground">{facts.avgBookingDuration}</strong></span>
       </div>
     </div>
   );

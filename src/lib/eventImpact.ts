@@ -19,7 +19,7 @@ export const SEGMENT_LABELS: Record<SegmentKey, string> = {
 export const SEGMENT_STYLE: Record<SegmentKey, { bar: string; text: string; soft: string }> = {
   exotic: { bar: 'bg-performance-orange', text: 'text-performance-orange', soft: 'bg-performance-orange/10' },
   sports: { bar: 'bg-gulf-blue', text: 'text-gulf-blue', soft: 'bg-gulf-blue/10' },
-  luxury: { bar: 'bg-accent', text: 'text-accent', soft: 'bg-accent/10' },
+  luxury: { bar: 'bg-accent', text: 'text-accent-text', soft: 'bg-accent/10' },
   suv: { bar: 'bg-success', text: 'text-success', soft: 'bg-success/10' },
 };
 
@@ -130,13 +130,29 @@ export const evidenceOf = (e: ImpactEvent): Evidence =>
   e.evidence ?? (e.source === 'calendar' ? 'curated' : e.pricingEligible === false ? 'unconfirmed' : 'listed');
 
 /**
- * A modeled percent shown as a 5-point range ("15-20%"), because the inputs do not justify a point value.
+ * A modeled percent shown as a 5-point range ("15–20%", an en dash as every range in the app), because the
+ * inputs do not justify a point value.
  */
 export function pctRange(p: number): string {
   if (p < 3) return '<3%';
-  if (p < 5) return '3-5%';
+  if (p < 5) return '3–5%';
+  // The model caps every uplift at MAX_UPLIFT, so a capped figure is that one number, never "35–40%":
+  // a range above the ceiling contradicted the page's own "capped at +35%" (round 5, opus-B R5-1).
+  if (isCappedPct(p)) return `${capPct()}%`;
   const lo = Math.floor(p / 5) * 5;
-  return `${lo}-${lo + 5}%`;
+  return `${lo}–${lo + 5}%`;
+}
+
+const capPct = () => Math.round(MAX_UPLIFT * 100);
+/** True when a whole-number percent is at the model's ceiling (it cannot be higher). */
+export const isCappedPct = (p: number) => p >= capPct();
+
+/**
+ * A modeled uplift as the page prints it: "+15–20%", or "up to +35%" at the model's ceiling.
+ * Use this, not `+${pctRange(p)}`, wherever a lift is shown.
+ */
+export function upliftText(p: number): string {
+  return isCappedPct(p) ? `up to +${capPct()}%` : `+${pctRange(p)}`;
 }
 
 export interface ImpactEvent {
@@ -206,6 +222,14 @@ export interface Headline {
 }
 
 /** Plain-language read of the window, built from the server's numbers (no extra AI call). */
+/**
+ * True when the four car groups do not all land in the same range. Only then do the per-group figures say
+ * something the headline does not.
+ */
+export function segmentRangesDiffer(segments: SegmentMap | null): boolean {
+  return new Set(SEGMENT_KEYS.map((k) => pctRange(pct(segments?.[k])))).size > 1;
+}
+
 export function buildHeadline(segments: SegmentMap | null, events: ImpactEvent[], peakLabel: string | null): Headline {
   const ranked = SEGMENT_KEYS
     .map((k) => ({ k, p: pct(segments?.[k]) }))
@@ -219,12 +243,36 @@ export function buildHeadline(segments: SegmentMap | null, events: ImpactEvent[]
     };
   }
   const [a, b] = ranked;
-  const second = b.p >= 3 && b.k !== a.k ? ` and +${pctRange(b.p)} for ${SEGMENT_PHRASE[b.k]}` : '';
+  // The range is said once: "for every car group" when all four share it, "for exotics and sports cars"
+  // when the top two do. It read "+35–40% for exotics and +35–40% for sports cars" over four meters that
+  // repeated "+35–40%" again (round 4, R4-8).
+  // At the model's ceiling the figure is "up to +35%", not "roughly +35–40%" (round 5, opus-B R5-1).
+  const lift = (p: number) => (isCappedPct(p) ? upliftText(p) : `roughly ${upliftText(p)}`);
+  const top = pctRange(a.p);
+  const text = !segmentRangesDiffer(segments)
+    ? `Events can support ${lift(a.p)} for every car group.`
+    : b.p >= 3 && b.k !== a.k && pctRange(b.p) === top
+      ? `Events can support ${lift(a.p)} for ${SEGMENT_PHRASE[a.k]} and ${SEGMENT_PHRASE[b.k]}.`
+      : `Events can support ${lift(a.p)} for ${SEGMENT_PHRASE[a.k]}${b.p >= 3 && b.k !== a.k ? ` and ${upliftText(b.p)} for ${SEGMENT_PHRASE[b.k]}` : ''}.`;
   return {
     tone: 'lift',
-    text: `Events can support roughly +${pctRange(a.p)} for ${SEGMENT_PHRASE[a.k]}${second}.`,
+    text,
     detail: `${peakLabel ? `Strongest day ${peakLabel}. ` : ''}${priced} ${priced === 1 ? 'event counts' : 'events count'} toward pricing.`,
   };
+}
+
+/**
+ * The impact score an event needs before the Calendar gives its day the one orange mark. The score is the
+ * event's strongest class multiplier × 60 (60 = no effect, 81 = the +35% cap), so 69 is a lift of about 15%.
+ */
+export const NOTABLE_IMPACT_SCORE = 69;
+
+/**
+ * A day worth the Calendar's orange mark: at least one event on it moves demand noticeably. With every event
+ * day marked, 24 to 27 days of a 31-day month were orange and the mark pointed at nothing (round 4, R4-7).
+ */
+export function isNotableEventDay(events: readonly { impactScore?: number | null }[]): boolean {
+  return events.some((e) => (e.impactScore ?? 0) >= NOTABLE_IMPACT_SCORE);
 }
 
 /** 1,234 -> "1.2K", 299,600 -> "300K", 1,200,000 -> "1.2M". */
@@ -234,6 +282,45 @@ export function compactNumber(n: number): string {
   if (n >= 10_000) return `${Math.round(n / 1_000)}K`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
   return String(Math.round(n));
+}
+
+/**
+ * An event's crowd in one wording everywhere (Calendar chips, Demand forecast rows, "Biggest draw"):
+ * "180K expected", or "up to 19.6K" when the number is the venue's capacity.
+ */
+export function formatAttendance(e: { attendance: number; attendanceBasis?: ImpactEvent['attendanceBasis'] }): string {
+  const n = e.attendance;
+  if (!Number.isFinite(n) || n <= 0) return '';
+  return e.attendanceBasis === 'capacity' ? `up to ${compactNumber(n)}` : `${compactNumber(n)} expected`;
+}
+
+type AttendanceFacts = { attendance: number; attendanceBasis?: ImpactEvent['attendanceBasis'] };
+/** Session memory of each event's crowd figure, shared by every MotorIQ tab. */
+const attendanceSeen = new Map<string, AttendanceFacts>();
+
+/** One key per real event, whatever window it was fetched in: the clean name and the first day. */
+export const eventIdentity = (e: { name: string; date: string }) =>
+  `${plainEventName(e.name).toLowerCase()}|${String(e.date).slice(0, 10)}`;
+
+/**
+ * The Calendar asks for the month and the Demand forecast for its own window; each window can be estimated
+ * separately, so one event came back as "200K" on one tab and "180K expected" on the next. The first figure
+ * this session saw for an event is the one every tab shows from then on, so two tabs never disagree.
+ */
+export function agreeOnAttendance<T extends { name: string; date: string } & AttendanceFacts>(
+  events: readonly T[],
+  seen: Map<string, AttendanceFacts> = attendanceSeen,
+): T[] {
+  return events.map((e) => {
+    const key = eventIdentity(e);
+    const known = seen.get(key);
+    if (!known) {
+      if (e.attendance > 0) seen.set(key, { attendance: e.attendance, attendanceBasis: e.attendanceBasis });
+      return e;
+    }
+    if (known.attendance === e.attendance && known.attendanceBasis === e.attendanceBasis) return e;
+    return { ...e, attendance: known.attendance, attendanceBasis: known.attendanceBasis };
+  });
 }
 
 const DAY_MS = 86_400_000;
@@ -290,4 +377,17 @@ export function datesCheckNote(e: ImpactEvent): string | null {
     case 'unreachable': return 'The official site could not be reached for a date check. The window is our standing estimate.';
     default: return null;
   }
+}
+
+/**
+ * An event name as the operator should read it. Listing feeds sometimes carry markup inside a name
+ * ("Desert Classic All Ar[b]ian Horse Show"): BBCode-style `[b]`, `[/url]` and HTML tags are removed and the
+ * spaces tidied. Run on display, so names already stored are cleaned too.
+ */
+export function plainEventName(name: string | null | undefined): string {
+  return String(name ?? '')
+    .replace(/\[\/?[a-z][a-z0-9]*(?:=[^\]]*)?\]/gi, '')
+    .replace(/<\/?[a-z][^>]*>/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }

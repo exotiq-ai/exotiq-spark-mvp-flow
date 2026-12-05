@@ -122,10 +122,10 @@ export function LinkVehicleDialog({
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'available': return 'bg-green-500/10 text-green-500 border-green-500/30';
-      case 'rented': return 'bg-blue-500/10 text-blue-500 border-blue-500/30';
-      case 'maintenance': return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/30';
-      default: return 'bg-muted/10 text-muted-foreground';
+      case 'available': return 'bg-success/10 text-success-text border-success/30';
+      case 'rented': return 'bg-primary/10 text-primary border-primary/30';
+      case 'maintenance': return 'bg-warning/10 text-warning-text border-warning/30';
+      default: return 'bg-muted text-muted-foreground';
     }
   };
 
@@ -135,7 +135,7 @@ export function LinkVehicleDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Car className="h-5 w-5 text-primary" />
-            Link Vehicle
+            Link vehicle
           </DialogTitle>
           <DialogDescription>
             Select an available vehicle to link to this booking.
@@ -152,6 +152,7 @@ export function LinkVehicleDialog({
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
+              aria-label="Search vehicles"
               placeholder="Search by name, make, model, or plate..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

@@ -70,7 +70,7 @@ export function TopBottomMarginVehicles() {
 
   // When every vehicle ties (typically because no costs are recorded), rank by gross $ instead
   const displayRows = allTied ? [...rows].sort((a, b) => b.gross - a.gross) : rows;
-  const rankLabel = allTied ? "by Gross" : "by Margin";
+  const rankLabel = allTied ? "by gross" : "by margin";
   const top = displayRows.slice(0, 5);
   const bottom = displayRows.slice(-5).reverse();
 
@@ -82,32 +82,36 @@ export function TopBottomMarginVehicles() {
   if (isMobile) {
     const active = view === "top" ? top : bottom;
     return (
-      <Card>
+      <Card variant="flat">
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between gap-2">
-            <CardTitle className="text-base">{rankLabel === "by Gross" ? "By Gross Revenue" : "By Margin"}</CardTitle>
+            <CardTitle as="h2" className="text-base">{allTied ? "By gross revenue" : "By margin"}</CardTitle>
             <div className="inline-flex rounded-lg bg-muted p-0.5">
               <button
+                type="button"
+                aria-pressed={view === "top"}
                 onClick={() => setView("top")}
                 className={cn(
-                  "px-3 py-1 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1",
+                  "px-3 min-h-10 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1",
                   view === "top" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
                 )}
               >
-                <TrendingUp className="h-3 w-3" /> Top
+                <TrendingUp className="h-3 w-3" aria-hidden="true" /> Top
               </button>
               <button
+                type="button"
+                aria-pressed={view === "bottom"}
                 onClick={() => setView("bottom")}
                 className={cn(
-                  "px-3 py-1 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1",
+                  "px-3 min-h-10 text-xs font-medium rounded-md transition-colors inline-flex items-center gap-1",
                   view === "bottom" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
                 )}
               >
-                <TrendingDown className="h-3 w-3" /> Bottom
+                <TrendingDown className="h-3 w-3" aria-hidden="true" /> Bottom
               </button>
             </div>
           </div>
-          {helperText && <p className="text-[11px] text-muted-foreground">{helperText}</p>}
+          {helperText && <p className="text-xs text-muted-foreground">{helperText}</p>}
         </CardHeader>
         <CardContent>
           {active.length === 0 ? (
@@ -122,12 +126,12 @@ export function TopBottomMarginVehicles() {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <Card>
+      <Card variant="flat">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-emerald-500" /> Top 5 {rankLabel}
+          <CardTitle as="h2" className="text-base flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Top 5 {rankLabel}
           </CardTitle>
-          {helperText && <p className="text-[11px] text-muted-foreground">{helperText}</p>}
+          {helperText && <p className="text-xs text-muted-foreground">{helperText}</p>}
         </CardHeader>
         <CardContent>
           {top.length === 0 ? (
@@ -137,14 +141,14 @@ export function TopBottomMarginVehicles() {
           )}
         </CardContent>
       </Card>
-      <Card>
+      <Card variant="flat">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <TrendingDown className="h-4 w-4 text-destructive" /> Bottom 5 {rankLabel}
+          <CardTitle as="h2" className="text-base flex items-center gap-2">
+            <TrendingDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Bottom 5 {rankLabel}
           </CardTitle>
           {helperText
-            ? <p className="text-[11px] text-muted-foreground">{helperText}</p>
-            : <p className="text-[11px] text-muted-foreground">Negative margin = expenses and payouts exceed net revenue.</p>}
+            ? <p className="text-xs text-muted-foreground">{helperText}</p>
+            : <p className="text-xs text-muted-foreground">Negative margin = expenses and payouts exceed net revenue.</p>}
         </CardHeader>
         <CardContent>
           {bottom.length === 0 ? (
@@ -165,8 +169,8 @@ function RankList({ rows }: { rows: Row[] }) {
         <div key={r.vehicle_id} className="flex items-center justify-between gap-3 text-sm border-b border-border/50 last:border-0 pb-2 last:pb-0 min-w-0">
           <div className="truncate flex-1 min-w-0">{r.vehicle_name}</div>
           <div className="text-right tabular-nums shrink-0">
-            <div className={`font-semibold ${r.marginPct < 0 ? "text-destructive" : ""}`}>{formatPercent(r.marginPct)}</div>
-            <div className="text-[10px] text-muted-foreground">{formatCurrency(r.gross)} gross</div>
+            <div className={`font-semibold ${r.marginPct < 0 ? "text-destructive-text" : ""}`}>{formatPercent(r.marginPct)}</div>
+            <div className="text-xs text-muted-foreground">{formatCurrency(r.gross)} gross</div>
           </div>
         </div>
       ))}

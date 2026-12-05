@@ -127,7 +127,8 @@ export const CameraViewfinder = ({
   if (error) {
     return (
       <div className={cn('flex flex-col items-center justify-center bg-black min-h-[60vh] rounded-lg', className)}>
-        <AlertTriangle className="h-12 w-12 text-yellow-500 mb-4" />
+        {/* On the black camera surface: the bright fill colour, not the darker text token. */}
+        <AlertTriangle className="h-12 w-12 text-warning mb-4" />
         <p className="text-white text-center px-4">{error}</p>
         <Button 
           variant="outline" 

@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, ReactNode } from "react";
 import { startOfMonth, startOfQuarter, startOfYear, endOfMonth, subMonths } from "date-fns";
+import { wholeDayRange } from "@/lib/marginDates";
 
 export type DateRangePreset = "this_month" | "last_month" | "qtd" | "ytd" | "custom";
 
@@ -57,13 +58,19 @@ export function MarginFiltersProvider({ children }: { children: ReactNode }) {
       locationIds,
       vehicleIds,
       sources,
+      // A chosen range covers whole days, so the "To" day's bookings, payouts and deposits count as its
+      // expenses do (round 11, sonnet-B R11-1).
       setRange: (s, e, p = "custom") => {
-        setStart(s);
-        setEnd(e);
+        const r = wholeDayRange(s, e);
+        setStart(r.start);
+        setEnd(r.end);
         setPresetState(p);
       },
       setPreset: (p) => {
         if (p === "custom") {
+          const r = wholeDayRange(start, end);
+          setStart(r.start);
+          setEnd(r.end);
           setPresetState("custom");
           return;
         }

@@ -1,11 +1,8 @@
 import { useState, useEffect } from "react";
-import { Card } from "@/components/ui/card";
+import { SettingsSection } from "@/components/dashboard/settings/SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { 
-  UserPlus, 
-  Mail, 
-  Clock, 
   RefreshCw,
   Trash2,
   Loader2
@@ -13,9 +10,14 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTeam } from "@/contexts/TeamContext";
-import { InviteUserDialog } from "@/components/dialogs/InviteUserDialog";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDistanceToNow } from "date-fns";
+import { feedTime } from "@/lib/teamDateTime";
+import { humanizeKey } from "@/lib/teamHubLabels";
+
+// Rows sit on the page surface, so they carry no horizontal padding: their text lines up with the title.
+const ROW = "";
 
 interface PendingInvitation {
   id: string;
@@ -25,13 +27,18 @@ interface PendingInvitation {
   expires_at: string | null;
 }
 
-export const TeamInvitationsSection = () => {
+interface TeamInvitationsSectionProps {
+  /** Changes when an invitation was sent from the Team Hub header, so the list reloads. */
+  refreshKey?: number;
+}
+
+export const TeamInvitationsSection = ({ refreshKey = 0 }: TeamInvitationsSectionProps) => {
   const { toast } = useToast();
   const { currentTeam } = useTeam();
   
   const [invitations, setInvitations] = useState<PendingInvitation[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showInviteDialog, setShowInviteDialog] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const fetchInvitations = async () => {
@@ -48,13 +55,11 @@ export const TeamInvitationsSection = () => {
 
       if (error) throw error;
       setInvitations(data || []);
+      setLoadError(null);
     } catch (error) {
       console.error("Error fetching invitations:", error);
-      toast({
-        title: "Error",
-        description: "Failed to load invitations",
-        variant: "destructive",
-      });
+      // Shown in place of the list: a failed load must not read as "No pending invitations".
+      setLoadError(describeError(error));
     } finally {
       setLoading(false);
     }
@@ -62,7 +67,8 @@ export const TeamInvitationsSection = () => {
 
   useEffect(() => {
     fetchInvitations();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTeam?.id, refreshKey]);
 
   const handleResend = async (invitation: PendingInvitation) => {
     setActionLoading(invitation.id);
@@ -81,10 +87,10 @@ export const TeamInvitationsSection = () => {
 
       fetchInvitations();
 
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Failed to resend invitation",
-        description: error.message,
+        description: await describeFunctionError(error),
         variant: "destructive",
       });
     } finally {
@@ -108,10 +114,10 @@ export const TeamInvitationsSection = () => {
       });
 
       fetchInvitations();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Failed to cancel invitation",
-        description: error.message,
+        description: describeError(error),
         variant: "destructive",
       });
     } finally {
@@ -126,110 +132,102 @@ export const TeamInvitationsSection = () => {
 
   if (loading) {
     return (
-      <Card className="p-6">
-        <div className="space-y-4">
-          <div className="flex justify-between">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-10 w-32" />
-          </div>
-          {[1, 2].map(i => (
-            <div key={i} className="flex items-center justify-between py-4 border-b">
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-3 w-32" />
-              </div>
-              <Skeleton className="h-8 w-20" />
+      <SettingsSection title="Pending invitations">
+        {[1, 2].map(i => (
+          <div key={i} className={`${ROW} flex items-center justify-between py-4`}>
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-32" />
             </div>
-          ))}
-        </div>
-      </Card>
+            <Skeleton className="h-8 w-20" />
+          </div>
+        ))}
+      </SettingsSection>
     );
   }
 
   return (
-    <>
-      <Card className="p-6">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-semibold">Pending Invitations</h3>
-              <p className="text-sm text-muted-foreground">
-                {invitations.length} pending invitation{invitations.length !== 1 ? "s" : ""}
-              </p>
-            </div>
-            <Button onClick={() => setShowInviteDialog(true)}>
-              <UserPlus className="w-4 h-4 mr-2" />
-              Invite User
-            </Button>
-          </div>
-
-          <div className="divide-y">
-            {invitations.length === 0 ? (
-              <div className="py-8 text-center text-muted-foreground">
-                <Mail className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p>No pending invitations</p>
-                <p className="text-sm">Invite team members to get started</p>
-              </div>
-            ) : (
-              invitations.map((invitation) => {
-                const expired = isExpired(invitation.expires_at);
-                
-                return (
-                  <div key={invitation.id} className="flex items-center justify-between py-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Mail className="w-4 h-4 text-muted-foreground" />
-                        <span className="font-medium">{invitation.email}</span>
-                        <Badge variant="outline">{invitation.role}</Badge>
-                        {expired && (
-                          <Badge variant="destructive">Expired</Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Clock className="w-3 h-3" />
-                        Sent {formatDistanceToNow(new Date(invitation.created_at), { addSuffix: true })}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleResend(invitation)}
-                        disabled={actionLoading === invitation.id}
-                      >
-                        {actionLoading === invitation.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <>
-                            <RefreshCw className="w-4 h-4 mr-1" />
-                            Resend
-                          </>
-                        )}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleCancel(invitation)}
-                        disabled={actionLoading === invitation.id}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+    <SettingsSection
+      title="Pending invitations"
+      description={
+        // The count only when there is something to count: with none, the empty state below says it once.
+        loadError || invitations.length === 0 ? undefined : (
+          <span className="tabular-nums">
+            {invitations.length} pending invitation{invitations.length !== 1 ? "s" : ""}
+          </span>
+        )
+      }
+    >
+      {loadError ? (
+        <div role="alert" className={`${ROW} py-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+          <p className="text-sm">
+            Couldn't load invitations. <span className="text-muted-foreground">{loadError}</span>
+          </p>
+          <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchInvitations}>
+            Retry
+          </Button>
         </div>
-      </Card>
+      ) : invitations.length === 0 ? (
+        <div className={`${ROW} py-10 text-center`}>
+          <p className="text-sm font-medium text-foreground">No pending invitations</p>
+          <p className="mt-1 text-sm text-muted-foreground">Use Invite member above to add someone to the team.</p>
+        </div>
+      ) : (
+        invitations.map((invitation) => {
+          const expired = isExpired(invitation.expires_at);
+          // Relative inside a week, the date after that; the full date and time on hover.
+          const sent = feedTime(invitation.created_at);
 
-      <InviteUserDialog
-        open={showInviteDialog}
-        onOpenChange={setShowInviteDialog}
-        onSuccess={fetchInvitations}
-      />
-    </>
+          return (
+            <div key={invitation.id} className={`${ROW} flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between`}>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium break-all">{invitation.email}</span>
+                  <Badge variant="neutral">{humanizeKey(invitation.role)}</Badge>
+                  {expired && (
+                    <Badge variant="warning">Expired</Badge>
+                  )}
+                </div>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  Sent{" "}
+                  <time dateTime={invitation.created_at} title={sent.title} className="tabular-nums">
+                    {sent.text}
+                  </time>
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-[40px] lg:min-h-0"
+                  onClick={() => handleResend(invitation)}
+                  disabled={actionLoading === invitation.id}
+                >
+                  {actionLoading === invitation.id ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-label="Working" />
+                  ) : (
+                    <>
+                      <RefreshCw className="w-4 h-4 mr-1" aria-hidden="true" />
+                      Resend
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleCancel(invitation)}
+                  disabled={actionLoading === invitation.id}
+                  className="text-destructive-text hover:text-destructive-text min-h-[40px] min-w-[40px] lg:min-h-0 lg:min-w-0"
+                  aria-label={`Cancel invitation to ${invitation.email}`}
+                >
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </SettingsSection>
   );
 };

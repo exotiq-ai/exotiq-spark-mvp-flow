@@ -39,8 +39,8 @@ const TONE_CLASSES: Record<"info" | "warning" | "destructive", string> = {
 
 const ICON_CLASSES: Record<"info" | "warning" | "destructive", string> = {
   info: "text-primary",
-  warning: "text-warning",
-  destructive: "text-destructive",
+  warning: "text-warning-text",
+  destructive: "text-destructive-text",
 };
 
 const DISMISS_KEY_PREFIX = "exotiq_payment_due_dismissed:";

@@ -29,12 +29,12 @@ export function getBookingStatusBadgeClass(status: string | null | undefined): s
   switch (status) {
     case 'confirmed':
     case 'active':
-      return 'bg-success/10 text-success border-success/30';
+      return 'bg-success/10 text-success-text border-success/30';
     case 'completed':
       return 'bg-primary/10 text-primary border-primary/30';
     case 'cancelled':
     case 'declined':
-      return 'bg-destructive/10 text-destructive border-destructive/30';
+      return 'bg-destructive/10 text-destructive-text border-destructive/30';
     case 'refunded':
     case 'payment_expired':
       return 'bg-muted/40 text-muted-foreground border-muted-foreground/30';
@@ -42,7 +42,7 @@ export function getBookingStatusBadgeClass(status: string | null | undefined): s
     case 'requested':
     case 'pending_documents':
     case 'pending_payment':
-      return 'bg-warning/10 text-warning border-warning/30';
+      return 'bg-warning/10 text-warning-text border-warning/30';
     default:
       return 'bg-muted/10 text-muted-foreground border-muted/20';
   }

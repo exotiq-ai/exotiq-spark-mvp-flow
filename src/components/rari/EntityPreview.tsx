@@ -26,7 +26,7 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
   if (error) {
     return (
       <div className="p-3 space-y-2 min-w-[250px]">
-        <p className="text-sm text-destructive">{error}</p>
+        <p className="text-sm text-destructive-text">{error}</p>
       </div>
     );
   }
@@ -56,14 +56,14 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
         <div className="flex items-start justify-between">
           <div>
             <h4 className="font-semibold text-sm flex items-center gap-2">
-              <User className="h-4 w-4 text-blue-600" />
+              <User className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               {customer.full_name}
             </h4>
             <Badge 
               variant="outline" 
               className={`mt-1 text-xs ${
                 customer.customer_status === 'active' 
-                  ? 'bg-success/10 text-success border-success/20' 
+                  ? 'bg-success/10 text-success-text border-success/20' 
                   : 'bg-muted'
               }`}
             >
@@ -93,8 +93,8 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <DollarSign className="h-3 w-3 text-success" />
-              <span className="font-medium text-success">
+              <DollarSign className="h-3 w-3 text-success-text" />
+              <span className="font-medium text-success-text">
                 {money(customer.lifetime_value)}
               </span>
             </div>
@@ -111,18 +111,18 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
         <div className="flex items-start justify-between">
           <div>
             <h4 className="font-semibold text-sm flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-emerald-600" />
+              <Calendar className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Booking
             </h4>
             <Badge 
               variant="outline" 
               className={`mt-1 text-xs ${
                 booking.status === 'confirmed' 
-                  ? 'bg-success/10 text-success border-success/20'
+                  ? 'bg-success/10 text-success-text border-success/20'
                   : booking.status === 'pending'
-                  ? 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20'
+                  ? 'bg-warning/10 text-warning-text border-warning/20'
                   : booking.status === 'completed'
-                  ? 'bg-blue-500/10 text-blue-600 border-blue-500/20'
+                  ? 'bg-primary/10 text-primary border-primary/20'
                   : 'bg-muted'
               }`}
             >
@@ -152,8 +152,8 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
           </div>
 
           <div className="flex items-center justify-between pt-2 border-t">
-            <span className="text-muted-foreground">Total Value</span>
-            <span className="font-medium text-success">
+            <span className="text-muted-foreground">Total value</span>
+            <span className="font-medium text-success-text">
               {money(booking.total_value)}
             </span>
           </div>
@@ -169,7 +169,7 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
         <div className="flex items-start justify-between">
           <div>
             <h4 className="font-semibold text-sm flex items-center gap-2">
-              <Car className="h-4 w-4 text-orange-600" />
+              <Car className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               {vehicle.make} {vehicle.model}
             </h4>
             <p className="text-xs text-muted-foreground mt-0.5">{vehicle.year}</p>
@@ -178,10 +178,10 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
             variant="outline" 
             className={`text-xs ${
               vehicle.status === 'available' 
-                ? 'bg-success/10 text-success border-success/20'
+                ? 'bg-success/10 text-success-text border-success/20'
                 : vehicle.status === 'booked'
-                ? 'bg-blue-500/10 text-blue-600 border-blue-500/20'
-                : 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20'
+                ? 'bg-primary/10 text-primary border-primary/20'
+                : 'bg-warning/10 text-warning-text border-warning/20'
             }`}
           >
             {vehicle.status}
@@ -192,7 +192,7 @@ export const EntityPreview = ({ type, data, isLoading, error }: EntityPreviewPro
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground flex items-center gap-1">
               <DollarSign className="h-3 w-3" />
-              Daily Rate
+              Daily rate
             </span>
             <span className="font-medium">{money(vehicle.current_rate)}</span>
           </div>

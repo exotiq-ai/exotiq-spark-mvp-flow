@@ -1,6 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { Card } from "@/components/ui/card";
-import { Gauge, Tag, Wallet } from "lucide-react";
+import { Gauge, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMoney } from "@/hooks/useMoney";
 import { currencySymbol } from "@/lib/currencySymbol";
@@ -32,17 +31,12 @@ export const FleetPricingTab = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Tag className="h-5 w-5 text-primary" />
-            Fleet pricing
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            The rules each car is rented under. Changes apply to bookings made after you save.
-          </p>
-        </div>
-        <div role="group" aria-label="Pricing view" className="inline-flex rounded-lg border p-1 bg-muted/40 self-start">
+      {/* The tab bar already says "Pricing": no second title, only what the tab is for and its two views. */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          The rules each car is rented under. Changes apply to bookings made after you save.
+        </p>
+        <div role="group" aria-label="Pricing view" className="inline-flex rounded-lg border p-1 bg-muted/40 self-start flex-shrink-0">
           {VIEWS.map((v) => (
             <button
               key={v.id}
@@ -61,20 +55,22 @@ export const FleetPricingTab = () => {
         </div>
       </div>
 
+      {/* Sections on the page, not boxes: a title and its rows, separated by one hairline (as on the
+          other Fleet tabs). */}
       {view === "rates" ? (
-        <>
-          <Card className="p-4 sm:p-6">
+        <div className="divide-y divide-border/60 border-t border-border/60">
+          <div className="py-6">
             <TeamPricingDefaults currencySymbol={currencySymbol(currency)} />
-          </Card>
-          <Card className="p-4 sm:p-6">
-            <h3 className="text-sm font-semibold mb-3">Each car</h3>
+          </div>
+          <section className="py-6" aria-labelledby="each-car-heading">
+            <h2 id="each-car-heading" className="section-title mb-3">Each car</h2>
             <RateRulesTable currencySymbol={currencySymbol(currency)} />
-          </Card>
-        </>
+          </section>
+        </div>
       ) : (
-        <Card className="p-4 sm:p-6">
+        <div className="border-t border-border/60 pt-6">
           <MileageSettings />
-        </Card>
+        </div>
       )}
     </div>
   );

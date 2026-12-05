@@ -22,11 +22,14 @@ const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
 >(({ className, children, ...props }, ref) => (
+  // The header is an h3 (Radix), and the heading face is set on every h1–h6; the row itself is a list
+  // row, so the trigger sets the body face (`.row-title`) and never inherits the display face.
+  // Put phrasing content only inside a trigger (a button): spans, not paragraphs.
   <AccordionPrimitive.Header className="flex">
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(
-        "flex flex-1 items-center justify-between py-4 font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180",
+        "row-title flex flex-1 items-center justify-between py-4 text-left transition-all hover:underline [&[data-state=open]>svg]:rotate-180",
         className
       )}
       {...props}

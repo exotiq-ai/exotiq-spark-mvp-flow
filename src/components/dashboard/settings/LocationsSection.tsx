@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsBlock, SettingsRow, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTeam, Location } from "@/contexts/TeamContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { MapPin, Plus, Pencil, Star, Phone, Mail, Clock } from "lucide-react";
+import { Plus, Pencil } from "lucide-react";
 import { AddLocationDialog } from "@/components/dialogs/AddLocationDialog";
 import { EditLocationDialog } from "@/components/dialogs/EditLocationDialog";
 import { cn } from "@/lib/utils";
+import { describeError } from "@/lib/describeError";
+import { formatLocationAddress, formatTimeZoneLabel } from "@/lib/locationDisplay";
 
 export const LocationsSection = () => {
   const { locations, currentTeam, refreshTeam, isOwner } = useTeam();
@@ -23,10 +25,12 @@ export const LocationsSection = () => {
     setSettingDefault(locationId);
     try {
       // First, remove default from all locations
-      await supabase
+      const { error: clearError } = await supabase
         .from('locations')
         .update({ is_default: false })
         .eq('team_id', currentTeam.id);
+
+      if (clearError) throw clearError;
 
       // Then set the new default
       const { error } = await supabase
@@ -45,8 +49,8 @@ export const LocationsSection = () => {
     } catch (error) {
       console.error('Error setting default location:', error);
       toast({
-        title: "Error",
-        description: "Failed to update default location.",
+        title: "Couldn't change the default location",
+        description: describeError(error),
         variant: "destructive",
       });
     } finally {
@@ -66,127 +70,111 @@ export const LocationsSection = () => {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader className="space-y-4">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <MapPin className="h-5 w-5" />
-              Locations
-            </CardTitle>
-            <CardDescription className="mt-1.5">
-              Manage your business locations. Each location can have its own vehicles, staff, and bookings.
-            </CardDescription>
-          </div>
-          {isOwner && (
-            <Button onClick={() => setAddDialogOpen(true)} className="w-full sm:w-auto">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Location
+      <SettingsSection
+        title="Locations"
+        description="Manage your business locations. Each location can have its own vehicles, staff, and bookings."
+        action={
+          isOwner ? (
+            <Button onClick={() => setAddDialogOpen(true)} className="w-full shrink-0 sm:w-auto">
+              <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
+              Add location
             </Button>
-          )}
-        </CardHeader>
-        <CardContent>
-          {locations.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <MapPin className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>No locations configured yet.</p>
-              {isOwner && (
-                <Button 
-                  variant="outline" 
-                  className="mt-4"
-                  onClick={() => setAddDialogOpen(true)}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Your First Location
-                </Button>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {locations.map((location) => (
-                <div 
-                  key={location.id} 
-                  className={cn(
-                    "flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 p-4 border rounded-lg transition-colors",
-                    location.is_active 
-                      ? "hover:bg-muted/50" 
-                      : "opacity-60 bg-muted/30"
-                  )}
-                >
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="font-medium">{location.name}</h4>
-                      {location.is_default && (
-                        <Badge variant="secondary" className="text-xs">
-                          <Star className="h-3 w-3 mr-1" />
-                          Default
-                        </Badge>
-                      )}
-                      {!location.is_active && (
-                        <Badge variant="outline" className="text-xs text-muted-foreground">
-                          Inactive
-                        </Badge>
-                      )}
-                    </div>
-                    
-                    {(location.address || location.city) && (
-                      <p className="text-sm text-muted-foreground">
-                        {[location.address, location.city, location.state, location.zip_code]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </p>
+          ) : undefined
+        }
+      >
+        {locations.length === 0 ? (
+          <SettingsBlock className="py-10 text-center">
+            <p className="text-sm text-muted-foreground">No locations configured yet.</p>
+            {isOwner && (
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => setAddDialogOpen(true)}
+              >
+                <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
+                Add your first location
+              </Button>
+            )}
+          </SettingsBlock>
+        ) : (
+          locations.map((location) => {
+            const addressLine = formatLocationAddress(location);
+            const contact = [
+              location.phone ? <span key="phone" className="tabular-nums">{location.phone}</span> : null,
+              location.email ? <span key="email" className="break-all">{location.email}</span> : null,
+              location.timezone ? (
+                <span key="timezone" title={location.timezone}>{formatTimeZoneLabel(location.timezone)}</span>
+              ) : null,
+            ].filter(Boolean);
+            return (
+              <SettingsRow
+                key={location.id}
+                className="sm:items-start"
+                label={
+                  <span className={cn("flex flex-wrap items-center gap-2", !location.is_active && "text-muted-foreground")}>
+                    <span>{location.name}</span>
+                    {location.is_default && (
+                      <Badge variant="neutral" className="text-xs">
+                        Default
+                      </Badge>
                     )}
-                    
-                    <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
-                      {location.phone && (
-                        <span className="flex items-center gap-1">
-                          <Phone className="h-3 w-3" />
-                          {location.phone}
-                        </span>
+                    {!location.is_active && (
+                      <Badge variant="neutral" className="text-xs">
+                        Inactive
+                      </Badge>
+                    )}
+                  </span>
+                }
+                description={
+                  (addressLine || contact.length > 0) && (
+                    <>
+                      {addressLine && <p className="break-words">{addressLine}</p>}
+                      {contact.length > 0 && (
+                        <p className="flex flex-wrap gap-x-2 gap-y-0.5">
+                          {contact.map((part, index) => (
+                            <span key={index} className="flex items-center gap-2">
+                              {index > 0 && <span aria-hidden="true">·</span>}
+                              {part}
+                            </span>
+                          ))}
+                        </p>
                       )}
-                      {location.email && (
-                        <span className="flex items-center gap-1">
-                          <Mail className="h-3 w-3" />
-                          <span className="truncate max-w-[180px]">{location.email}</span>
-                        </span>
-                      )}
-                      {location.timezone && (
-                        <span className="flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
-                          {location.timezone}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {isOwner && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      {!location.is_default && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleSetDefault(location.id)}
-                          disabled={settingDefault === location.id}
-                          className="h-8 text-xs"
-                        >
-                          {settingDefault === location.id ? 'Setting...' : 'Set Default'}
-                        </Button>
-                      )}
+                    </>
+                  )
+                }
+              >
+                {/* Labelled buttons, never a bare pencil: on a phone they sit under the address as one row of two
+                    bordered buttons, at the right of the row from `sm` up. */}
+                {isOwner && (
+                  <>
+                    {!location.is_default && (
                       <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setEditingLocation(location)}
-                        className="h-8 w-8"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleSetDefault(location.id)}
+                        disabled={settingDefault === location.id}
+                        className="min-h-[40px] lg:min-h-0"
                       >
-                        <Pencil className="h-4 w-4" />
+                        {settingDefault === location.id ? 'Setting…' : 'Set default'}
                       </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditingLocation(location)}
+                      className="min-h-[40px] gap-1.5 lg:min-h-0"
+                      aria-label={`Edit ${location.name}`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Edit
+                    </Button>
+                  </>
+                )}
+              </SettingsRow>
+            );
+          })
+        )}
+      </SettingsSection>
 
       {/* Add Location Dialog */}
       <AddLocationDialog 

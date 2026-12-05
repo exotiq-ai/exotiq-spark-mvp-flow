@@ -1,64 +1,34 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
-import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { BannerWidget } from "./widgets/BannerWidget";
-import { RevenueWidget } from "./widgets/RevenueWidget";
-import { CompactMetricsBar } from "./widgets/CompactMetricsBar";
-import { CompactAIInsightBanner } from "./widgets/CompactAIInsightBanner";
-import { FleetStatusWidget } from "./widgets/FleetStatusWidget";
-import { ScheduleWidget } from "./widgets/ScheduleWidget";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 
-import { PriceOptimizationDialog } from "@/components/dialogs/PriceOptimizationDialog";
 import { AddVehicleDialog } from "@/components/dialogs/AddVehicleDialog";
-import { NewBookingDialog } from "@/components/dialogs/NewBookingDialog";
-import { AddCustomerDialog } from "@/components/dialogs/AddCustomerDialog";
-import { GenerateReportDialog } from "@/components/dialogs/GenerateReportDialog";
-import { ScheduleMaintenanceDialog } from "@/components/dialogs/ScheduleMaintenanceDialog";
-import { RecordPaymentDialog } from "@/components/dialogs/RecordPaymentDialog";
 import { ImportWizard } from "@/components/import/ImportWizard";
 import { SetupReadinessPanel } from "./SetupReadinessPanel";
 
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
-import { useFleetAIInsight } from "@/hooks/useFleetAIInsight";
 import { useProfile } from "@/hooks/useProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
-import { LocationContextBanner } from "@/components/common/LocationBadge";
-import { DemoOnboarding } from "@/components/demo/DemoOnboarding";
-import { useLocalStorage } from "@/hooks/useLocalStorage";
-import { useRariSidebar } from "@/hooks/useRariSidebar";
-import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { 
   SkeletonBanner, 
   SkeletonQuickActions, 
   SkeletonModuleNav 
 } from "@/components/ui/skeleton-specialized";
 import { SkeletonLineChart, SkeletonDonutChart, SkeletonTable } from "@/components/ui/skeleton-card";
-import { useUserRole } from "@/hooks/useUserRole";
 import { performHardReload, isInRecoveryMode } from "@/lib/staleBuildRecovery";
 import { supabase } from "@/integrations/supabase/client";
-import { isFeatureEnabled } from "@/lib/featureFlags";
 import { DailyBriefCard } from "./DailyBriefCard";
 import { PulseStrip } from "./PulseStrip";
 import { LiveActivityStrip } from "./widgets/LiveActivityStrip";
 import { QuickJumpTiles } from "./widgets/QuickJumpTiles";
 import { 
-  TrendingUp, 
-  Calendar, 
-  Car,
-  DollarSign,
   Sparkles,
-  FileText,
   Plus,
-  Upload,
   AlertCircle,
-  ChevronRight,
-  ChevronDown,
   RefreshCw,
   AlertTriangle,
   RotateCcw,
@@ -71,24 +41,16 @@ interface DashboardOverviewEnhancedProps {
 }
 
 export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEnhancedProps) => {
-  const [showOptimizationDialog, setShowOptimizationDialog] = useState(false);
-  const [showBookingDialog, setShowBookingDialog] = useState(false);
-  const [showCustomerDialog, setShowCustomerDialog] = useState(false);
-  const [showReportDialog, setShowReportDialog] = useState(false);
-  const [showMaintenanceDialog, setShowMaintenanceDialog] = useState(false);
-  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [showAddVehicleDialog, setShowAddVehicleDialog] = useState(false);
   const [showImportWizard, setShowImportWizard] = useState(false);
+  const [showClearCacheConfirm, setShowClearCacheConfirm] = useState(false);
   const [loadingDuration, setLoadingDuration] = useState(0);
   
-  const { vehicles, bookings, loading, error, applyPriceOptimization, createBooking, createCustomer, generateReport, createMaintenance, createPayment, createVehicle, refreshData } = useLocationFilteredFleet();
+  const { vehicles, loading, error, createVehicle, refreshData } = useLocationFilteredFleet();
   const { signOut, loading: authLoading } = useAuth();
   const { profile } = useProfile();
   const { currentTeam, loading: teamLoading, error: teamError } = useTeam();
   const { toast } = useToast();
-  const rariSidebar = useRariSidebar();
-  const { hasRoleOrHigher: isManagerOrHigher } = useUserRole();
-  const navigate = useNavigate();
   const [isRetrying, setIsRetrying] = useState(false);
 
 
@@ -129,7 +91,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
       if (refreshError) {
         // Session is truly expired, redirect to login
         toast({
-          title: 'Session Expired',
+          title: 'Session expired',
           description: 'Redirecting to login...',
           variant: 'destructive',
         });
@@ -147,49 +109,6 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
     }
   }, [refreshData, toast]);
   
-  // Collapsible state persistence (legacy dashboard only)
-  const [showFleetSchedule, setShowFleetSchedule] = useLocalStorage<boolean>("dashboardFleetSchedule", false);
-  const dailyBriefEnabled = isFeatureEnabled('dailyBrief');
-
-  // Calculate vehicles currently out (confirmed bookings spanning today)
-  const { activeVehicleIds, activeBookingsCount, pendingCount } = useMemo(() => {
-    const now = new Date();
-    const ids = new Set(
-      bookings
-        .filter(b => {
-          const startDate = new Date(b.start_date);
-          const endDate = new Date(b.end_date);
-          return (
-            b.status === 'confirmed' &&
-            startDate <= now &&
-            endDate >= now
-          );
-        })
-        .map(b => b.vehicle_id)
-    );
-    const pending = bookings.filter(b => b.status === 'pending').length;
-    return { activeVehicleIds: ids, activeBookingsCount: ids.size, pendingCount: pending };
-  }, [bookings]);
-
-  // Calculate current utilization percentage
-  const currentUtilization = useMemo(() => {
-    return vehicles.length > 0 
-      ? Math.round((activeVehicleIds.size / vehicles.length) * 100) 
-      : 0;
-  }, [activeVehicleIds.size, vehicles.length]);
-
-  // Calculate average daily rate
-  const averageRate = useMemo(() => {
-    return vehicles.length > 0 
-      ? Math.round(vehicles.reduce((acc, v) => acc + (v.current_rate || 0), 0) / vehicles.length) 
-      : 0;
-  }, [vehicles]);
-
-  // Get AI insight recommendation based on real fleet data
-  const aiInsight = useFleetAIInsight();
-
-  const firstBooking = bookings[0];
-
   // Loading state with streamlined skeletons and recovery options
   if (loading) {
     const showRecoveryBanner = loadingDuration >= 12;
@@ -214,10 +133,16 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
                     : `Loading has been running for ${loadingDuration} seconds. Try these recovery options:`
                   }
                 </p>
-                {/* Diagnostic line: what are we waiting on? */}
-                <p className="text-xs text-muted-foreground/70 mt-1 font-mono">
-                  Status: {authLoading ? 'auth' : teamLoading ? 'team' : !currentTeam ? 'no-team' : 'fleet-data'}
-                  {teamError && ` | Team error: ${teamError}`}
+                {/* What we are still waiting on, in plain words (worth quoting to support). */}
+                <p className="text-xs text-muted-foreground mt-1">
+                  {authLoading
+                    ? "Still checking your sign-in."
+                    : teamLoading
+                      ? "Still loading your team."
+                      : !currentTeam
+                        ? "We could not find a team for this account."
+                        : "Still loading your vehicles and bookings."}
+                  {teamError ? ` (${teamError})` : ""}
                 </p>
               </div>
             </div>
@@ -240,18 +165,13 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
                 className="gap-2"
               >
                 <RefreshCw className={`h-4 w-4 ${isRetrying ? 'animate-spin' : ''}`} />
-                {isRetrying ? 'Refreshing...' : 'Refresh & Retry'}
+                {isRetrying ? 'Refreshing...' : 'Refresh and retry'}
               </Button>
               {/* Clear Cache - nuclear option */}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  if (confirm('This will sign you out and clear all cached data. Continue?')) {
-                    // Use direct navigation to bypass React Router issues
-                    window.location.href = '/reset';
-                  }
-                }}
+                onClick={() => setShowClearCacheConfirm(true)}
                 className="gap-2"
               >
                 Clear Cache
@@ -271,6 +191,19 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
           </motion.div>
         )}
         
+        <ConfirmationDialog
+          open={showClearCacheConfirm}
+          onOpenChange={setShowClearCacheConfirm}
+          title="Clear cached data?"
+          description="This signs you out and clears the data this browser has saved for the app. Nothing in your account is deleted."
+          confirmText="Sign out and clear"
+          variant="destructive"
+          onConfirm={() => {
+            // Use direct navigation to bypass React Router issues
+            window.location.href = '/reset';
+          }}
+        />
+
         <SkeletonBanner />
         <SkeletonQuickActions count={3} />
         <SkeletonLineChart height={200} />
@@ -294,7 +227,8 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
         <div className="h-16 w-16 rounded-full bg-destructive/10 flex items-center justify-center">
           <AlertCircle className="h-8 w-8 text-destructive" />
         </div>
-        <h2 className="text-xl font-semibold text-foreground">Unable to Load Data</h2>
+        {/* The page's only heading in this state, so it is the h1 (levels never skip). */}
+        <h1 className="text-xl font-semibold text-foreground">Unable to load data</h1>
         <p className="text-muted-foreground text-center max-w-md">
           {isSessionError
             ? "Your session may have expired. Try refreshing your session or sign in again."
@@ -312,7 +246,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
             className="gap-2"
           >
             <RefreshCw className={`h-4 w-4 ${isRetrying ? 'animate-spin' : ''}`} />
-            {isRetrying ? 'Refreshing...' : 'Refresh & Retry'}
+            {isRetrying ? 'Refreshing...' : 'Refresh and retry'}
           </Button>
           
           {/* Hard Reload - most reliable fix for stale assets */}
@@ -380,9 +314,9 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
           >
             <Sparkles className="h-8 w-8 text-primary" />
           </motion.div>
-          <h2 className="text-[19px] font-semibold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold text-foreground">
             Welcome, {firstName}.
-          </h2>
+          </h1>
           <p className="text-muted-foreground text-center max-w-md">
             Let's get {companyName ? <span className="font-medium text-foreground">{companyName}</span> : 'your fleet'} set up and running.
           </p>
@@ -428,7 +362,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
         <Dialog open={showImportWizard} onOpenChange={setShowImportWizard}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
             <DialogHeader>
-              <DialogTitle>Import Fleet</DialogTitle>
+              <DialogTitle>Import fleet</DialogTitle>
             </DialogHeader>
             <div className="flex-1 overflow-y-auto">
               <ImportWizard 
@@ -447,45 +381,7 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
 
   return (
     <>
-      {/* DemoOnboarding removed - consolidated into InteractiveModuleTour */}
-      
-      {/* Dialogs */}
-      <PriceOptimizationDialog
-        open={showOptimizationDialog}
-        onOpenChange={setShowOptimizationDialog}
-        vehicles={vehicles}
-        onApply={(vehicleId, newRate) => applyPriceOptimization(vehicleId, newRate)}
-      />
-      <NewBookingDialog
-        open={showBookingDialog}
-        onOpenChange={setShowBookingDialog}
-        vehicles={vehicles}
-        onSubmit={createBooking}
-      />
-      <AddCustomerDialog
-        open={showCustomerDialog}
-        onOpenChange={setShowCustomerDialog}
-        onSubmit={createCustomer}
-      />
-      <GenerateReportDialog
-        open={showReportDialog}
-        onOpenChange={setShowReportDialog}
-        onGenerate={generateReport}
-      />
-      <ScheduleMaintenanceDialog
-        open={showMaintenanceDialog}
-        onOpenChange={setShowMaintenanceDialog}
-        vehicles={vehicles}
-        onSubmit={createMaintenance}
-      />
-      {firstBooking && (
-        <RecordPaymentDialog
-          open={showPaymentDialog}
-          onOpenChange={setShowPaymentDialog}
-          booking={firstBooking}
-          onSubmit={createPayment}
-        />
-      )}
+      {/* Opened by the post-tour "add a vehicle" choice (see the open-add-vehicle listener above) */}
       <AddVehicleDialog
         open={showAddVehicleDialog}
         onOpenChange={setShowAddVehicleDialog}
@@ -494,7 +390,9 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
 
       {/* Content wrapper — Quiet Command dashboard (dailyBrief is always on) */}
       <div className="relative">
-        <div className="space-y-10 sm:space-y-12 pb-6 md:pb-24 max-w-5xl">
+        {/* Full content width, like every other module (it used to stop at 1024 px, left-aligned,
+            so the page edge jumped when moving between Dashboard and Bookings). */}
+        <div className="space-y-6 pb-6 md:pb-24">
           {/* Setup readiness — hides itself once everything is in place */}
           <SetupReadinessPanel />
 
@@ -504,17 +402,17 @@ export const DashboardOverviewEnhanced = ({ onModuleClick }: DashboardOverviewEn
           {/* Band 2 — Today at a glance */}
           <PulseStrip onModuleClick={onModuleClick} />
 
-          {/* Band 3 — Live activity + module jumps */}
+          {/* Band 3 — Live activity (+ module jumps on the phone) */}
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.15 }}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-6"
+            className="space-y-6"
           >
-            <div className="lg:col-span-2">
-              <LiveActivityStrip />
-            </div>
-            <div className="lg:col-span-1">
+            <LiveActivityStrip />
+            {/* Jump-to tiles on the phone only: from 768 px the sidebar rail already lists every
+                destination (owner decision, council round 4). */}
+            <div className="md:hidden" data-testid="quick-jump-phone-only">
               <QuickJumpTiles onModuleClick={onModuleClick} />
             </div>
           </motion.div>

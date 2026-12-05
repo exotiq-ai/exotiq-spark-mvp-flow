@@ -226,17 +226,23 @@ export function usePhotoHubStats() {
 
       if (unmatchedError) throw unmatchedError;
 
-      // Fetch total vehicles count
-      const { count: vehicleCount, error: vehicleError } = await supabase
+      // The fleet as the app shows it: archived and trashed cars are not part of "vehicles without
+      // photos" (counting them made this figure disagree with the list on the Photos tab).
+      const { data: activeVehicles, error: vehicleError } = await supabase
         .from('vehicles')
-        .select('id', { count: 'exact', head: true })
-        .match(teamFilter);
+        .select('id')
+        .match(teamFilter)
+        .is('archived_at', null)
+        .is('trashed_at', null);
 
       if (vehicleError) throw vehicleError;
 
       // Calculate stats
       const photos = photosData || [];
-      const vehicleIdsWithPhotos = new Set(photos.map(p => p.vehicle_id));
+      const activeVehicleIds = new Set((activeVehicles || []).map(v => v.id));
+      const vehicleIdsWithPhotos = new Set(
+        photos.map(p => p.vehicle_id).filter((id): id is string => !!id && activeVehicleIds.has(id)),
+      );
       const heroPhotos = photos.filter(p => p.photo_type === 'hero').length;
       const avgQuality = photos.length > 0
         ? photos.reduce((sum, p) => sum + (p.quality_score || 0), 0) / photos.length
@@ -245,7 +251,7 @@ export function usePhotoHubStats() {
       setStats({
         totalPhotos: photos.length,
         vehiclesWithPhotos: vehicleIdsWithPhotos.size,
-        vehiclesWithoutPhotos: Math.max(0, (vehicleCount || 0) - vehicleIdsWithPhotos.size),
+        vehiclesWithoutPhotos: Math.max(0, activeVehicleIds.size - vehicleIdsWithPhotos.size),
         heroPhotos,
         unmatchedPhotos: unmatchedCount || 0,
         averageQualityScore: Math.round(avgQuality),

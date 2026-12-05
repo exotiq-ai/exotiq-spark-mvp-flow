@@ -6,12 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sparkles, Check, X, Upload, FileText, AlertCircle, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/marginCsv";
 import { ReceiptUploadDialog } from "./ReceiptUploadDialog";
 import { isFeatureEnabled } from "@/lib/featureFlags";
+import { describeError } from "@/lib/describeError";
+import { expenseSourceLabel, formatDay, sentenceCase } from "@/lib/statusLabels";
+import { MarginLoadError } from "./MarginLoadError";
 
 type ReviewExpense = {
   id: string;
@@ -37,14 +42,6 @@ const TYPES = [
   "toll","parking","damage","transport","tax","overhead","other",
 ];
 
-const SOURCE_LABEL: Record<string, string> = {
-  ai_receipt: "AI Receipt",
-  maintenance: "Maintenance",
-  work_orders: "Work Order",
-  damage: "Damage Claim",
-  margin_manual: "Manual",
-};
-
 type BookingOption = { id: string; label: string };
 
 export function ReviewTab() {
@@ -52,14 +49,21 @@ export function ReviewTab() {
   const [rows, setRows] = useState<ReviewExpense[]>([]);
   const [vehicleMap, setVehicleMap] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  // A failed read is an error with Retry, never "Nothing to review".
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [editing, setEditing] = useState<Record<string, Partial<ReviewExpense>>>({});
   const [bookingOptions, setBookingOptions] = useState<Record<string, BookingOption[]>>({});
+  // Reject asks in the app's own dialog: Cancel and Escape do nothing (round 10, fable-B R10-1).
+  const [rejectTarget, setRejectTarget] = useState<ReviewExpense | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejecting, setRejecting] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!currentTeam?.id) return;
     setLoading(true);
-    const [{ data: exps }, { data: vehs }] = await Promise.all([
+    setLoadError(null);
+    const [{ data: exps, error: expsError }, { data: vehs, error: vehsError }] = await Promise.all([
       supabase
         .from("vehicle_expenses")
         .select("id, vehicle_id, booking_id, expense_type, amount, expense_date, vendor, notes, source_module, review_reason, auto_routed_reason, requires_admin_approval, ai_confidence, ai_parsed_fields, receipt_url, linked_damage_claim_id")
@@ -68,6 +72,11 @@ export function ReviewTab() {
         .order("created_at", { ascending: false }),
       supabase.from("vehicles").select("id, make, model").eq("team_id", currentTeam.id),
     ]);
+    if (expsError || vehsError) {
+      setLoadError(describeError(expsError || vehsError, "Expenses to review could not be loaded. Try again."));
+      setLoading(false);
+      return;
+    }
     setRows((exps || []) as any);
     const map: Record<string, string> = {};
     (vehs || []).forEach((v: any) => (map[v.id] = `${v.make} ${v.model}`));
@@ -127,7 +136,7 @@ export function ReviewTab() {
       p_booking_id: bookingId,
       p_notes: p.notes ?? null,
     });
-    if (error) return toast.error(error.message);
+    if (error) return toast.error(describeError(error, "Could not approve the expense"));
     toast.success("Expense approved", {
       action: {
         label: "View",
@@ -137,50 +146,62 @@ export function ReviewTab() {
     refresh();
   };
 
-  const reject = async (row: ReviewExpense) => {
-    const reason = window.prompt("Reason for rejecting? (optional)") || null;
+  const openReject = (row: ReviewExpense) => {
+    setRejectReason("");
+    setRejectTarget(row);
+  };
+
+  const reject = async () => {
+    if (!rejectTarget) return;
+    setRejecting(true);
     const { error } = await supabase.rpc("review_expense", {
-      p_expense_id: row.id,
+      p_expense_id: rejectTarget.id,
       p_action: "reject",
-      p_notes: reason,
+      p_notes: rejectReason.trim() || null,
     });
-    if (error) return toast.error(error.message);
+    setRejecting(false);
+    if (error) return toast.error(describeError(error, "Could not reject the expense"));
+    setRejectTarget(null);
     toast.success("Expense rejected");
     refresh();
   };
 
+  if (loadError) return <MarginLoadError title="Review could not load" message={loadError} onRetry={refresh} />;
+
   return (
     <>
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-3">
+      <Card variant="flat" className="overflow-hidden">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              Review Queue
-              {rows.length > 0 && <Badge variant="secondary">{rows.length}</Badge>}
-            </CardTitle>
+            <div className="flex items-center gap-2">
+              <CardTitle as="h2" className="text-base">Review queue</CardTitle>
+              {rows.length > 0 && <Badge variant="neutral" className="tabular-nums">{rows.length}</Badge>}
+            </div>
             <CardDescription className="text-xs">
               Expenses awaiting your confirmation. Nothing here counts toward P&L until approved.
             </CardDescription>
           </div>
           {/* DPA §3.8: receipt OCR routes through AI Gateway → Gemini.
-              Re-enable only after migrating to a direct non-Lovable OCR path. */}
-          <Button
-            size="sm"
-            onClick={() => setUploadOpen(true)}
-            disabled={!isFeatureEnabled('receiptScanning')}
-            title={isFeatureEnabled('receiptScanning') ? undefined : 'Receipt scanning coming soon — pending compliant OCR path'}
-          >
-            <Upload className="h-4 w-4 mr-2" /> Upload Receipts
-          </Button>
+              Re-enable only after migrating to a direct non-Lovable OCR path.
+              While the flag is off the header says nothing about it: a line advertising something that
+              is not there is noise (the same rule as the hidden Telematics and AI settings tabs). */}
+          {isFeatureEnabled('receiptScanning') && (
+            <Button size="sm" className="min-h-10 lg:min-h-9 shrink-0" onClick={() => setUploadOpen(true)}>
+              <Upload className="h-4 w-4 mr-2" aria-hidden="true" /> Upload receipts
+            </Button>
+          )}
         </CardHeader>
-        <CardContent className="space-y-3">
+        {/* One surface: each expense is a flat row on a hairline, not a bordered card inside the card. */}
+        <CardContent className="divide-y divide-border/60 border-t border-border/60 p-0">
           {loading ? (
-            <div className="text-center text-muted-foreground py-8 text-sm">Loading…</div>
+            <div className="px-4 py-8 text-center text-sm text-muted-foreground">Loading…</div>
           ) : rows.length === 0 ? (
-            <div className="text-center text-muted-foreground py-12 text-sm">
-              <Check className="h-6 w-6 mx-auto mb-2 opacity-50" />
-              Inbox zero. New AI-parsed receipts, big-ticket maintenance, and damage claims will appear here.
-            </div>
+            // The sentence alone, as Expenses and Deposits say theirs (round 5, fable-B R5-6: no centred tick).
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              {isFeatureEnabled('receiptScanning')
+                ? "Nothing to review. New AI-parsed receipts, big-ticket maintenance and damage claims will appear here."
+                : "Nothing to review. Big-ticket maintenance and damage claims will appear here."}
+            </p>
           ) : (
             rows.map((row) => {
               const draft = editing[row.id] || {};
@@ -190,30 +211,30 @@ export function ReviewTab() {
               const isAI = row.source_module === "ai_receipt";
               const isDamage = row.source_module === "damage";
               return (
-                <div key={row.id} className="border rounded-lg p-3 space-y-3 bg-card">
+                <div key={row.id} className="space-y-3 px-4 py-4 sm:px-6">
                   <div className="flex items-start justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-xs">
-                        {SOURCE_LABEL[row.source_module] || row.source_module}
+                      <Badge variant="neutral" className="text-xs">
+                        {expenseSourceLabel(row.source_module)}
                       </Badge>
                       {isAI && row.ai_confidence != null && (
-                        <Badge variant="secondary" className="text-xs flex items-center gap-1">
-                          <Sparkles className="h-3 w-3" />
+                        <Badge variant="neutral" className="text-xs flex items-center gap-1">
+                          <Sparkles className="h-3 w-3 text-accent-text" aria-hidden="true" />
                           {Math.round(row.ai_confidence * 100)}% confidence
                         </Badge>
                       )}
-                      {isDamage && <Badge variant="destructive" className="text-xs">Owner confirm</Badge>}
+                      {isDamage && <Badge variant="warning" className="text-xs">Owner must confirm</Badge>}
                       {row.requires_admin_approval && (
-                        <Badge variant="destructive" className="text-xs flex items-center gap-1">
-                          <ShieldAlert className="h-3 w-3" /> Admin approval required
+                        <Badge variant="warning" className="text-xs flex items-center gap-1">
+                          <ShieldAlert className="h-3 w-3" aria-hidden="true" /> Admin approval required
                         </Badge>
                       )}
                       {row.booking_id && (
-                        <Badge variant="outline" className="text-xs">Linked to rental</Badge>
+                        <Badge variant="neutral" className="text-xs">Linked to rental</Badge>
                       )}
                       {row.review_reason && (
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
-                          <AlertCircle className="h-3 w-3" />
+                          <AlertCircle className="h-3 w-3" aria-hidden="true" />
                           {row.review_reason}
                         </span>
                       )}
@@ -222,6 +243,7 @@ export function ReviewTab() {
                       <Button
                         size="sm"
                         variant="ghost"
+                        className="min-h-10 lg:min-h-9"
                         onClick={async () => {
                           const { data } = await supabase.storage
                             .from("expense-receipts")
@@ -229,7 +251,7 @@ export function ReviewTab() {
                           if (data?.signedUrl) window.open(data.signedUrl, "_blank");
                         }}
                       >
-                        <FileText className="h-4 w-4 mr-1" /> View receipt
+                        <FileText className="h-4 w-4 mr-1" aria-hidden="true" /> View receipt
                       </Button>
                     )}
                   </div>
@@ -240,17 +262,18 @@ export function ReviewTab() {
                       <Input
                         type="number"
                         step="0.01"
+                        aria-label="Amount"
                         value={amount}
                         onChange={(e) => update(row.id, { amount: Number(e.target.value) })}
-                        className="h-8"
+                        className="h-10 lg:h-8"
                       />
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">Type</Label>
                       <Select value={expense_type} onValueChange={(v) => update(row.id, { expense_type: v })}>
-                        <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-10 lg:h-8" aria-label="Expense type"><SelectValue /></SelectTrigger>
                         <SelectContent className="z-[60]">
-                          {TYPES.map((t) => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}
+                          {TYPES.map((t) => <SelectItem key={t} value={t}>{sentenceCase(t)}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
@@ -260,7 +283,7 @@ export function ReviewTab() {
                         value={vehicle_id || "none"}
                         onValueChange={(v) => update(row.id, { vehicle_id: v === "none" ? "" : v })}
                       >
-                        <SelectTrigger className="h-8"><SelectValue placeholder="Overhead" /></SelectTrigger>
+                        <SelectTrigger className="h-10 lg:h-8" aria-label="Vehicle"><SelectValue placeholder="Overhead" /></SelectTrigger>
                         <SelectContent className="z-[60]">
                           <SelectItem value="none">Overhead</SelectItem>
                           {Object.entries(vehicleMap).map(([id, label]) => (
@@ -278,7 +301,7 @@ export function ReviewTab() {
                         value={(editing[row.id]?.booking_id ?? row.booking_id ?? "none") as string}
                         onValueChange={(v) => update(row.id, { booking_id: v === "none" ? "" : v })}
                       >
-                        <SelectTrigger className="h-8"><SelectValue placeholder="Not linked" /></SelectTrigger>
+                        <SelectTrigger className="h-10 lg:h-8" aria-label="Assign to rental"><SelectValue placeholder="Not linked" /></SelectTrigger>
                         <SelectContent className="z-[60]">
                           <SelectItem value="none">Not linked to a rental</SelectItem>
                           {(bookingOptions[row.id] || []).map((b) => (
@@ -291,18 +314,19 @@ export function ReviewTab() {
 
                   <div className="flex items-center justify-between gap-2 flex-wrap text-xs text-muted-foreground">
                     <span>
-                      {new Date(row.expense_date).toLocaleDateString()} · {row.vendor || "No vendor"}
+                      <span className="tabular-nums">{formatDay(row.expense_date)}</span> · {row.vendor || "No vendor"}
                       {row.notes && <> · <span className="italic">{row.notes}</span></>}
                     </span>
-                    <span className="font-medium text-foreground">{formatCurrency(amount)}</span>
+                    <span className="font-medium text-foreground tabular-nums">{formatCurrency(amount)}</span>
                   </div>
 
                   <div className="flex gap-2 justify-end">
-                    <Button size="sm" variant="ghost" onClick={() => reject(row)}>
-                      <X className="h-4 w-4 mr-1" /> Reject
+                    <Button size="sm" variant="ghost" className="min-h-10 lg:min-h-9" onClick={() => openReject(row)}>
+                      <X className="h-4 w-4 mr-1" aria-hidden="true" /> Reject
                     </Button>
-                    <Button size="sm" onClick={() => approve(row)}>
-                      <Check className="h-4 w-4 mr-1" /> Approve
+                    {/* Outline: every row has an Approve, so none of them is the screen's one filled button. */}
+                    <Button size="sm" variant="outline" className="min-h-10 lg:min-h-9" onClick={() => approve(row)}>
+                      <Check className="h-4 w-4 mr-1" aria-hidden="true" /> Approve
                     </Button>
                   </div>
                 </div>
@@ -312,6 +336,29 @@ export function ReviewTab() {
         </CardContent>
       </Card>
       <ReceiptUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} onComplete={refresh} />
+      <Dialog open={rejectTarget !== null} onOpenChange={(open) => { if (!open && !rejecting) setRejectTarget(null); }}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>Reject this expense?</DialogTitle>
+            <DialogDescription>
+              It leaves the queue and never counts toward P&L. A rejected expense cannot be approved later.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="reject-expense-reason">Reason (optional)</Label>
+            <Textarea
+              id="reject-expense-reason"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejectTarget(null)} disabled={rejecting}>Cancel</Button>
+            <Button variant="destructive" onClick={reject} disabled={rejecting}>Reject expense</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

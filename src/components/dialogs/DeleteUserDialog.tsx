@@ -110,9 +110,9 @@ export function DeleteUserDialog({ open, onOpenChange, user, onSuccess }: Delete
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[450px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-destructive">
+          <DialogTitle className="flex items-center gap-2 text-destructive-text">
             <AlertTriangle className="h-5 w-5" />
-            Remove User Access
+            Remove user access
           </DialogTitle>
           <DialogDescription>
             This will revoke all access for this user. This action cannot be undone.
@@ -179,7 +179,7 @@ export function DeleteUserDialog({ open, onOpenChange, user, onSuccess }: Delete
             ) : (
               <>
                 <Trash2 className="mr-2 h-4 w-4" />
-                Remove User
+                Remove user
               </>
             )}
           </Button>

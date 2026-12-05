@@ -20,9 +20,9 @@ export function spokenNow(nowMs: number, tz: string): string {
 export function forVoice(text: string): string {
   return text
     .replace(/\$([\d,]+(?:\.\d+)?)/g, "$1 dollars")
-    // ranges first ("+25-30%" must not become "up 25 down 30")
-    .replace(/\+(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)%/g, "up $1 to $2 percent")
-    .replace(/(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)%/g, "$1 to $2 percent")
+    // ranges first ("+25-30%" must not become "up 25 down 30"); a hyphen or the en dash ranges are shown with
+    .replace(/\+(\d+(?:\.\d+)?)[-–](\d+(?:\.\d+)?)%/g, "up $1 to $2 percent")
+    .replace(/(\d+(?:\.\d+)?)[-–](\d+(?:\.\d+)?)%/g, "$1 to $2 percent")
     .replace(/\+(\d+(?:\.\d+)?)%/g, "up $1 percent")
     .replace(/(^|[\s(])-(\d+(?:\.\d+)?)%/g, "$1down $2 percent")
     .replace(/(\d+(?:\.\d+)?)%/g, "$1 percent")

@@ -10,17 +10,18 @@ import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { useRealtimeTable } from "@/hooks/useRealtimeTable";
 import { useFleet } from "@/contexts/FleetContext";
 import { useTeam } from "@/contexts/TeamContext";
-import { useGrowthCalculation, useRevenueGrowth } from "@/hooks/useGrowthCalculation";
-import { SkeletonMetric, SkeletonTable } from "@/components/ui/skeleton-card";
+import { useRevenueGrowth } from "@/hooks/useGrowthCalculation";
+import { TabBodySkeleton } from "@/components/dashboard/TabBodySkeleton";
+import { KpiMoney, KpiRail } from "@/components/common/KpiRail";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { EmptyState } from "@/components/common/EmptyState";
-import { CustomerListRow } from "@/components/dashboard/CustomerListRow";
+import { CustomerListRow, CustomerStatusBadge } from "@/components/dashboard/CustomerListRow";
 import { 
   Users, 
-  Search, 
+  Search,
+  SearchX,
   Star, 
   AlertTriangle,
-  TrendingUp,
-  TrendingDown,
   Phone,
   Mail,
   Plus,
@@ -37,10 +38,24 @@ import { ImportWizard } from "@/components/import/ImportWizard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { NewBookingDialog } from "@/components/dialogs/NewBookingDialog";
 import { formatCurrency } from "@/lib/utils";
+import {
+  splitCustomerBookingDates,
+  customerBookingFacts,
+  initialCustomerView,
+  CUSTOMER_VIEW_STORAGE_KEY,
+  type CustomerViewMode,
+} from "@/lib/customerBookingDates";
+import { SHOW_MORE_STEP, showMoreSlice } from "@/lib/showMore";
+import { ShowMoreRow } from "@/components/dashboard/ShowMoreRow";
 import { Database } from "@/integrations/supabase/types";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 
 type Customer = Database['public']['Tables']['customers']['Row'];
+
+/** Customers mounted per step (rows or cards): 24, then "Show 24 more". */
+const PAGE_SIZE = SHOW_MORE_STEP;
+/** A pressed filter is a primary tint, not a second filled button. */
+const SELECTED_FILTER = 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary';
 
 export const CRMSection = () => {
   const { customers, bookings, vehicles, createCustomer, createBooking, loading, isAllLocations, currentLocation } = useLocationFilteredFleet();
@@ -57,13 +72,15 @@ export const CRMSection = () => {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [viewMode, setViewMode] = useState<'cards' | 'list'>(() => {
-    if (typeof window === 'undefined') return 'cards';
-    const stored = localStorage.getItem('exotiq-crm-view-mode') as 'cards' | 'list' | null;
-    if (stored) return stored;
-    // Default to list view on mobile for better scanability
-    return window.innerWidth < 768 ? 'list' : 'cards';
-  });
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // The flat list at every width; cards only once the operator picks them.
+  const [viewMode, setViewMode] = useState<CustomerViewMode>(() =>
+    initialCustomerView(typeof window === 'undefined' ? null : localStorage.getItem(CUSTOMER_VIEW_STORAGE_KEY)),
+  );
+  const chooseViewMode = (next: CustomerViewMode) => {
+    setViewMode(next);
+    localStorage.setItem(CUSTOMER_VIEW_STORAGE_KEY, next);
+  };
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const [showCustomerProfile, setShowCustomerProfile] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
@@ -71,11 +88,6 @@ export const CRMSection = () => {
   const [showNewBooking, setShowNewBooking] = useState(false);
   const [prefillCustomer, setPrefillCustomer] = useState<Customer | null>(null);
 
-  useEffect(() => {
-    localStorage.setItem('exotiq-crm-view-mode', viewMode);
-  }, [viewMode]);
-
-  // Deep-link: auto-open customer profile from URL params
   // Deep-link: auto-open customer profile from URL params
   useEffect(() => {
     const customerId = searchParams.get('customerId');
@@ -115,40 +127,31 @@ export const CRMSection = () => {
     return matchesSearch && matchesFilter;
   });
 
+  // Only a step of customers is mounted ("Show 24 more" adds the next); a new search or filter
+  // starts again from the first step. The same pattern as Payments, Fleet and Pricing.
+  const { shown: pagedCustomers, nextStep } = showMoreSlice(filteredCustomers, visibleCount, { step: PAGE_SIZE });
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, filterStatus]);
+
   const vipCustomers = customers.filter(c => c.customer_status === 'vip');
-  const activeCustomers = customers.filter(c => c.customer_status === 'active' || c.customer_status === 'vip');
+  const flaggedCount = customers.filter(c => c.customer_status === 'blacklisted').length;
   const totalRevenue = customers.reduce((sum, c) => sum + (c.lifetime_value || 0), 0);
   const avgBookings = customers.length > 0 
     ? (customers.reduce((sum, c) => sum + (c.total_bookings || 0), 0) / customers.length).toFixed(1)
     : '0';
 
   // Calculate real growth percentages
-  const customerGrowth = useGrowthCalculation(customers);
   const { growth: revenueGrowth } = useRevenueGrowth(
     customers.map(c => ({ created_at: c.created_at, total_value: c.lifetime_value }))
   );
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'vip':
-        return <Badge className="bg-primary/10 text-primary border-primary/30"><Star className="w-3 h-3 mr-1" />VIP</Badge>;
-      case 'blacklisted':
-        return <Badge className="bg-destructive/10 text-destructive border-destructive/30"><AlertTriangle className="w-3 h-3 mr-1" />Blacklisted</Badge>;
-      default:
-        return <Badge className="bg-success/10 text-success border-success/30">Active</Badge>;
-    }
-  };
-  // Get last booking date per customer
-  const lastBookingMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    bookings.forEach(b => {
-      const existing = map[b.customer_id || ''];
-      if (!existing || new Date(b.start_date) > new Date(existing)) {
-        map[b.customer_id || ''] = b.start_date;
-      }
-    });
-    return map;
-  }, [bookings]);
+  // Last booking = latest start that is not in the future; next booking = earliest start still ahead.
+  // (One "last booking" value used to hold whichever was latest, so it read "in 25 days".)
+  const { last: lastBookingMap, next: nextBookingMap } = useMemo(
+    () => splitCustomerBookingDates(bookings),
+    [bookings],
+  );
 
   const handleExport = useCallback(async () => {
     const XLSX = await import("xlsx");
@@ -160,12 +163,13 @@ export const CRMSection = () => {
       'Total Bookings': c.total_bookings || 0,
       'Lifetime Value': c.lifetime_value || 0,
       'Last Booking': lastBookingMap[c.id] ? new Date(lastBookingMap[c.id]).toLocaleDateString() : 'Never',
+      'Next Booking': nextBookingMap[c.id] ? new Date(nextBookingMap[c.id]).toLocaleDateString() : '',
     }));
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Customers");
     XLSX.writeFile(wb, "customers_export.xlsx");
-  }, [filteredCustomers, lastBookingMap]);
+  }, [filteredCustomers, lastBookingMap, nextBookingMap]);
 
   const handleCustomerClick = (customerId: string) => {
     const exists = customers.find(c => c.id === customerId);
@@ -175,222 +179,208 @@ export const CRMSection = () => {
   };
 
 
-  const handleCustomerKeyDown = (e: React.KeyboardEvent, customerId: string) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      handleCustomerClick(customerId);
-    }
-  };
-
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-        </div>
-        <Card className="card-premium p-6">
-          <SkeletonTable rows={6} />
-        </Card>
-      </div>
-    );
-  }
+  const vipShare = Math.round((vipCustomers.length / Math.max(customers.length, 1)) * 100);
 
   return (
     <div className="space-y-6">
-      {/* CRM Overview Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-6">
-        <Card className="card-premium p-4 md:p-6">
-          <div className="flex items-center justify-between mb-2">
-            <Users className="h-5 w-5 text-primary" />
-            <TrendingUp className="h-4 w-4 text-success" />
-          </div>
-          <div className="text-xl md:text-2xl font-bold">{customers.length}</div>
-          <div className="text-xs md:text-sm text-muted-foreground">Total Customers</div>
-        </Card>
-
-        <Card className="card-premium p-4 md:p-6">
-          <div className="flex items-center justify-between mb-2">
-            <Star className="h-5 w-5 text-primary" />
-            <Badge className="bg-primary/10 text-primary">{vipCustomers.length}</Badge>
-          </div>
-          <div className="text-xl md:text-2xl font-bold">{Math.round((vipCustomers.length / Math.max(customers.length, 1)) * 100)}%</div>
-          <div className="text-xs md:text-sm text-muted-foreground">VIP Customers</div>
-        </Card>
-
-        <Card className="card-premium p-4 md:p-6">
-          <div className="flex items-center justify-between mb-2">
-            {revenueGrowth !== null && revenueGrowth >= 0 ? (
-              <TrendingUp className="h-5 w-5 text-success" />
-            ) : revenueGrowth !== null ? (
-              <TrendingDown className="h-5 w-5 text-destructive" />
-            ) : (
-              <TrendingUp className="h-5 w-5 text-muted-foreground" />
-            )}
-            {revenueGrowth !== null && (
-              <span className={`text-xs ${revenueGrowth >= 0 ? 'text-success' : 'text-destructive'}`}>
-                {revenueGrowth >= 0 ? '+' : ''}{revenueGrowth}%
-              </span>
-            )}
-          </div>
-          <div className="text-xl md:text-2xl font-bold truncate">{formatCurrency(totalRevenue)}</div>
-          <div className="text-xs md:text-sm text-muted-foreground">Total CLV</div>
-        </Card>
-
-        <Card className="card-premium p-4 md:p-6">
-          <div className="flex items-center justify-between mb-2">
-            <Users className="h-5 w-5 text-accent" />
-            <TrendingUp className="h-4 w-4 text-success" />
-          </div>
-          <div className="text-xl md:text-2xl font-bold">{avgBookings}</div>
-          <div className="text-xs md:text-sm text-muted-foreground">Avg Bookings/Customer</div>
-        </Card>
-      </div>
-
-      {/* Customer List */}
-      <Card className="card-premium p-4 md:p-6">
-        <div className="flex items-center justify-between mb-4 md:mb-6 flex-wrap gap-3">
-          <h3 className="text-lg md:text-xl font-semibold">Customer Database</h3>
-          <div className="flex items-center gap-2 flex-wrap">
-            <ToggleGroup
-              type="single"
-              value={viewMode}
-              onValueChange={(value) => value && setViewMode(value as 'cards' | 'list')}
-              variant="outline"
-              size="sm"
-            >
-              <ToggleGroupItem value="cards" aria-label="Cards view">
-                <LayoutGrid className="w-4 h-4 sm:mr-1" />
-                <span className="hidden sm:inline">Cards</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="list" aria-label="List view">
-                <List className="w-4 h-4 sm:mr-1" />
-                <span className="hidden sm:inline">List</span>
-              </ToggleGroupItem>
-            </ToggleGroup>
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={customers.length === 0}>
-              <Download className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Export</span>
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setShowImportCustomers(true)} data-testid="import-customers-button">
-              <Upload className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Import</span>
-            </Button>
-            <Button onClick={() => setShowAddCustomer(true)} className="btn-premium" size="sm">
-              <Plus className="w-4 h-4 sm:mr-2" />
-              <span className="hidden sm:inline">Add Customer</span>
-            </Button>
-          </div>
+      {/* Page header: the title and the module's one primary action */}
+      <ModuleHeader title="Customers">
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={customers.length === 0} aria-label="Export customers" className="h-10 min-w-10">
+            <Download className="w-4 h-4 sm:mr-2" />
+            <span className="hidden sm:inline">Export</span>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowImportCustomers(true)} data-testid="import-customers-button" aria-label="Import customers" className="h-10 min-w-10">
+            <Upload className="w-4 h-4 sm:mr-2" />
+            <span className="hidden sm:inline">Import</span>
+          </Button>
+          <Button onClick={() => setShowAddCustomer(true)} size="sm" aria-label="Add customer" className="h-10">
+            <Plus className="w-4 h-4 mr-2" />
+            <span className="sm:hidden">Add</span>
+            <span className="hidden sm:inline">Add customer</span>
+          </Button>
         </div>
+      </ModuleHeader>
 
-        {/* Search and Filter */}
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
+      {/* While the customers load, the header and its buttons are already drawn; the summary row and the
+          list are the shared skeleton in their shape. */}
+      {loading ? <TabBodySkeleton figures={4} rows={6} label="Loading customers" /> : (<>
+      <KpiRail
+        label="Customer totals"
+        items={[
+          { key: "customers", label: "Customers", value: customers.length.toLocaleString() },
+          {
+            key: "vip",
+            label: "VIP customers",
+            value: `${vipShare}%`,
+            hint: `${vipCustomers.length.toLocaleString()} of ${customers.length.toLocaleString()}`,
+          },
+          {
+            key: "lifetime-value",
+            label: "Total lifetime value",
+            // The full amount, shortened ($9.07M) only when the cell has no room for it: the same
+            // rule as every other summary row, by room and not by viewport.
+            value: <KpiMoney amount={totalRevenue} />,
+            hint: revenueGrowth !== null
+              ? `${revenueGrowth >= 0 ? '+' : ''}${revenueGrowth}% vs the 30 days before`
+              : undefined,
+          },
+          { key: "avg-bookings", label: "Avg bookings per customer", value: avgBookings },
+        ]}
+      />
+
+      {/* Customer list */}
+      <div>
+        {/* Search, filters and the view switch */}
+        <div className="flex flex-col lg:flex-row gap-3 mb-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Search customers by name, email, or phone..."
+              placeholder="Search name, email or phone"
+              aria-label="Search customers by name, email or phone"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-10"
             />
           </div>
-          <div className="flex gap-2">
-            <Button
-              variant={filterStatus === "all" ? "default" : "outline"}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter customers">
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={filterStatus === "all"}
+                onClick={() => setFilterStatus("all")}
+                className={`h-10 lg:h-9 tabular-nums ${filterStatus === "all" ? SELECTED_FILTER : ''}`}
+              >
+                <Filter className="hidden sm:block w-4 h-4 mr-2" />
+                All ({customers.length})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={filterStatus === "vip"}
+                onClick={() => setFilterStatus("vip")}
+                className={`h-10 lg:h-9 tabular-nums ${filterStatus === "vip" ? SELECTED_FILTER : ''}`}
+              >
+                <Star className="hidden sm:block w-4 h-4 mr-2" />
+                VIP ({vipCustomers.length})
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={filterStatus === "blacklisted"}
+                onClick={() => setFilterStatus("blacklisted")}
+                className={`h-10 lg:h-9 tabular-nums ${filterStatus === "blacklisted" ? SELECTED_FILTER : ''}`}
+              >
+                <AlertTriangle className="hidden sm:block w-4 h-4 mr-2" />
+                Flagged ({flaggedCount})
+              </Button>
+            </div>
+            <ToggleGroup
+              type="single"
+              value={viewMode}
+              onValueChange={(value) => value && chooseViewMode(value as CustomerViewMode)}
+              variant="outline"
               size="sm"
-              onClick={() => setFilterStatus("all")}
+              className="ml-auto"
             >
-              <Filter className="w-4 h-4 mr-2" />
-              All ({customers.length})
-            </Button>
-            <Button
-              variant={filterStatus === "vip" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setFilterStatus("vip")}
-            >
-              <Star className="w-4 h-4 mr-2" />
-              VIP ({vipCustomers.length})
-            </Button>
-            <Button
-              variant={filterStatus === "blacklisted" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setFilterStatus("blacklisted")}
-            >
-              <AlertTriangle className="w-4 h-4 mr-2" />
-              Flagged
-            </Button>
+              <ToggleGroupItem value="list" aria-label="List view" className="h-10 min-w-10 lg:h-9 lg:min-w-0">
+                <List className="w-4 h-4 sm:mr-1" />
+                <span className="hidden sm:inline">List</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value="cards" aria-label="Cards view" className="h-10 min-w-10 lg:h-9 lg:min-w-0">
+                <LayoutGrid className="w-4 h-4 sm:mr-1" />
+                <span className="hidden sm:inline">Cards</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
           </div>
         </div>
 
         {/* Cards View */}
         {viewMode === 'cards' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredCustomers.map((customer) => {
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {pagedCustomers.map((customer) => {
               const lastBooking = lastBookingMap[customer.id];
+              const nextBooking = nextBookingMap[customer.id];
               return (
+              // A plain container: the name is the button that opens the profile, and the quick
+              // actions are its siblings (they used to be buttons nested inside a role="button" card).
               <div
                 key={customer.id}
-                onClick={() => handleCustomerClick(customer.id)}
-                onKeyDown={(e) => handleCustomerKeyDown(e, customer.id)}
-                tabIndex={0}
-                role="button"
-                aria-label={`Open ${customer.full_name} profile`}
-                className="group p-4 rounded-lg bg-muted/30 border border-primary/10 hover-scale cursor-pointer"
+                className="p-4 rounded-xl border bg-card"
               >
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <h4 className="font-semibold text-lg">{customer.full_name}</h4>
-                    <p className="text-sm text-muted-foreground">{customer.email}</p>
+                <div className="flex items-start justify-between gap-2 mb-3">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-semibold text-base leading-tight">
+                      {/* The name is the way into the profile: a 40 px target at every width (the padding
+                          is given back as negative margin so the card keeps its spacing). */}
+                      <button
+                        type="button"
+                        onClick={() => handleCustomerClick(customer.id)}
+                        aria-label={`Open ${customer.full_name} profile`}
+                        className="inline-block max-w-full py-2.5 -my-2.5 text-left break-words hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+                      >
+                        {customer.full_name}
+                      </button>
+                    </h2>
+                    <p className="text-sm text-muted-foreground break-all">{customer.email}</p>
                   </div>
-                  <div className="flex items-center gap-1">
-                    {getStatusBadge(customer.customer_status)}
-                  </div>
+                  <CustomerStatusBadge status={customer.customer_status} />
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 text-sm">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                   <div>
                     <div className="text-muted-foreground text-xs">Bookings</div>
-                    <div className="font-medium">{customer.total_bookings || 0}</div>
+                    <div className="font-medium tabular-nums">{customer.total_bookings || 0}</div>
                   </div>
                   <div>
-                    <div className="text-muted-foreground text-xs">Lifetime Value</div>
-                    <div className="font-medium text-success">{formatCurrency(customer.lifetime_value || 0)}</div>
+                    <div className="text-muted-foreground text-xs">Lifetime value</div>
+                    <div className="font-medium tabular-nums">{formatCurrency(customer.lifetime_value || 0)}</div>
                   </div>
-                  <div>
-                    <div className="text-muted-foreground text-xs">Last Booking</div>
-                    <div className="font-medium text-xs">
-                      {lastBooking ? formatDistanceToNow(new Date(lastBooking), { addSuffix: true }) : 'Never'}
-                    </div>
-                  </div>
+                  {(() => {
+                    const dates = customerBookingFacts(
+                      lastBooking,
+                      nextBooking,
+                      customer,
+                      (iso) => formatDistanceToNow(new Date(iso), { addSuffix: true }),
+                      (iso) => format(new Date(iso), 'MMM d, yyyy'),
+                    );
+                    return (
+                      <div className="col-span-2 sm:col-span-1">
+                        <div className="text-muted-foreground text-xs">Last booking</div>
+                        <div className="font-medium">{dates.last}</div>
+                        {dates.next && (
+                          <div className="text-xs text-muted-foreground mt-0.5 tabular-nums">Next booking {dates.next}</div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Quick Actions */}
                 <div className="flex items-center justify-between mt-3 pt-3 border-t border-border/50">
                   <div className="flex gap-1">
                     {customer.phone && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); window.open(`tel:${customer.phone}`); }}>
-                        <Phone className="w-3.5 h-3.5" />
+                      <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`Call ${customer.full_name}`} onClick={() => { window.open(`tel:${customer.phone}`); }}>
+                        <Phone className="w-4 h-4" />
                       </Button>
                     )}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); window.open(`mailto:${customer.email}`); }}>
-                      <Mail className="w-3.5 h-3.5" />
+                    <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`Email ${customer.full_name}`} onClick={() => { window.open(`mailto:${customer.email}`); }}>
+                      <Mail className="w-4 h-4" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => {
-                      e.stopPropagation();
+                    <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`New booking for ${customer.full_name}`} onClick={() => {
                       setPrefillCustomer(customer);
                       setShowNewBooking(true);
                     }}>
-                      <Calendar className="w-3.5 h-3.5" />
+                      <Calendar className="w-4 h-4" />
                     </Button>
                   </div>
-                  {(customer as any).tags?.length > 0 && (
+                  {customer.tags && customer.tags.length > 0 && (
                     <div className="flex gap-1">
-                      {((customer as any).tags as string[]).slice(0, 2).map((tag: string) => (
-                        <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0">{tag}</Badge>
+                      {customer.tags.slice(0, 2).map((tag: string) => (
+                        <Badge key={tag} variant="neutral" className="text-xs px-1.5 py-0">{tag}</Badge>
                       ))}
                     </div>
                   )}
@@ -400,13 +390,13 @@ export const CRMSection = () => {
             })}
 
             {filteredCustomers.length === 0 && searchQuery === "" && filterStatus === "all" && (
-              <div className="col-span-2">
+              <div className="lg:col-span-2">
                 <EmptyState
-                  icon={<Users className="h-16 w-16" />}
+                  icon={Users}
                   title="No customers yet"
-                  description="Start building your customer base by adding your first customer. Track bookings, lifetime value, and communication history."
+                  description="Add your first customer to track their bookings and lifetime value."
                   action={{
-                    label: "Add First Customer",
+                    label: "Add first customer",
                     onClick: () => setShowAddCustomer(true)
                   }}
                 />
@@ -414,20 +404,21 @@ export const CRMSection = () => {
             )}
             
             {filteredCustomers.length === 0 && (searchQuery !== "" || filterStatus !== "all") && (
-              <div className="col-span-2 text-center py-12 text-muted-foreground">
-                <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No customers match your filters</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setFilterStatus("all");
+              <div className="lg:col-span-2">
+                <EmptyState
+                  variant="inline"
+                  icon={SearchX}
+                  title="No customers match"
+                  description="Try another name, email or phone, or clear the filters."
+                  action={{
+                    label: "Clear filters",
+                    variant: "outline",
+                    onClick: () => {
+                      setSearchQuery("");
+                      setFilterStatus("all");
+                    },
                   }}
-                  className="mt-4"
-                >
-                  Clear Filters
-                </Button>
+                />
               </div>
             )}
           </div>
@@ -435,56 +426,69 @@ export const CRMSection = () => {
 
         {/* List View */}
         {viewMode === 'list' && (
-          <div className="space-y-2">
+          <div>
             {filteredCustomers.length > 0 && (
-              <div className="hidden md:grid grid-cols-12 gap-4 px-4 pb-2 text-xs text-muted-foreground uppercase tracking-wider">
-                <div className="col-span-4">Customer</div>
-                <div className="col-span-4">Email</div>
-                <div className="col-span-2">Lifetime Value</div>
-                <div className="col-span-2">Last Booking</div>
-              </div>
+              <Card variant="flat" className="overflow-hidden divide-y divide-border/60">
+                {/* Column names from lg, where the row is a table; below that each row is stacked. */}
+                <div className="hidden lg:grid grid-cols-12 gap-4 px-4 py-2 text-xs font-medium text-muted-foreground">
+                  <div className="col-span-4">Customer</div>
+                  <div className="col-span-4">Email</div>
+                  <div className="col-span-2 text-right">Lifetime value</div>
+                  <div className="col-span-2">Last booking</div>
+                </div>
+                {pagedCustomers.map((customer) => (
+                  <CustomerListRow
+                    key={customer.id}
+                    customer={customer}
+                    lastBooking={lastBookingMap[customer.id]}
+                    nextBooking={nextBookingMap[customer.id]}
+                    onClick={() => handleCustomerClick(customer.id)}
+                  />
+                ))}
+              </Card>
             )}
-            {filteredCustomers.map((customer) => (
-              <CustomerListRow
-                key={customer.id}
-                customer={customer}
-                lastBooking={lastBookingMap[customer.id]}
-                onClick={() => handleCustomerClick(customer.id)}
-              />
-            ))}
 
             {filteredCustomers.length === 0 && searchQuery === "" && filterStatus === "all" && (
               <EmptyState
-                icon={<Users className="h-16 w-16" />}
+                icon={Users}
                 title="No customers yet"
-                description="Start building your customer base by adding your first customer. Track bookings, lifetime value, and communication history."
+                description="Add your first customer to track their bookings and lifetime value."
                 action={{
-                  label: "Add First Customer",
+                  label: "Add first customer",
                   onClick: () => setShowAddCustomer(true)
                 }}
               />
             )}
             
             {filteredCustomers.length === 0 && (searchQuery !== "" || filterStatus !== "all") && (
-              <div className="text-center py-12 text-muted-foreground">
-                <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No customers match your filters</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
+              <EmptyState
+                variant="inline"
+                icon={SearchX}
+                title="No customers match"
+                description="Try another name, email or phone, or clear the filters."
+                action={{
+                  label: "Clear filters",
+                  variant: "outline",
+                  onClick: () => {
                     setSearchQuery("");
                     setFilterStatus("all");
-                  }}
-                  className="mt-4"
-                >
-                  Clear Filters
-                </Button>
-              </div>
+                  },
+                }}
+              />
             )}
           </div>
         )}
-      </Card>
+
+        <ShowMoreRow
+          className="mt-2"
+          nextStep={nextStep}
+          shown={pagedCustomers.length}
+          total={filteredCustomers.length}
+          noun="customers"
+          onShowMore={() => setVisibleCount((c) => c + PAGE_SIZE)}
+        />
+      </div>
+      </>)}
 
       {/* Dialogs */}
       {selectedCustomer && (

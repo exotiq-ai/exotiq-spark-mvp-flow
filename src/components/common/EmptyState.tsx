@@ -1,7 +1,6 @@
 import React from 'react';
 import { LucideIcon, Car, Calendar, Users, SearchX, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 interface EmptyStateProps {
@@ -22,31 +21,25 @@ interface EmptyStateProps {
   illustration?: React.ReactNode;
 }
 
+const isIconComponent = (icon: LucideIcon | React.ReactNode): icon is LucideIcon =>
+  !React.isValidElement(icon) &&
+  (typeof icon === 'function' || (typeof icon === 'object' && icon !== null && '$$typeof' in icon));
+
 /**
- * EmptyState Component
- * 
- * Beautiful, consistent empty states for all views in Exotiq.
- * Guides users on what to do next with clear CTAs.
- * 
+ * EmptyState
+ *
+ * A quiet "nothing here" block: a small icon, one line at body size, one muted sentence and, when
+ * there is something to do, a button. It has no surface of its own, so it sits flat inside whatever
+ * section or card holds it (a dashed card inside a card, an 80 px icon disc and a 24 px headline
+ * made "nothing today" the loudest thing on the page).
+ *
+ * `variant` is kept for existing callers; "card" only adds a little more room, never a border.
+ *
  * @example
- * // Fleet empty state
- * <EmptyState
- *   icon={Car}
- *   title="No vehicles yet"
- *   description="Add your first vehicle to start managing your fleet"
- *   action={{
- *     label: "Add Vehicle",
- *     onClick: () => openAddVehicleDialog()
- *   }}
- * />
- * 
- * @example
- * // Bookings empty state
  * <EmptyState
  *   icon={Calendar}
- *   title="No bookings"
- *   description="Your schedule is clear. New bookings will appear here."
- *   variant="inline"
+ *   title="No bookings today"
+ *   description="No pickups and no cars out."
  * />
  */
 export const EmptyState: React.FC<EmptyStateProps> = ({
@@ -59,61 +52,36 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   variant = 'card',
   illustration,
 }) => {
-  const content = (
-    <div className={cn(
-      "flex flex-col items-center justify-center text-center",
-      variant === 'card' ? "py-16 px-6" : "py-12 px-4"
-    )}>
-      {/* Icon or Illustration */}
+  // A lucide icon is a forwardRef object, not a function; an element (<Car />) is handled above it.
+  const IconComponent = isIconComponent(Icon) ? Icon : null;
+
+  return (
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center text-center px-4",
+        variant === 'card' ? "py-10" : "py-8",
+        className,
+      )}
+    >
+      {/* Icon or illustration: a plain mark, no disc behind it. */}
       {illustration ? (
-        <div className="mb-6">{illustration}</div>
+        <div className="mb-4">{illustration}</div>
       ) : React.isValidElement(Icon) ? (
-        <div className={cn(
-          "rounded-full flex items-center justify-center mb-6",
-          "bg-gradient-to-br from-muted to-muted/50",
-          "shadow-inner",
-          variant === 'card' ? "w-20 h-20" : "w-16 h-16"
-        )}>
-          {Icon}
-        </div>
+        <div className="mb-3 text-muted-foreground" aria-hidden="true">{Icon}</div>
       ) : (
-        <div className={cn(
-          "rounded-full flex items-center justify-center mb-6",
-          "bg-gradient-to-br from-muted to-muted/50",
-          "shadow-inner",
-          variant === 'card' ? "w-20 h-20" : "w-16 h-16"
-        )}>
-          {typeof Icon === 'function' && <Icon className={cn(
-            "text-muted-foreground/60",
-            variant === 'card' ? "h-10 w-10" : "h-8 w-8"
-          )} />}
-        </div>
+        IconComponent && <IconComponent className="mb-3 h-6 w-6 text-muted-foreground" aria-hidden="true" />
       )}
 
-      {/* Title */}
-      <h3 className={cn(
-        "font-dfaalt font-bold text-foreground mb-2",
-        variant === 'card' ? "text-xl md:text-2xl" : "text-lg md:text-xl"
-      )}>
-        {title}
-      </h3>
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
 
-      {/* Description */}
-      <p className={cn(
-        "text-muted-foreground font-montserrat mb-6 max-w-md",
-        variant === 'card' ? "text-base" : "text-sm"
-      )}>
-        {description}
-      </p>
+      <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>
 
-      {/* Actions */}
       {(action || secondaryAction) && (
-        <div className="flex flex-col sm:flex-row items-center gap-3">
+        <div className="mt-4 flex flex-col sm:flex-row items-center gap-3">
           {action && (
             <Button
               onClick={action.onClick}
               variant={action.variant || 'default'}
-              size="lg"
               className="w-full sm:w-auto"
             >
               {action.label}
@@ -123,7 +91,6 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             <Button
               onClick={secondaryAction.onClick}
               variant="outline"
-              size="lg"
               className="w-full sm:w-auto"
             >
               {secondaryAction.label}
@@ -132,16 +99,6 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         </div>
       )}
     </div>
-  );
-
-  if (variant === 'inline') {
-    return <div className={className}>{content}</div>;
-  }
-
-  return (
-    <Card className={cn("border-dashed", className)}>
-      {content}
-    </Card>
   );
 };
 
@@ -153,7 +110,7 @@ export const NoVehiclesState = ({ onAddVehicle }: { onAddVehicle: () => void }) 
     title="No vehicles in your fleet"
     description="Start by adding your first vehicle. You can add photos, set pricing, and track maintenance all in one place."
     action={{
-      label: "Add Your First Vehicle",
+      label: "Add your first vehicle",
       onClick: onAddVehicle,
     }}
   />
@@ -168,7 +125,7 @@ export const NoBookingsState = ({ onCreateBooking }: { onCreateBooking?: () => v
       : "Your schedule is clear. New bookings will appear here."
     }
     action={onCreateBooking ? {
-      label: "Create Booking",
+      label: "Create booking",
       onClick: onCreateBooking,
     } : undefined}
     variant="inline"
@@ -181,7 +138,7 @@ export const NoCustomersState = ({ onAddCustomer }: { onAddCustomer: () => void 
     title="No customers yet"
     description="Add your first customer to start building your client database. Track rentals, preferences, and history."
     action={{
-      label: "Add Customer",
+      label: "Add customer",
       onClick: onAddCustomer,
     }}
   />

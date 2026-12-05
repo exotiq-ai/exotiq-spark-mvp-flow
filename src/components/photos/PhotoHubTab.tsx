@@ -1,39 +1,38 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { motion } from 'framer-motion';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { uploadMetrics, formatBytes } from '@/lib/uploadMetrics';
 import {
-  Image,
   Upload,
   ListChecks,
-  Car,
-  Star,
   AlertTriangle,
   Camera,
-  ArrowRight,
-  Sparkles,
   ChevronDown,
   ChevronRight,
-  Plus,
-  TrendingDown,
-  Zap,
   Trash2,
   Loader2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CANVAS_ROW_HOVER } from '@/lib/canvasRow';
 import { usePhotoHubStats, useVehiclePhotos } from '@/hooks/useVehiclePhotos';
 import { usePhotoReviewQueue } from '@/hooks/usePhotoReviewQueue';
 import { toast } from 'sonner';
 import { BulkUploadModal } from './BulkUploadModal';
 import { PhotoReviewQueue } from './PhotoReviewQueue';
 import { VehiclePhotoManager } from './VehiclePhotoManager';
-import { AddVehicleFromPhotoWizard } from './AddVehicleFromPhotoWizard';
 import { EmptyState } from '@/components/common/EmptyState';
+import { describeFunctionError } from '@/lib/functionError';
+import { KpiRail } from '@/components/common/KpiRail';
+import { missingPhotosLine, photoCoverage, photoKpis } from '@/lib/fleetTabKpis';
+import { vehicleSubtitle } from '@/lib/fleetCardStatus';
+import { showMoreSlice, SHOW_MORE_STEP } from '@/lib/showMore';
+import { ShowMoreRow } from '@/components/dashboard/ShowMoreRow';
+
+/** Cars listed under "Vehicles missing photos" before the shared "Show N more" row. */
+const MISSING_PREVIEW = 3;
 
 interface Vehicle {
   id: string;
@@ -57,9 +56,19 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
   const [showReviewQueue, setShowReviewQueue] = useState(false);
   const [expandedVehicle, setExpandedVehicle] = useState<string | null>(null);
   const [uploadForVehicle, setUploadForVehicle] = useState<string | null>(null);
-  const [addVehicleWizardOpen, setAddVehicleWizardOpen] = useState(false);
   const [isCleaningUp, setIsCleaningUp] = useState(false);
   const previousQueueCountRef = useRef<number>(queueCount);
+
+  const [missingCount, setMissingCount] = useState(MISSING_PREVIEW);
+  const [vehicleCount, setVehicleCount] = useState(SHOW_MORE_STEP);
+  const vehiclePage = showMoreSlice(vehicles, vehicleCount, { keep: (v) => v.id === expandedVehicle });
+  // One source for the line, the list, its button and the summary figure: the vehicles on screen.
+  // (The stats query also counts archived cars, which is why the line once said 31 above "Show all 30".)
+  const { missing: vehiclesMissingPhotos, withPhotos: vehiclesWithPhotos } = photoCoverage(vehicles, photoCountByVehicle);
+  // The preview ends like every other list: the shared "Show N more" row, which lists the rest in one press.
+  const missingPage = showMoreSlice(vehiclesMissingPhotos, missingCount, {
+    step: Math.max(1, vehiclesMissingPhotos.length),
+  });
 
   const loading = vehiclesLoading || statsLoading;
   const hasError = photosError || queueError;
@@ -106,7 +115,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
       refetchQueue?.();
     } catch (error) {
       toast.error('Cleanup failed', {
-        description: error instanceof Error ? error.message : 'Unknown error',
+        description: await describeFunctionError(error, 'The cleanup did not finish. Please try again.'),
       });
     } finally {
       setIsCleaningUp(false);
@@ -119,10 +128,10 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
         <CardContent className="py-12">
           <div className="text-center space-y-4">
             <div className="h-12 w-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto">
-              <AlertTriangle className="h-6 w-6 text-destructive" />
+              <AlertTriangle className="h-6 w-6 text-destructive-text" />
             </div>
             <div>
-              <h3 className="font-semibold text-destructive">Failed to load Photo Hub</h3>
+              <h2 className="font-semibold text-destructive-text">Photos could not be loaded</h2>
               <p className="text-sm text-muted-foreground mt-1">
                 {photosError || queueError || 'Unable to connect to the database'}
               </p>
@@ -134,7 +143,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                 refetchQueue?.();
               }}
             >
-              Try Again
+              Try again
             </Button>
           </div>
         </CardContent>
@@ -150,7 +159,7 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
           onClick={handleBackFromReview}
           className="mb-2"
         >
-          ← Back to Photo Hub
+          ← Back to photos
         </Button>
         <PhotoReviewQueue vehicles={vehicles} />
       </div>
@@ -159,295 +168,177 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
 
   return (
     <div className="space-y-6">
-      {/* Header Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold flex items-center gap-2">
-            <Camera className="h-5 w-5 text-primary" />
-            Photo Hub
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Manage vehicle photos with AI-powered analysis
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {queueCount > 0 && (
-            <Button 
-              variant="outline" 
-              onClick={() => setShowReviewQueue(true)}
-              className="relative"
-            >
-              <ListChecks className="h-4 w-4 mr-2" />
-              Review Queue
-              <Badge 
-                variant="destructive" 
-                className="absolute -top-2 -right-2 h-5 min-w-[20px] px-1"
-              >
-                {queueCount}
-              </Badge>
-            </Button>
-          )}
-          {stats.unmatchedPhotos === 0 && stats.totalPhotos > 0 && (
-            <Button 
-              variant="outline" 
-              size="sm"
-              onClick={handleCleanup}
-              disabled={isCleaningUp}
-              className="text-muted-foreground"
-            >
-              {isCleaningUp ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Trash2 className="h-4 w-4 mr-2" />
-              )}
-              Clean Up
-            </Button>
-          )}
-          <Button variant="outline" onClick={() => setAddVehicleWizardOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Vehicle
+      {/* Actions. The tab bar already names the page, so there is no second title here.
+          Bulk Upload leads and takes the full row on phones; the rest wrap under it. */}
+      <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+        {/* Phone: the actions share the row at equal widths, so they read as one set. */}
+        <Button onClick={() => setUploadModalOpen(true)} className="flex-1 sm:flex-none sm:order-last">
+          <Upload className="h-4 w-4 mr-2" />
+          Bulk upload
+        </Button>
+        {queueCount > 0 && (
+          <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setShowReviewQueue(true)}>
+            <ListChecks className="h-4 w-4 mr-2" />
+            Review queue
+            <Badge variant="destructive" className="ml-2 h-5 min-w-[20px] px-1 tabular-nums">
+              {queueCount}
+            </Badge>
           </Button>
-          <Button onClick={() => setUploadModalOpen(true)}>
-            <Upload className="h-4 w-4 mr-2" />
-            Bulk Upload
+        )}
+        {stats.unmatchedPhotos === 0 && stats.totalPhotos > 0 && (
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={handleCleanup}
+            disabled={isCleaningUp}
+            className="text-muted-foreground"
+          >
+            {isCleaningUp ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4 mr-2" />
+            )}
+            Clean up
           </Button>
-        </div>
+        )}
+        {/* No second "new vehicle" button here: the page header's "Add vehicle" is on every tab. */}
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard
-          title="Total Photos"
-          value={stats.totalPhotos}
-          icon={Image}
-          loading={loading}
-        />
-        <StatCard
-          title="Vehicles with Photos"
-          value={stats.vehiclesWithPhotos}
-          subtitle={`${stats.vehiclesWithPhotos} of ${vehicles.length} vehicles`}
-          icon={Car}
-          loading={loading}
-          highlight={stats.vehiclesWithPhotos === vehicles.length}
-        />
-        <StatCard
-          title="Hero Photos"
-          value={stats.heroPhotos}
-          subtitle={stats.heroPhotos === vehicles.length ? 'All set!' : `${stats.heroPhotos} of ${vehicles.length} set`}
-          icon={Star}
-          loading={loading}
-        />
-        <StatCard
-          title="Pending Review"
-          value={stats.unmatchedPhotos}
-          icon={ListChecks}
-          loading={loading}
-          onClick={() => stats.unmatchedPhotos > 0 && setShowReviewQueue(true)}
-          clickable={stats.unmatchedPhotos > 0}
-        />
-      </div>
-      {/* Session Metrics Banner */}
+      {/* Summary: nothing is drawn before the first photo (the empty state below covers that) */}
+      {loading ? (
+        <div className="h-14 rounded-lg bg-muted animate-pulse" aria-hidden="true" />
+      ) : (
+        <KpiRail label="Photo totals" items={photoKpis({ ...stats, vehiclesWithPhotos }, vehicles.length)} />
+      )}
+
+      {/* What this session's uploads saved */}
       {uploadMetrics.hasEntries() && (() => {
         const sessionStats = uploadMetrics.getSessionStats();
         return (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center gap-4 p-3 rounded-lg bg-muted/50 border text-sm"
-          >
-            <span className="font-medium text-foreground">Session Summary</span>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground tabular-nums">
+            <span className="font-medium text-foreground">This session</span>
             {sessionStats.savedBytes > 0 && (
-              <span className="flex items-center gap-1 text-muted-foreground">
-                <TrendingDown className="h-3.5 w-3.5 text-success" />
+              <span>
                 Saved {formatBytes(sessionStats.savedBytes)} ({Math.round(sessionStats.compressionRatio * 100)}% smaller)
               </span>
             )}
             {sessionStats.autoMatchCount > 0 && (
-              <span className="flex items-center gap-1 text-muted-foreground">
-                <Zap className="h-3.5 w-3.5 text-primary" />
+              <span>
                 Auto-matched {sessionStats.autoMatchCount}/{sessionStats.totalUploads}
               </span>
             )}
-          </motion.div>
+          </p>
         );
       })()}
 
       {/* Quick Actions / Empty State */}
       {stats.totalPhotos === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="py-12">
-          <EmptyState
-            icon={Camera}
-            title="No photos yet"
-            description="Upload vehicle photos to get started. AI will automatically analyze and categorize each photo."
-            action={{
-              label: "Upload Photos",
-              onClick: () => setUploadModalOpen(true),
-            }}
-          />
-          </CardContent>
-        </Card>
+        // The shared empty state sits flat on the page: no dashed card around it.
+        <EmptyState
+          icon={Camera}
+          title="No photos yet"
+          description="Upload vehicle photos to get started. Each photo is analysed and sorted automatically."
+          action={{
+            label: "Upload photos",
+            onClick: () => setUploadModalOpen(true),
+          }}
+        />
       ) : (
-        <div className="grid md:grid-cols-2 gap-4">
-          {/* Vehicles Needing Photos */}
-          {stats.vehiclesWithoutPhotos > 0 && (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-500" />
-                  Vehicles Missing Photos
-                </CardTitle>
-                <CardDescription>
-                  {stats.vehiclesWithoutPhotos} vehicle{stats.vehiclesWithoutPhotos !== 1 ? 's' : ''} without any photos
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {vehicles
-                    .filter(v => !photoCountByVehicle[v.id] || photoCountByVehicle[v.id] === 0)
-                    .slice(0, 3)
-                    .map(vehicle => (
-                      <div 
-                        key={vehicle.id}
-                        className="flex items-center justify-between p-2 rounded-lg bg-muted/50"
-                      >
-                        <div className="flex items-center gap-2">
-                          <Car className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">{vehicle.name}</span>
-                        </div>
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => {
-                            setUploadForVehicle(vehicle.id);
-                            setUploadModalOpen(true);
-                          }}
-                        >
-                          <Upload className="h-3 w-3 mr-1" />
-                          Add
-                        </Button>
-                      </div>
-                    ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* AI Analysis Summary */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-primary" />
-                Photo Quality
-              </CardTitle>
-              <CardDescription>
-                Average quality score across all photos
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-4">
-                <div className="relative h-20 w-20">
-                  <svg className="h-20 w-20 -rotate-90">
-                    <circle
-                      cx="40"
-                      cy="40"
-                      r="36"
-                      className="fill-none stroke-muted stroke-[8]"
-                    />
-                    <circle
-                      cx="40"
-                      cy="40"
-                      r="36"
-                      className={cn(
-                        'fill-none stroke-[8] transition-all duration-500',
-                        stats.averageQualityScore >= 80 
-                          ? 'stroke-success' 
-                          : stats.averageQualityScore >= 50 
-                            ? 'stroke-amber-500' 
-                            : 'stroke-destructive'
-                      )}
-                      strokeLinecap="round"
-                      strokeDasharray={`${(stats.averageQualityScore / 100) * 226} 226`}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-xl font-bold">{stats.averageQualityScore}%</span>
-                  </div>
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm text-muted-foreground">
-                    {stats.averageQualityScore >= 80 
-                      ? 'Excellent photo quality across your fleet'
-                      : stats.averageQualityScore >= 50
-                        ? 'Good quality, some photos could be improved'
-                        : 'Consider retaking some low-quality photos'}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        vehiclesMissingPhotos.length > 0 && (
+          // A section on the page, not a box: a title, a line, and hairline rows (as on the other tabs).
+          <section aria-labelledby="missing-photos-heading">
+            {/* A section title is an h2 on every Fleet tab. */}
+            <h2 id="missing-photos-heading" className="section-title flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden />
+              Vehicles missing photos
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{missingPhotosLine(vehiclesMissingPhotos.length)}</p>
+            <ul className="mt-2 divide-y divide-border border-y border-border">
+              {missingPage.shown
+                .map(vehicle => (
+                  <li
+                    key={vehicle.id}
+                    className="flex items-center justify-between gap-2 py-1.5"
+                  >
+                    <span className="row-title text-sm min-w-0 break-words">{vehicle.name}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-10 lg:h-9 flex-shrink-0"
+                      aria-label={`Add photos for ${vehicle.name}`}
+                      onClick={() => {
+                        setUploadForVehicle(vehicle.id);
+                        setUploadModalOpen(true);
+                      }}
+                    >
+                      <Upload className="h-3 w-3 mr-1" />
+                      Add
+                    </Button>
+                  </li>
+                ))}
+            </ul>
+            <ShowMoreRow
+              nextStep={missingPage.nextStep}
+              shown={missingPage.shown.length}
+              total={vehiclesMissingPhotos.length}
+              noun="vehicles missing photos"
+              onShowMore={() => setMissingCount(vehiclesMissingPhotos.length)}
+            />
+          </section>
+        )
       )}
 
       {/* Vehicle Photo Browser */}
       {stats.totalPhotos > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Car className="h-4 w-4 text-primary" />
-              Photos by Vehicle
-            </CardTitle>
-            <CardDescription>
-              Click a vehicle to manage its photos
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {vehicles.map(vehicle => {
+        <section aria-labelledby="photos-by-vehicle-heading">
+          <h2 id="photos-by-vehicle-heading" className="section-title">Photos by vehicle</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Select a vehicle to manage its photos. A complete listing has 11.</p>
+          {/* Paged like the other lists: 24 rows, then "Show 24 more". An open vehicle stays mounted. */}
+          <div className="mt-2 divide-y divide-border border-y border-border">
+            {vehiclePage.shown.map(vehicle => {
               const count = photoCountByVehicle[vehicle.id] || 0;
               const isExpanded = expandedVehicle === vehicle.id;
-              
+              const subtitle = vehicleSubtitle(vehicle.name, vehicle);
+
               return (
-                <Collapsible 
-                  key={vehicle.id} 
-                  open={isExpanded} 
+                <Collapsible
+                  key={vehicle.id}
+                  open={isExpanded}
                   onOpenChange={(open) => setExpandedVehicle(open ? vehicle.id : null)}
                 >
                   <CollapsibleTrigger asChild>
                     <Button
                       variant="ghost"
-                      className="w-full justify-between hover:bg-muted/50 h-auto py-3"
+                      className={cn("h-auto min-h-10 justify-between gap-3 whitespace-normal py-3", CANVAS_ROW_HOVER)}
                     >
-                      <div className="flex items-center gap-3">
-                        <Car className="h-4 w-4 text-muted-foreground" />
-                        <div className="text-left">
-                          <p className="font-medium">{vehicle.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {vehicle.year} {vehicle.make} {vehicle.model}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge 
-                          variant="outline" 
+                      <span className="text-left min-w-0">
+                        {/* The name wraps rather than being cut; the second line only shows what the
+                            name does not already say. */}
+                        <span className="row-title block text-sm break-words">{vehicle.name}</span>
+                        {subtitle && <span className="block text-xs text-muted-foreground truncate">{subtitle}</span>}
+                      </span>
+                      <span className="flex items-center gap-2 flex-shrink-0">
+                        <Badge
+                          variant="outline"
                           className={cn(
-                            'text-xs',
-                            count >= 8 && 'border-success/50 text-success',
-                            count >= 4 && count < 8 && 'border-amber-500/50 text-amber-600',
+                            'text-xs tabular-nums',
+                            count >= 8 && 'border-success/50 text-success-text',
+                            count >= 4 && count < 8 && 'border-warning/50 text-warning-text',
                             count < 4 && 'border-muted-foreground/30 text-muted-foreground'
                           )}
                         >
-                          <Camera className="h-3 w-3 mr-1" />
-                          {count}/11
+                          <Camera className="h-3 w-3 mr-1" aria-hidden="true" />
+                          <span aria-label={`${count} of 11 photos`}>{count}/11</span>
                         </Badge>
                         {isExpanded ? (
-                          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                          <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         ) : (
-                          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         )}
-                      </div>
+                      </span>
                     </Button>
                   </CollapsibleTrigger>
-                  <CollapsibleContent className="pt-2 pb-4 px-2">
+                  <CollapsibleContent className="pt-2 pb-4">
                     <VehiclePhotoManager
                       vehicleId={vehicle.id}
                       vehicleName={vehicle.name}
@@ -461,8 +352,15 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
                 </Collapsible>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+          <ShowMoreRow
+            nextStep={vehiclePage.nextStep}
+            shown={vehiclePage.shown.length}
+            total={vehicles.length}
+            noun="vehicles"
+            onShowMore={() => setVehicleCount((c) => c + SHOW_MORE_STEP)}
+          />
+        </section>
       )}
 
       {/* Bulk Upload Modal */}
@@ -487,92 +385,6 @@ export const PhotoHubTab = ({ vehicles, loading: vehiclesLoading }: PhotoHubTabP
           refetchQueue?.();
         }}
       />
-
-      {/* Add Vehicle from Photo Wizard */}
-      <AddVehicleFromPhotoWizard
-        open={addVehicleWizardOpen}
-        onOpenChange={setAddVehicleWizardOpen}
-        onComplete={() => {
-          refetchStats?.();
-          refetchPhotos?.();
-        }}
-      />
     </div>
-  );
-};
-
-// Stat Card Component
-interface StatCardProps {
-  title: string;
-  value: number;
-  subtitle?: string;
-  icon: React.ComponentType<{ className?: string }>;
-  loading?: boolean;
-  highlight?: boolean;
-  warning?: boolean;
-  onClick?: () => void;
-  clickable?: boolean;
-}
-
-const StatCard = ({
-  title,
-  value,
-  subtitle,
-  icon: Icon,
-  loading,
-  highlight,
-  warning,
-  onClick,
-  clickable,
-}: StatCardProps) => {
-  return (
-    <motion.div whileHover={clickable ? { scale: 1.02 } : undefined}>
-      <Card 
-        className={cn(
-          'transition-colors',
-          clickable && 'cursor-pointer hover:border-primary/50',
-          highlight && 'border-success/50 bg-success/5',
-          warning && 'border-amber-500/30 bg-amber-500/5'
-        )}
-        onClick={onClick}
-      >
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between">
-            <div className="space-y-1">
-              <p className="text-sm text-muted-foreground">{title}</p>
-              {loading ? (
-                <Skeleton className="h-8 w-16" />
-              ) : (
-                <p className={cn(
-                  'text-2xl font-bold',
-                  highlight && 'text-success',
-                  warning && 'text-amber-600'
-                )}>
-                  {value}
-                </p>
-              )}
-              {subtitle && (
-                <p className="text-xs text-muted-foreground">{subtitle}</p>
-              )}
-            </div>
-            <div className={cn(
-              'p-2 rounded-lg',
-              highlight ? 'bg-success/10' : warning ? 'bg-amber-500/10' : 'bg-primary/10'
-            )}>
-              <Icon className={cn(
-                'h-5 w-5',
-                highlight ? 'text-success' : warning ? 'text-amber-500' : 'text-primary'
-              )} />
-            </div>
-          </div>
-          {clickable && (
-            <div className="flex items-center gap-1 mt-2 text-xs text-primary">
-              <span>View queue</span>
-              <ArrowRight className="h-3 w-3" />
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </motion.div>
   );
 };

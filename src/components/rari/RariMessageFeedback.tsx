@@ -74,7 +74,7 @@ export const RariMessageFeedback = ({
         className={cn(
           'rounded-full p-1 transition-colors disabled:opacity-50',
           rating === 'positive'
-            ? 'text-emerald-500'
+            ? 'text-success-text'
             : 'text-muted-foreground/50 hover:text-foreground'
         )}
       >
@@ -89,7 +89,7 @@ export const RariMessageFeedback = ({
         className={cn(
           'rounded-full p-1 transition-colors disabled:opacity-50',
           rating === 'negative'
-            ? 'text-destructive'
+            ? 'text-destructive-text'
             : 'text-muted-foreground/50 hover:text-foreground'
         )}
       >

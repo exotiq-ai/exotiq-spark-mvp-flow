@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsBlock, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog,
   DialogContent,
@@ -13,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Loader2, Download, ShieldCheck, FileText, AlertCircle, CheckCircle2, ExternalLink } from "lucide-react";
+import { Loader2, Download, AlertCircle, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTeam } from "@/contexts/TeamContext";
@@ -25,6 +24,12 @@ import {
   type LegalDocType,
 } from "@/lib/legal/versions";
 import { featureFlags } from "@/lib/featureFlags";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
+import { canOfferAccept, legalDocumentLabel, legalLoadPhase, legalRowState } from "@/lib/legalAcceptanceState";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatTeamDateTime } from "@/lib/teamDateTime";
+import { humanizeKey } from "@/lib/teamHubLabels";
 import { ComplianceSection } from "./ComplianceSection";
 
 interface AcceptanceRow {
@@ -67,6 +72,8 @@ export const LegalSection = () => {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<AcceptanceRow[]>([]);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dpaAgreed, setDpaAgreed] = useState(false);
   const [submittingDpa, setSubmittingDpa] = useState(false);
 
@@ -91,12 +98,17 @@ export const LegalSection = () => {
       .limit(200);
     if (error) {
       console.error("Failed to load acceptances", error);
-      toast({ title: "Could not load legal history", variant: "destructive" });
+      // Shown inline (with Retry) in place of the rows: a failed load must never read as "Not yet accepted".
+      setLoadError(describeError(error));
     } else {
       setRows((data ?? []) as unknown as AcceptanceRow[]);
+      setHasLoaded(true);
+      setLoadError(null);
     }
     setLoading(false);
   };
+
+  const phase = legalLoadPhase({ loading, hasLoaded, loadFailed: loadError !== null });
 
   useEffect(() => {
     load();
@@ -113,7 +125,28 @@ export const LegalSection = () => {
     }
   }
 
-  const dpaAccepted = currentByDoc.get("dpa")?.version === LEGAL_DOCS.dpa.version;
+  const dpaState = legalRowState({
+    phase,
+    acceptedVersion: currentByDoc.get("dpa")?.version,
+    currentVersion: LEGAL_DOCS.dpa.version,
+  });
+  const dpaAccepted = dpaState === "accepted";
+
+  const loadErrorNotice = (
+    <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-2 text-sm">
+        <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-destructive-text" aria-hidden="true" />
+        <p>
+          Couldn't load your acceptance record.{" "}
+          <span className="text-muted-foreground">{loadError}</span>
+        </p>
+      </div>
+      <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={load} disabled={loading}>
+        {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+        Retry
+      </Button>
+    </div>
+  );
 
   const handleAcceptDpa = async () => {
     if (!dpaAgreed || submittingDpa) return;
@@ -136,7 +169,7 @@ export const LegalSection = () => {
       await load();
     } catch (e) {
       console.error(e);
-      toast({ title: "Could not record DPA acceptance", variant: "destructive" });
+      toast({ title: "Could not record DPA acceptance", description: await describeFunctionError(e), variant: "destructive" });
     } finally {
       setSubmittingDpa(false);
     }
@@ -179,7 +212,7 @@ export const LegalSection = () => {
       await load();
     } catch (e) {
       console.error(e);
-      toast({ title: "Could not record acceptance", variant: "destructive" });
+      toast({ title: "Could not record acceptance", description: await describeFunctionError(e), variant: "destructive" });
     } finally {
       setSubmittingAccept(false);
     }
@@ -206,110 +239,103 @@ export const LegalSection = () => {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="space-y-6">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-semibold">Legal & Agreements</h2>
-        </div>
-
+      <div className="space-y-8">
         {/* Current published versions */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Current policies</CardTitle>
-            <CardDescription>
+        <SettingsSection
+          title="Current policies"
+          description={
+            <>
               The versions of exotiq's legal documents currently in force.
               {canAcceptForTeam
                 ? " As an account owner or admin, you can accept any policy on behalf of your organization."
                 : ""}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="divide-y divide-border">
-              {(Object.keys(LEGAL_DOCS) as LegalDocType[]).map((t) => {
-                const doc = LEGAL_DOCS[t];
-                const accepted = currentByDoc.get(t);
-                const isCurrent = accepted?.version === doc.version;
-                const status: "accepted" | "older" | "missing" = isCurrent
-                  ? "accepted"
-                  : accepted
-                    ? "older"
-                    : "missing";
-                return (
-                  <li key={t} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <a
-                        href={doc.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium hover:underline"
-                      >
-                        {doc.label}
-                      </a>
-                      <p className="text-xs text-muted-foreground">
-                        v{doc.version} · Effective {doc.effectiveDate}
-                        {doc.lastUpdated && doc.lastUpdated !== doc.effectiveDate
-                          ? ` · Updated ${doc.lastUpdated}`
-                          : ""}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {status === "accepted" ? (
-                        <Badge variant="secondary" className="gap-1">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Accepted
-                        </Badge>
-                      ) : status === "older" ? (
-                        <Badge variant="outline">Older version on file</Badge>
+            </>
+          }
+        >
+          {phase === "error" && <SettingsBlock className="py-4">{loadErrorNotice}</SettingsBlock>}
+          <ul className="divide-y divide-border" aria-busy={phase === "loading"}>
+            {(Object.keys(LEGAL_DOCS) as LegalDocType[]).map((t) => {
+              const doc = LEGAL_DOCS[t];
+              const status = legalRowState({
+                phase,
+                acceptedVersion: currentByDoc.get(t)?.version,
+                currentVersion: doc.version,
+              });
+              return (
+                // The status sits at the right of every row, whatever the length of the title (the title wraps
+                // instead of pushing the badge onto a line of its own), so it reads as one column.
+                <li key={t} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <a
+                      href={doc.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="link-hit text-sm font-medium text-primary-text underline-offset-2 hover:underline"
+                    >
+                      {/* Looks like a link without a hover (touch): link colour and the same external-link mark
+                          as the accept dialog's "Open full document". Inline, so the mark follows the last word. */}
+                      {doc.label}
+                      <ExternalLink className="ml-1 inline-block h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      v{doc.version} · Effective {doc.effectiveDate}
+                      {doc.lastUpdated && doc.lastUpdated !== doc.effectiveDate
+                        ? ` · Updated ${doc.lastUpdated}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {status === "loading" ? (
+                      <Skeleton className="h-5 w-24 rounded-full" />
+                    ) : status === "error" ? null : status === "accepted" ? (
+                      <Badge variant="success">Accepted</Badge>
+                    ) : status === "older" ? (
+                      <Badge variant="warning">Older version on file</Badge>
+                    ) : (
+                      <Badge variant="neutral">Not yet accepted</Badge>
+                    )}
+                    {canOfferAccept(status) && (
+                      canAcceptForTeam ? (
+                        <Button size="sm" variant="outline" onClick={() => openAcceptDialog(t)}>
+                          {status === "older" ? "Accept update" : "Accept"}
+                        </Button>
                       ) : (
-                        <Badge variant="outline">Not yet accepted</Badge>
-                      )}
-                      {status !== "accepted" && (
-                        canAcceptForTeam ? (
-                          <Button
-                            size="sm"
-                            variant={status === "older" ? "outline" : "default"}
-                            onClick={() => openAcceptDialog(t)}
-                          >
-                            {status === "older" ? "Accept update" : "Accept"}
-                          </Button>
-                        ) : (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <span className="text-[11px] text-muted-foreground italic">
-                                Owner/admin only
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              Only an account owner or admin can accept on behalf of your organization.
-                            </TooltipContent>
-                          </Tooltip>
-                        )
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="text-xs text-muted-foreground">
+                              Owner/admin only
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            Only an account owner or admin can accept on behalf of your organization.
+                          </TooltipContent>
+                        </Tooltip>
+                      )
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </SettingsSection>
 
         {/* DPA execution */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Data Processing Agreement</CardTitle>
-            <CardDescription>
-              Required for organizations processing personal data of EU/UK residents
-              (GDPR Article 28). Optional otherwise.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {dpaAccepted ? (
-              <Alert>
-                <CheckCircle2 className="h-4 w-4" />
-                <AlertDescription>
-                  Your organization has executed the current DPA (v{LEGAL_DOCS.dpa.version}).
-                </AlertDescription>
-              </Alert>
+        <SettingsSection
+          title="Data Processing Agreement"
+          description="Required for organizations processing personal data of EU/UK residents (GDPR Article 28). Optional otherwise."
+        >
+          <SettingsBlock className="space-y-3 py-4">
+            {dpaState === "loading" ? (
+              <Skeleton className="h-10 w-full" />
+            ) : dpaState === "error" ? (
+              <p className="text-sm text-muted-foreground">
+                Shown once your acceptance record has loaded.
+              </p>
+            ) : dpaAccepted ? (
+              <p className="text-sm">
+                Your organization has executed the current DPA (v{LEGAL_DOCS.dpa.version}).
+              </p>
             ) : canExecuteDpa ? (
               <>
                 <label className="flex items-start gap-2 text-sm">
@@ -323,7 +349,7 @@ export const LegalSection = () => {
                 <Button onClick={handleAcceptDpa} disabled={!dpaAgreed || submittingDpa}>
                   {submittingDpa ? (
                     <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
                       Recording…
                     </>
                   ) : (
@@ -332,70 +358,77 @@ export const LegalSection = () => {
                 </Button>
               </>
             ) : (
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription>
-                  Only an account owner or admin can execute the DPA on behalf of your organization.
-                </AlertDescription>
-              </Alert>
+              <p className="text-sm text-muted-foreground">
+                Only an account owner or admin can execute the DPA on behalf of your organization.
+              </p>
             )}
-          </CardContent>
-        </Card>
+          </SettingsBlock>
+        </SettingsSection>
 
         {/* History + export */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base">Acceptance history</CardTitle>
-              <CardDescription>
-                Tamper-evident record of every agreement you've accepted on this account.
-              </CardDescription>
-            </div>
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={rows.length === 0}>
-              <Download className="h-4 w-4 mr-2" />
-              Export JSON
+        <SettingsSection
+          title="Acceptance history"
+          description="Tamper-evident record of every agreement you've accepted on this account."
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              disabled={phase !== "ready" || rows.length === 0}
+            >
+              <Download className="h-4 w-4 mr-2" aria-hidden="true" />
+              Download record
             </Button>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading…
-              </div>
-            ) : rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No acceptances on file yet.</p>
-            ) : (
-              <ul className="space-y-3">
-                {rows.map((r) => (
-                  <li key={r.id} className="rounded-md border border-border/60 p-3">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <Badge variant="outline" className="capitalize">
-                        <FileText className="h-3 w-3 mr-1" />
-                        {r.event_type.replace(/_/g, " ")}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(r.accepted_at).toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="text-sm space-y-1">
-                      {(r.documents_accepted ?? []).map((d, i) => (
-                        <div key={i} className="text-xs text-muted-foreground">
-                          <span className="font-medium text-foreground capitalize">{d.document_type}</span>
-                          {" "}· v{d.version}
-                        </div>
-                      ))}
-                    </div>
-                    {r.ip_address && (
-                      <p className="text-[11px] text-muted-foreground mt-2">
-                        IP {r.ip_address}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+          }
+        >
+          {phase === "loading" ? (
+            // The same flat skeleton rows as the lists above: one loading style on the page.
+            <ul className="divide-y divide-border" aria-busy="true" aria-label="Loading acceptance history" data-testid="acceptance-history-loading">
+              {[0, 1].map((i) => (
+                <li key={i} className="space-y-2 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-3 w-28" />
+                  </div>
+                  <Skeleton className="h-3 w-48" />
+                </li>
+              ))}
+            </ul>
+          ) : phase === "error" ? (
+            <SettingsBlock className="py-4 text-sm text-muted-foreground">
+              Shown once your acceptance record has loaded. Use Retry above.
+            </SettingsBlock>
+          ) : rows.length === 0 ? (
+            <SettingsBlock className="py-4 text-sm text-muted-foreground">No acceptances on file yet.</SettingsBlock>
+          ) : (
+            <ul className="divide-y divide-border">
+              {rows.map((r) => (
+                <li key={r.id} className="py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-sm font-medium">{humanizeKey(r.event_type)}</span>
+                    <time dateTime={r.accepted_at} className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {formatTeamDateTime(r.accepted_at)}
+                    </time>
+                  </div>
+                  <div className="mt-1 space-y-0.5">
+                    {(r.documents_accepted ?? []).map((d, i) => (
+                      <div key={i} className="text-xs text-muted-foreground tabular-nums">
+                        {/* The document's name, as the list above gives it; never the database key ("Aup"). */}
+                        <span className="font-medium text-foreground">{legalDocumentLabel(d.document_type)}</span>
+                        {" "}· <span className="whitespace-nowrap">v{d.version}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {r.ip_address && (
+                    <p className="text-xs text-muted-foreground mt-1 tabular-nums">
+                      IP {r.ip_address}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </SettingsSection>
 
         {featureFlags.complianceEuUk && <ComplianceSection />}
 
@@ -416,10 +449,10 @@ export const LegalSection = () => {
                     href={activeDoc.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                    className="link-hit inline-flex items-center gap-1 text-sm text-primary-text hover:underline"
                   >
                     Open full document
-                    <ExternalLink className="h-3 w-3" />
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   </a>
 
                   <label className="flex items-start gap-2 text-sm">

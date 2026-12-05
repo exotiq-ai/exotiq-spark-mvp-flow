@@ -229,7 +229,7 @@ export const TenantDocumentSigner = ({ documentId, open, onOpenChange, onSigned 
             <div className="min-w-0">
               <p className="font-medium truncate">{doc?.title ?? "Loading…"}</p>
               {doc?.doc_ref && (
-                <Badge variant="outline" className="font-mono text-[10px] mt-0.5">
+                <Badge variant="outline" className="font-mono text-xs mt-0.5">
                   {doc.doc_ref}
                 </Badge>
               )}
@@ -291,8 +291,9 @@ export const TenantDocumentSigner = ({ documentId, open, onOpenChange, onSigned 
                     size="sm" variant="ghost"
                     disabled={currentPage <= 1}
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    aria-label="Previous page"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </Button>
                   <span className="text-xs text-muted-foreground">
                     Page {currentPage} of {numPages}
@@ -301,8 +302,9 @@ export const TenantDocumentSigner = ({ documentId, open, onOpenChange, onSigned 
                     size="sm" variant="ghost"
                     disabled={currentPage >= numPages}
                     onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
+                    aria-label="Next page"
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </div>
               )}
@@ -375,7 +377,7 @@ export const TenantDocumentSigner = ({ documentId, open, onOpenChange, onSigned 
               >
                 {submitting ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Signing…</> : "Sign and submit"}
               </Button>
-              <p className="text-[10px] text-muted-foreground text-center">
+              <p className="text-xs text-muted-foreground text-center">
                 Electronic signature recorded under ESIGN Act and UETA.
               </p>
             </div>

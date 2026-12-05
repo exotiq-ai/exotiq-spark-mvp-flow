@@ -5,6 +5,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
+import { InlineList } from '@/components/common/InlineList';
 
 interface PinnedMessage {
   id: string;
@@ -37,18 +38,20 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
   const latestPinned = pinnedMessages[0];
 
   return (
-    <div className="border-b border-border bg-accent/20">
+    <div className="border-b border-border bg-muted/40">
       {/* Collapsed View - Single Pinned Message */}
       <div
         className={cn(
-          "flex items-center gap-3 px-4 py-2 cursor-pointer hover:bg-accent/30 transition-colors",
+          "flex items-center gap-3 px-4 py-2 cursor-pointer hover:bg-muted transition-colors",
           isExpanded && "border-b border-border/50"
         )}
         onClick={() => pinnedMessages.length > 1 && setIsExpanded(!isExpanded)}
       >
-        <Pin className="h-4 w-4 text-primary shrink-0" />
+        <Pin className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
         
         <button
+          type="button"
+          aria-label={`Go to pinned message${latestPinned.message?.sender_name ? ` from ${latestPinned.message.sender_name}` : ''}`}
           onClick={(e) => {
             e.stopPropagation();
             if (latestPinned.message) {
@@ -57,13 +60,13 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
           }}
           className="flex-1 text-left min-w-0"
         >
-          <p className="text-sm text-foreground truncate">
+          <span className="block text-sm text-foreground truncate">
             {latestPinned.message?.content || 'Pinned message'}
-          </p>
+          </span>
           {latestPinned.message?.sender_name && (
-            <p className="text-xs text-muted-foreground">
+            <span className="block text-xs text-muted-foreground">
               by {latestPinned.message.sender_name}
-            </p>
+            </span>
           )}
         </button>
 
@@ -75,11 +78,21 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
           )}
           
           {pinnedMessages.length > 1 && (
-            <Button variant="ghost" size="icon" className="h-6 w-6">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 lg:h-6 lg:w-6"
+              aria-label={isExpanded ? 'Hide pinned messages' : 'Show all pinned messages'}
+              aria-expanded={isExpanded}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsExpanded(!isExpanded);
+              }}
+            >
               {isExpanded ? (
-                <ChevronUp className="h-3 w-3" />
+                <ChevronUp className="h-3 w-3" aria-hidden="true" />
               ) : (
-                <ChevronDown className="h-3 w-3" />
+                <ChevronDown className="h-3 w-3" aria-hidden="true" />
               )}
             </Button>
           )}
@@ -87,13 +100,14 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+            className="h-10 w-10 text-muted-foreground hover:text-destructive-text lg:h-6 lg:w-6"
             onClick={(e) => {
               e.stopPropagation();
               onUnpin(latestPinned.message_id);
             }}
+            aria-label="Unpin message"
           >
-            <X className="h-3 w-3" />
+            <X className="h-3 w-3" aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -111,33 +125,35 @@ export const PinnedMessagesBar: React.FC<PinnedMessagesBarProps> = ({
               {pinnedMessages.slice(1).map((pinned) => (
                 <div
                   key={pinned.id}
-                  className="flex items-center gap-3 px-4 py-2 hover:bg-accent/30 transition-colors border-b border-border/30 last:border-0"
+                  className="flex items-center gap-3 px-4 py-2 hover:bg-muted transition-colors border-b border-border/30 last:border-0"
                 >
-                  <div className="w-4" /> {/* Spacer to align with pin icon */}
+                  <div className="w-4 shrink-0" aria-hidden="true" />
                   
                   <button
+                    type="button"
                     onClick={() => onMessageClick(pinned.message_id)}
                     className="flex-1 text-left min-w-0"
                   >
-                    <p className="text-sm text-foreground truncate">
+                    <span className="block text-sm text-foreground truncate">
                       {pinned.message?.content || 'Pinned message'}
-                    </p>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      {pinned.message?.sender_name && (
-                        <span>by {pinned.message.sender_name}</span>
-                      )}
-                      <span>•</span>
-                      <span>{format(new Date(pinned.pinned_at), 'MMM d')}</span>
-                    </div>
+                    </span>
+                    <InlineList
+                      className="text-xs text-muted-foreground"
+                      items={[
+                        pinned.message?.sender_name ? `by ${pinned.message.sender_name}` : null,
+                        <span className="tabular-nums">Pinned {format(new Date(pinned.pinned_at), 'MMM d, yyyy')}</span>,
+                      ]}
+                    />
                   </button>
 
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 text-muted-foreground hover:text-destructive shrink-0"
+                    className="h-10 w-10 text-muted-foreground hover:text-destructive-text shrink-0 lg:h-6 lg:w-6"
                     onClick={() => onUnpin(pinned.message_id)}
+                    aria-label="Unpin message"
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3 w-3" aria-hidden="true" />
                   </Button>
                 </div>
               ))}

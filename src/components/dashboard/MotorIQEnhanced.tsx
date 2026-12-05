@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Brain, BarChart3, Calendar, DollarSign, Layers } from "lucide-react";
+import { Brain, BarChart3, Calendar, DollarSign } from "lucide-react";
 import { TabsContent } from "@/components/ui/tabs";
 import { ModuleTabs } from "@/components/common/ModuleTabs";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
@@ -8,16 +8,18 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { QuickPriceEditorDialog } from "@/components/dialogs/QuickPriceEditorDialog";
 import { DemandForecastCard } from "@/components/dashboard/DemandForecastCard";
 import { DemandForecastErrorBoundary } from "@/components/dashboard/DemandForecastErrorBoundary";
-import { RateTiersMovedCard } from "@/components/motoriq/RateTiersMovedCard";
 import { PricingCalendar } from "@/components/dashboard/PricingCalendar";
-import { SkeletonAIInsight, SkeletonStatsRow, SkeletonVehicleCard } from "@/components/ui/skeleton-specialized";
+import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
+import type { MotorIQTabId } from "@/lib/motoriqPricingView";
 import { NoVehiclesState } from "@/components/common/EmptyState";
 import { AddVehicleDialog } from "@/components/dialogs/AddVehicleDialog";
 import { ApplyRatesDialog } from "@/components/motoriq/ApplyRatesDialog";
 import { MotorIQOverview } from "@/components/motoriq/MotorIQOverview";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { PricingEngineCard } from "@/components/motoriq/PricingEngineCard";
 
-type TabId = "overview" | "calendar" | "pricing" | "forecast" | "rate-tiers";
+// The tab ids live in src/lib/motoriqPricingView.ts (MOTORIQ_TAB_IDS): no "rate-tiers" tab any more.
+type TabId = MotorIQTabId;
 
 export const MotorIQEnhanced = () => {
   const { vehicles, bookings, applyPriceOptimization, loading, createVehicle } = useLocationFilteredFleet();
@@ -43,6 +45,7 @@ export const MotorIQEnhanced = () => {
   if (!loading && vehicles.length === 0) {
     return (
       <div className="space-y-6">
+        <ModuleHeader title="MotorIQ" />
         <NoVehiclesState onAddVehicle={() => setShowAddVehicle(true)} />
         <AddVehicleDialog open={showAddVehicle} onOpenChange={setShowAddVehicle} onSubmit={createVehicle} />
       </div>
@@ -51,11 +54,9 @@ export const MotorIQEnhanced = () => {
 
   if (loading || !motoriq.snapshot) {
     return (
-      <div className="space-y-6" aria-busy="true">
-        <SkeletonAIInsight />
-        <SkeletonStatsRow count={4} />
-        <SkeletonVehicleCard />
-        <SkeletonVehicleCard />
+      <div className="space-y-4" aria-busy="true">
+        <ModuleHeader title="MotorIQ" />
+        <SkeletonModuleBody figures={4} rows={5} />
       </div>
     );
   }
@@ -78,14 +79,19 @@ export const MotorIQEnhanced = () => {
         recommendation={editRecommendation}
       />
 
-      <div className="w-full space-y-4 overflow-x-hidden sm:space-y-6">
+      {/* No overflow-x-hidden here: it clipped the tab bar's edge-to-edge rule, so MotorIQ's hairline stopped
+          at the content edge while every other module's ran to the screen edge. */}
+      <div className="w-full space-y-4">
+        {/* One visible page title, the same in every module. */}
+        <ModuleHeader title="MotorIQ" />
         <ModuleTabs
           tabs={[
-            { id: "overview", label: "Overview", shortLabel: "Home", icon: Brain },
-            { id: "calendar", label: "Calendar", shortLabel: "Cal", icon: Calendar },
-            { id: "pricing", label: "Dynamic Pricing", shortLabel: "Price", icon: DollarSign },
-            { id: "forecast", label: "Demand Forecast", shortLabel: "Trends", icon: BarChart3 },
-            { id: "rate-tiers", label: "Rate Tiers", shortLabel: "Rates", icon: Layers },
+            // Phone labels are the desktop names, shortened but never renamed ("Home" and "Trends" were
+            // different words, and "Home" also clashed with the bottom navigation).
+            { id: "overview", label: "Overview", shortLabel: "Overview", icon: Brain },
+            { id: "calendar", label: "Calendar", shortLabel: "Calendar", icon: Calendar },
+            { id: "pricing", label: "Dynamic pricing", shortLabel: "Pricing", icon: DollarSign },
+            { id: "forecast", label: "Demand forecast", shortLabel: "Forecast", icon: BarChart3 },
           ]}
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as TabId)}
@@ -119,9 +125,6 @@ export const MotorIQEnhanced = () => {
             </DemandForecastErrorBoundary>
           </TabsContent>
 
-          <TabsContent value="rate-tiers" className="space-y-6">
-            <RateTiersMovedCard />
-          </TabsContent>
         </ModuleTabs>
       </div>
     </>

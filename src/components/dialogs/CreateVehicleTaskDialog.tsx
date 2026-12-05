@@ -64,7 +64,7 @@ const TASK_TYPES: { value: TaskType; label: string; icon: React.ComponentType<{ 
 const PRIORITIES: { value: TaskPriority; label: string; color: string }[] = [
   { value: 'low', label: 'Low', color: 'text-muted-foreground' },
   { value: 'normal', label: 'Normal', color: 'text-foreground' },
-  { value: 'urgent', label: 'Urgent', color: 'text-destructive' },
+  { value: 'urgent', label: 'Urgent', color: 'text-destructive-text' },
 ];
 
 export const CreateVehicleTaskDialog = ({
@@ -128,7 +128,7 @@ export const CreateVehicleTaskDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] max-h-[85vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
-          <DialogTitle className="text-foreground">Create Task</DialogTitle>
+          <DialogTitle className="text-foreground">Create task</DialogTitle>
           <p className="text-xs text-muted-foreground mt-1">
             Tasks are reminders and <span className="font-medium">do not block bookings</span>. For repairs that should take the vehicle off the road, create a Work Order and mark it Out of Service.
           </p>
@@ -149,8 +149,8 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Task Type */}
           <div className="space-y-2">
-            <Label className="text-foreground">Task Type</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <Label id="task-type-label" htmlFor="task-type" className="text-foreground">Task type</Label>
+            <div role="group" aria-labelledby="task-type-label" className="grid grid-cols-3 gap-2">
               {TASK_TYPES.slice(0, 6).map((type) => {
                 const Icon = type.icon;
                 return (
@@ -171,7 +171,7 @@ export const CreateVehicleTaskDialog = ({
               })}
             </div>
             <Select value={taskType} onValueChange={(v) => setTaskType(v as TaskType)}>
-              <SelectTrigger>
+              <SelectTrigger id="task-type">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -203,8 +203,8 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Priority */}
           <div className="space-y-2">
-            <Label className="text-foreground">Priority</Label>
-            <div className="flex gap-2">
+            <Label id="task-priority-label" className="text-foreground">Priority</Label>
+            <div role="group" aria-labelledby="task-priority-label" className="flex gap-2">
               {PRIORITIES.map((p) => (
                 <Button
                   key={p.value}
@@ -224,16 +224,16 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Assign To */}
           <div className="space-y-2">
-            <Label className="text-foreground">Assign To (Optional)</Label>
+            <Label htmlFor="task-assignee" className="text-foreground">Assign to (optional)</Label>
             <Select value={assignedTo} onValueChange={setAssignedTo}>
-              <SelectTrigger>
+              <SelectTrigger id="task-assignee">
                 <SelectValue placeholder="Leave unassigned" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__unassigned__">Unassigned</SelectItem>
                 {teamMembers.map((member) => (
                   <SelectItem key={member.user_id} value={member.user_id}>
-                    {member.profile?.full_name || member.profile?.email || 'Team Member'}
+                    {member.profile?.full_name || member.profile?.email || 'Team member'}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -242,10 +242,11 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Due Date */}
           <div className="space-y-2">
-            <Label className="text-foreground">Due Date (Optional)</Label>
+            <Label htmlFor="task-due-date" className="text-foreground">Due date (optional)</Label>
             <Popover>
               <PopoverTrigger asChild>
                 <Button
+                  id="task-due-date"
                   variant="outline"
                   className={cn(
                     'w-full justify-start text-left font-normal',
@@ -269,7 +270,7 @@ export const CreateVehicleTaskDialog = ({
 
           {/* Notes */}
           <div className="space-y-2">
-            <Label htmlFor="notes" className="text-foreground">Notes (Optional)</Label>
+            <Label htmlFor="notes" className="text-foreground">Notes (optional)</Label>
             <Textarea
               id="notes"
               value={notes}
@@ -288,7 +289,7 @@ export const CreateVehicleTaskDialog = ({
             onClick={handleSubmit} 
             disabled={!title.trim() || isSubmitting}
           >
-            {isSubmitting ? 'Creating...' : 'Create Task'}
+            {isSubmitting ? 'Creating...' : 'Create task'}
           </Button>
         </DialogFooter>
       </DialogContent>

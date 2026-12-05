@@ -133,10 +133,10 @@ export const RevenueWidget = ({ isLoading }: RevenueWidgetProps) => {
         </div>
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">Avg Revenue/Vehicle</p>
-          <p className="text-3xl font-dfaalt font-bold text-gulf-blue">
+          <p className="text-3xl font-brand font-bold text-foreground tabular-nums">
             {money(Math.round(avgRevenuePerVehicle))}
           </p>
-          <div className={`flex items-center gap-2 text-sm ${monthlyChange >= 0 ? 'text-success' : 'text-destructive'}`}>
+          <div className={`flex items-center gap-2 text-sm ${monthlyChange >= 0 ? 'text-success-text' : 'text-destructive-text'}`}>
             {monthlyChange >= 0 ? (
               <TrendingUp className="h-4 w-4" />
             ) : (
@@ -147,7 +147,7 @@ export const RevenueWidget = ({ isLoading }: RevenueWidgetProps) => {
         </div>
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">Vehicles Rented Today</p>
-          <p className="text-3xl font-dfaalt font-bold text-performance-orange">
+          <p className="text-3xl font-brand font-bold text-foreground tabular-nums">
             {activeBookingsCount}
           </p>
           <p className="text-sm text-muted-foreground">
@@ -167,7 +167,7 @@ export const RevenueWidget = ({ isLoading }: RevenueWidgetProps) => {
                 className="flex items-center justify-between p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-gulf-blue/20 to-performance-orange/20 flex items-center justify-center font-dfaalt font-bold text-sm">
+                  <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center font-brand font-bold text-sm tabular-nums">
                     #{index + 1}
                   </div>
                   <div>
@@ -176,7 +176,7 @@ export const RevenueWidget = ({ isLoading }: RevenueWidgetProps) => {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="font-dfaalt font-bold text-gulf-blue">
+                  <p className="font-brand font-bold text-foreground tabular-nums">
                     {money(vehicle.actualRevenue)}
                   </p>
                   <p className="text-xs text-muted-foreground">total revenue</p>

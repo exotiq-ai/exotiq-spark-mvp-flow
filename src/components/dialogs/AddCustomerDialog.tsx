@@ -110,7 +110,7 @@ export const AddCustomerDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add New Customer</DialogTitle>
+          <DialogTitle>Add new customer</DialogTitle>
           <DialogDescription>
             Enter customer details to add them to your CRM system
           </DialogDescription>
@@ -128,7 +128,7 @@ export const AddCustomerDialog = ({
             {/* VIP Toggle */}
             <div className="flex items-center justify-between p-4 rounded-lg bg-primary/5 border border-primary/20">
               <div>
-                <Label htmlFor="vip" className="text-base">VIP Customer</Label>
+                <Label htmlFor="vip" className="text-base">VIP customer</Label>
                 <p className="text-sm text-muted-foreground">Mark as high-value customer</p>
               </div>
               <Switch
@@ -140,10 +140,10 @@ export const AddCustomerDialog = ({
 
             {/* Basic Info */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Basic Information</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Basic information</h4>
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <Label htmlFor="full_name">Full Name *</Label>
+                  <Label htmlFor="full_name">Full name *</Label>
                   <Input
                     id="full_name"
                     required
@@ -174,7 +174,7 @@ export const AddCustomerDialog = ({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="secondary_phone">Secondary Phone</Label>
+                  <Label htmlFor="secondary_phone">Secondary phone</Label>
                   <Input
                     id="secondary_phone"
                     type="tel"
@@ -184,7 +184,7 @@ export const AddCustomerDialog = ({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="date_of_birth">Date of Birth</Label>
+                  <Label htmlFor="date_of_birth">Date of birth</Label>
                   <Input
                     id="date_of_birth"
                     type="date"
@@ -211,11 +211,11 @@ export const AddCustomerDialog = ({
                 migrating to Stripe Identity / Persona (store verification token
                 instead of raw DL number). See src/lib/featureFlags.ts. */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Driver's License</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Driver's license</h4>
               <div className={isFeatureEnabled('driversLicenseNumberField') ? "grid grid-cols-2 gap-4" : "grid grid-cols-1 gap-4"}>
                 {isFeatureEnabled('driversLicenseNumberField') && (
                   <div>
-                    <Label htmlFor="drivers_license">License Number</Label>
+                    <Label htmlFor="drivers_license">License number</Label>
                     <Input
                       id="drivers_license"
                       value={formData.drivers_license}
@@ -225,7 +225,7 @@ export const AddCustomerDialog = ({
                   </div>
                 )}
                 <div>
-                  <Label htmlFor="license_expiry">Expiry Date</Label>
+                  <Label htmlFor="license_expiry">Expiry date</Label>
                   <Input
                     id="license_expiry"
                     type="date"
@@ -239,7 +239,7 @@ export const AddCustomerDialog = ({
 
             {/* Insurance Info */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Insurance Information</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Insurance information</h4>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="insurance_provider">Provider</Label>
@@ -251,7 +251,7 @@ export const AddCustomerDialog = ({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="insurance_policy">Policy Number</Label>
+                  <Label htmlFor="insurance_policy">Policy number</Label>
                   <Input
                     id="insurance_policy"
                     value={formData.insurance_policy}
@@ -260,7 +260,7 @@ export const AddCustomerDialog = ({
                   />
                 </div>
                 <div className="col-span-2">
-                  <Label htmlFor="insurance_expiry">Expiry Date</Label>
+                  <Label htmlFor="insurance_expiry">Expiry date</Label>
                   <Input
                     id="insurance_expiry"
                     type="date"
@@ -273,10 +273,10 @@ export const AddCustomerDialog = ({
 
             {/* Emergency Contact */}
             <div className="space-y-4">
-              <h4 className="font-semibold text-sm text-muted-foreground">Emergency Contact</h4>
+              <h4 className="font-semibold text-sm text-muted-foreground">Emergency contact</h4>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label htmlFor="emergency_contact_name">Contact Name</Label>
+                  <Label htmlFor="emergency_contact_name">Contact name</Label>
                   <Input
                     id="emergency_contact_name"
                     value={formData.emergency_contact_name}
@@ -285,7 +285,7 @@ export const AddCustomerDialog = ({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="emergency_contact_phone">Contact Phone</Label>
+                  <Label htmlFor="emergency_contact_phone">Contact phone</Label>
                   <Input
                     id="emergency_contact_phone"
                     type="tel"
@@ -321,7 +321,7 @@ export const AddCustomerDialog = ({
                   Adding...
                 </>
               ) : (
-                "Add Customer"
+                "Add customer"
               )}
             </Button>
           </DialogFooter>

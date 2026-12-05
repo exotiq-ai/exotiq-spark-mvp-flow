@@ -59,10 +59,10 @@ export const VehicleMarker = ({ vehicle, isSelected, onClick }: VehicleMarkerPro
           <div className="absolute top-8 left-1/2 -translate-x-1/2 bg-card border border-border shadow-lg rounded-lg p-2 min-w-[120px] z-50">
             <p className="text-xs font-medium truncate">{vehicle.name}</p>
             {vehicle.customerName && (
-              <p className="text-[10px] text-muted-foreground truncate">{vehicle.customerName}</p>
+              <p className="text-xs text-muted-foreground truncate">{vehicle.customerName}</p>
             )}
             {vehicle.returnTime && (
-              <p className="text-[10px] text-muted-foreground">Return: {vehicle.returnTime}</p>
+              <p className="text-xs text-muted-foreground">Return: {vehicle.returnTime}</p>
             )}
           </div>
         )}

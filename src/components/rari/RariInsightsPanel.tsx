@@ -222,7 +222,7 @@ export const RariInsightsPanel = ({
   // Loading state
   if (isLoading) {
     return (
-      <Card className={cn("p-4 space-y-3", className)}>
+      <Card variant="flat" className={cn("p-4 space-y-3", className)}>
         <div className="flex items-center gap-2 mb-4">
           <Skeleton className="h-5 w-5 rounded" />
           <Skeleton className="h-5 w-32" />
@@ -241,13 +241,13 @@ export const RariInsightsPanel = ({
   // Empty state
   if (filteredInsights.length === 0) {
     return (
-      <Card className={cn("p-8 text-center", className)}>
+      <Card variant="flat" className={cn("p-8 text-center", className)}>
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", duration: 0.5 }}
         >
-          <PartyPopper className="w-12 h-12 mx-auto mb-4 text-accent" />
+          <PartyPopper className="w-12 h-12 mx-auto mb-4 text-muted-foreground" aria-hidden="true" />
           <h3 className="text-lg font-semibold text-foreground mb-2">All caught up!</h3>
           <p className="text-sm text-muted-foreground">No new insights at the moment.</p>
         </motion.div>
@@ -256,11 +256,11 @@ export const RariInsightsPanel = ({
   }
 
   return (
-    <Card className={cn("overflow-hidden", className)}>
+    <Card variant="flat" className={cn("overflow-hidden", className)}>
       <div className="p-4 border-b border-border bg-muted/30">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-accent" />
+            <Sparkles className="w-5 h-5 text-accent-text" aria-hidden="true" />
             <h3 className="font-semibold text-foreground">Rari Insights</h3>
             {filteredInsights.filter(i => !i.is_read).length > 0 && (
               <Badge variant="secondary" className="ml-2">
@@ -296,9 +296,9 @@ export const RariInsightsPanel = ({
                   <div
                     onClick={() => handleCardClick(insight)}
                     className={cn(
-                      "p-4 rounded-lg border cursor-pointer transition-all hover:shadow-md",
+                      "p-4 rounded-lg border cursor-pointer transition-colors hover:bg-muted/60",
                       style.border,
-                      !insight.is_read && "bg-accent/5",
+                      !insight.is_read && "bg-muted/50",
                       insight.is_read && "bg-card",
                       style.pulse && "animate-pulse"
                     )}
@@ -314,7 +314,7 @@ export const RariInsightsPanel = ({
                         )}>
                           <Icon className={cn(
                             "w-4 h-4",
-                            insight.priority === 'urgent' ? "text-destructive" : "text-muted-foreground"
+                            insight.priority === 'urgent' ? "text-destructive-text" : "text-muted-foreground"
                           )} />
                         </div>
                         
@@ -391,7 +391,7 @@ export const RariInsightsPanel = ({
                             e.stopPropagation();
                             dismissInsight(insight.id);
                           }}
-                          className="h-7 w-7 p-0 hover:bg-destructive/10 hover:text-destructive"
+                          className="h-7 w-7 p-0 hover:bg-destructive/10 hover:text-destructive-text"
                           title="Dismiss"
                         >
                           <X className="w-3.5 h-3.5" />

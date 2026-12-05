@@ -189,7 +189,7 @@ export function LinkCustomerDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <User className="h-5 w-5 text-primary" />
-            Link Customer
+            Link customer
           </DialogTitle>
           <DialogDescription>
             Select a customer from your CRM to link to this booking.
@@ -206,6 +206,7 @@ export function LinkCustomerDialog({
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
+              aria-label="Search customers"
               placeholder="Search by name, email, or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -299,7 +300,7 @@ export function LinkCustomerDialog({
                   ) : (
                     <Plus className="h-4 w-4 mr-2" />
                   )}
-                  Create & Link
+                  Create & link
                 </Button>
               </div>
             ) : (

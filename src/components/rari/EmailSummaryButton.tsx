@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Mail, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { describeFunctionError } from '@/lib/functionError';
 
 interface EmailSummaryButtonProps {
   conversationId: string;
@@ -32,7 +33,7 @@ export const EmailSummaryButton = ({ conversationId, disabled }: EmailSummaryBut
 
     setSending(true);
     try {
-      const { data, error } = await supabase.functions.invoke('rari-email-summary', {
+      const { error } = await supabase.functions.invoke('rari-email-summary', {
         body: {
           conversationId,
           recipientEmail: email,
@@ -41,12 +42,14 @@ export const EmailSummaryButton = ({ conversationId, disabled }: EmailSummaryBut
 
       if (error) throw error;
 
-      toast.success('Email sent successfully');
+      toast.success('Summary sent');
       setOpen(false);
       setEmail('');
-    } catch (error: any) {
+    } catch (error) {
       console.error('[Email Summary] Error:', error);
-      toast.error(error.message || 'Failed to send email');
+      // An edge-function error is a plain object whose `message` is the SDK's generic line; say what the
+      // function answered, or that it could not be reached.
+      toast.error(await describeFunctionError(error, 'Could not send the email. Please try again.'));
     } finally {
       setSending(false);
     }
@@ -59,23 +62,24 @@ export const EmailSummaryButton = ({ conversationId, disabled }: EmailSummaryBut
         size="sm"
         onClick={() => setOpen(true)}
         disabled={disabled}
+        className="h-10 lg:h-9"
       >
-        <Mail className="h-3 w-3 mr-1" />
+        <Mail className="h-3 w-3 mr-1" aria-hidden="true" />
         Email
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Email Conversation Summary</DialogTitle>
+            <DialogTitle>Email a summary of this conversation</DialogTitle>
             <DialogDescription>
-              Send a summary of this conversation to your email
+              Rari writes a short summary and sends it to the address below.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
-              <Label htmlFor="email">Email Address</Label>
+              <Label htmlFor="email">Email address</Label>
               <Input
                 id="email"
                 type="email"
@@ -99,8 +103,8 @@ export const EmailSummaryButton = ({ conversationId, disabled }: EmailSummaryBut
               onClick={handleSend}
               disabled={sending}
             >
-              {sending && <Loader2 className="h-3 w-3 mr-2 animate-spin" />}
-              Send Email
+              {sending && <Loader2 className="h-3 w-3 mr-2 animate-spin" aria-hidden="true" />}
+              Send email
             </Button>
           </DialogFooter>
         </DialogContent>

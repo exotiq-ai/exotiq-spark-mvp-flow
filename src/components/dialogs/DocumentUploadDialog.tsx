@@ -55,7 +55,7 @@ export const DocumentUploadDialog = ({
     { label: 'License', value: 'license' },
     { label: 'Inspection', value: 'inspection' },
     { label: 'Contract', value: 'contract' },
-    { label: 'Rental Agreement', value: 'rental_agreement' },
+    { label: 'Rental agreement', value: 'rental_agreement' },
     { label: 'Other', value: 'other' },
   ];
 
@@ -226,7 +226,7 @@ export const DocumentUploadDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center space-x-2">
             <Upload className="h-5 w-5 text-primary" />
-            <span>Upload Document</span>
+            <span>Upload document</span>
           </DialogTitle>
           <DialogDescription>
             Add a new document to your compliance vault. Files are stored securely with SOC2 compliance.
@@ -236,8 +236,8 @@ export const DocumentUploadDialog = ({
         <div className="space-y-4 py-4">
           {/* File Upload */}
           <div className="space-y-2">
-            <Label htmlFor="file-upload">
-              Document File *
+            <Label id="doc-file-label">
+              Document file *
               {isRentalAgreement && <span className="text-muted-foreground text-xs ml-1">(PDF only)</span>}
             </Label>
             <input
@@ -247,11 +247,12 @@ export const DocumentUploadDialog = ({
               onChange={handleFileUpload}
               className="hidden"
               id="doc-file-upload"
+              aria-labelledby="doc-file-label"
             />
             
             {uploadedFile ? (
               <div className="border rounded-lg p-4 flex items-center gap-3 bg-muted/50">
-                <CheckCircle2 className="h-8 w-8 text-success" />
+                <CheckCircle2 className="h-8 w-8 text-success-text" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{uploadedFile.name}</p>
                   <p className="text-xs text-muted-foreground">
@@ -271,28 +272,30 @@ export const DocumentUploadDialog = ({
                 </Button>
               </div>
             ) : (
-              <label
-                htmlFor="doc-file-upload"
-                className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors cursor-pointer block"
+              // A real button, so Tab reaches the picker and Enter / Space open it (R12-10).
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary/50 transition-colors cursor-pointer block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 {isUploading ? (
                   <Loader2 className="h-8 w-8 text-primary mx-auto mb-2 animate-spin" />
                 ) : (
                   <Upload className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
                 )}
-                <p className="text-sm text-muted-foreground">
+                <span className="block text-sm text-muted-foreground">
                   {isUploading ? "Uploading..." : "Click to upload or drag and drop"}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
+                </span>
+                <span className="block text-xs text-muted-foreground mt-1">
                   {isRentalAgreement ? 'PDF only, up to 10MB' : 'PDF, DOC, JPG up to 10MB'}
-                </p>
-              </label>
+                </span>
+              </button>
             )}
           </div>
 
-          {/* Document Name */}
+          {/* Document name */}
           <div className="space-y-2">
-            <Label htmlFor="doc-name">Document Name *</Label>
+            <Label htmlFor="doc-name">Document name *</Label>
             <div className="relative">
               <FileText className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
@@ -305,9 +308,9 @@ export const DocumentUploadDialog = ({
             </div>
           </div>
 
-          {/* Document Type */}
+          {/* Document type */}
           <div className="space-y-2">
-            <Label htmlFor="doc-type">Document Type *</Label>
+            <Label htmlFor="doc-type">Document type *</Label>
             <Select value={type} onValueChange={handleTypeChange}>
               <SelectTrigger id="doc-type">
                 <SelectValue placeholder="Select type" />
@@ -324,15 +327,15 @@ export const DocumentUploadDialog = ({
 
           {/* Insurance premium (Insurance only) — feeds Margin P&L */}
           {isInsurance && (
-            <div className="grid grid-cols-2 gap-3 rounded-lg border p-4 bg-muted/30">
+            <div role="group" aria-labelledby="premium-tracking-label" className="grid grid-cols-2 gap-3 rounded-lg border p-4 bg-muted/30">
               <div className="col-span-2 space-y-0.5">
-                <Label className="text-sm font-medium">Premium Tracking (optional)</Label>
+                <Label id="premium-tracking-label" className="text-sm font-medium">Premium tracking (optional)</Label>
                 <p className="text-xs text-muted-foreground">
                   Recorded as an insurance expense in Margin.
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="premium-amount">Premium Amount</Label>
+                <Label htmlFor="premium-amount">Premium amount</Label>
                 <Input
                   id="premium-amount"
                   type="number"
@@ -367,7 +370,7 @@ export const DocumentUploadDialog = ({
             <div className="flex items-center justify-between rounded-lg border p-4">
               <div className="space-y-0.5">
                 <Label htmlFor="default-toggle" className="text-sm font-medium">
-                  Set as Default Rental Agreement
+                  Set as default rental agreement
                 </Label>
                 <p className="text-xs text-muted-foreground">
                   Auto-selected when signing documents for bookings
@@ -384,7 +387,7 @@ export const DocumentUploadDialog = ({
           {/* Expiry Date (optional for Rental Agreements) */}
           <div className="space-y-2">
             <Label htmlFor="expiry-date">
-              Expiration Date {requiresExpiry ? '*' : '(optional)'}
+              Expiration date {requiresExpiry ? '*' : '(optional)'}
             </Label>
             <div className="relative">
               <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
@@ -408,7 +411,7 @@ export const DocumentUploadDialog = ({
             disabled={!name || !type || (requiresExpiry && !expiryDate) || !uploadedFile || isUploading}
           >
             <Upload className="h-4 w-4 mr-2" />
-            Upload Document
+            Upload document
           </Button>
         </DialogFooter>
       </DialogContent>

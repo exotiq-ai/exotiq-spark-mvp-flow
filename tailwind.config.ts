@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 export default {
 	darkMode: ["class"],
@@ -29,14 +30,21 @@ export default {
 			colors: {
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
+				'switch-off': 'hsl(var(--switch-off))',
+				// The light plate behind the team's logo in the dark header (src/index.css --logo-plate).
+				'logo-plate': 'hsl(var(--logo-plate))',
 				ring: 'hsl(var(--ring))',
 				background: 'hsl(var(--background))',
+				// The operator app's canvas (src/index.css --page): grey in the light theme, the background in the dark.
+				page: 'hsl(var(--page))',
 				foreground: 'hsl(var(--foreground))',
 				primary: {
 					DEFAULT: 'hsl(var(--primary))',
 					foreground: 'hsl(var(--primary-foreground))',
 					dark: 'hsl(var(--primary-dark))',
-					light: 'hsl(var(--primary-light))'
+					light: 'hsl(var(--primary-light))',
+					// Gulf Blue as small text: equals primary in the light theme, lighter in the dark one
+					text: 'hsl(var(--primary-text))'
 				},
 				secondary: {
 					DEFAULT: 'hsl(var(--secondary))',
@@ -44,21 +52,39 @@ export default {
 				},
 				destructive: {
 					DEFAULT: 'hsl(var(--destructive))',
-					foreground: 'hsl(var(--destructive-foreground))'
+					foreground: 'hsl(var(--destructive-foreground))',
+					text: 'hsl(var(--destructive-text))'
 				},
 				muted: {
 					DEFAULT: 'hsl(var(--muted))',
 					foreground: 'hsl(var(--muted-foreground))'
 				},
+				// Performance Orange. Not a hover surface (use muted) and never a button fill.
 				accent: {
 					DEFAULT: 'hsl(var(--accent))',
-					foreground: 'hsl(var(--accent-foreground))'
+					foreground: 'hsl(var(--accent-foreground))',
+					// orange dark enough to carry words (text-accent-text)
+					text: 'hsl(var(--accent-text))'
 				},
 				'gulf-blue': {
 					DEFAULT: 'hsl(var(--gulf-blue))',
 					light: 'hsl(var(--gulf-blue-light))',
 					dark: 'hsl(var(--gulf-blue-dark))'
 				},
+				// The Rari / AI mark (orange) and the neutral surface its panels sit on.
+				'rari-accent': {
+					DEFAULT: 'hsl(var(--rari-accent))',
+					light: 'hsl(var(--rari-accent-light))',
+					dark: 'hsl(var(--rari-accent-dark))',
+					foreground: 'hsl(var(--rari-accent-foreground))'
+				},
+				'rari-surface': {
+					DEFAULT: 'hsl(var(--rari-surface))',
+					light: 'hsl(var(--rari-surface-light))',
+					dark: 'hsl(var(--rari-surface-dark))'
+				},
+				// Deprecated aliases: "rari-teal" is orange and "rari-blue" is grey. Kept so existing
+				// classes resolve; new code uses rari-accent / rari-surface (or accent-text / muted).
 				'rari-teal': {
 					DEFAULT: 'hsl(var(--rari-teal))',
 					light: 'hsl(var(--rari-teal-light))',
@@ -77,12 +103,14 @@ export default {
 				},
 				success: {
 					DEFAULT: 'hsl(var(--success))',
-					foreground: 'hsl(var(--success-foreground))'
+					foreground: 'hsl(var(--success-foreground))',
+					text: 'hsl(var(--success-text))'
 				},
 				warning: {
 					DEFAULT: 'hsl(var(--warning))',
 					foreground: 'hsl(var(--warning-foreground))',
-					tinted: 'hsl(var(--warning-tinted-foreground))'
+					tinted: 'hsl(var(--warning-tinted-foreground))',
+					text: 'hsl(var(--warning-text))'
 				},
 				popover: {
 					DEFAULT: 'hsl(var(--popover))',
@@ -111,8 +139,8 @@ export default {
 				}
 			},
 			backgroundImage: {
-				'gradient-primary': 'linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)))',
-				'gradient-gulf': 'linear-gradient(135deg, hsl(var(--gulf-blue)), hsl(var(--accent)))',
+				// Historical name, kept because pages still use it: it is now solid Gulf Blue.
+				'gradient-primary': 'linear-gradient(hsl(var(--primary)), hsl(var(--primary)))',
 			},
 			fontFamily: {
 				brand: ['Dfaalt', 'Montserrat', 'system-ui', '-apple-system', 'sans-serif'],
@@ -158,10 +186,6 @@ export default {
 					'0%': { transform: 'translateX(0)' },
 					'100%': { transform: 'translateX(100%)' }
 				},
-				'pulse-glow': {
-					'0%, 100%': { boxShadow: '0 0 15px hsl(var(--accent) / 0.2)' },
-					'50%': { boxShadow: '0 0 25px hsl(var(--accent) / 0.35)' }
-				},
 				// Enhanced Apple-level animations
 				'shimmer': {
 					'0%': { backgroundPosition: '-1000px 0' },
@@ -170,16 +194,6 @@ export default {
 				'gradient-flow': {
 					'0%, 100%': { backgroundPosition: '0% 50%' },
 					'50%': { backgroundPosition: '100% 50%' }
-				},
-				'breathing-glow': {
-					'0%, 100%': { 
-						boxShadow: '0 0 20px rgba(37, 150, 190, 0.3), 0 0 40px rgba(37, 150, 190, 0.1)',
-						transform: 'scale(1)'
-					},
-					'50%': { 
-						boxShadow: '0 0 30px rgba(37, 150, 190, 0.5), 0 0 60px rgba(37, 150, 190, 0.2)',
-						transform: 'scale(1.02)'
-					}
 				},
 			'slide-up-fade': {
 					'0%': { opacity: '0', transform: 'translateY(20px)' },
@@ -236,14 +250,6 @@ export default {
 				'confetti-fall': {
 					'0%': { transform: 'translateY(-100vh) rotate(0deg)', opacity: '1' },
 					'100%': { transform: 'translateY(100vh) rotate(360deg)', opacity: '0' }
-				},
-				'rari-glow': {
-					'0%, 100%': { 
-						boxShadow: '0 4px 20px rgba(164, 195, 203, 0.3)' 
-					},
-					'50%': { 
-						boxShadow: '0 4px 30px rgba(164, 195, 203, 0.5)' 
-					}
 				}
 			},
 			animation: {
@@ -255,13 +261,11 @@ export default {
 				'scale-out': 'scale-out 0.2s ease-out',
 				'slide-in-right': 'slide-in-right 0.3s ease-out',
 				'slide-out-right': 'slide-out-right 0.3s ease-out',
-				'pulse-glow': 'pulse-glow 3.5s ease-in-out infinite',
 				'enter': 'fade-in 0.3s ease-out, scale-in 0.2s ease-out',
 				'exit': 'fade-out 0.3s ease-out, scale-out 0.2s ease-out',
 				// Enhanced Apple-level animations
 				'shimmer': 'shimmer 2s linear infinite',
 				'gradient-flow': 'gradient-flow 3s ease infinite',
-				'breathing-glow': 'breathing-glow 3s ease-in-out infinite',
 				'slide-up-fade': 'slide-up-fade 0.4s ease-out',
 				'fade-in-up': 'fade-in-up 0.2s ease-out',
 				'scale-spring': 'scale-spring 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)',
@@ -274,10 +278,9 @@ export default {
 				'toast-slide-out': 'toast-slide-out 0.2s ease-in forwards',
 				'pulse-subtle': 'pulse-subtle 2s ease-in-out infinite',
 				'pulse-strong': 'pulse-strong 1.5s ease-in-out infinite',
-				'confetti-fall': 'confetti-fall 3s ease-in-out forwards',
-				'rari-glow': 'rari-glow 3s ease-in-out infinite'
+				'confetti-fall': 'confetti-fall 3s ease-in-out forwards'
 			}
 		}
 	},
-	plugins: [require("tailwindcss-animate")],
+	plugins: [tailwindcssAnimate],
 } satisfies Config;

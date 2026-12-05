@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useId } from "react";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import {
   Dialog,
@@ -117,6 +117,7 @@ export const EnhancedBookingDialog = ({
   const gasFeeSettings = useTeamGasFeeSettings();
   const teamGasFee = getGasFeeForTeam(gasFeeSettings.gasFeeAmount);
   
+  const fieldId = useId();
   const [showVehicleImage, setShowVehicleImage] = useState(false);
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   // Check-in time, handed to the payment dialog so a late return widens the mileage allowance.
@@ -548,10 +549,10 @@ export const EnhancedBookingDialog = ({
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "confirmed": return "bg-success/10 text-success border-success/30";
-      case "pending": return "bg-warning/10 text-warning border-warning/30";
+      case "confirmed": return "bg-success/10 text-success-text border-success/30";
+      case "pending": return "bg-warning/10 text-warning-text border-warning/30";
       case "completed": return "bg-primary/10 text-primary border-primary/30";
-      case "cancelled": return "bg-destructive/10 text-destructive border-destructive/30";
+      case "cancelled": return "bg-destructive/10 text-destructive-text border-destructive/30";
       default: return "bg-muted/10 text-muted-foreground";
     }
   };
@@ -638,7 +639,7 @@ export const EnhancedBookingDialog = ({
           <DialogHeader className="px-6 pt-6 pb-0">
             <div className="flex items-center justify-between">
               <DialogTitle className="text-xl">
-                {isEditMode ? "Edit Booking" : "Booking Details"}
+                {isEditMode ? "Edit booking" : "Booking details"}
                 {!isEditMode && (booking as any)?.booking_ref && (
                   <span className="ml-2 text-sm font-normal text-muted-foreground">
                     {(booking as any).booking_ref}
@@ -740,10 +741,10 @@ export const EnhancedBookingDialog = ({
                       variant="outline" 
                       size="sm" 
                       onClick={() => setShowLinkCustomer(true)}
-                      className="border-warning text-warning hover:bg-warning/10"
+                      className="border-warning text-warning-text hover:bg-warning/10"
                     >
                       <AlertTriangle className="h-3 w-3 mr-1" />
-                      Link Customer
+                      Link customer
                     </Button>
                   )}
                   
@@ -753,10 +754,10 @@ export const EnhancedBookingDialog = ({
                       variant="outline" 
                       size="sm" 
                       onClick={() => setShowLinkVehicle(true)}
-                      className="border-warning text-warning hover:bg-warning/10"
+                      className="border-warning text-warning-text hover:bg-warning/10"
                     >
                       <AlertTriangle className="h-3 w-3 mr-1" />
-                      Link Vehicle
+                      Link vehicle
                     </Button>
                   )}
                   
@@ -768,7 +769,7 @@ export const EnhancedBookingDialog = ({
                       className="bg-primary hover:bg-primary/90"
                     >
                       <LogOut className="h-3 w-3 mr-1" />
-                      Check Out
+                      Check out
                     </Button>
                   )}
 
@@ -780,7 +781,7 @@ export const EnhancedBookingDialog = ({
                       className="bg-success hover:bg-success/90 text-success-foreground"
                     >
                       <LogIn className="h-3 w-3 mr-1" />
-                      Check In
+                      Check in
                     </Button>
                   )}
                 </div>
@@ -792,7 +793,7 @@ export const EnhancedBookingDialog = ({
                   {/* Validation Errors */}
                   {validationErrors.length > 0 && (
                     <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                      <div className="flex items-center gap-2 text-destructive text-sm font-medium mb-1">
+                      <div className="flex items-center gap-2 text-destructive-text text-sm font-medium mb-1">
                         <AlertTriangle className="h-4 w-4" />
                         Please fix the following:
                       </div>
@@ -808,13 +809,14 @@ export const EnhancedBookingDialog = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     {/* Pickup Date */}
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium flex items-center gap-2">
+                      <Label htmlFor={`${fieldId}-start-date`} className="text-sm font-medium flex items-center gap-2">
                         <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                        Pickup Date
+                        Pickup date
                       </Label>
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button
+                            id={`${fieldId}-start-date`}
                             variant="outline"
                             className={cn(
                               "w-full justify-start text-left font-normal",
@@ -839,15 +841,15 @@ export const EnhancedBookingDialog = ({
 
                     {/* Pickup Time */}
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium flex items-center gap-2">
+                      <Label htmlFor={`${fieldId}-start-time`} className="text-sm font-medium flex items-center gap-2">
                         <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                        Pickup Time
+                        Pickup time
                       </Label>
                       <Select
                         value={editValues.startTime}
                         onValueChange={(val) => setEditValues(prev => ({ ...prev, startTime: val }))}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger id={`${fieldId}-start-time`} className="w-full">
                           <SelectValue placeholder="Select time" />
                         </SelectTrigger>
                         <SelectContent>
@@ -862,13 +864,14 @@ export const EnhancedBookingDialog = ({
 
                     {/* Return Date */}
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium flex items-center gap-2">
+                      <Label htmlFor={`${fieldId}-end-date`} className="text-sm font-medium flex items-center gap-2">
                         <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                        Return Date
+                        Return date
                       </Label>
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button
+                            id={`${fieldId}-end-date`}
                             variant="outline"
                             className={cn(
                               "w-full justify-start text-left font-normal",
@@ -894,15 +897,15 @@ export const EnhancedBookingDialog = ({
 
                     {/* Return Time */}
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium flex items-center gap-2">
+                      <Label htmlFor={`${fieldId}-end-time`} className="text-sm font-medium flex items-center gap-2">
                         <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                        Return Time
+                        Return time
                       </Label>
                       <Select
                         value={editValues.endTime}
                         onValueChange={(val) => setEditValues(prev => ({ ...prev, endTime: val }))}
                       >
-                        <SelectTrigger className="w-full">
+                        <SelectTrigger id={`${fieldId}-end-time`} className="w-full">
                           <SelectValue placeholder="Select time" />
                         </SelectTrigger>
                         <SelectContent>
@@ -927,20 +930,20 @@ export const EnhancedBookingDialog = ({
                       <span className="font-medium text-foreground">{fmt(currentPricing.rentalSubtotal)}</span>
                     </div>
                     {currentPricing.discountAmount > 0 && (
-                      <div className="flex items-center justify-between text-success">
+                      <div className="flex items-center justify-between text-success-text">
                         <span>Discount {booking.discount_reason && `(${booking.discount_reason})`}</span>
                         <span>-{fmt(currentPricing.discountAmount)}</span>
                       </div>
                     )}
                     {currentPricing.gasFee > 0 && (
                       <div className="flex items-center justify-between text-muted-foreground">
-                        <span>Gas/Re-fueling Fee</span>
+                        <span>Gas/re-fueling fee</span>
                         <span className="font-medium text-foreground">{fmt(currentPricing.gasFee)}</span>
                       </div>
                     )}
                     {currentPricing.deliveryFee > 0 && (
                       <div className="flex items-center justify-between text-muted-foreground">
-                        <span>Delivery Fee</span>
+                        <span>Delivery fee</span>
                         <span className="font-medium text-foreground">{fmt(currentPricing.deliveryFee)}</span>
                       </div>
                     )}
@@ -965,7 +968,7 @@ export const EnhancedBookingDialog = ({
                     {priceDifference !== 0 && (
                       <div className={cn(
                         "text-xs text-right",
-                        priceDifference > 0 ? "text-success" : "text-warning"
+                        priceDifference > 0 ? "text-success-text" : "text-warning-text"
                       )}>
                         {priceDifference > 0 ? "+" : ""}{fmt(priceDifference)} from original
                       </div>
@@ -994,13 +997,13 @@ export const EnhancedBookingDialog = ({
                   {/* Location Fields */}
                   <div className="space-y-3">
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium">Pickup Location</Label>
+                      <Label htmlFor={`${fieldId}-pickup`} className="text-sm font-medium">Pickup location</Label>
                       {locations && locations.length > 0 ? (
                         <Select
                           value={editValues.pickupLocation}
                           onValueChange={(val) => setEditValues(prev => ({ ...prev, pickupLocation: val }))}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id={`${fieldId}-pickup`}>
                             <SelectValue placeholder="Select location" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1013,6 +1016,7 @@ export const EnhancedBookingDialog = ({
                         </Select>
                       ) : (
                         <Input
+                          id={`${fieldId}-pickup`}
                           value={editValues.pickupLocation}
                           onChange={(e) => setEditValues(prev => ({ ...prev, pickupLocation: e.target.value }))}
                           placeholder="Enter pickup location"
@@ -1021,13 +1025,13 @@ export const EnhancedBookingDialog = ({
                     </div>
 
                     <div className="space-y-2">
-                      <Label className="text-sm font-medium">Return Location</Label>
+                      <Label htmlFor={`${fieldId}-dropoff`} className="text-sm font-medium">Return location</Label>
                       {locations && locations.length > 0 ? (
                         <Select
                           value={editValues.dropoffLocation || "same"}
                           onValueChange={(val) => setEditValues(prev => ({ ...prev, dropoffLocation: val === "same" ? "" : val }))}
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id={`${fieldId}-dropoff`}>
                             <SelectValue placeholder="Same as pickup" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1041,6 +1045,7 @@ export const EnhancedBookingDialog = ({
                         </Select>
                       ) : (
                         <Input
+                          id={`${fieldId}-dropoff`}
                           value={editValues.dropoffLocation}
                           onChange={(e) => setEditValues(prev => ({ ...prev, dropoffLocation: e.target.value }))}
                           placeholder="Same as pickup (leave empty)"
@@ -1051,8 +1056,9 @@ export const EnhancedBookingDialog = ({
 
                   {/* Notes */}
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium">Notes</Label>
+                    <Label htmlFor={`${fieldId}-notes`} className="text-sm font-medium">Notes</Label>
                     <Textarea
+                      id={`${fieldId}-notes`}
                       value={editValues.notes}
                       onChange={(e) => setEditValues(prev => ({ ...prev, notes: e.target.value }))}
                       placeholder="Add any notes about this booking..."
@@ -1080,7 +1086,7 @@ export const EnhancedBookingDialog = ({
                       title={!isFormValid ? "Please fix validation errors" : undefined}
                     >
                       <Save className="h-4 w-4 mr-2" />
-                      {saving ? "Saving..." : "Save Draft"}
+                      {saving ? "Saving..." : "Save draft"}
                     </Button>
                     {(booking.status === "pending" || booking.status === "requested") && (
                       <Button
@@ -1090,7 +1096,7 @@ export const EnhancedBookingDialog = ({
                         title={!isFormValid ? "Please fix validation errors" : undefined}
                       >
                         <CheckCircle className="h-4 w-4 mr-2" />
-                        {saving ? "Saving..." : "Save & Approve"}
+                        {saving ? "Saving..." : "Save & approve"}
                       </Button>
                     )}
                   </div>
@@ -1164,7 +1170,7 @@ export const EnhancedBookingDialog = ({
                       <div className="space-y-3">
                         <h4 className="font-semibold flex items-center gap-2">
                           <DollarSign className="h-4 w-4" />
-                          Financial Summary
+                          Financial summary
                         </h4>
                         <div className="grid grid-cols-3 gap-3">
                           <div className="p-3 bg-muted/30 rounded-lg text-center">
@@ -1173,11 +1179,11 @@ export const EnhancedBookingDialog = ({
                           </div>
                           <div className="p-3 bg-success/10 rounded-lg text-center">
                             <div className="text-sm text-muted-foreground">Paid</div>
-                            <div className="text-lg font-bold text-success">{fmt(totalPaid)}</div>
+                            <div className="text-lg font-bold text-success-text">{fmt(totalPaid)}</div>
                           </div>
                           <div className={`p-3 rounded-lg text-center ${balanceDue > 0 ? "bg-warning/10" : "bg-success/10"}`}>
                             <div className="text-sm text-muted-foreground">Balance</div>
-                            <div className={`text-lg font-bold ${balanceDue > 0 ? "text-warning" : "text-success"}`}>
+                            <div className={`text-lg font-bold ${balanceDue > 0 ? "text-warning-text" : "text-success-text"}`}>
                               {fmt(balanceDue)}
                             </div>
                           </div>
@@ -1214,7 +1220,7 @@ export const EnhancedBookingDialog = ({
                                   >
                                     View
                                   </Button>
-                                  <Badge variant="outline" className="bg-success/10 text-success text-xs">
+                                  <Badge variant="outline" className="bg-success/10 text-success-text text-xs">
                                     Signed
                                   </Badge>
                                 </div>
@@ -1224,16 +1230,16 @@ export const EnhancedBookingDialog = ({
                         ) : (
                           <p className="text-sm text-muted-foreground">No signed documents for this booking.</p>
                         )}
-                        <Button className="bg-teal-600 hover:bg-teal-700 text-white" onClick={handleSignDocument} disabled={preparingDocument}>
+                        <Button onClick={handleSignDocument} disabled={preparingDocument}>
                           {preparingDocument ? (
                             <>
                               <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                              Preparing Agreement...
+                              Preparing agreement...
                             </>
                           ) : (
                             <>
                               <FileText className="h-4 w-4 mr-2" />
-                              Sign Document
+                              Sign document
                             </>
                           )}
                         </Button>
@@ -1259,11 +1265,11 @@ export const EnhancedBookingDialog = ({
                         </div>
                         <div className="p-3 bg-success/10 rounded-lg text-center">
                           <div className="text-sm text-muted-foreground">Paid</div>
-                          <div className="text-lg font-bold text-success">{fmt(totalPaid)}</div>
+                          <div className="text-lg font-bold text-success-text">{fmt(totalPaid)}</div>
                         </div>
                         <div className={`p-3 rounded-lg text-center ${balanceDue > 0 ? "bg-warning/10" : "bg-success/10"}`}>
                           <div className="text-sm text-muted-foreground">Balance</div>
-                          <div className={`text-lg font-bold ${balanceDue > 0 ? "text-warning" : "text-success"}`}>
+                          <div className={`text-lg font-bold ${balanceDue > 0 ? "text-warning-text" : "text-success-text"}`}>
                             {fmt(balanceDue)}
                           </div>
                         </div>
@@ -1271,7 +1277,7 @@ export const EnhancedBookingDialog = ({
 
                       <h4 className="font-semibold flex items-center gap-2">
                         <History className="h-4 w-4" />
-                        Payment History
+                        Payment history
                       </h4>
                       
                       {bookingPayments.length === 0 ? (
@@ -1292,7 +1298,7 @@ export const EnhancedBookingDialog = ({
                               </div>
                               <div className="text-right">
                                 <div className="font-semibold">{fmt(Number(payment.amount))}</div>
-                                <Badge variant="outline" className={`text-xs ${payment.payment_status === "completed" ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}`}>
+                                <Badge variant="outline" className={`text-xs ${payment.payment_status === "completed" ? "bg-success/10 text-success-text" : "bg-warning/10 text-warning-text"}`}>
                                   {payment.payment_status}
                                 </Badge>
                               </div>
@@ -1315,7 +1321,7 @@ export const EnhancedBookingDialog = ({
                       ) : (
                         <Button onClick={() => setShowPaymentDialog(true)} className="w-full">
                           <CreditCard className="h-4 w-4 mr-2" />
-                          Record Payment
+                          Record payment
                         </Button>
                       )}
 
@@ -1336,7 +1342,7 @@ export const EnhancedBookingDialog = ({
                             <div className="flex items-center gap-2 mb-1">
                               <div className="font-medium text-lg">{booking.customer_name}</div>
                               {customer?.customer_status === "vip" && (
-                                <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/30">
+                                <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30">
                                   <Star className="h-3 w-3 mr-1" />VIP
                                 </Badge>
                               )}
@@ -1347,20 +1353,20 @@ export const EnhancedBookingDialog = ({
                               <div className="grid grid-cols-2 gap-2 my-3">
                                 <div className="p-2 bg-background/50 rounded text-center">
                                   <div className="text-lg font-bold">{customer.total_bookings || 0}</div>
-                                  <div className="text-xs text-muted-foreground">Total Rentals</div>
+                                  <div className="text-xs text-muted-foreground">Total rentals</div>
                                 </div>
                                 <div className="p-2 bg-background/50 rounded text-center">
                                   <div className="text-lg font-bold">{fmt(Number(customer.lifetime_value) || 0)}</div>
-                                  <div className="text-xs text-muted-foreground">Lifetime Value</div>
+                                  <div className="text-xs text-muted-foreground">Lifetime value</div>
                                 </div>
                               </div>
                             )}
 
                             {/* Verification Status */}
                             <div className="flex flex-wrap gap-2 mb-3 items-center">
-                              <Badge variant="outline" className={customer?.identity_status === "verified" ? "bg-success/10 text-success border-success/30" : "bg-muted"}>
+                              <Badge variant="outline" className={customer?.identity_status === "verified" ? "bg-success/10 text-success-text border-success/30" : "bg-muted"}>
                                 <Shield className="h-3 w-3 mr-1" />
-                                {customer?.identity_status === "verified" ? "ID Verified" : "ID Not verified"}
+                                {customer?.identity_status === "verified" ? "ID verified" : "ID not verified"}
                               </Badge>
                               {customer && customer.identity_status !== "verified" && (
                                 <Button
@@ -1411,7 +1417,7 @@ export const EnhancedBookingDialog = ({
 
                       <Button variant="outline" className="w-full" onClick={() => { onOpenChange(false); onNavigateToModule?.("book", { tab: "crm", customerId: booking.customer_id }); }}>
                         <User className="h-4 w-4 mr-2" />
-                        View Full Profile
+                        View full profile
                         <ExternalLink className="h-3 w-3 ml-2" />
                       </Button>
                     </TabsContent>
@@ -1439,6 +1445,7 @@ export const EnhancedBookingDialog = ({
 
                       <div className="flex gap-2">
                         <Textarea
+                          aria-label="New note"
                           placeholder="Add a note about this booking..."
                           value={newNote}
                           onChange={(e) => setNewNote(e.target.value)}
@@ -1517,7 +1524,7 @@ export const EnhancedBookingDialog = ({
                       <Button
                         variant="outline"
                         onClick={() => setShowCancelConfirm(true)}
-                        className="flex-1 text-destructive border-destructive/30 hover:bg-destructive/10"
+                        className="flex-1 text-destructive-text border-destructive/30 hover:bg-destructive/10"
                       >
                         <XCircle className="h-4 w-4 mr-2" />Cancel Booking
                       </Button>
@@ -1532,10 +1539,10 @@ export const EnhancedBookingDialog = ({
                   <ConfirmationDialog
                     open={showCancelConfirm}
                     onOpenChange={setShowCancelConfirm}
-                    title="Cancel Booking?"
+                    title="Cancel booking?"
                     description={`Are you sure you want to cancel the booking for ${booking.customer_name}${booking.vehicle_name ? ` — ${booking.vehicle_name}` : ''}? This action cannot be undone.`}
                     confirmText="Yes, Cancel Booking"
-                    cancelText="Keep Booking"
+                    cancelText="Keep booking"
                     variant="destructive"
                     onConfirm={() => {
                       if (blockIfRestricted()) { setShowCancelConfirm(false); return; }
@@ -1563,7 +1570,7 @@ export const EnhancedBookingDialog = ({
                     variant="outline"
                     onClick={() => setShowCancelConfirm(true)}
                     disabled={approving}
-                    className="flex-1 text-destructive border-destructive/30 hover:bg-destructive/10"
+                    className="flex-1 text-destructive-text border-destructive/30 hover:bg-destructive/10"
                   >
                     <XCircle className="h-4 w-4 mr-2" />Decline
                   </Button>
@@ -1648,7 +1655,7 @@ export const EnhancedBookingDialog = ({
           }}
           document={signingDocument}
           onComplete={async (docRef) => {
-            toast({ title: "Document Signed", description: `Reference: ${docRef}` });
+            toast({ title: "Document signed", description: `Reference: ${docRef}` });
             // Refresh booking documents
             const { data } = await supabase
               .from("documents")

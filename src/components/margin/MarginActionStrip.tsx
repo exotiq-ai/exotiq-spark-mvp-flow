@@ -2,13 +2,18 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { Card, CardContent } from "@/components/ui/card";
-import { AlertTriangle, ChevronRight, Clock, ReceiptText, Users } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, ReceiptText, RefreshCw, Users, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { describeError } from "@/lib/describeError";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/marginCsv";
 import { useMarginData, sumPendingPayouts } from "./useMarginData";
+import { staleDepositBookingIds, staleDepositCutoff, STALE_DEPOSIT_DAYS } from "@/lib/marginSummary";
 
 interface Props {
   onNavigate: (tab: "review" | "payouts" | "deposits") => void;
+  /** The open tab: an item that only links to the tab already open is not drawn (it repeated its total). */
+  activeTab?: string;
 }
 
 /**
@@ -16,16 +21,23 @@ interface Props {
  * Rendered above the KPI hero — the reason a user opens Margin belongs at the top.
  * Hidden entirely when there is nothing to do (no false urgency).
  */
-export function MarginActionStrip({ onNavigate }: Props) {
+export function MarginActionStrip({ onNavigate, activeTab }: Props) {
   const { currentTeam } = useTeam();
-  const { payouts } = useMarginData();
+  // All pending and scheduled payouts of the team, whatever the period and the filters: this strip is about what
+  // is owed now, so it always equals the Partners table (round 9, fable-B R9-4).
+  const { pendingPayouts } = useMarginData();
   const [reviewCount, setReviewCount] = useState(0);
   const [staleDeposits, setStaleDeposits] = useState(0);
+  // A count that could not be read is not zero: the strip says what it could not check, with a retry
+  // (round 4, R4-1), instead of silently dropping "N expenses awaiting review".
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!currentTeam?.id) {
       setReviewCount(0);
       setStaleDeposits(0);
+      setCheckError(null);
       return;
     }
     let cancelled = false;
@@ -38,27 +50,30 @@ export function MarginActionStrip({ onNavigate }: Props) {
           .eq("status", "pending_review"),
         supabase
           .from("payments")
-          .select("id, transaction_date, payment_status, payment_type", { count: "exact", head: false })
+          .select("booking_id")
           .eq("team_id", currentTeam.id)
           .eq("payment_type", "deposit")
           .eq("payment_status", "held")
-          .lte("transaction_date", new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString()),
+          .lte("transaction_date", staleDepositCutoff()),
       ]);
       if (cancelled) return;
-      setReviewCount(reviewRes.count || 0);
-      setStaleDeposits(depRes.count || 0);
+      const failure = reviewRes.error ?? depRes.error;
+      setCheckError(failure ? describeError(failure, "The checks could not run.") : null);
+      setReviewCount(reviewRes.error ? 0 : reviewRes.count || 0);
+      // One deposit per booking: the Deposits tab lists the same bookings under "Held over 7 days".
+      setStaleDeposits(depRes.error ? 0 : staleDepositBookingIds((depRes.data ?? []) as { booking_id: string | null }[]).length);
     })();
     return () => { cancelled = true; };
-  }, [currentTeam?.id]);
+  }, [currentTeam?.id, attempt]);
 
-  const pendingPayoutTotal = sumPendingPayouts(payouts);
-  const pendingPayoutCount = payouts.filter(
+  const pendingPayoutTotal = sumPendingPayouts(pendingPayouts);
+  const pendingPayoutCount = pendingPayouts.filter(
     (p) => p.status === "pending" || p.status === "scheduled",
   ).length;
 
   const items: {
     key: string;
-    icon: any;
+    icon: LucideIcon;
     label: string;
     detail: string;
     tone: "warn" | "info";
@@ -80,7 +95,7 @@ export function MarginActionStrip({ onNavigate }: Props) {
       key: "payouts",
       icon: Users,
       label: `${formatCurrency(pendingPayoutTotal)} in partner payouts`,
-      detail: `${pendingPayoutCount} pending`,
+      detail: `${pendingPayoutCount} pending, all periods`,
       tone: "info",
       tab: "payouts",
     });
@@ -89,51 +104,59 @@ export function MarginActionStrip({ onNavigate }: Props) {
     items.push({
       key: "deposits",
       icon: Clock,
-      label: `${staleDeposits} ${staleDeposits === 1 ? "deposit" : "deposits"} held over 7 days`,
-      detail: "Release or apply",
+      label: `${staleDeposits} ${staleDeposits === 1 ? "deposit" : "deposits"} held over ${STALE_DEPOSIT_DAYS} days`,
+      // All periods, as the payouts item says: the Deposits tab lists them above the period's ledger.
+      detail: "Release or apply, all periods",
       tone: "warn",
       tab: "deposits",
     });
   }
 
-  if (items.length === 0) return null;
+  const shown = items.filter((it) => it.tab !== activeTab);
+  if (shown.length === 0 && !checkError) return null;
 
   return (
-    <Card className="border-amber-500/30 bg-amber-500/[0.03]">
+    <Card variant="flat" className="border-warning/40">
       <CardContent className="p-3 md:p-4">
-        <div className="flex items-center gap-2 mb-2">
-          <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-          <span className="text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
-            Needs your attention
-          </span>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-          {items.map((it) => (
+        <h2 className="flex items-center gap-2 mb-2 text-sm font-semibold">
+          <AlertTriangle className="h-4 w-4 text-warning-text" aria-hidden="true" />
+          Needs your attention
+        </h2>
+        {/* auto-fit: one item takes the whole row instead of a third of it with its amount cut off */}
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
+          {shown.map((it) => (
             <button
               key={it.key}
+              type="button"
               onClick={() => onNavigate(it.tab)}
               className={cn(
-                "group flex items-center gap-3 rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-left transition hover:border-primary/40 hover:bg-background",
+                "group flex min-h-11 items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               )}
             >
-              <span
-                className={cn(
-                  "shrink-0 grid place-items-center h-8 w-8 rounded-md",
-                  it.tone === "warn"
-                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                    : "bg-primary/10 text-primary",
-                )}
-              >
-                <it.icon className="h-4 w-4" />
-              </span>
+              <it.icon
+                className={cn("h-4 w-4 shrink-0", it.tone === "warn" ? "text-warning-text" : "text-muted-foreground")}
+                aria-hidden="true"
+              />
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium truncate">{it.label}</div>
-                <div className="text-[11px] text-muted-foreground truncate">{it.detail}</div>
+                <div className="text-sm font-medium tabular-nums break-words">{it.label}</div>
+                <div className="text-xs text-muted-foreground">{it.detail}</div>
               </div>
-              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 transition group-hover:translate-x-0.5 group-hover:text-foreground" />
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
             </button>
           ))}
         </div>
+        {checkError && (
+          <div role="alert" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-2 text-sm">
+            <p className="min-w-0 flex-1">
+              <span className="font-medium">Expenses awaiting review and held deposits could not be checked.</span>{" "}
+              <span className="text-muted-foreground">{checkError}</span>
+            </p>
+            <Button variant="outline" className="min-h-10 shrink-0 lg:min-h-9" onClick={() => setAttempt((n) => n + 1)}>
+              <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
+              Try again
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

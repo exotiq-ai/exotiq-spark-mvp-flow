@@ -1,16 +1,14 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Card } from "@/components/ui/card";
+import { describeError } from "@/lib/describeError";
+import { formatDayRange } from "@/lib/statusLabels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { supabase } from "@/integrations/supabase/client";
-import { cn, formatCurrency, formatCurrencyCompact } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Tables } from "@/integrations/supabase/types";
 import {
-  TrendingUp,
-  TrendingDown,
   Calendar as CalendarIcon,
-  Sparkles,
   RefreshCw,
   MapPin,
   CalendarDays,
@@ -18,21 +16,13 @@ import {
   Music,
   Trophy,
   Building2,
-  Filter,
   Tent,
   Theater,
   Star,
   Info,
   BarChart3,
   Zap,
-  ArrowUpRight,
-  ArrowDownRight,
-  Clock,
   Target,
-  Brain,
-  DollarSign,
-  Lightbulb,
-  CheckCircle2,
   AlertCircle,
 } from "lucide-react";
 import {
@@ -53,15 +43,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { format, addDays, differenceInDays, startOfDay, subMonths, subYears } from "date-fns";
+import { format, addDays, startOfDay, subMonths, subYears } from "date-fns";
+import { forecastDayCount, forecastPresetRange } from "@/lib/motoriq/forecastRange";
 import { DateRange } from "react-day-picker";
-import { useAIDemandForecast, type DemandForecast, type PricingAdjustment, type Opportunity } from "@/hooks/useAIDemandForecast";
 import { DEMAND_CITIES, DEFAULT_DEMAND_CITY } from "@/lib/demandCities";
 import { EventImpactOverview } from "@/components/dashboard/EventImpactOverview";
 import { useEventHistory } from "@/hooks/useEventHistory";
-import { AUDIENCE_GROUPS, type ImpactEvent, type SegmentMap } from "@/lib/eventImpact";
+import { AUDIENCE_GROUPS, agreeOnAttendance, type ImpactEvent, type SegmentMap } from "@/lib/eventImpact";
 
 
 const safeFormat = (value: unknown, fmt: string, fallback = '—') => {
@@ -93,21 +81,21 @@ const CITIES = DEMAND_CITIES;
 
 
 const QUICK_RANGES = [
-  { value: '7', label: '7 Days' },
-  { value: '14', label: '14 Days' },
-  { value: '30', label: '30 Days' },
-  { value: '60', label: '60 Days' },
-  { value: 'custom', label: 'Custom Range' },
+  { value: '7', label: '7 days' },
+  { value: '14', label: '14 days' },
+  { value: '30', label: '30 days' },
+  { value: '60', label: '60 days' },
+  { value: 'custom', label: 'Custom range' },
 ];
 
 const EVENT_CATEGORIES = [
-  { id: 'concerts', label: 'Concerts', icon: Music, color: 'text-pink-500', bgColor: 'bg-pink-500/10' },
-  { id: 'sports', label: 'Sports', icon: Trophy, color: 'text-orange-500', bgColor: 'bg-orange-500/10' },
-  { id: 'conferences', label: 'Conferences', icon: Building2, color: 'text-blue-500', bgColor: 'bg-blue-500/10' },
-  { id: 'festivals', label: 'Festivals', icon: Tent, color: 'text-purple-500', bgColor: 'bg-purple-500/10' },
-  { id: 'performing-arts', label: 'Performing Arts', icon: Theater, color: 'text-indigo-500', bgColor: 'bg-indigo-500/10' },
-  { id: 'expos', label: 'Expos', icon: Star, color: 'text-amber-500', bgColor: 'bg-amber-500/10' },
-  { id: 'community', label: 'Community', icon: Users, color: 'text-green-500', bgColor: 'bg-green-500/10' },
+  { id: 'concerts', label: 'Concerts', icon: Music, color: 'text-muted-foreground', bgColor: 'bg-muted' },
+  { id: 'sports', label: 'Sports', icon: Trophy, color: 'text-muted-foreground', bgColor: 'bg-muted' },
+  { id: 'conferences', label: 'Conferences', icon: Building2, color: 'text-muted-foreground', bgColor: 'bg-muted' },
+  { id: 'festivals', label: 'Festivals', icon: Tent, color: 'text-muted-foreground', bgColor: 'bg-muted' },
+  { id: 'performing-arts', label: 'Performing arts', icon: Theater, color: 'text-muted-foreground', bgColor: 'bg-muted' },
+  { id: 'expos', label: 'Expos', icon: Star, color: 'text-muted-foreground', bgColor: 'bg-muted' },
+  { id: 'community', label: 'Community', icon: Users, color: 'text-muted-foreground', bgColor: 'bg-muted' },
 ];
 
 const getCategoryIcon = (category: string) => {
@@ -117,16 +105,9 @@ const getCategoryIcon = (category: string) => {
   );
   if (cat) {
     const Icon = cat.icon;
-    return <Icon className={`h-3 w-3 ${cat.color}`} />;
+    return <Icon className={`h-3 w-3 ${cat.color}`} aria-hidden="true" />;
   }
   return <CalendarIcon className="h-3 w-3" />;
-};
-
-const getCategoryData = (category: string) => {
-  return EVENT_CATEGORIES.find(c => 
-    c.label.toLowerCase() === category.toLowerCase() || 
-    c.id === category.toLowerCase()
-  ) || { color: 'text-muted-foreground', bgColor: 'bg-muted' };
 };
 
 export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForecastCardProps) => {
@@ -139,20 +120,9 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
   const [selectedCity, setSelectedCity] = useState(DEFAULT_DEMAND_CITY);
 
   const [quickRange, setQuickRange] = useState('14');
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({
-    from: new Date(),
-    to: addDays(new Date(), 14),
-  });
+  // Each preset covers exactly its number of days, today included (fable-B R8-3).
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => forecastPresetRange(14));
   const [showLegend, setShowLegend] = useState(false);
-  const [activeTab, setActiveTab] = useState('forecast');
-  
-  // AI Demand Forecast hook
-  const { 
-    forecast: aiForecast, 
-    loading: aiLoading, 
-    generateForecast,
-    error: aiError 
-  } = useAIDemandForecast();
 
   // Compute real booking metrics
   const bookingMetrics = useMemo(() => {
@@ -217,7 +187,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
     : format(new Date(), 'yyyy-MM-dd');
   const endDate = dateRange?.to
     ? format(dateRange.to, 'yyyy-MM-dd')
-    : format(addDays(new Date(), 14), 'yyyy-MM-dd');
+    : format(forecastPresetRange(14).to, 'yyyy-MM-dd');
 
   const fetchEvents = useCallback(async () => {
     const seq = ++requestSeq.current;
@@ -235,18 +205,18 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
       if (response.error) throw response.error;
       if (response.data?.error) throw new Error(response.data.error);
 
-      setEvents(Array.isArray(response.data?.events) ? response.data.events : []);
+      // One crowd figure per event across MotorIQ's tabs (the Calendar fetches the month separately).
+      setEvents(Array.isArray(response.data?.events) ? agreeOnAttendance(response.data.events as EventData[]) : []);
       setDemandMultiplier(Number(response.data?.demandMultiplier) || 1.0);
       setSegmentMultipliers(response.data?.segmentMultipliers ?? null);
       setPeakDate(response.data?.summary?.peakDate || null);
     } catch (err) {
       if (seq !== requestSeq.current) return;
-      console.error('Failed to fetch events:', err);
       setEvents([]);
       setDemandMultiplier(1.0);
       setSegmentMultipliers(null);
       setPeakDate(null);
-      setEventsError(err instanceof Error ? err.message : 'Could not load event intelligence');
+      setEventsError(describeError(err, 'Could not load event intelligence'));
     } finally {
       if (seq === requestSeq.current) setLoading(false);
     }
@@ -257,37 +227,11 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
   }, [fetchEvents]);
 
 
-  // Generate AI forecast when events are loaded
-  const handleGenerateAIForecast = useCallback(() => {
-    if (!dateRange?.from || !dateRange?.to) return;
-    
-    const cityLabel = CITIES.find(c => c.value === selectedCity)?.label || selectedCity;
-    
-    const eventData = events.map(e => ({
-      name: e.name,
-      date: e.date,
-      attendance: e.attendance,
-      impactScore: e.impactScore,
-      category: e.category,
-    }));
-    
-    generateForecast(
-      cityLabel,
-      { from: dateRange.from, to: dateRange.to },
-      undefined,
-      undefined,
-      eventData
-    );
-  }, [dateRange, selectedCity, events, generateForecast]);
-
   const handleQuickRangeChange = (value: string) => {
     setQuickRange(value);
     if (value !== 'custom') {
       const days = parseInt(value);
-      setDateRange({
-        from: new Date(),
-        to: addDays(new Date(), days),
-      });
+      setDateRange(forecastPresetRange(days));
     }
   };
 
@@ -296,7 +240,7 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
 
   // Calculate date range in days
   const rangeDays = dateRange?.from && dateRange?.to 
-    ? differenceInDays(dateRange.to, dateRange.from) + 1 
+    ? forecastDayCount(dateRange.from, dateRange.to)
     : 14;
 
   // Generate forecast data based on events + real booking density
@@ -391,47 +335,26 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
   const highImpactEvents = filteredEvents.filter(e => e.impactScore >= 70);
 
   return (
-    <Card className="card-premium p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-gradient-to-br from-accent/20 to-primary/20 rounded-xl">
-            <TrendingUp className="h-6 w-6 text-accent" />
-          </div>
-          <div>
-            <h3 className="text-xl font-semibold">Demand Forecast</h3>
-            <p className="text-sm text-muted-foreground">AI-powered rental demand prediction</p>
-          </div>
-        </div>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger>
-              <Badge variant="outline" className="text-xs">
-                <Sparkles className="h-3 w-3 mr-1" />
-                MotorIQ Intelligence
-              </Badge>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>AI-powered event data from MotorIQ Intelligence engine</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
+    // No outer card: this already sits inside the "Demand Forecast" tab, and the panels below are cards
+    // themselves (a card of cards left about 285px of content on a phone).
+    <section aria-label="Demand forecast">
+      {/* No header: the page tab names this view. The lines that used to sit here ("AI-powered rental demand
+          prediction", a "MotorIQ Intelligence" tag) described the product, not the data, so they are gone. */}
 
       {/* Controls */}
       <div className="flex flex-wrap gap-3 mb-4">
         <Select value={selectedCity} onValueChange={setSelectedCity}>
-          <SelectTrigger className="w-[180px]">
-            <MapPin className="h-4 w-4 mr-2 text-muted-foreground" />
+          <SelectTrigger className="w-full whitespace-nowrap sm:w-[230px]" aria-label="City">
+            <MapPin className="h-4 w-4 mr-2 shrink-0 text-muted-foreground" aria-hidden="true" />
             <SelectValue placeholder="Select city..." />
           </SelectTrigger>
           <SelectContent className="bg-background border">
             {CITIES.map((city) => (
               <SelectItem key={city.value} value={city.value}>
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 whitespace-nowrap">
                   {city.label}
                   {city.isDefault && (
-                    <Badge variant="outline" className="text-[10px] py-0 px-1">Default</Badge>
+                    <Badge variant="outline" className="text-xs py-0 px-1">Default</Badge>
                   )}
                 </span>
               </SelectItem>
@@ -440,8 +363,8 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
         </Select>
         
         <Select value={quickRange} onValueChange={handleQuickRangeChange}>
-          <SelectTrigger className="w-[130px]">
-            <CalendarDays className="h-4 w-4 mr-2 text-muted-foreground" />
+          <SelectTrigger className="min-w-[130px] flex-1 sm:w-[130px] sm:flex-none" aria-label="Date range">
+            <CalendarDays className="h-4 w-4 mr-2 text-muted-foreground" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="bg-background border">
@@ -455,21 +378,19 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
 
         <Popover>
           <PopoverTrigger asChild>
+            {/* On a phone the dates are in the button's name only: the window select beside it already says
+                the range, and with the dates written out the refresh and info buttons took a row of their own
+                (round 5, opus-B R5-12). */}
             <Button 
-              variant={quickRange === 'custom' ? 'secondary' : 'outline'} 
-              className="gap-2"
+              variant="outline"
+              aria-label={dateRange?.from ? `Pick dates (${formatDayRange(dateRange.from, dateRange.to)})` : "Pick dates"}
+              className={cn("w-10 gap-2 px-0 sm:w-auto sm:px-4", quickRange === 'custom' && "border-primary bg-primary/10 hover:bg-primary/10")}
             >
-              <CalendarIcon className="h-4 w-4" />
+              <CalendarIcon className="h-4 w-4" aria-hidden="true" />
               {dateRange?.from ? (
-                dateRange.to ? (
-                  <span className="text-xs">
-                    {format(dateRange.from, 'MMM d')} - {format(dateRange.to, 'MMM d')}
-                  </span>
-                ) : (
-                  format(dateRange.from, 'MMM d, yyyy')
-                )
+                <span className="hidden text-xs tabular-nums sm:inline">{formatDayRange(dateRange.from, dateRange.to)}</span>
               ) : (
-                <span>Pick dates</span>
+                <span className="hidden sm:inline">Pick dates</span>
               )}
             </Button>
           </PopoverTrigger>
@@ -491,34 +412,41 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
           </PopoverContent>
         </Popover>
 
+        {/* The two icon buttons stay together, on the window select's row on a phone. */}
+        <div className="flex gap-3">
         <Button 
           variant="outline" 
           size="icon"
           onClick={fetchEvents}
           disabled={loading}
+          aria-label="Refresh events"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
         </Button>
 
         <Button
-          variant={showLegend ? "secondary" : "outline"}
+          variant="outline"
           size="icon"
+          aria-label="What the event figures mean"
+          aria-pressed={showLegend}
+          className={cn(showLegend && "border-primary bg-primary/10 hover:bg-primary/10")}
           onClick={() => setShowLegend(!showLegend)}
         >
-          <Info className="h-4 w-4" />
+          <Info className="h-4 w-4" aria-hidden="true" />
         </Button>
+        </div>
       </div>
 
       {/* Event intelligence error */}
       {eventsError && !loading && (
         <div className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-          <AlertCircle className="h-4 w-4 text-destructive mt-0.5 shrink-0" />
+          <AlertCircle className="h-4 w-4 text-destructive-text mt-0.5 shrink-0" aria-hidden="true" />
           <div className="flex-1 text-sm">
             <p className="font-medium">Event intelligence unavailable</p>
             <p className="text-xs text-muted-foreground">{eventsError}</p>
           </div>
-          <Button variant="outline" size="sm" onClick={fetchEvents} className="gap-1.5">
-            <RefreshCw className="h-3.5 w-3.5" />
+          <Button variant="outline" size="sm" onClick={fetchEvents} className="gap-1.5 min-h-10 lg:min-h-9">
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             Retry
           </Button>
         </div>
@@ -528,24 +456,24 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
 
       {/* Event Legend */}
       {showLegend && (
-        <div className="mb-4 p-3 rounded-lg border bg-muted/20">
-          <div className="text-sm font-medium mb-2">Event Legend & Metrics</div>
+        <div className="mb-4 p-3 rounded-lg border">
+          <div className="text-sm font-medium mb-2">What the event figures mean</div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-muted-foreground" />
+              <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <span><strong>Attendance</strong>: Expected headcount</span>
             </div>
             <div className="flex items-center gap-2">
-              <Target className="h-4 w-4 text-success" />
+              <Target className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <span><strong>Impact</strong>: 0-100 demand score</span>
             </div>
             <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-primary" />
+              <Zap className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               <span><strong>Multiplier</strong>: Price adjustment</span>
             </div>
             <div className="flex items-center gap-2">
-              <Badge className="bg-warning/20 text-warning text-[10px]">70+</Badge>
-              <span><strong>High Impact</strong>: Major event</span>
+              <Badge className="bg-muted text-foreground text-xs tabular-nums">70+</Badge>
+              <span><strong>High impact</strong>: Major event</span>
             </div>
           </div>
           <div className="flex flex-wrap gap-2 mt-3 pt-2 border-t">
@@ -558,316 +486,21 @@ export const DemandForecastCard = ({ bookings = [], vehicles = [] }: DemandForec
         </div>
       )}
 
-      {/* Tabs: Forecast + AI Pricing (Impact Analysis merged into Forecast) */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-4">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="forecast" className="gap-2">
-            <BarChart3 className="h-4 w-4" />
-            <span className="hidden sm:inline">Demand</span> Forecast
-          </TabsTrigger>
-          <TabsTrigger value="ai-pricing" className="gap-2">
-            <Brain className="h-4 w-4" />
-            AI <span className="hidden sm:inline">Pricing</span>
-          </TabsTrigger>
-        </TabsList>
+      {/* One view: the event outlook. The inner "Event outlook / AI pricing" switch was removed by the owner
+          (round 4); the page tab already names this view. */}
+      <EventImpactOverview
+        events={filteredEvents}
+        segmentMultipliers={segmentMultipliers}
+        days={forecastData.map(d => ({ date: d.date, demand: d.demand }))}
+        loading={loading}
+        history={eventHistory}
+        facts={{
+          yoyChange: bookingMetrics.yoyChange,
+          momChange: bookingMetrics.momChange,
+          avgBookingDuration: bookingMetrics.avgBookingDuration,
+        }}
+      />
 
-        <TabsContent value="forecast" className="mt-4">
-          <EventImpactOverview
-            events={filteredEvents}
-            segmentMultipliers={segmentMultipliers}
-            days={forecastData.map(d => ({ date: d.date, demand: d.demand }))}
-            loading={loading}
-            history={eventHistory}
-            facts={{
-              yoyChange: bookingMetrics.yoyChange,
-              momChange: bookingMetrics.momChange,
-              avgBookingDuration: bookingMetrics.avgBookingDuration,
-            }}
-          />
-        </TabsContent>
-
-        {/* AI Pricing & Predictions Tab */}
-        <TabsContent value="ai-pricing" className="mt-4 space-y-4">
-          {/* Generate Forecast Button */}
-          <div className="flex items-center justify-between p-4 rounded-lg border bg-gradient-to-br from-primary/5 to-accent/5">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-primary/10 rounded-lg">
-                <Brain className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h4 className="font-medium">AI Demand Predictions</h4>
-                <p className="text-sm text-muted-foreground">
-                  Get AI-powered pricing suggestions based on {events.length} upcoming events
-                </p>
-              </div>
-            </div>
-            <Button 
-              onClick={handleGenerateAIForecast}
-              disabled={aiLoading || events.length === 0}
-              className="gap-2"
-            >
-              {aiLoading ? (
-                <RefreshCw className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
-              {aiLoading ? 'Analyzing...' : 'Generate Forecast'}
-            </Button>
-          </div>
-
-          {/* AI Error State */}
-          {aiError && (
-            <div className="p-4 rounded-lg border border-destructive/30 bg-destructive/5">
-              <div className="flex items-center gap-2 text-destructive">
-                <AlertCircle className="h-5 w-5" />
-                <span className="font-medium">Forecast Error</span>
-              </div>
-              <p className="text-sm text-muted-foreground mt-1">{aiError}</p>
-            </div>
-          )}
-
-          {/* AI Forecast Results */}
-          {aiForecast && (
-            <>
-              {/* Summary Stats */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="p-4 rounded-lg border bg-gradient-to-br from-primary/5 to-primary/10">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-muted-foreground">Predicted Bookings</span>
-                    <BarChart3 className="h-4 w-4 text-primary" />
-                  </div>
-                  <div className="text-2xl font-bold text-primary">
-                    {aiForecast.summary.totalPredictedBookings}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    next {aiForecast.dailyPredictions.length} days
-                  </p>
-                </div>
-                <div className="p-4 rounded-lg border bg-gradient-to-br from-success/5 to-success/10">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-muted-foreground">Projected Revenue</span>
-                    <DollarSign className="h-4 w-4 text-success" />
-                  </div>
-                  <div className="text-2xl font-bold text-success">
-                    {formatCurrencyCompact(aiForecast.summary.projectedRevenue)}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {aiForecast.summary.comparedToLastPeriod > 0 ? '+' : ''}{aiForecast.summary.comparedToLastPeriod}% vs last period
-                  </p>
-                </div>
-                <div className="p-4 rounded-lg border bg-gradient-to-br from-accent/5 to-accent/10">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-muted-foreground">AI Confidence</span>
-                    <Target className="h-4 w-4 text-accent" />
-                  </div>
-                  <div className="text-2xl font-bold text-accent">
-                    {aiForecast.summary.averageConfidence}%
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    prediction accuracy
-                  </p>
-                </div>
-                <div className="p-4 rounded-lg border bg-gradient-to-br from-warning/5 to-warning/10">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm text-muted-foreground">Demand Trend</span>
-                    {aiForecast.summary.demandTrend === 'increasing' ? (
-                      <ArrowUpRight className="h-4 w-4 text-success" />
-                    ) : aiForecast.summary.demandTrend === 'decreasing' ? (
-                      <ArrowDownRight className="h-4 w-4 text-destructive" />
-                    ) : (
-                      <TrendingUp className="h-4 w-4 text-warning" />
-                    )}
-                  </div>
-                  <div className={`text-2xl font-bold capitalize ${
-                    aiForecast.summary.demandTrend === 'increasing' ? 'text-success' : 
-                    aiForecast.summary.demandTrend === 'decreasing' ? 'text-destructive' : 
-                    'text-warning'
-                  }`}>
-                    {aiForecast.summary.demandTrend}
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    market direction
-                  </p>
-                </div>
-              </div>
-
-              {/* Pricing Adjustments with inline events */}
-              <div className="p-4 rounded-lg border bg-muted/20">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="h-5 w-5 text-success" />
-                    <span className="font-medium">AI Pricing Suggestions</span>
-                  </div>
-                  <Badge variant="outline" className="text-xs gap-1">
-                    <Sparkles className="h-3 w-3" />
-                    {aiForecast.pricingAdjustments.length} categories
-                  </Badge>
-                </div>
-                <div className="space-y-3">
-                  {aiForecast.pricingAdjustments.map((adj, idx) => {
-                    // Find events that are relevant to this pricing adjustment
-                    const relevantEvents = filteredEvents.filter(e => 
-                      e.impactScore >= 50 && (
-                        adj.reason.toLowerCase().includes(e.category.toLowerCase()) ||
-                        adj.reason.toLowerCase().includes('event') ||
-                        e.impactScore >= 70
-                      )
-                    ).slice(0, 2);
-
-                    return (
-                      <div key={idx} className="p-3 rounded-lg bg-background/50 border space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{adj.category}</span>
-                              {adj.changePercent > 0 ? (
-                                <Badge className="bg-success/20 text-success text-xs">
-                                  +{adj.changePercent}%
-                                </Badge>
-                              ) : adj.changePercent < 0 ? (
-                                <Badge className="bg-destructive/20 text-destructive text-xs">
-                                  {adj.changePercent}%
-                                </Badge>
-                              ) : (
-                                <Badge variant="outline" className="text-xs">
-                                  Optimal
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-sm text-muted-foreground mt-1">{adj.reason}</p>
-                          </div>
-                          <div className="text-right ml-4">
-                            <div className="text-sm text-muted-foreground line-through">
-                              {formatCurrency(adj.currentRate)}/day
-                            </div>
-                            <div className="text-lg font-bold text-success">
-                              {formatCurrency(adj.suggestedRate)}/day
-                            </div>
-                          </div>
-                        </div>
-                        {/* Inline relevant events */}
-                        {relevantEvents.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-2 border-t border-dashed">
-                            {relevantEvents.map(event => {
-                              const catData = getCategoryData(event.category);
-                              return (
-                                <div key={event.id} className="flex items-center gap-1.5 text-xs bg-muted/50 rounded-full px-2 py-1">
-                                  {getCategoryIcon(event.category)}
-                                  <span className="font-medium truncate max-w-[120px]">{event.name}</span>
-                                  <Badge className={`text-[10px] px-1 py-0 ${
-                                    event.impactScore >= 70 ? 'bg-warning/20 text-warning' : 'bg-muted'
-                                  }`}>
-                                    {event.impactScore}
-                                  </Badge>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Revenue Opportunities */}
-              <div className="p-4 rounded-lg border border-warning/30 bg-warning/5">
-                <div className="flex items-center gap-2 mb-4">
-                  <Lightbulb className="h-5 w-5 text-warning" />
-                  <span className="font-medium">Top Revenue Opportunities</span>
-                </div>
-                <div className="grid gap-3 md:grid-cols-3">
-                  {aiForecast.opportunities.slice(0, 3).map((opp, idx) => (
-                    <div key={idx} className={`p-3 rounded-lg border ${
-                      opp.priority === 'high' ? 'bg-success/10 border-success/30' :
-                      opp.priority === 'medium' ? 'bg-warning/10 border-warning/30' :
-                      'bg-muted/50'
-                    }`}>
-                      <div className="flex items-center justify-between mb-2">
-                        <Badge className={`text-xs ${
-                          idx === 0 ? 'bg-amber-500' : idx === 1 ? 'bg-gray-400' : 'bg-amber-700'
-                        } text-white`}>
-                          {idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'} #{idx + 1}
-                        </Badge>
-                        <span className="text-xs text-muted-foreground">
-                          {safeFormat(opp.date, 'MMM d')}
-                        </span>
-                      </div>
-                      <div className="text-lg font-bold text-success mb-1">
-                        +{formatCurrencyCompact(opp.potentialRevenue)}
-                      </div>
-                      <p className="text-xs text-muted-foreground">{opp.reason}</p>
-                      {opp.eventName && (
-                        <p className="text-xs text-primary mt-1 flex items-center gap-1">
-                          <CalendarIcon className="h-3 w-3" />
-                          {opp.eventName}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Daily Prediction Breakdown */}
-              <div className="p-4 rounded-lg border bg-muted/20">
-                <div className="flex items-center gap-2 mb-4">
-                  <BarChart3 className="h-5 w-5 text-primary" />
-                  <span className="font-medium">Daily Booking Predictions</span>
-                </div>
-                <div className="grid grid-cols-7 gap-2">
-                  {aiForecast.dailyPredictions.slice(0, 7).map((pred, idx) => (
-                    <div key={idx} className="flex flex-col items-center gap-1 p-2 rounded-lg bg-background/50">
-                      <span className="text-xs text-muted-foreground">
-                        {safeFormat(pred.date, 'EEE')}
-                      </span>
-                      <div className={`text-lg font-bold ${
-                        pred.demandLevel === 'peak' ? 'text-success' :
-                        pred.demandLevel === 'high' ? 'text-warning' :
-                        pred.demandLevel === 'medium' ? 'text-primary' :
-                        'text-muted-foreground'
-                      }`}>
-                        {pred.predictedBookings}
-                      </div>
-                      <Badge className={`text-[10px] px-1 py-0 ${
-                        pred.demandLevel === 'peak' ? 'bg-success/20 text-success' :
-                        pred.demandLevel === 'high' ? 'bg-warning/20 text-warning' :
-                        pred.demandLevel === 'medium' ? 'bg-primary/20 text-primary' :
-                        'bg-muted text-muted-foreground'
-                      }`}>
-                        {pred.confidence}%
-                      </Badge>
-                      <span className="text-[10px] text-muted-foreground">
-                        {formatCurrencyCompact(pred.projectedRevenue)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Empty State */}
-          {!aiForecast && !aiLoading && !aiError && (
-            <div className="p-8 rounded-lg border border-dashed bg-muted/20 text-center">
-              <Brain className="h-12 w-12 mx-auto mb-4 text-muted-foreground opacity-50" />
-              <h4 className="font-medium mb-2">No AI Forecast Generated</h4>
-              <p className="text-sm text-muted-foreground mb-4">
-                Click "Generate Forecast" to get AI-powered predictions and pricing suggestions
-              </p>
-              <Button 
-                onClick={handleGenerateAIForecast}
-                disabled={events.length === 0}
-                variant="outline"
-                className="gap-2"
-              >
-                <Sparkles className="h-4 w-4" />
-                Generate Now
-              </Button>
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
-
-    </Card>
+    </section>
   );
 };

@@ -109,7 +109,7 @@ export const ChangeVehicleDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Car className="h-5 w-5" />
-            Change Vehicle
+            Change vehicle
           </DialogTitle>
           <DialogDescription>
             Select a different vehicle for this booking. Only available vehicles are shown.
@@ -119,6 +119,7 @@ export const ChangeVehicleDialog = ({
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label="Search vehicles"
             placeholder="Search vehicles..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -146,7 +147,7 @@ export const ChangeVehicleDialog = ({
                     isSelected
                       ? "border-primary bg-primary/10"
                       : isCurrent
-                      ? "border-accent bg-accent/10 cursor-default"
+                      ? "border-border bg-muted cursor-default"
                       : availability.available
                       ? "border-border hover:border-primary/50 hover:bg-muted/30"
                       : "border-border bg-muted/30 opacity-60 cursor-not-allowed"
@@ -174,13 +175,13 @@ export const ChangeVehicleDialog = ({
                     </div>
                     <div className="flex items-center gap-2">
                       {isCurrent ? (
-                        <Badge variant="secondary">Current</Badge>
+                        <Badge variant="neutral">Current</Badge>
                       ) : availability.available ? (
-                        <Badge variant="outline" className="bg-success/10 text-success border-success/30">
+                        <Badge variant="outline" className="bg-success/10 text-success-text border-success/30">
                           Available
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30 text-xs">
+                        <Badge variant="outline" className="bg-destructive/10 text-destructive-text border-destructive/30 text-xs">
                           <AlertCircle className="h-3 w-3 mr-1" />
                           {availability.reason}
                         </Badge>
@@ -206,7 +207,7 @@ export const ChangeVehicleDialog = ({
             onClick={handleChangeVehicle}
             disabled={!selectedVehicleId || isChanging}
           >
-            {isChanging ? "Changing..." : "Confirm Change"}
+            {isChanging ? "Changing..." : "Confirm change"}
           </Button>
         </DialogFooter>
       </DialogContent>

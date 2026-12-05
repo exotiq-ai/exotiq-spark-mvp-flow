@@ -60,49 +60,15 @@ export const EntityLink = ({ entity, isOwnMessage = false }: EntityLinkProps) =>
     }
   };
 
-  const getColorClasses = () => {
-    const baseClasses = "inline-flex items-center gap-1 transition-all duration-200 hover:scale-105 active:scale-95 rounded px-1.5 py-0.5 -mx-1 min-h-[32px] md:min-h-0";
-    
-    switch (entity.type) {
-      case 'phone':
-        return cn(
-          baseClasses,
-          isOwnMessage 
-            ? "text-purple-200 hover:bg-purple-400/20 underline decoration-purple-300/50" 
-            : "text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/30 underline decoration-purple-600/50"
-        );
-      case 'email':
-        return cn(
-          baseClasses,
-          isOwnMessage
-            ? "text-pink-200 hover:bg-pink-400/20 underline decoration-pink-300/50"
-            : "text-pink-600 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-950/30 underline decoration-pink-600/50"
-        );
-      case 'customer':
-        return cn(
-          baseClasses,
-          isOwnMessage
-            ? "text-blue-200 hover:bg-blue-400/20 underline decoration-blue-300/50"
-            : "text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 underline decoration-blue-600/50"
-        );
-      case 'booking':
-        return cn(
-          baseClasses,
-          isOwnMessage
-            ? "text-emerald-200 hover:bg-emerald-400/20 underline decoration-emerald-300/50"
-            : "text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 underline decoration-emerald-600/50"
-        );
-      case 'vehicle':
-        return cn(
-          baseClasses,
-          isOwnMessage
-            ? "text-orange-200 hover:bg-orange-400/20 underline decoration-orange-300/50"
-            : "text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-orange-950/30 underline decoration-orange-600/50"
-        );
-      default:
-        return baseClasses;
-    }
-  };
+  // One link colour for every kind of entity (the icon already says which kind it is): Gulf Blue on Rari's
+  // bubbles, the bubble's own text colour on the user's blue bubble.
+  const getColorClasses = () =>
+    cn(
+      "inline-flex items-center gap-1 transition-colors rounded px-1.5 py-0.5 -mx-1 min-h-[32px] lg:min-h-0 underline underline-offset-2",
+      isOwnMessage
+        ? "text-primary-foreground decoration-primary-foreground/60 hover:bg-primary-foreground/15"
+        : "text-primary-text decoration-primary-text/50 hover:bg-muted",
+    );
 
   // Check if entity has enrichment data
   const enrichedEntity = entity as EnrichedEntity;

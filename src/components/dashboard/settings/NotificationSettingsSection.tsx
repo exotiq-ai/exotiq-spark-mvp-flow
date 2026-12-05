@@ -1,24 +1,15 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
+import { SettingSwitchRow } from "./SettingSwitchRow";
+import { SettingsActions, SettingsBlock, SettingsNotice, SettingsSection } from "./SettingsSection";
+import { useReportUnsavedChanges } from "./UnsavedChangesContext";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
+import { canSavePreferences } from "@/lib/notificationPrefsGuard";
+import { withPreference } from "@/lib/notificationPrefsSave";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { 
-  Bell, 
-  Mail, 
-  MessageSquare, 
-  Calendar, 
-  DollarSign, 
-  Slack,
-  Check,
-  AlertCircle,
-  Loader2,
-  Eye,
-  EyeOff
-} from "lucide-react";
+import { Loader2, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -40,6 +31,7 @@ interface NotificationPreferences {
 export const NotificationSettingsSection = () => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [testingSlack, setTestingSlack] = useState(false);
   const [showWebhook, setShowWebhook] = useState(false);
@@ -56,6 +48,12 @@ export const NotificationSettingsSection = () => {
     slack_payments: false,
   });
 
+  // Each switch is saved the moment it is flipped (with a toast), like every other switch in Settings. The
+  // webhook URL is typed, so it has its own Save beside it; `webhookDraft` is what is in the field.
+  const [webhookDraft, setWebhookDraft] = useState("");
+  const savedWebhook = preferences.slack_webhook_url ?? "";
+  const webhookUnsaved = !loading && loadError === null && webhookDraft.trim() !== savedWebhook;
+
   useEffect(() => {
     if (user) {
       fetchPreferences();
@@ -65,6 +63,7 @@ export const NotificationSettingsSection = () => {
   const fetchPreferences = async () => {
     if (!user) return;
 
+    setLoading(true);
     try {
       const { data, error } = await supabase
         .from("notification_preferences")
@@ -76,51 +75,72 @@ export const NotificationSettingsSection = () => {
 
       if (data) {
         setPreferences(data as NotificationPreferences);
+        setWebhookDraft((data as NotificationPreferences).slack_webhook_url ?? "");
       } else {
-        // Create default preferences
-        setPreferences(prev => ({ ...prev, user_id: user.id }));
+        // Nothing stored yet: the defaults, written on the first change.
+        setPreferences({ ...preferences, user_id: user.id });
+        setWebhookDraft("");
       }
+      setLoadError(null);
     } catch (error) {
       console.error("Error fetching preferences:", error);
+      // The form is not shown after a failed load: saving it would write the built-in defaults over
+      // the stored preferences.
+      setLoadError(describeError(error));
     } finally {
       setLoading(false);
     }
   };
 
-  const savePreferences = async () => {
-    if (!user) return;
+  // Writes the whole row with one value changed. The switch moves at once; a refused write puts it back.
+  // Resolves true when the change was stored.
+  const savePreference = async <K extends keyof NotificationPreferences>(
+    key: K,
+    value: NotificationPreferences[K],
+    successMessage: string,
+  ): Promise<boolean> => {
+    if (!user) return false;
+    if (!canSavePreferences({ loading, loadFailed: loadError !== null, saving })) return false;
 
+    const previous = preferences;
+    const next = withPreference(previous, key, value, user.id);
+    setPreferences(next);
     setSaving(true);
     try {
-      const { error } = await supabase
-        .from("notification_preferences")
-        .upsert({
-          ...preferences,
-          user_id: user.id,
-        }, { onConflict: "user_id" });
-
+      const { error } = await supabase.from("notification_preferences").upsert(next, { onConflict: "user_id" });
       if (error) throw error;
-
-      toast.success("Notification preferences saved");
+      toast.success(successMessage);
+      return true;
     } catch (error) {
       console.error("Error saving preferences:", error);
-      toast.error("Failed to save preferences");
+      setPreferences(previous);
+      toast.error("Couldn't save your preferences", { description: describeError(error) });
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
+  const toggle = (key: Exclude<keyof NotificationPreferences, "id" | "user_id" | "slack_webhook_url">) =>
+    (checked: boolean) => void savePreference(key, checked, "Notification preferences saved");
+
+  const saveWebhook = () => savePreference("slack_webhook_url", webhookDraft.trim() || null, "Webhook URL saved");
+
+  // Leaving with a typed, unsaved webhook URL asks first.
+  useReportUnsavedChanges(webhookUnsaved, { label: "the Slack webhook URL", save: saveWebhook });
+
   const testSlackWebhook = async () => {
-    if (!preferences.slack_webhook_url) {
+    const webhookUrl = webhookDraft.trim();
+    if (!webhookUrl) {
       toast.error("Please enter a Slack webhook URL first");
       return;
     }
 
     setTestingSlack(true);
     try {
-      const { data, error } = await supabase.functions.invoke("slack-notify", {
+      const { error } = await supabase.functions.invoke("slack-notify", {
         body: {
-          webhookUrl: preferences.slack_webhook_url,
+          webhookUrl,
           message: "🎉 exotiq Slack integration test successful!",
           test: true,
         },
@@ -131,254 +151,152 @@ export const NotificationSettingsSection = () => {
       toast.success("Test message sent to Slack!");
     } catch (error) {
       console.error("Slack test failed:", error);
-      toast.error("Failed to send test message. Please check your webhook URL.");
+      toast.error("Couldn't send the test message. Check your webhook URL.", {
+        description: await describeFunctionError(error, ""),
+      });
     } finally {
       setTestingSlack(false);
     }
   };
 
-  const updatePreference = <K extends keyof NotificationPreferences>(
-    key: K,
-    value: NotificationPreferences[K]
-  ) => {
-    setPreferences(prev => ({ ...prev, [key]: value }));
-  };
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" aria-label="Loading" />
       </div>
     );
   }
 
+  if (loadError) {
+    return (
+      <SettingsNotice role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm">
+          Couldn't load your notification preferences.{" "}
+          <span className="text-muted-foreground">{loadError}</span>
+        </p>
+        <Button variant="outline" size="sm" className="shrink-0 self-start" onClick={fetchPreferences}>
+          Retry
+        </Button>
+      </SettingsNotice>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Email Notifications */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Mail className="w-5 h-5 text-primary" />
-            <CardTitle>Email Notifications</CardTitle>
-          </div>
-          <CardDescription>
-            Configure when you receive email notifications
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="email-mentions" className="text-base">@Mentions</Label>
-              <p className="text-sm text-muted-foreground">
-                Receive an email when someone mentions you in a message
-              </p>
-            </div>
-            <Switch
-              id="email-mentions"
-              checked={preferences.email_mentions}
-              onCheckedChange={(checked) => updatePreference("email_mentions", checked)}
-            />
-          </div>
+    <div className="space-y-8">
+      {/* Email. Only what something sends is offered: "Direct messages" (email_direct_messages), "Team updates"
+          (email_team_updates) and the in-app "Enable notifications" (push_enabled) were saved but read by nothing in
+          the app or its functions, so they are hidden until they are real (round 6, fable-C R6-2). */}
+      <SettingsSection title="Email notifications" description="Configure when you receive email notifications">
+        <SettingSwitchRow
+          id="email-mentions"
+          label="@Mentions"
+          description="Receive an email when someone mentions you in a message"
+          checked={preferences.email_mentions}
+          onCheckedChange={toggle("email_mentions")}
+          disabled={saving}
+        />
+      </SettingsSection>
 
-          <Separator />
+      {/* Slack */}
+      {/* No "Connected" badge: the switch under the title says whether Slack is on, and it is stored the moment
+          it moves. When it is on with no webhook saved, the row says where the messages are missing. */}
+      <SettingsSection title="Slack integration" description="Send notifications to your Slack workspace">
+        <SettingSwitchRow
+          id="slack-enabled"
+          label="Enable Slack notifications"
+          description={
+            preferences.slack_enabled && !savedWebhook
+              ? "On, but no webhook URL is saved yet, so nothing is sent. Add one below."
+              : "Send notifications to the Slack channel of the webhook below"
+          }
+          checked={preferences.slack_enabled}
+          onCheckedChange={toggle("slack_enabled")}
+          disabled={saving}
+        />
 
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="email-dm" className="text-base">Direct Messages</Label>
-              <p className="text-sm text-muted-foreground">
-                Receive an email for new direct messages when offline
-              </p>
-            </div>
-            <Switch
-              id="email-dm"
-              checked={preferences.email_direct_messages}
-              onCheckedChange={(checked) => updatePreference("email_direct_messages", checked)}
-            />
-          </div>
-
-          <Separator />
-
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="email-updates" className="text-base">Team Updates</Label>
-              <p className="text-sm text-muted-foreground">
-                Weekly digest of team activity and updates
-              </p>
-            </div>
-            <Switch
-              id="email-updates"
-              checked={preferences.email_team_updates}
-              onCheckedChange={(checked) => updatePreference("email_team_updates", checked)}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Slack Integration */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Slack className="w-5 h-5 text-[#4A154B]" />
-              <CardTitle>Slack Integration</CardTitle>
-            </div>
-            <Badge variant={preferences.slack_enabled ? "default" : "secondary"}>
-              {preferences.slack_enabled ? "Connected" : "Disabled"}
-            </Badge>
-          </div>
-          <CardDescription>
-            Send notifications to your Slack workspace
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="slack-enabled" className="text-base">Enable Slack Notifications</Label>
-              <p className="text-sm text-muted-foreground">
-                Send notifications to your connected Slack channel
-              </p>
-            </div>
-            <Switch
-              id="slack-enabled"
-              checked={preferences.slack_enabled}
-              onCheckedChange={(checked) => updatePreference("slack_enabled", checked)}
-            />
-          </div>
-
-          <Separator />
-
-          <div className="space-y-3">
-            <Label htmlFor="slack-webhook">Webhook URL</Label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Input
-                  id="slack-webhook"
-                  type={showWebhook ? "text" : "password"}
-                  placeholder="https://hooks.slack.com/services/..."
-                  value={preferences.slack_webhook_url || ""}
-                  onChange={(e) => updatePreference("slack_webhook_url", e.target.value || null)}
-                  className="pr-10"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
-                  onClick={() => setShowWebhook(!showWebhook)}
-                >
-                  {showWebhook ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </Button>
-              </div>
+        <SettingsBlock className="space-y-3">
+          <Label htmlFor="slack-webhook">Webhook URL</Label>
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Input
+                id="slack-webhook"
+                type={showWebhook ? "text" : "password"}
+                placeholder="https://hooks.slack.com/services/..."
+                value={webhookDraft}
+                onChange={(e) => setWebhookDraft(e.target.value)}
+                className="pr-10"
+              />
               <Button
-                variant="outline"
-                onClick={testSlackWebhook}
-                disabled={testingSlack || !preferences.slack_webhook_url}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-0 top-1/2 -translate-y-1/2 h-10 w-10 lg:right-1 lg:h-7 lg:w-7"
+                onClick={() => setShowWebhook(!showWebhook)}
+                aria-label={showWebhook ? "Hide webhook URL" : "Show webhook URL"}
+                aria-pressed={showWebhook}
               >
-                {testingSlack ? <Loader2 className="w-4 h-4 animate-spin" /> : "Test"}
+                {showWebhook ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Create an incoming webhook in your Slack workspace settings.{" "}
-              <a 
-                href="https://api.slack.com/messaging/webhooks" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
-                Learn how →
-              </a>
-            </p>
+            <Button
+              variant="outline"
+              onClick={testSlackWebhook}
+              disabled={testingSlack || !webhookDraft.trim()}
+            >
+              {testingSlack ? <Loader2 className="w-4 h-4 animate-spin" aria-label="Sending test" /> : "Test"}
+            </Button>
           </div>
-
-          {preferences.slack_enabled && (
-            <>
-              <Separator />
-              
-              <div className="space-y-4">
-                <Label className="text-base">Notification Types</Label>
-                
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-sm">@Mentions</span>
-                  </div>
-                  <Switch
-                    checked={preferences.slack_mentions}
-                    onCheckedChange={(checked) => updatePreference("slack_mentions", checked)}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-sm">New Bookings</span>
-                  </div>
-                  <Switch
-                    checked={preferences.slack_bookings}
-                    onCheckedChange={(checked) => updatePreference("slack_bookings", checked)}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-sm">Payments Received</span>
-                  </div>
-                  <Switch
-                    checked={preferences.slack_payments}
-                    onCheckedChange={(checked) => updatePreference("slack_payments", checked)}
-                  />
-                </div>
-              </div>
-            </>
+          {/* `.link-hit` widens the link's tap area to 40 px on touch widths without stretching the line. */}
+          <p className="text-xs text-muted-foreground">
+            Create an incoming webhook in your Slack workspace settings.{" "}
+            <a
+              href="https://api.slack.com/messaging/webhooks"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link-hit text-primary-text underline-offset-2 hover:underline"
+            >
+              Learn how →
+            </a>
+          </p>
+          {/* The URL is typed, so it is the one thing on this page with a Save of its own. */}
+          {webhookUnsaved && (
+            <SettingsActions unsaved>
+              <Button onClick={() => void saveWebhook()} disabled={saving} className="w-full sm:w-auto">
+                {saving ? "Saving…" : "Save webhook URL"}
+              </Button>
+            </SettingsActions>
           )}
-        </CardContent>
-      </Card>
+        </SettingsBlock>
 
-      {/* Push Notifications */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-primary" />
-            <CardTitle>In-App Notifications</CardTitle>
-          </div>
-          <CardDescription>
-            Configure browser and in-app notification settings
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="push-enabled" className="text-base">Enable Notifications</Label>
-              <p className="text-sm text-muted-foreground">
-                Show real-time notifications in the app
-              </p>
-            </div>
-            <Switch
-              id="push-enabled"
-              checked={preferences.push_enabled}
-              onCheckedChange={(checked) => updatePreference("push_enabled", checked)}
+        {/* What goes to Slack, once it is on */}
+        {preferences.slack_enabled && (
+          <>
+            <h3 className="py-2.5 text-xs font-medium text-muted-foreground">Notification types</h3>
+            <SettingSwitchRow
+              id="slack-mentions"
+              label="@Mentions"
+              checked={preferences.slack_mentions}
+              onCheckedChange={toggle("slack_mentions")}
+              disabled={saving}
             />
-          </div>
-        </CardContent>
-      </Card>
+            <SettingSwitchRow
+              id="slack-bookings"
+              label="New bookings"
+              checked={preferences.slack_bookings}
+              onCheckedChange={toggle("slack_bookings")}
+              disabled={saving}
+            />
+            <SettingSwitchRow
+              id="slack-payments"
+              label="Payments received"
+              checked={preferences.slack_payments}
+              onCheckedChange={toggle("slack_payments")}
+              disabled={saving}
+            />
+          </>
+        )}
+      </SettingsSection>
 
-      {/* Save Button */}
-      <div className="flex justify-end">
-        <Button onClick={savePreferences} disabled={saving}>
-          {saving ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <Check className="w-4 h-4 mr-2" />
-              Save Preferences
-            </>
-          )}
-        </Button>
-      </div>
     </div>
   );
 };

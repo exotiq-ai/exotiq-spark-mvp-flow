@@ -1,14 +1,15 @@
-import { useState, useMemo, useRef, useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Card } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { useBreakpoint } from "@/hooks/use-mobile";
 import { useUserRole } from "@/hooks/useUserRole";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { resolveTab } from "@/lib/moduleTabParam";
+import { followScrollOffset } from "@/lib/followScroll";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
+import { ModuleTabs, TabsContent } from "@/components/common/ModuleTabs";
 import {
-  Settings,
   User,
   Users,
   MapPin,
@@ -23,8 +24,8 @@ import {
 } from "lucide-react";
 
 // Settings sections
+import { SettingsRow, SettingsSection } from "./SettingsSection";
 import { MyAccountSection } from "./MyAccountSection";
-import { TeamHub } from "../TeamHub";
 import { LocationsSection } from "./LocationsSection";
 import { NotificationSettingsSection } from "./NotificationSettingsSection";
 import { SubscriptionSection } from "./SubscriptionSection";
@@ -34,6 +35,7 @@ import { PaymentMethodsSection } from "@/components/settings/PaymentMethodsSecti
 import { LegalSection } from "./LegalSection";
 import { BusinessProfileSection } from "./BusinessProfileSection";
 import { MarketplaceSection } from "./MarketplaceSection";
+import { UnsavedChangesProvider, useConfirmLeave } from "./UnsavedChangesContext";
 
 interface SettingsTab {
   id: string;
@@ -43,7 +45,7 @@ interface SettingsTab {
 }
 
 const allSettingsTabs: SettingsTab[] = [
-  { id: "account", label: "My Account", icon: User },
+  { id: "account", label: "My account", icon: User },
   { id: "team", label: "Team", icon: Users },
   { id: "business", label: "Business", icon: Globe, requiresAdmin: true },
   { id: "locations", label: "Locations", icon: MapPin, requiresAdmin: true },
@@ -56,22 +58,94 @@ const allSettingsTabs: SettingsTab[] = [
   { id: "legal", label: "Legal", icon: ShieldCheck },
 ];
 
-export const SettingsLayout = () => {
+// Settings → Team. The team's tools have one home, Team Hub; this section points there instead of drawing a
+// second copy of the whole hub inside Settings. `?tab=team` still lands here.
+const TeamSection = () => (
+  <SettingsSection title="Team">
+    <SettingsRow label="Members, invitations, groups and the audit log live in Team Hub.">
+      <Button asChild className="w-full sm:w-auto">
+        <Link to={moduleIdToPath("team-hub")}>Open Team Hub</Link>
+      </Button>
+    </SettingsRow>
+  </SettingsSection>
+);
+
+interface SettingsNavProps {
+  tabs: SettingsTab[];
+  activeTab: string;
+  onSelect: (tabId: string) => void;
+}
+
+// The desktop list of sections. Below lg the same list is the shared scrolling tab bar
+// (ModuleTabs, variant "scroll"), which carries the edge cue and keeps the active section in view.
+const SettingsNav = ({ tabs, activeTab, onSelect }: SettingsNavProps) => (
+  <nav aria-label="Settings sections" className="space-y-1">
+    {tabs.map((tab) => {
+      const isActive = activeTab === tab.id;
+      return (
+        <button
+          key={tab.id}
+          type="button"
+          onClick={() => onSelect(tab.id)}
+          aria-current={isActive ? "page" : undefined}
+          className={cn(
+            "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            // You-are-here is a tint, not a solid block: eleven items, one quiet marker.
+            isActive
+              ? "bg-primary/10 text-primary-text"
+              : "hover:bg-muted text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <tab.icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="text-sm font-medium">{tab.label}</span>
+        </button>
+      );
+    })}
+  </nav>
+);
+
+// The page asks before switching section while a Save-only form has unsaved edits (Keep editing /
+// Discard / Save), so changing section never drops them without a word.
+export const SettingsLayout = () => (
+  <UnsavedChangesProvider>
+    <SettingsPage />
+  </UnsavedChangesProvider>
+);
+
+const SettingsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const confirmLeave = useConfirmLeave();
   const initialTab = searchParams.get('tab') || 'account';
   const [activeTab, setActiveTab] = useState(initialTab);
-  const { isMobile, isTablet, isDesktop } = useBreakpoint();
-  const { isAdmin, loading: roleLoading } = useUserRole();
-  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [showRightFade, setShowRightFade] = useState(true);
+  const { isMobile, isTablet } = useBreakpoint();
+  const { isAdmin } = useUserRole();
 
-  // Sync activeTab when URL ?tab= changes (e.g. Stripe Connect onboarding return, deep links).
+  // Sync activeTab when URL ?tab= changes (a link inside a form such as "Change in Settings → Business",
+  // Back / Forward, the Stripe Connect return). It goes through the same question as the section list:
+  // with unsaved edits the operator is asked first, and "Keep editing" puts the address back.
   useEffect(() => {
     const urlTab = searchParams.get('tab');
-    if (urlTab && urlTab !== activeTab) {
-      setActiveTab(urlTab);
-    }
+    if (!urlTab || urlTab === activeTab) return;
+    let current = true;
+    void confirmLeave().then((leave) => {
+      if (!current) return;
+      if (leave) {
+        setActiveTab(urlTab);
+        return;
+      }
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('tab', activeTab);
+          return next;
+        },
+        { replace: true },
+      );
+    });
+    return () => {
+      current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
@@ -85,7 +159,6 @@ export const SettingsLayout = () => {
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
-  const [showLeftFade, setShowLeftFade] = useState(false);
 
   // Filter tabs based on user role
   const settingsTabs = useMemo(() => {
@@ -95,36 +168,26 @@ export const SettingsLayout = () => {
     });
   }, [isAdmin]);
 
-  // Handle scroll fade indicators
-  const handleScroll = () => {
-    if (!scrollContainerRef.current) return;
-    const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
-    setShowLeftFade(scrollLeft > 10);
-    setShowRightFade(scrollLeft < scrollWidth - clientWidth - 10);
-  };
+  // The section on screen: the requested one when this person may see it, else My Account. An unknown
+  // ?tab= value, or an admin-only section asked for by someone who is not an admin, never leaves the
+  // navigation with nothing selected.
+  const shownTab = resolveTab(
+    new URLSearchParams({ tab: activeTab }),
+    settingsTabs.map((tab) => tab.id),
+    "account",
+  );
 
-  // Scroll active tab into view
-  const handleTabClick = (tabId: string) => {
-    setActiveTab(tabId);
-    // Scroll the tab into view smoothly
-    tabRefs.current[tabId]?.scrollIntoView({
-      behavior: 'smooth',
-      inline: 'start',
-      block: 'nearest'
-    });
+  const selectSection = async (next: string) => {
+    if (next === shownTab) return;
+    if (await confirmLeave()) setActiveTab(next);
   };
-
-  // Check scroll position on mount
-  useEffect(() => {
-    handleScroll();
-  }, [settingsTabs]);
 
   const renderContent = () => {
-    switch (activeTab) {
+    switch (shownTab) {
       case "account":
         return <MyAccountSection />;
       case "team":
-        return <TeamHub />;
+        return <TeamSection />;
       case "business":
         return isAdmin ? <BusinessProfileSection /> : null;
       case "locations":
@@ -148,164 +211,87 @@ export const SettingsLayout = () => {
     }
   };
 
-  // Mobile Layout: Horizontal scroll tabs with animated indicator
-  if (isMobile) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-2 mb-4">
-          <Settings className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-semibold">Settings</h2>
-        </div>
-
-        {/* Horizontal tab navigation with Apple-style sliding indicator */}
-        <div className="relative">
-          <div 
-            ref={scrollContainerRef}
-            onScroll={handleScroll}
-            className="overflow-x-auto scrollbar-hide"
-          >
-            <nav className="flex items-center gap-1 p-1 bg-muted/40 rounded-xl border border-border/50 min-w-max">
-              {settingsTabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  ref={(el) => { tabRefs.current[tab.id] = el; }}
-                  onClick={() => handleTabClick(tab.id)}
-                  className={cn(
-                    "relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium",
-                    "whitespace-nowrap transition-colors duration-200",
-                    activeTab === tab.id
-                      ? "text-foreground"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  <tab.icon className="w-4 h-4" />
-                  <span>{tab.label}</span>
-                  
-                  {/* Animated pill indicator */}
-                  {activeTab === tab.id && (
-                    <motion.div
-                      layoutId="settings-mobile-tab-indicator"
-                      className="absolute inset-0 bg-background rounded-lg shadow-sm border border-border/50 -z-10"
-                      transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                    />
-                  )}
-                </button>
-              ))}
-            </nav>
-          </div>
-          
-          {/* Scroll fade indicators */}
-          {showLeftFade && (
-            <div className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-background to-transparent pointer-events-none rounded-l-xl" />
-          )}
-          {showRightFade && (
-            <div className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-background to-transparent pointer-events-none rounded-r-xl" />
-          )}
-        </div>
-
-        {/* Content */}
-        <div className="mt-4">
-          {renderContent()}
-        </div>
-      </div>
-    );
-  }
-
-  // Tablet Layout: Horizontal pill navigation bar with animated indicator
-  if (isTablet) {
-    return (
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-2">
-          <Settings className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-semibold">Settings</h2>
-        </div>
-
-        {/* Horizontal Pill Navigation with scroll indicators */}
-        <div className="relative">
-          <div 
-            ref={scrollContainerRef}
-            onScroll={handleScroll}
-            className="overflow-x-auto scrollbar-hide"
-          >
-            <nav className="flex items-center gap-1 p-1.5 bg-muted/40 rounded-xl border border-border/50 min-w-max">
-              {settingsTabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  ref={(el) => { tabRefs.current[tab.id] = el; }}
-                  onClick={() => handleTabClick(tab.id)}
-                  className={cn(
-                    "relative flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium",
-                    "whitespace-nowrap transition-colors duration-200",
-                    activeTab === tab.id
-                      ? "text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <tab.icon className="w-4 h-4" />
-                  <span>{tab.label}</span>
-                  
-                  {/* Animated pill indicator */}
-                  {activeTab === tab.id && (
-                    <motion.div
-                      layoutId="settings-tablet-tab-indicator"
-                      className="absolute inset-0 bg-background rounded-lg shadow-sm border border-border/50 -z-10"
-                      transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                    />
-                  )}
-                </button>
-              ))}
-            </nav>
-          </div>
-          
-          {/* Scroll fade indicators */}
-          {showLeftFade && (
-            <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-background to-transparent pointer-events-none rounded-l-xl" />
-          )}
-          {showRightFade && (
-            <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-background to-transparent pointer-events-none rounded-r-xl" />
-          )}
-        </div>
-
-        {/* Full-width Content */}
-        <div className="min-w-0">
-          {renderContent()}
-        </div>
-      </div>
-    );
-  }
-
-  // Desktop Layout: Sidebar + Content
+  // One page header at every width (the same one every module uses), then the sections.
   return (
-    <div className="flex gap-6">
-      {/* Sidebar Navigation */}
-      <Card className="w-64 h-fit sticky top-4 p-4 shrink-0">
-        <div className="flex items-center gap-2 mb-6 pb-4 border-b">
-          <Settings className="w-5 h-5 text-primary" />
-          <h2 className="font-semibold">Settings</h2>
+    <div className="space-y-4 lg:space-y-6">
+      <ModuleHeader title="Settings" />
+
+      {isMobile || isTablet ? (
+        // Phone and tablet: the shared scrolling tab bar, then the section. The address is kept in step by
+        // the effects above (the desktop list needs them too), so the bar does not write it a second time.
+        <ModuleTabs
+          tabs={settingsTabs}
+          variant="scroll"
+          value={shownTab}
+          onValueChange={(next) => void selectSection(next)}
+          urlParam={false}
+          ariaLabel="Settings sections"
+        >
+          <TabsContent value={shownTab} className="mt-0 min-w-0">
+            {renderContent()}
+          </TabsContent>
+        </ModuleTabs>
+      ) : (
+        // Desktop: section list beside the content. On a long section (Business, Marketplace) the list
+        // follows the page down so it stays in view (FollowingNav; CSS sticky cannot work inside <main>).
+        <div className="flex items-stretch gap-8">
+          <FollowingNav>
+            <SettingsNav tabs={settingsTabs} activeTab={shownTab} onSelect={(next) => void selectSection(next)} />
+          </FollowingNav>
+
+          {/* Main content: a readable measure, so a row's control is never a screen away from its label */}
+          <div className="flex-1 min-w-0 max-w-4xl">
+            {renderContent()}
+          </div>
         </div>
+      )}
+    </div>
+  );
+};
 
-        <nav className="space-y-1">
-          {settingsTabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
-                activeTab === tab.id
-                  ? "bg-primary text-primary-foreground"
-                  : "hover:bg-muted/50 text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <tab.icon className="w-4 h-4" />
-              <span className="text-sm font-medium">{tab.label}</span>
-            </button>
-          ))}
-        </nav>
-      </Card>
+/** Rests 24 px under the 64 px sticky header. */
+const FOLLOW_GAP = 88;
 
-      {/* Main Content */}
-      <div className="flex-1 min-w-0">
-        {renderContent()}
+/**
+ * The desktop section list, kept in view on a long section: it moves down with the page, never past the
+ * bottom of the row, and sits at its own place when the page is at the top (so switching between a short
+ * and a long section does not move it).
+ */
+const FollowingNav = ({ children }: { children: React.ReactNode }) => {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [offset, setOffset] = useState(0);
+
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const box = boxRef.current;
+      const list = listRef.current;
+      if (!box || !list) return;
+      const next = followScrollOffset(box.getBoundingClientRect().top, FOLLOW_GAP, box.clientHeight, list.offsetHeight);
+      setOffset((prev) => (prev === next ? prev : next));
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(measure);
+    };
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    if (boxRef.current) observer?.observe(boxRef.current);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      observer?.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return (
+    <div ref={boxRef} className="w-56 shrink-0">
+      <div ref={listRef} style={offset ? { transform: `translateY(${offset}px)` } : undefined}>
+        {children}
       </div>
     </div>
   );

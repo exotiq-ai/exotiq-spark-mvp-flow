@@ -8,8 +8,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Conversation } from '@/hooks/useTeamMessaging';
 import { OnlineIndicator } from './OnlineIndicator';
 import { usePresence } from '@/hooks/usePresence';
-import { formatDistanceToNow } from 'date-fns';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
   Plus,
@@ -17,8 +15,22 @@ import {
   Users,
   MessageCircle,
   Megaphone,
+  Image as ImageIcon,
+  Paperclip,
+  AlertCircle,
 } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
 import { cn } from '@/lib/utils';
+import {
+  chatInitials,
+  directConversationName,
+  hasUnread,
+  unreadBadgeText,
+  lastMessagePreview,
+  chatListStamp,
+  chatFullStamp,
+  isInactiveMember,
+} from '@/lib/teamChatDisplay';
 
 interface ConversationListProps {
   conversations: Conversation[];
@@ -26,6 +38,11 @@ interface ConversationListProps {
   onSelect: (conversation: Conversation) => void;
   onNewConversation: () => void;
   loading?: boolean;
+  /** A list that failed to load, in words. Shown with Retry instead of "No conversations yet". */
+  error?: string | null;
+  onRetry?: () => void;
+  /** Teammates with their access state: a deactivated one gets no presence dot (as in the thread header). */
+  teamMembers?: ReadonlyArray<{ id: string; is_active?: boolean }>;
 }
 
 export const ConversationList = ({
@@ -33,15 +50,24 @@ export const ConversationList = ({
   activeConversation,
   onSelect,
   onNewConversation,
-  loading
+  loading,
+  error = null,
+  onRetry,
+  teamMembers = [],
 }: ConversationListProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const { onlineUsers } = usePresence();
 
+  // A direct conversation is named after the other person; with no name on record, their handle or email,
+  // then "Former teammate" (never a bare "Direct Message", which hid who an unread message was from).
+  const getConversationName = (conv: Conversation) => {
+    if (conv.type === 'direct') return directConversationName(conv);
+    return conv.name || 'Unnamed conversation';
+  };
+
   const filteredConversations = conversations.filter(conv => {
     const searchLower = searchQuery.toLowerCase();
-    if (conv.name?.toLowerCase().includes(searchLower)) return true;
-    if (conv.other_user?.name.toLowerCase().includes(searchLower)) return true;
+    if (getConversationName(conv).toLowerCase().includes(searchLower)) return true;
     if (conv.last_message?.content.toLowerCase().includes(searchLower)) return true;
     return false;
   });
@@ -53,13 +79,6 @@ export const ConversationList = ({
     return MessageCircle;
   };
 
-  const getConversationName = (conv: Conversation) => {
-    if (conv.type === 'direct') {
-      return conv.other_user?.name || 'Direct Message';
-    }
-    return conv.name || 'Unnamed Conversation';
-  };
-
   const getConversationAvatar = (conv: Conversation) => {
     if (conv.type === 'direct' && conv.other_user) {
       return conv.other_user.avatar_url;
@@ -67,10 +86,7 @@ export const ConversationList = ({
     return conv.avatar_url;
   };
 
-  const getAvatarInitials = (conv: Conversation) => {
-    const name = getConversationName(conv);
-    return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-  };
+  const getAvatarInitials = (conv: Conversation) => chatInitials(getConversationName(conv));
 
   if (loading) {
     return (
@@ -102,19 +118,21 @@ export const ConversationList = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-10 w-10 lg:h-8 lg:w-8"
             onClick={onNewConversation}
+            aria-label="New conversation"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <Input
+            aria-label="Search conversations"
             placeholder="Search conversations..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 h-9"
+            className="pl-8 h-10 lg:h-9"
           />
         </div>
       </div>
@@ -122,67 +140,72 @@ export const ConversationList = ({
       {/* Conversation List */}
       <ScrollArea className="flex-1">
         <div className="p-2 space-y-0.5">
-          <AnimatePresence>
-            {filteredConversations.length === 0 ? (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="flex flex-col items-center justify-center py-8 text-muted-foreground"
-              >
-                <MessageCircle className="h-8 w-8 mb-2 opacity-50" />
-                <p className="text-sm">No conversations yet</p>
-                <Button
-                  variant="link"
-                  size="sm"
-                  onClick={onNewConversation}
-                  className="mt-1"
-                >
-                  Start a conversation
-                </Button>
-              </motion.div>
+            {error && conversations.length === 0 ? (
+              <div role="alert">
+                <EmptyState
+                  icon={AlertCircle}
+                  title="Couldn't load conversations"
+                  description={error}
+                  action={onRetry ? { label: 'Retry', onClick: onRetry, variant: 'outline' } : undefined}
+                  variant="inline"
+                />
+              </div>
+            ) : filteredConversations.length === 0 ? (
+              // One way to start a chat: the "New conversation" (+) button above. The empty list says so in words.
+              <div className="flex flex-col items-center justify-center px-4 py-8 text-center text-muted-foreground">
+                {conversations.length > 0 ? (
+                  <p className="text-sm">No conversations match your search</p>
+                ) : (
+                  <>
+                    <p className="text-sm">No conversations yet</p>
+                    <p className="mt-1 text-xs">Start one with the + button above.</p>
+                  </>
+                )}
+              </div>
             ) : (
               filteredConversations.map((conv) => {
                 const Icon = getConversationIcon(conv);
                 const isActive = activeConversation?.id === conv.id;
+                const unread = hasUnread(conv.unread_count);
+                const preview = conv.last_message ? lastMessagePreview(conv.last_message) : null;
                 
                 return (
-                  <motion.button
+                  <button
                     key={conv.id}
-                    layout
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
+                    type="button"
                     onClick={() => onSelect(conv)}
+                    aria-current={isActive ? "true" : undefined}
                     className={cn(
                       "w-full flex items-start gap-3 p-2.5 rounded-lg text-left transition-colors",
-                      isActive 
-                        ? "bg-primary/10 border border-primary/20" 
-                        : "hover:bg-muted/50"
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      isActive ? "bg-primary/10" : "hover:bg-muted"
                     )}
                   >
                     {/* Avatar */}
                     <div className="relative flex-shrink-0">
                       <Avatar className="h-10 w-10">
-                        <AvatarImage src={getConversationAvatar(conv) || undefined} />
+                        <AvatarImage src={getConversationAvatar(conv) || undefined} alt="" />
                         <AvatarFallback className={cn(
                           "text-xs",
-                          conv.type === 'channel' && "bg-primary/10 text-primary",
-                          conv.is_company_wide && "bg-warning/10 text-warning"
+                          conv.type === 'direct' ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary-text"
                         )}>
-                          {conv.type === 'direct' ? getAvatarInitials(conv) : <Icon className="h-4 w-4" />}
+                          {conv.type === 'direct' ? getAvatarInitials(conv) : <Icon className="h-4 w-4" aria-hidden="true" />}
                         </AvatarFallback>
                       </Avatar>
-                      {/* Online indicator for DMs */}
-                      {conv.type === 'direct' && conv.other_user && (
+                      {/* Online indicator for DMs; none for a deactivated teammate */}
+                      {conv.type === 'direct' && conv.other_user && !isInactiveMember(teamMembers, conv.other_user.id) && (
                         <OnlineIndicator 
                           isOnline={onlineUsers.has(conv.other_user.id)}
                           size="sm"
                           className="absolute -bottom-0.5 -right-0.5"
                         />
                       )}
-                      {conv.unread_count && conv.unread_count > 0 && (
-                        <div className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] font-bold min-w-[18px] h-[18px] rounded-full flex items-center justify-center">
-                          {conv.unread_count > 99 ? '99+' : conv.unread_count}
+                      {unread && (
+                        <div
+                          className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-xs font-bold min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center tabular-nums"
+                          aria-label={`${conv.unread_count} unread`}
+                        >
+                          {unreadBadgeText(conv.unread_count ?? 0)}
                         </div>
                       )}
                     </div>
@@ -190,46 +213,59 @@ export const ConversationList = ({
                     {/* Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={cn(
-                          "font-medium text-sm truncate",
-                          conv.unread_count && conv.unread_count > 0 && "font-semibold"
-                        )}>
+                        <span
+                          className={cn(
+                            "font-medium text-sm truncate",
+                            unread && "font-semibold"
+                          )}
+                          title={getConversationName(conv)}
+                        >
                           {getConversationName(conv)}
                         </span>
+                        {/* A short stamp ("5m", "2h", "3d") so the name gets the room; the full date and time are
+                            in the title and in the text a screen reader reads. */}
                         {conv.last_message && (
-                          <span className="text-[10px] text-muted-foreground flex-shrink-0">
-                            {formatDistanceToNow(new Date(conv.last_message.created_at), { addSuffix: false })}
-                          </span>
+                          <time
+                            dateTime={conv.last_message.created_at}
+                            title={chatFullStamp(new Date(conv.last_message.created_at))}
+                            className="text-xs text-muted-foreground flex-shrink-0 tabular-nums"
+                          >
+                            <span aria-hidden="true">{chatListStamp(new Date(conv.last_message.created_at))}</span>
+                            <span className="sr-only">{chatFullStamp(new Date(conv.last_message.created_at))}</span>
+                          </time>
                         )}
                       </div>
                       
                       <div className="flex items-center gap-1.5 mt-0.5">
                         {conv.is_company_wide && (
-                          <Badge variant="outline" className="text-[10px] px-1 py-0 bg-warning/10 text-warning border-warning/30">
+                          <Badge variant="neutral" className="text-xs font-medium px-1.5 py-0 shrink-0">
                             Company
                           </Badge>
                         )}
-                        {conv.last_message ? (
+                        {preview ? (
                           <p className={cn(
-                            "text-xs truncate",
-                            conv.unread_count && conv.unread_count > 0 
+                            "text-xs truncate min-w-0",
+                            unread
                               ? "text-foreground font-medium" 
                               : "text-muted-foreground"
                           )}>
-                            {conv.last_message.message_type === 'image' ? '📷 Image' :
-                             conv.last_message.message_type === 'file' ? '📎 File' :
-                             conv.last_message.content}
+                            {preview.kind === 'image' && (
+                              <ImageIcon className="inline h-3 w-3 mr-1 align-[-1px]" aria-hidden="true" />
+                            )}
+                            {preview.kind === 'file' && (
+                              <Paperclip className="inline h-3 w-3 mr-1 align-[-1px]" aria-hidden="true" />
+                            )}
+                            {preview.text}
                           </p>
                         ) : (
-                          <p className="text-xs text-muted-foreground italic">No messages yet</p>
+                          <p className="text-xs text-muted-foreground">No messages yet</p>
                         )}
                       </div>
                     </div>
-                  </motion.button>
+                  </button>
                 );
               })
             )}
-          </AnimatePresence>
         </div>
       </ScrollArea>
     </div>

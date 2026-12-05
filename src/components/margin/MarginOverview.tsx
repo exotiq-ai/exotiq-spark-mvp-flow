@@ -1,175 +1,184 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { KpiRail, type KpiRailItem, type KpiTone } from "@/components/common/KpiRail";
 import { formatCurrency, formatPercent } from "@/lib/marginCsv";
-import { TrendingUp, TrendingDown, Info } from "lucide-react";
+import { TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import {
-  useMarginData,
-  sumGross,
-  sumCollected,
-  sumRefunds,
-  sumPlatformFees,
-  sumVehicleExpenses,
-  sumPendingPayouts,
-  sumPartnerPayouts,
-  countsForRevenue,
-} from "./useMarginData";
+import type { MarginHealthTone, MarginSummary } from "@/lib/marginSummary";
+import { InfoPopover } from "./InfoPopover";
+import { InlineList } from "@/components/common/InlineList";
+
+export interface MarginSummaryProps {
+  loading: boolean;
+  /** Computed once by MarginPeriodSummary (src/lib/marginSummary.ts), so every width shows the same figures. */
+  summary: MarginSummary;
+  /**
+   * Nothing happened in the period (no bookings that count, payments or expenses). The six-figure rail would
+   * be six "$0.00": it becomes one line instead.
+   */
+  empty?: boolean;
+}
+
+/** The margin figure takes a state colour only when the state is the message. */
+const HEALTH_TONE: Record<MarginHealthTone, KpiTone> = {
+  success: "success",
+  neutral: "default",
+  warning: "warning",
+  destructive: "danger",
+};
 
 /**
- * Desktop margin hero — 3-zone rail matching Dashboard/Pulse cohesion:
- *   [ Operator Net (hero) ] [ Margin % ] [ Gross Booked ]
- * followed by a single dense secondary strip for supporting metrics.
+ * The Margin summary, one layout for every width and no boxes:
+ *   Operator net (the answer, the one larger figure)   |  Margin  |  Gross booked
+ * then one rail of the six figures the net is made of. Operator net is emphasised by size and position
+ * only; a tinted border made it look like a selected control. Everything else is the shared `KpiRail`,
+ * the same summary row as every other module. Below `lg` Operator net takes the full width, so its label
+ * and the health pill never wrap inside a narrow column.
  */
-export function MarginOverview() {
-  const { loading, bookings, payments, expenses, payouts } = useMarginData();
+export function MarginOverview({ loading, summary, empty = false }: MarginSummaryProps) {
+  // Below lg the six figures sit behind one disclosure, so a phone reaches the tabs in the first screen
+  // (round 3: eight figures stood between the header and the tab bar). From lg they are always shown.
+  const [partsOpen, setPartsOpen] = useState(false);
+  const partsId = useId();
+  const {
+    gross,
+    collected,
+    refunds,
+    outstanding,
+    fees,
+    vehicleExpenses,
+    periodPayouts,
+    operatorNet,
+    marginPct,
+    bookingCount,
+    health,
+  } = summary;
+  const positive = health.positive;
+  const bookingsLabel = `${bookingCount} ${bookingCount === 1 ? "booking" : "bookings"}`;
 
-  const gross = sumGross(bookings);
-  const collected = sumCollected(payments);
-  const refunds = sumRefunds(payments);
-  const outstanding = Math.max(gross - collected - refunds, 0);
-  const fees = sumPlatformFees(bookings);
-  const vehicleExpenses = sumVehicleExpenses(expenses);
-  const pendingPayouts = sumPendingPayouts(payouts);
-  const totalPayouts = sumPartnerPayouts(payouts);
-  const operatorNet = gross - fees - vehicleExpenses - totalPayouts;
-  const marginPct = gross > 0 ? (operatorNet / gross) * 100 : 0;
-  const bookingCount = bookings.filter((b) => countsForRevenue(b.status)).length;
-  const positive = operatorNet >= 0;
-  const marginHealth =
-    marginPct >= 30 ? "Healthy" : marginPct >= 10 ? "Steady" : marginPct > 0 ? "Tight" : "Loss";
-  const marginHealthTone =
-    marginPct >= 30
-      ? "text-emerald-500"
-      : marginPct >= 10
-        ? "text-foreground"
-        : marginPct > 0
-          ? "text-amber-500"
-          : "text-destructive";
-
-  const hasAnyData =
-    bookings.length > 0 || payments.length > 0 || expenses.length > 0 || payouts.length > 0;
-
-  const secondary = [
-    { label: "Collected", value: formatCurrency(collected) },
-    { label: "Outstanding", value: formatCurrency(outstanding) },
-    { label: "Platform fees", value: formatCurrency(fees) },
-    { label: "Vehicle expenses", value: formatCurrency(vehicleExpenses) },
-    { label: "Partner payouts", value: formatCurrency(totalPayouts), sub: pendingPayouts > 0 ? `${formatCurrency(pendingPayouts)} pending` : undefined },
-    { label: "Refunds", value: formatCurrency(refunds) },
+  const headline: KpiRailItem[] = [
+    {
+      key: "margin",
+      label: "Margin",
+      value: loading ? "…" : marginPct == null ? "—" : formatPercent(marginPct),
+      tone: HEALTH_TONE[health.tone],
+      // With no bookings the hint is the formula itself (the empty period is already said by "No activity"
+      // and the tab below). Otherwise the health word, with the info button inline after its last word, so
+      // a wrapped hint keeps the icon beside its text instead of pushing it to the cell's far edge.
+      hint:
+        marginPct == null ? (
+          "Operator net ÷ gross booked"
+        ) : (
+          <span>
+            {`${health.label} margin`}
+            {"\u00a0"}
+            <InfoPopover label="How Margin is calculated">Operator net ÷ gross booked.</InfoPopover>
+          </span>
+        ),
+    },
+    {
+      key: "gross",
+      label: "Gross booked",
+      value: loading ? "…" : formatCurrency(gross),
+      hint: `${bookingsLabel} in period`,
+    },
   ];
 
+  // The components of the net are secondary to the three figures above, so they are set smaller.
+  const part = (value: string) => <span className="text-lg lg:text-xl">{loading ? "…" : value}</span>;
+  const parts: KpiRailItem[] = [
+    { key: "collected", label: "Collected", value: part(formatCurrency(collected)) },
+    { key: "outstanding", label: "Outstanding", value: part(formatCurrency(outstanding)) },
+    { key: "fees", label: "Platform fees", value: part(formatCurrency(fees)) },
+    { key: "vehicle-expenses", label: "Vehicle expenses", value: part(formatCurrency(vehicleExpenses)) },
+    // Pending payouts from every period are owed but not a cost of this period; the attention strip above
+    // and the Payouts tab state that total, so it is not printed a third time here.
+    { key: "partner-payouts", label: "Partner payouts", value: part(formatCurrency(periodPayouts)) },
+    { key: "refunds", label: "Refunds", value: part(formatCurrency(refunds)) },
+  ];
+
+  // An empty period is one plain line, not a 40 px "$0.00" hero with a "No activity" pill over smaller
+  // dashes (round 5, opus-B). The open tab below says what to do about it.
+  if (!loading && empty) {
+    return (
+      <div className="border-b border-border pb-4" data-testid="margin-empty-period">
+        <InlineList
+          className="text-sm text-muted-foreground"
+          items={[
+            <span>
+              Operator net <span className="font-medium text-foreground tabular-nums">{formatCurrency(operatorNet)}</span>
+            </span>,
+            health.label,
+          ]}
+        />
+      </div>
+    );
+  }
+
   return (
-    <TooltipProvider delayDuration={150}>
-      <div className="space-y-3">
-        {/* Hero rail */}
-        <div className="grid grid-cols-1 md:grid-cols-[1.6fr,1fr,1fr] gap-3">
-          {/* Operator Net — hero tile */}
-          <Card className="border-primary/30 bg-gradient-to-br from-primary/[0.04] to-transparent">
-            <CardContent className="p-5 space-y-2 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] uppercase tracking-wider font-medium text-muted-foreground flex items-center gap-1">
-                  Operator Net
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button type="button" className="text-muted-foreground/60 hover:text-foreground">
-                        <Info className="h-3 w-3" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom" className="max-w-[260px] text-xs">
-                      Gross Booked − Platform Fees − Vehicle Expenses − Partner Payouts. The bottom line after partners are paid.
-                    </TooltipContent>
-                  </Tooltip>
-                </span>
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full",
-                    positive ? "bg-emerald-500/10 text-emerald-500" : "bg-destructive/10 text-destructive",
-                  )}
-                >
-                  {positive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                  {marginHealth}
-                </span>
-              </div>
-              <div className={cn("text-3xl md:text-[32px] font-semibold tabular-nums leading-none truncate", !positive && "text-destructive")}>
-                {loading ? "…" : formatCurrency(operatorNet)}
-              </div>
-              <div className="text-xs text-muted-foreground tabular-nums">
-                from {formatCurrency(gross)} gross · {bookingCount} {bookingCount === 1 ? "booking" : "bookings"}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Margin % */}
-          <Card>
-            <CardContent className="p-5 space-y-2 min-w-0">
-              <span className="text-[11px] uppercase tracking-wider font-medium text-muted-foreground flex items-center gap-1">
-                Margin
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button type="button" className="text-muted-foreground/60 hover:text-foreground">
-                      <Info className="h-3 w-3" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" className="max-w-[220px] text-xs">
-                    Operator Net ÷ Gross Booked.
-                  </TooltipContent>
-                </Tooltip>
-              </span>
-              <div className={cn("text-3xl font-semibold tabular-nums leading-none", marginHealthTone)}>
-                {loading ? "…" : formatPercent(marginPct)}
-              </div>
-              <div className="text-xs text-muted-foreground">{marginHealth} margin</div>
-            </CardContent>
-          </Card>
-
-          {/* Gross Booked */}
-          <Card>
-            <CardContent className="p-5 space-y-2 min-w-0">
-              <span className="text-[11px] uppercase tracking-wider font-medium text-muted-foreground">
-                Gross Booked
-              </span>
-              <div className="text-3xl font-semibold tabular-nums leading-none truncate">
-                {loading ? "…" : formatCurrency(gross)}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {bookingCount} {bookingCount === 1 ? "booking" : "bookings"} in period
-              </div>
-            </CardContent>
-          </Card>
+    <div className="space-y-4">
+      {/* items-baseline: the three figures sit on one line whatever their size. */}
+      <div className="grid gap-x-10 gap-y-5 border-b border-border pb-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-baseline">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
+            <span
+              className={cn(
+                "text-3xl font-semibold leading-none tracking-tight tabular-nums [overflow-wrap:anywhere] lg:text-[2.5rem]",
+                !positive && "text-destructive-text",
+              )}
+            >
+              {loading ? "…" : formatCurrency(operatorNet)}
+            </span>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 self-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold",
+                !positive
+                  ? "bg-destructive/10 text-destructive-text"
+                  : health.tone === "success"
+                    ? "bg-success/10 text-success-text"
+                    : "bg-muted text-muted-foreground",
+              )}
+            >
+              {!positive ? (
+                <TrendingDown className="h-3 w-3" aria-hidden="true" />
+              ) : marginPct != null ? (
+                <TrendingUp className="h-3 w-3" aria-hidden="true" />
+              ) : null}
+              {/* A loss says "Loss"; an empty period says "No activity". Never a green 0.0%. */}
+              {health.label}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <span className="whitespace-nowrap">Operator net</span>
+            <InfoPopover label="How Operator net is calculated">
+              Gross booked − platform fees − vehicle expenses − partner payouts created in this period. Pending
+              payouts from other periods are listed separately.
+            </InfoPopover>
+          </div>
+          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+            from {formatCurrency(gross)} gross · {bookingsLabel}
+          </p>
         </div>
 
-        {/* Secondary strip — one dense row */}
-        <Card className="bg-muted/30">
-          <CardContent className="p-3">
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-x-4 gap-y-2">
-              {secondary.map((s) => (
-                <div key={s.label} className="min-w-0">
-                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground truncate">
-                    {s.label}
-                  </div>
-                  <div className="text-sm font-semibold tabular-nums truncate">
-                    {loading ? "…" : s.value}
-                  </div>
-                  {s.sub && (
-                    <div className="text-[10px] text-amber-600 dark:text-amber-400 tabular-nums truncate">
-                      {s.sub}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {!loading && !hasAnyData && (
-          <Card className="border-dashed">
-            <CardContent className="p-6 text-center text-sm text-muted-foreground">
-              No bookings, expenses, or partner payouts in this range yet.
-              Adjust filters or record activity to see your margin breakdown.
-            </CardContent>
-          </Card>
-        )}
+        <KpiRail label="Margin and gross booked" items={headline} />
       </div>
-    </TooltipProvider>
+
+      {/* What the net is made of: the shared rail. Six columns only from lg; three per row on a tablet. */}
+      <div className="border-b border-border pb-4">
+          <button
+            type="button"
+            aria-expanded={partsOpen}
+            aria-controls={partsId}
+            onClick={() => setPartsOpen((open) => !open)}
+            className="flex min-h-10 items-center gap-1 rounded-md text-sm font-medium text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+          >
+            {partsOpen ? "Hide what the net is made of" : "What the net is made of"}
+            <ChevronDown className={cn("h-4 w-4 transition-transform", partsOpen && "rotate-180")} aria-hidden="true" />
+          </button>
+          <div id={partsId} className={cn(partsOpen ? "mt-3 block" : "hidden", "lg:mt-0 lg:block")}>
+            <KpiRail label="What the net is made of" items={parts} />
+          </div>
+      </div>
+    </div>
   );
 }

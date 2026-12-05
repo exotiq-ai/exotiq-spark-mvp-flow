@@ -90,9 +90,10 @@ export const QuickPriceEditorContent = ({ vehicle, recommendation, onApplyRate, 
 
       {/* What MotorIQ says, and why */}
       {recommendation && (
-        <div className="space-y-3 rounded-lg border border-primary/15 bg-gradient-to-r from-primary/8 to-accent/8 p-4">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-primary">
-            <Sparkles className="h-3.5 w-3.5" /> MotorIQ
+        <div className="space-y-3 rounded-lg border bg-muted/40 p-4">
+          {/* The one orange mark: MotorIQ wrote this. */}
+          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Sparkles className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" /> MotorIQ suggests
           </div>
           <p className="text-sm">{recommendation.speakable.split(" Confidence")[0]}</p>
 
@@ -111,7 +112,7 @@ export const QuickPriceEditorContent = ({ vehicle, recommendation, onApplyRate, 
           {suggestion?.estimate && (
             <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">If it works:</span> about +{money(suggestion.estimate.extraRevenue)} this week. {suggestion.estimate.assumption}</p>
           )}
-          <p className="text-[11px] text-muted-foreground">{recommendation.confidence[0].toUpperCase() + recommendation.confidence.slice(1)} confidence.</p>
+          <p className="text-xs text-muted-foreground">{recommendation.confidence[0].toUpperCase() + recommendation.confidence.slice(1)} confidence.</p>
         </div>
       )}
 
@@ -138,7 +139,7 @@ export const QuickPriceEditorContent = ({ vehicle, recommendation, onApplyRate, 
             <div className="rounded-lg border bg-muted/30 p-3 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Each booked day</span>
-                <span className={cn("font-semibold", rateChange > 0 ? "text-success" : "text-destructive")}>{rateChange > 0 ? "+" : "-"}{money(Math.abs(rateChange))}</span>
+                <span className={cn("font-semibold", rateChange > 0 ? "text-success-text" : "text-destructive-text")}>{rateChange > 0 ? "+" : "-"}{money(Math.abs(rateChange))}</span>
               </div>
               <p className="mt-1 text-xs text-muted-foreground">Applies to new bookings from now on. Guests who already booked keep the price they were given.</p>
             </div>
@@ -146,7 +147,7 @@ export const QuickPriceEditorContent = ({ vehicle, recommendation, onApplyRate, 
         </div>
       </div>
 
-      <Button onClick={handleSave} disabled={isSaving || newRate === vehicle.current_rate} className="btn-premium min-h-[44px] w-full">
+      <Button onClick={handleSave} disabled={isSaving || newRate === vehicle.current_rate} className="min-h-[44px] w-full">
         {isSaving ? "Saving..." : <><Check className="mr-1.5 h-4 w-4" />{suggestion ? `Confirm ${money(newRate)}/day` : "Save changes"}</>}
       </Button>
     </div>

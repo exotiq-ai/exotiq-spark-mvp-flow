@@ -60,7 +60,7 @@ export function DepositPanel({ booking, onRefresh }: Props) {
     }
   };
 
-  useEffect(() => { void refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [booking.id, booking.vehicle_id]);
+  useEffect(() => { void refresh();   }, [booking.id, booking.vehicle_id]);
 
   if (booking.booking_source !== "marketplace" || !["confirmed", "in_progress"].includes(booking.status ?? "")) {
     return null;
@@ -119,7 +119,7 @@ export function DepositPanel({ booking, onRefresh }: Props) {
 
       <div className="grid grid-cols-2 gap-2 text-xs">
         <div className="flex items-center gap-1.5">
-          {hasCardOnFile ? <Check className="h-3 w-3 text-success" /> : <CreditCard className="h-3 w-3 text-muted-foreground" />}
+          {hasCardOnFile ? <Check className="h-3 w-3 text-success-text" /> : <CreditCard className="h-3 w-3 text-muted-foreground" />}
           <span className={hasCardOnFile ? "" : "text-muted-foreground"}>
             {hasCardOnFile ? "Card on file" : "No card on file"}
           </span>
@@ -127,12 +127,12 @@ export function DepositPanel({ booking, onRefresh }: Props) {
         <div className="flex items-center gap-1.5">
           {holdActive ? (
             <>
-              <Lock className="h-3 w-3 text-warning" />
+              <Lock className="h-3 w-3 text-warning-text" />
               <span>Hold active{holdAgeDays != null ? ` · ${holdAgeDays}d` : ""}</span>
               {expiring && <Badge variant="destructive" className="text-[10px] px-1">expiring</Badge>}
             </>
           ) : latest?.hold_status === "captured" ? (
-            <><Check className="h-3 w-3 text-success" /> <span>Captured</span></>
+            <><Check className="h-3 w-3 text-success-text" /> <span>Captured</span></>
           ) : latest?.hold_status === "released" ? (
             <><Unlock className="h-3 w-3 text-muted-foreground" /> <span>Released</span></>
           ) : (
@@ -142,7 +142,7 @@ export function DepositPanel({ booking, onRefresh }: Props) {
       </div>
 
       {expiring && (
-        <div className="flex items-start gap-1.5 text-xs text-warning">
+        <div className="flex items-start gap-1.5 text-xs text-warning-text">
           <AlertTriangle className="h-3 w-3 mt-0.5" />
           <span>Authorization expires ~7d after placement. Release or capture soon.</span>
         </div>

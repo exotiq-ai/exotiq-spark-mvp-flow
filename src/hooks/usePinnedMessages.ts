@@ -3,6 +3,19 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { TeamMessage } from './useTeamMessaging';
+import { describeError } from '@/lib/describeError';
+
+/**
+ * What to tell the operator when pinning fails. Supabase errors are plain objects, so `String(error)` was
+ * "[object Object]" and the "already pinned" case never showed: read the unique-violation code (23505) or the
+ * message itself.
+ */
+export function pinErrorMessage(error: unknown): string {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  const text = describeError(error, '');
+  if (code === '23505' || /duplicate/i.test(text)) return 'Message is already pinned';
+  return text ? `Couldn't pin the message: ${text}` : "Couldn't pin the message. Please try again.";
+}
 
 interface PinnedMessage {
   id: string;
@@ -97,12 +110,9 @@ export const usePinnedMessages = (conversationId?: string | null) => {
       await fetchPinnedMessages();
       return true;
     } catch (error) {
-      if (String(error).includes('duplicate')) {
-        toast.error('Message is already pinned');
-      } else {
-        console.error('Error pinning message:', error);
-        toast.error('Failed to pin message');
-      }
+      const message = pinErrorMessage(error);
+      if (message !== 'Message is already pinned') console.error('Error pinning message:', error);
+      toast.error(message);
       return false;
     }
   }, [user, conversationId, fetchPinnedMessages]);
@@ -125,7 +135,7 @@ export const usePinnedMessages = (conversationId?: string | null) => {
       return true;
     } catch (error) {
       console.error('Error unpinning message:', error);
-      toast.error('Failed to unpin message');
+      toast.error(`Couldn't unpin the message: ${describeError(error)}`);
       return false;
     }
   }, [conversationId, fetchPinnedMessages]);

@@ -191,7 +191,7 @@ export const TermsReacceptanceGate = ({ children }: { children: React.ReactNode 
                         <span className="block">Effective {LEGAL_DOCS[t].effectiveDate}</span>
                         {LEGAL_DOCS[t].lastUpdated &&
                           LEGAL_DOCS[t].lastUpdated !== LEGAL_DOCS[t].effectiveDate && (
-                            <span className="block text-[11px]">
+                            <span className="block text-xs">
                               Updated {LEGAL_DOCS[t].lastUpdated}
                             </span>
                           )}

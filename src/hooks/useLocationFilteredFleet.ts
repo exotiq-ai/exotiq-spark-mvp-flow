@@ -82,20 +82,16 @@ export const useLocationFilteredFleet = () => {
     });
   }, [fleet.inspections, fleet.vehicles, selectedLocationId]);
 
-  // Filter payments by booking's location
+  // A payment follows its booking: kept exactly when the booking is kept above. (A second location rule here
+  // dropped the payments of a booking with no car and no pickup location, which the bookings filter keeps, so
+  // that booking showed fully owed however much was paid.)
   const filteredPayments = useMemo(() => {
     if (selectedLocationId === 'all') {
       return fleet.payments;
     }
-    return fleet.payments.filter(p => {
-      const booking = fleet.bookings.find(b => b.id === p.booking_id);
-      if (booking?.pickup_location_id) {
-        return booking.pickup_location_id === selectedLocationId;
-      }
-      const vehicle = fleet.vehicles.find(v => v.id === booking?.vehicle_id);
-      return vehicle?.location_id === selectedLocationId;
-    });
-  }, [fleet.payments, fleet.bookings, fleet.vehicles, selectedLocationId]);
+    const keptBookingIds = new Set(filteredBookings.map(b => b.id));
+    return fleet.payments.filter(p => !!p.booking_id && keptBookingIds.has(p.booking_id));
+  }, [fleet.payments, filteredBookings, selectedLocationId]);
 
   // Calculate location-filtered revenue
   const filteredRevenue = useMemo(() => {

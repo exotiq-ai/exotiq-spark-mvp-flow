@@ -76,12 +76,12 @@ const QUICK_COMMANDS: QuickCommand[] = [
 ];
 
 const colorClasses: Record<QuickCommand['color'], string> = {
-  'gulf-blue': 'bg-gulf-blue/10 text-gulf-blue border-gulf-blue/20 hover:bg-gulf-blue/20 hover:border-gulf-blue/40',
-  'emerald': 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20 hover:bg-emerald-500/20 hover:border-emerald-500/40',
-  'amber': 'bg-amber-500/10 text-amber-500 border-amber-500/20 hover:bg-amber-500/20 hover:border-amber-500/40',
-  'purple': 'bg-purple-500/10 text-purple-500 border-purple-500/20 hover:bg-purple-500/20 hover:border-purple-500/40',
-  'rose': 'bg-rose-500/10 text-rose-500 border-rose-500/20 hover:bg-rose-500/20 hover:border-rose-500/40',
-  'blue': 'bg-blue-500/10 text-blue-500 border-blue-500/20 hover:bg-blue-500/20 hover:border-blue-500/40',
+  'gulf-blue': 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/15 hover:border-primary/40',
+  'emerald': 'bg-muted text-foreground border-border hover:bg-muted/70',
+  'amber': 'bg-muted text-foreground border-border hover:bg-muted/70',
+  'purple': 'bg-muted text-foreground border-border hover:bg-muted/70',
+  'rose': 'bg-muted text-foreground border-border hover:bg-muted/70',
+  'blue': 'bg-muted text-foreground border-border hover:bg-muted/70',
 };
 
 interface RariQuickCommandsProps {
@@ -167,7 +167,7 @@ export const RariQuickCommands = ({
                   className={cn(
                     "rounded-full border px-3 py-2 md:px-4 text-xs md:text-sm font-medium",
                     "transition-all duration-200 ease-out",
-                    "hover:scale-105 hover:shadow-md",
+                    
                     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                     "active:scale-95",
                     colorClasses[cmd.color],

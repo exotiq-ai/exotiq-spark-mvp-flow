@@ -198,7 +198,7 @@ export const PaymentExportDialog = ({
           </style>
         </head>
         <body>
-          <h1>Payment Report</h1>
+          <h1>Payment report</h1>
           <p>Generated: ${escapeHtml(format(new Date(), "MMMM d, yyyy 'at' h:mm a"))}</p>
           ${startDate || endDate ? `<p>Period: ${escapeHtml(startDate ? dayOf(startDate) : "Start")} to ${escapeHtml(endDate ? dayOf(endDate) : "Present")}</p>` : ""}
           
@@ -267,7 +267,7 @@ export const PaymentExportDialog = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Download className="h-5 w-5" />
-            Export Payments
+            Export payments
           </DialogTitle>
           <DialogDescription>
             Download your payment history in your preferred format
@@ -276,8 +276,9 @@ export const PaymentExportDialog = ({
 
         <div className="space-y-6 py-4">
           <div className="space-y-3">
-            <Label>Export Format</Label>
+            <Label id="payment-export-format-label">Export format</Label>
             <RadioGroup
+              aria-labelledby="payment-export-format-label"
               value={format_}
               onValueChange={(value) => setFormat(value as typeof format_)}
               className="space-y-2"
@@ -285,9 +286,9 @@ export const PaymentExportDialog = ({
               <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <RadioGroupItem value="csv" id="csv" />
                 <Label htmlFor="csv" className="flex items-center gap-2 cursor-pointer flex-1">
-                  <FileSpreadsheet className="h-5 w-5 text-emerald-500" />
+                  <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />
                   <div>
-                    <p className="font-medium">CSV Spreadsheet</p>
+                    <p className="font-medium">CSV spreadsheet</p>
                     <p className="text-sm text-muted-foreground">Excel, Google Sheets compatible</p>
                   </div>
                 </Label>
@@ -296,7 +297,7 @@ export const PaymentExportDialog = ({
               <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <RadioGroupItem value="quickbooks" id="quickbooks" />
                 <Label htmlFor="quickbooks" className="flex items-center gap-2 cursor-pointer flex-1">
-                  <FileSpreadsheet className="h-5 w-5 text-blue-500" />
+                  <FileSpreadsheet className="h-5 w-5 text-muted-foreground" />
                   <div>
                     <p className="font-medium">QuickBooks (IIF)</p>
                     <p className="text-sm text-muted-foreground">Import directly to QuickBooks</p>
@@ -307,9 +308,9 @@ export const PaymentExportDialog = ({
               <div className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                 <RadioGroupItem value="pdf" id="pdf" />
                 <Label htmlFor="pdf" className="flex items-center gap-2 cursor-pointer flex-1">
-                  <FileText className="h-5 w-5 text-red-500" />
+                  <FileText className="h-5 w-5 text-muted-foreground" />
                   <div>
-                    <p className="font-medium">PDF Report</p>
+                    <p className="font-medium">PDF report</p>
                     <p className="text-sm text-muted-foreground">Printable payment report</p>
                   </div>
                 </Label>
@@ -319,7 +320,7 @@ export const PaymentExportDialog = ({
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="start-date">Start Date (Optional)</Label>
+              <Label htmlFor="start-date">Start date (optional)</Label>
               <Input
                 id="start-date"
                 type="date"
@@ -328,7 +329,7 @@ export const PaymentExportDialog = ({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="end-date">End Date (Optional)</Label>
+              <Label htmlFor="end-date">End date (optional)</Label>
               <Input
                 id="end-date"
                 type="date"

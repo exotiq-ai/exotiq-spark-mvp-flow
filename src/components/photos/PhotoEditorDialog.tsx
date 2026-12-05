@@ -103,7 +103,7 @@ export function PhotoEditorDialog({ open, onOpenChange, photo, imageUrl, filenam
         <DialogHeader className="px-6 pt-6 pb-3">
           <DialogTitle className="flex items-center gap-2">
             <Crop className="h-5 w-5" />
-            Edit Photo
+            Edit photo
           </DialogTitle>
         </DialogHeader>
 
@@ -129,7 +129,7 @@ export function PhotoEditorDialog({ open, onOpenChange, photo, imageUrl, filenam
           {/* Aspect Ratio + Rotate */}
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Aspect Ratio</Label>
+              <Label className="text-xs text-muted-foreground">Aspect ratio</Label>
               <ToggleGroup
                 type="single"
                 value={aspect}
@@ -220,7 +220,7 @@ export function PhotoEditorDialog({ open, onOpenChange, photo, imageUrl, filenam
                   Applying…
                 </>
               ) : (
-                'Apply Changes'
+                'Apply changes'
               )}
             </Button>
           </div>

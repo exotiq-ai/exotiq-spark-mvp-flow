@@ -6,8 +6,16 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 
-import { generateVehicleColors } from "@/lib/conflictDetection";
+import { generateVehicleColors, findOverlappingBookingIds, dayHasBookingConflict } from "@/lib/conflictDetection";
 import { getBookingStatusBadgeClass, getBookingStatusLabel, isPendingStatus, isConfirmedStatus } from "@/lib/bookingStatus";
+import {
+  CALENDAR_BUSY_DAY,
+  calendarSummary,
+  calendarVisibleBookings,
+  isBusyCalendarDay,
+  isLiveCalendarBooking,
+} from "@/lib/calendarBookings";
+import type { Tables } from "@/integrations/supabase/types";
 import { VehicleImageDialog } from "@/components/dialogs/VehicleImageDialog";
 import { EnhancedBookingDialog } from "@/components/dialogs/EnhancedBookingDialog";
 import { CustomerProfileDialog } from "@/components/dialogs/CustomerProfileDialog";
@@ -39,7 +47,6 @@ import {
   Phone,
   Mail,
   CreditCard,
-  Car,
   MapPin,
   Clock,
   DollarSign,
@@ -63,11 +70,24 @@ import {
 } from "@/components/ui/hover-card";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth, startOfDay, addDays, differenceInHours } from "date-fns";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, cn } from "@/lib/utils";
+
+type Booking = Tables<"bookings">;
+type Vehicle = Tables<"vehicles">;
+
+/** The month grid's column headers by name, Sunday first (the phone shows "S", "M", ...). */
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 interface BookingCalendarProps {
-  onNavigateToModule?: (moduleId: string, context?: Record<string, any>) => void;
+  onNavigateToModule?: (moduleId: string, context?: Record<string, string>) => void;
 }
+
+/** Compact control sizes start at lg: a 768 px tablet is a touch device. */
+const ICON_BUTTON = "h-10 w-10 lg:h-8 lg:w-8";
+const FILTER_CHIP =
+  "inline-flex items-center gap-1.5 px-3 lg:px-2.5 min-h-[40px] lg:min-h-0 lg:py-1 rounded-full text-xs font-medium border transition-colors";
+/** A cancelled booking shown on request: grey and struck through, never in a status colour. */
+const CANCELLED_TEXT = "line-through text-muted-foreground";
 
 // Booking Preview Card Component
 const BookingPreviewCard = ({ 
@@ -76,8 +96,8 @@ const BookingPreviewCard = ({
   onViewDetails,
   onCustomerClick
 }: { 
-  booking: any; 
-  vehicle: any; 
+  booking: Booking; 
+  vehicle: Vehicle | undefined; 
   onViewDetails: () => void;
   onCustomerClick?: (customerId: string) => void;
 }) => {
@@ -92,7 +112,7 @@ const BookingPreviewCard = ({
           <img src={vehicleImage} alt={vehicle?.name} className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           <div className="absolute bottom-2 left-3 right-3">
-            <h4 className="text-white font-bold text-sm truncate">{vehicle?.name}</h4>
+            <p className="row-title text-white text-sm truncate">{vehicle?.name}</p>
             <p className="text-white/80 text-xs">{formatCurrency(Number(vehicle?.current_rate || 0))}/day</p>
           </div>
         </div>
@@ -100,10 +120,16 @@ const BookingPreviewCard = ({
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           <User className="h-4 w-4 text-muted-foreground" />
-          <span className={`font-medium text-sm ${booking.customer_id && onCustomerClick ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
-            onClick={(e) => { if (booking.customer_id && onCustomerClick) { e.stopPropagation(); onCustomerClick(booking.customer_id); } }}
-          >{booking.customer_name}</span>
-          <Badge variant="outline" className={`ml-auto text-[10px] ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
+          {booking.customer_id && onCustomerClick ? (
+            <button
+              type="button"
+              className="font-medium text-sm text-left hover:text-primary transition-colors"
+              onClick={(e) => { e.stopPropagation(); if (booking.customer_id) onCustomerClick(booking.customer_id); }}
+            >{booking.customer_name}</button>
+          ) : (
+            <span className="font-medium text-sm">{booking.customer_name}</span>
+          )}
+          <Badge variant="outline" className={`ml-auto text-xs ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Clock className="h-3 w-3" />
@@ -115,7 +141,7 @@ const BookingPreviewCard = ({
         </div>
         <div className="flex items-center gap-2 text-xs">
           <DollarSign className="h-3 w-3 text-muted-foreground" />
-          <span className="font-semibold text-success">{formatCurrency(Number(booking.total_value))}</span>
+          <span className="font-semibold tabular-nums">{formatCurrency(Number(booking.total_value))}</span>
         </div>
       </div>
       <div className="flex gap-2 mt-3 pt-3 border-t">
@@ -150,79 +176,85 @@ const DayDetailContent = ({
   goToCustomerProfile,
 }: {
   selectedDate: Date;
-  selectedDayBookings: any[];
-  vehicles: any[];
+  selectedDayBookings: Booking[];
+  vehicles: Vehicle[];
   vehicleColors: Record<string, string>;
   onBookingClick: (id: string) => void;
   goToCustomerProfile: (id: string) => void;
 }) => {
   const { currentTeam: dayListTeam } = useTeam();
   const allowStockImages = !!dayListTeam?.is_demo_account;
+  // Cancelled bookings (only listed when "Show cancelled" is on) never add to the day's figures.
+  const daySummary = calendarSummary(selectedDayBookings);
   return (
 
     <>
       {/* Stats Bar */}
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        <div className="p-2.5 rounded-xl bg-muted/30 text-center">
-          <div className="text-lg font-bold">{selectedDayBookings.length}</div>
-          <div className="text-[10px] text-muted-foreground">Bookings</div>
+      <div className="grid grid-cols-3 divide-x divide-border/60 border-b border-border/60 pb-3 mb-1">
+        <div className="pr-3">
+          <div className="text-lg font-semibold tabular-nums">{daySummary.totalBookings}</div>
+          <div className="text-xs text-muted-foreground">Bookings</div>
         </div>
-        <div className="p-2.5 rounded-xl bg-success/10 text-center">
-          <div className="text-lg font-bold text-success">
-            {formatCurrency(selectedDayBookings.reduce((sum, b) => sum + Number(b.total_value || 0), 0))}
+        <div className="px-3">
+          <div className="text-lg font-semibold tabular-nums">
+            {formatCurrency(daySummary.totalRevenue)}
           </div>
-          <div className="text-[10px] text-muted-foreground">Revenue</div>
+          <div className="text-xs text-muted-foreground">Booked value</div>
         </div>
-        <div className="p-2.5 rounded-xl bg-primary/10 text-center">
-          <div className="text-lg font-bold text-primary">
-            {new Set(selectedDayBookings.map(b => b.vehicle_id)).size}
+        <div className="pl-3">
+          <div className="text-lg font-semibold tabular-nums">
+            {daySummary.activeVehicles}
           </div>
-          <div className="text-[10px] text-muted-foreground">Vehicles</div>
+          <div className="text-xs text-muted-foreground">Vehicles</div>
         </div>
       </div>
 
       {/* Bookings List */}
-      <div className="space-y-2.5">
+      <div className="divide-y divide-border/60">
         {selectedDayBookings.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground">
             <CalendarIcon className="w-10 h-10 mx-auto mb-3 opacity-20" />
             <p className="font-medium text-sm">No bookings on this date</p>
-            <p className="text-xs mt-1">Select another day or create a new booking</p>
+            <p className="text-xs mt-1">Select another day or create a new booking.</p>
           </div>
         ) : (
-          selectedDayBookings.map((booking, index) => {
+          selectedDayBookings.map((booking) => {
             const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
-            const vehicleColor = vehicleColors[booking.vehicle_id];
+            const vehicleColor = booking.vehicle_id ? vehicleColors[booking.vehicle_id] : undefined;
             const vehicleImage = vehicle ? resolveVehicleImage(vehicle, allowStockImages) : null;
+            const isCancelled = !isLiveCalendarBooking(booking);
 
             return (
-              <motion.div 
+              <div
                 key={booking.id}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.05 + index * 0.03 }}
                 onClick={() => onBookingClick(booking.id)}
-                className="relative p-3 rounded-xl border cursor-pointer hover:shadow-md hover:border-primary/40 transition-all group overflow-hidden"
-                style={{ borderLeftWidth: '3px', borderLeftColor: vehicleColor }}
+                className="relative py-3 cursor-pointer group"
               >
                 <div className="relative">
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <div className="flex items-center gap-2">
                       {vehicleImage && (
-                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 shadow-sm">
+                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0">
                           <img src={vehicleImage} alt={vehicle?.name} className="w-full h-full object-cover" />
                         </div>
                       )}
                       <div>
-                        <h5 className="font-semibold text-sm group-hover:text-primary transition-colors leading-tight">
+                        <p className={`row-title text-sm group-hover:text-primary-text transition-colors leading-tight ${isCancelled ? CANCELLED_TEXT : ''}`}>
+                          <span className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle" style={{ backgroundColor: isCancelled ? 'hsl(var(--muted-foreground))' : vehicleColor || '#888' }} aria-hidden="true" />
                           {vehicle?.name || booking.vehicle_name || 'Unknown'}
-                        </h5>
-                        <p className={`text-xs text-muted-foreground ${booking.customer_id ? 'cursor-pointer hover:text-primary transition-colors' : ''}`}
-                          onClick={(e) => { if (booking.customer_id) { e.stopPropagation(); goToCustomerProfile(booking.customer_id); } }}
-                        >{booking.customer_name}</p>
+                        </p>
+                        {booking.customer_id ? (
+                          <button
+                            type="button"
+                            className="block text-left text-xs text-muted-foreground hover:text-primary transition-colors py-2 -my-1 lg:py-0 lg:my-0"
+                            onClick={(e) => { e.stopPropagation(); if (booking.customer_id) goToCustomerProfile(booking.customer_id); }}
+                          >{booking.customer_name}</button>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">{booking.customer_name}</p>
+                        )}
                       </div>
                     </div>
-                    <Badge variant="outline" className={`text-[10px] flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
+                    <Badge variant="outline" className={`text-xs flex-shrink-0 ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
                   </div>
                   <div className="grid grid-cols-2 gap-1 text-xs mb-1.5">
                     <div className="flex items-center gap-1 text-muted-foreground">
@@ -234,31 +266,31 @@ const DayDetailContent = ({
                       <span className="truncate">{booking.pickup_location}</span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between pt-1.5 border-t border-dashed">
-                    <span className="font-bold text-success text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className={`font-semibold text-sm tabular-nums ${isCancelled ? CANCELLED_TEXT : ''}`}>
                       {formatCurrency(Number(booking.total_value))}
                     </span>
                     <div className="flex gap-0.5">
                       {booking.customer_phone && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7"
+                        <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-8 lg:w-8" aria-label={`Call ${booking.customer_name}`}
                           onClick={(e) => { e.stopPropagation(); window.location.href = `tel:${booking.customer_phone}`; }}>
-                          <Phone className="h-3 w-3" />
+                          <Phone className="h-3.5 w-3.5" />
                         </Button>
                       )}
                       {booking.customer_email && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7"
+                        <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-8 lg:w-8" aria-label={`Email ${booking.customer_name}`}
                           onClick={(e) => { e.stopPropagation(); window.location.href = `mailto:${booking.customer_email}`; }}>
-                          <Mail className="h-3 w-3" />
+                          <Mail className="h-3.5 w-3.5" />
                         </Button>
                       )}
-                      <Button variant="ghost" size="icon" className="h-7 w-7"
+                      <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-8 lg:w-8" aria-label="Open booking"
                         onClick={(e) => { e.stopPropagation(); onBookingClick(booking.id); }}>
-                        <ExternalLink className="h-3 w-3" />
+                        <ExternalLink className="h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             );
           })
         )}
@@ -270,7 +302,9 @@ const DayDetailContent = ({
 export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) => {
   const { currentTeam: calendarTeam } = useTeam();
   const allowStockImages = !!calendarTeam?.is_demo_account;
-  const { bookings, vehicles, refreshBookings } = useLocationFilteredFleet();
+  const fleet = useLocationFilteredFleet();
+  const bookings: Booking[] = fleet.bookings;
+  const vehicles: Vehicle[] = fleet.vehicles;
   const { customers } = useFleet();
   const [profileCustomerId, setProfileCustomerId] = useState<string | null>(null);
   const openCustomerProfile = (customerId: string) => setProfileCustomerId(customerId);
@@ -288,6 +322,8 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearch = useDebounce(searchQuery, 250);
   const [statusFilters, setStatusFilters] = useState<Set<string>>(new Set());
+  // Cancelled, declined, refunded and lapsed bookings are left out unless the operator asks for them.
+  const [showCancelled, setShowCancelled] = useState(false);
   const [selectedVehicleDetails, setSelectedVehicleDetails] = useState<{
     name: string; make: string; model: string; year: number; status: string; dailyRate: number;
   } | null>(null);
@@ -314,7 +350,8 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
 
   const handleExportCalendar = () => {
     const vehicleMap = vehicles.reduce((acc, v) => ({ ...acc, [v.id]: v.name }), {} as Record<string, string>);
-    const events = bookingsToCalendarEvents(filteredBookings, vehicleMap);
+    // A cancelled booking never goes into someone's calendar, shown here or not.
+    const events = bookingsToCalendarEvents(filteredBookings.filter(isLiveCalendarBooking), vehicleMap);
     const monthName = format(currentDate, "MMMM-yyyy");
     downloadICS(events, `bookings-${monthName}.ics`);
     toast({ 
@@ -339,8 +376,8 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
   const viewStart = viewMode === 'month' ? monthStart : weekStart;
   const viewEnd = viewMode === 'month' ? monthEnd : addDays(weekStart, 6);
 
-  // Filter bookings by vehicle, date range, and search query
-  const allFilteredBookings = useMemo(() => {
+  // Every booking in the month or week on screen, for the chosen car: all statuses.
+  const windowBookings = useMemo(() => {
     return bookings.filter(booking => {
       if (selectedVehicle !== "all" && booking.vehicle_id !== selectedVehicle) return false;
       const bookingStart = new Date(booking.start_date);
@@ -349,26 +386,24 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
     });
   }, [bookings, selectedVehicle, viewStart.getTime(), viewEnd.getTime()]);
 
-  // Helper: detect conflict bookings (same vehicle, overlapping dates)
-  const conflictBookingIds = useMemo(() => {
-    const ids = new Set<string>();
-    const byVehicle: Record<string, any[]> = {};
-    allFilteredBookings.forEach(b => {
-      if (!b.vehicle_id) return;
-      (byVehicle[b.vehicle_id] ||= []).push(b);
-    });
-    Object.values(byVehicle).forEach(vBookings => {
-      for (let i = 0; i < vBookings.length; i++) {
-        for (let j = i + 1; j < vBookings.length; j++) {
-          const a = vBookings[i], b = vBookings[j];
-          if (new Date(a.start_date) < new Date(b.end_date) && new Date(b.start_date) < new Date(a.end_date)) {
-            ids.add(a.id); ids.add(b.id);
-          }
-        }
-      }
-    });
-    return ids;
-  }, [allFilteredBookings]);
+  const cancelledInView = useMemo(
+    () => windowBookings.filter((b) => !isLiveCalendarBooking(b)).length,
+    [windowBookings],
+  );
+
+  // What the calendar works with: live bookings, plus the cancelled ones only when asked for
+  // (the same rule as the Overview tab, src/lib/calendarBookings.ts).
+  const allFilteredBookings = useMemo(
+    () => calendarVisibleBookings(windowBookings, showCancelled),
+    [windowBookings, showCancelled],
+  );
+
+  // Bookings that overlap another live booking for the same car. Cancelled, completed, declined,
+  // refunded and lapsed bookings never count (see findOverlappingBookingIds).
+  const conflictBookingIds = useMemo(
+    () => findOverlappingBookingIds(allFilteredBookings),
+    [allFilteredBookings],
+  );
 
   // Helper: "returns soon" = end_date within 48h from now
   const returnsSoonIds = useMemo(() => {
@@ -376,7 +411,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
     const ids = new Set<string>();
     allFilteredBookings.forEach(b => {
       const hoursUntilEnd = differenceInHours(new Date(b.end_date), now);
-      if (hoursUntilEnd >= 0 && hoursUntilEnd <= 48 && b.status !== 'completed' && b.status !== 'cancelled') {
+      if (hoursUntilEnd >= 0 && hoursUntilEnd <= 48 && b.status !== 'completed' && isLiveCalendarBooking(b)) {
         ids.add(b.id);
       }
     });
@@ -432,25 +467,36 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
 
   const isSearchActive = debouncedSearch.trim().length > 0;
   const isFilterActive = statusFilters.size > 0;
+  // Phone: the car filter, search, status chips and export wait behind one "Filters" button, so the
+  // month is the first thing under the header (eight controls used to come before it).
+  const [phoneFiltersOpen, setPhoneFiltersOpen] = useState(false);
+  const activeFilterCount =
+    statusFilters.size + (selectedVehicle !== 'all' ? 1 : 0) + (isSearchActive ? 1 : 0) + (showCancelled ? 1 : 0);
+  // One car filter, placed beside the view switch from sm and inside the Filters panel on a phone.
+  const vehicleSelect = (
+    <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
+      <SelectTrigger className="w-full sm:w-[170px] h-10 lg:h-8 text-sm" aria-label="Filter by vehicle">
+        <Filter className="h-3.5 w-3.5 mr-1.5 flex-shrink-0" />
+        <SelectValue placeholder="All vehicles" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">All vehicles</SelectItem>
+        {vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
 
-  // Month summary stats
+  // Summary line: bookings, their value and the cars involved. Live bookings only, even while
+  // cancelled ones are shown in the grid.
   const monthStats = useMemo(() => ({
-    totalBookings: filteredBookings.length,
-    totalRevenue: filteredBookings.reduce((sum, b) => sum + Number(b.total_value || 0), 0),
-    activeVehicles: new Set(filteredBookings.map(b => b.vehicle_id).filter(Boolean)).size,
-    conflicts: daysInMonth.filter(d => {
-      const dayBookings = getBookingsForDayStatic(filteredBookings, d);
-      const vehicleIds = new Set(dayBookings.map(b => b.vehicle_id));
-      return dayBookings.length > vehicleIds.size;
-    }).length,
+    ...calendarSummary(filteredBookings),
+    conflictDays: daysInMonth.filter(d => dayHasBookingConflict(getBookingsForDayStatic(filteredBookings, d))).length,
   }), [filteredBookings, daysInMonth]);
+  const liveFilteredCount = monthStats.totalBookings;
+  const liveTotalCount = useMemo(() => allFilteredBookings.filter(isLiveCalendarBooking).length, [allFilteredBookings]);
 
   const getBookingsForDay = (day: Date) => getBookingsForDayStatic(filteredBookings, day);
-  const hasConflicts = (day: Date) => {
-    const dayBookings = getBookingsForDay(day);
-    const vehicleIds = new Set(dayBookings.map(b => b.vehicle_id));
-    return dayBookings.length > vehicleIds.size;
-  };
+  const hasConflicts = (day: Date) => dayHasBookingConflict(getBookingsForDay(day));
 
   const navigatePrev = () => {
     if (viewMode === 'month') {
@@ -482,6 +528,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
   };
 
   const selectedDayBookings = selectedDate ? getBookingsForDay(selectedDate) : [];
+  const selectedDayLiveCount = selectedDayBookings.filter(isLiveCalendarBooking).length;
 
   const handleKeyDown = (e: React.KeyboardEvent, dayIndex: number, day: Date) => {
     const totalDays = daysInMonth.length;
@@ -502,7 +549,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
 
   const isCurrentMonth = isSameMonth(currentDate, new Date());
 
-  // Day header labels
+  // Day header labels (each column header is named by the full weekday, since a phone shows one letter)
   const dayHeaders = isMobile 
     ? ['S', 'M', 'T', 'W', 'T', 'F', 'S'] 
     : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -551,33 +598,33 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
           className={showDesktopPanel ? 'lg:w-[60%]' : 'w-full'}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
         >
-          <Card className="p-3 sm:p-5 border shadow-sm" role="region" aria-label="Booking calendar">
+          <Card variant="flat" className="p-3 sm:p-5" role="region" aria-label="Booking calendar">
             {/* Row 1: Nav + view toggle + actions */}
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-1 sm:gap-2">
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={navigatePrev} aria-label={viewMode === 'month' ? 'Previous month' : 'Previous week'}>
+                <Button variant="ghost" size="icon" className={ICON_BUTTON} onClick={navigatePrev} aria-label={viewMode === 'month' ? 'Previous month' : 'Previous week'}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <motion.h3 
+                <motion.h2 
                   key={viewMode === 'month' ? format(currentDate, 'MMMM yyyy') : `week-${format(weekStart, 'MMM d')}`}
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="text-base sm:text-xl font-bold min-w-[140px] sm:min-w-[180px] text-center" 
+                  className="text-base sm:text-xl font-bold min-w-[128px] sm:min-w-[180px] text-center" 
                   aria-live="polite"
                 >
                   {viewMode === 'month' 
                     ? format(currentDate, 'MMMM yyyy')
                     : `${format(weekStart, 'MMM d')} – ${format(addDays(weekStart, 6), 'MMM d, yyyy')}`
                   }
-                </motion.h3>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={navigateNext} aria-label={viewMode === 'month' ? 'Next month' : 'Next week'}>
+                </motion.h2>
+                <Button variant="ghost" size="icon" className={ICON_BUTTON} onClick={navigateNext} aria-label={viewMode === 'month' ? 'Next month' : 'Next week'}>
                   <ChevronRight className="h-4 w-4" />
                 </Button>
                 {!isCurrentMonth && (
                   <Button 
                     variant="outline" 
                     size="sm" 
-                    className="h-7 px-2.5 text-xs font-medium rounded-full"
+                    className="h-10 lg:h-7 px-3 lg:px-2.5 text-xs font-medium rounded-full"
                     onClick={goToToday}
                   >
                     Today
@@ -585,30 +632,40 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'month' | 'week')} className="hidden sm:flex">
-                  <ToggleGroupItem value="month" aria-label="Month view" className="h-8 w-8 p-0">
+              {/* On phones this group drops to its own line: the view switch and one Filters button. */}
+              <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'month' | 'week')}>
+                  <ToggleGroupItem value="month" aria-label="Month view" className={`${ICON_BUTTON} p-0`}>
                     <LayoutGrid className="h-4 w-4" />
                   </ToggleGroupItem>
-                  <ToggleGroupItem value="week" aria-label="Week view" className="h-8 w-8 p-0">
+                  <ToggleGroupItem value="week" aria-label="Week view" className={`${ICON_BUTTON} p-0`}>
                     <List className="h-4 w-4" />
                   </ToggleGroupItem>
                 </ToggleGroup>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleExportCalendar} title="Export .ics">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ml-auto h-10 sm:hidden"
+                  onClick={() => setPhoneFiltersOpen((open) => !open)}
+                  aria-expanded={phoneFiltersOpen}
+                  aria-controls="calendar-filters"
+                >
+                  <Filter className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                  Filters
+                  {activeFilterCount > 0 && (
+                    <span className="ml-1.5 tabular-nums text-primary-text">{activeFilterCount}</span>
+                  )}
+                </Button>
+                <Button variant="ghost" size="icon" className={`${ICON_BUTTON} hidden sm:inline-flex flex-shrink-0`} onClick={handleExportCalendar} title="Export .ics" aria-label="Export calendar (.ics)">
                   <Download className="h-4 w-4" />
                 </Button>
-                <Select value={selectedVehicle} onValueChange={setSelectedVehicle}>
-                  <SelectTrigger className="w-[130px] sm:w-[170px] h-8 text-xs sm:text-sm" aria-label="Filter by vehicle">
-                    <Filter className="h-3.5 w-3.5 mr-1.5 flex-shrink-0" />
-                    <SelectValue placeholder="All Vehicles" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Vehicles</SelectItem>
-                    {vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <div className="hidden sm:block">{vehicleSelect}</div>
               </div>
             </div>
+
+            <div id="calendar-filters" className={cn(phoneFiltersOpen ? 'block' : 'hidden', 'sm:block')}>
+            {/* Phone only: the car filter, inside the Filters panel. */}
+            <div className="mb-3 sm:hidden">{vehicleSelect}</div>
 
             {/* Row 2: Search bar */}
             <div className="flex items-center gap-2 mb-3">
@@ -618,114 +675,155 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search customer, vehicle..."
-                  className="h-8 pl-8 text-xs sm:text-sm"
+                  aria-label="Search bookings by customer or vehicle"
+                  className="h-10 lg:h-8 pl-8 text-base md:text-sm"
                 />
                 {searchQuery && (
-                  <Button variant="ghost" size="icon" className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6" onClick={() => setSearchQuery('')}>
+                  <Button variant="ghost" size="icon" className="absolute right-0 lg:right-1 top-1/2 -translate-y-1/2 h-10 w-10 lg:h-6 lg:w-6" onClick={() => setSearchQuery('')} aria-label="Clear search">
                     <X className="h-3 w-3" />
                   </Button>
                 )}
               </div>
               {(isSearchActive || isFilterActive) && (
-                <Badge variant="secondary" className="text-xs whitespace-nowrap">
-                  {filteredBookings.length} of {allFilteredBookings.length} bookings
-                </Badge>
+                <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums" aria-live="polite">
+                  {liveFilteredCount} of {liveTotalCount} bookings
+                </span>
               )}
             </div>
 
             {/* Row 3: Status filter chips */}
             <div className="flex flex-wrap items-center gap-1.5 mb-3">
               <button
+                type="button"
                 onClick={() => toggleStatusFilter('pending')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                aria-pressed={statusFilters.has('pending')}
+                className={`${FILTER_CHIP} ${
                   statusFilters.has('pending')
-                    ? 'bg-warning/20 text-warning border-warning/40'
-                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-warning/10 hover:text-warning hover:border-warning/30'
+                    ? 'bg-warning/20 text-warning-text border-warning/40'
+                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-warning/10 hover:text-warning-text hover:border-warning/30'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-warning" />
                 Pending
                 {filterCounts.pending > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[10px] font-bold leading-none">{filterCounts.pending}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{filterCounts.pending}</span>
                 )}
               </button>
               <button
+                type="button"
                 onClick={() => toggleStatusFilter('confirmed')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                aria-pressed={statusFilters.has('confirmed')}
+                className={`${FILTER_CHIP} ${
                   statusFilters.has('confirmed')
-                    ? 'bg-success/20 text-success border-success/40'
-                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-success/10 hover:text-success hover:border-success/30'
+                    ? 'bg-success/20 text-success-text border-success/40'
+                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-success/10 hover:text-success-text hover:border-success/30'
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-success" />
                 Confirmed
                 {filterCounts.confirmed > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[10px] font-bold leading-none">{filterCounts.confirmed}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{filterCounts.confirmed}</span>
                 )}
               </button>
               <button
+                type="button"
                 onClick={() => toggleStatusFilter('conflicts')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                aria-pressed={statusFilters.has('conflicts')}
+                className={`${FILTER_CHIP} ${
                   statusFilters.has('conflicts')
-                    ? 'bg-destructive/20 text-destructive border-destructive/40'
-                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30'
+                    ? 'bg-destructive/20 text-destructive-text border-destructive/40'
+                    : 'bg-muted/30 text-muted-foreground border-border hover:bg-destructive/10 hover:text-destructive-text hover:border-destructive/30'
                 }`}
               >
                 <AlertTriangle className="h-3 w-3" />
-                Conflicts
+                Overlapping
                 {filterCounts.conflicts > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[10px] font-bold leading-none">{filterCounts.conflicts}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{filterCounts.conflicts}</span>
                 )}
               </button>
               <button
+                type="button"
                 onClick={() => toggleStatusFilter('returns')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
+                aria-pressed={statusFilters.has('returns')}
+                className={`${FILTER_CHIP} ${
                   statusFilters.has('returns')
                     ? 'bg-primary/20 text-primary border-primary/40'
                     : 'bg-muted/30 text-muted-foreground border-border hover:bg-primary/10 hover:text-primary hover:border-primary/30'
                 }`}
               >
                 <Clock className="h-3 w-3" />
-                Returns Soon
+                Returns soon
                 {filterCounts.returns > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-[10px] font-bold leading-none">{filterCounts.returns}</span>
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{filterCounts.returns}</span>
                 )}
               </button>
+              {/* Off by default. Only offered when the view holds a cancelled booking, or while it is on. */}
+              {(cancelledInView > 0 || showCancelled) && (
+                <button
+                  type="button"
+                  onClick={() => setShowCancelled((v) => !v)}
+                  aria-pressed={showCancelled}
+                  className={`${FILTER_CHIP} ${
+                    showCancelled
+                      ? 'bg-muted text-foreground border-border'
+                      : 'bg-muted/30 text-muted-foreground border-border hover:bg-muted hover:text-foreground'
+                  }`}
+                >
+                  Show cancelled
+                  {cancelledInView > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-background text-xs font-semibold leading-none tabular-nums">{cancelledInView}</span>
+                  )}
+                </button>
+              )}
               {isFilterActive && (
                 <button
+                  type="button"
                   onClick={() => setStatusFilters(new Set())}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  className="inline-flex items-center gap-1 px-3 lg:px-2 min-h-[40px] lg:min-h-0 lg:py-1 rounded-full text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <X className="h-3 w-3" />
                   Clear
                 </button>
               )}
             </div>
-
-            {/* Row 4: Month summary stats */}
-            <div className="flex flex-wrap items-center gap-2 mb-4">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-muted/50 text-xs">
-                <CalendarIcon className="h-3 w-3 text-muted-foreground" />
-                <span className="font-medium">{monthStats.totalBookings}</span>
-                <span className="text-muted-foreground hidden sm:inline">bookings</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success/10 text-xs">
-                <DollarSign className="h-3 w-3 text-success" />
-                <span className="font-medium text-success">{formatCurrency(monthStats.totalRevenue)}</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-xs">
-                <Car className="h-3 w-3 text-primary" />
-                <span className="font-medium text-primary">{monthStats.activeVehicles}</span>
-                <span className="text-muted-foreground hidden sm:inline">vehicles</span>
-              </div>
-              {monthStats.conflicts > 0 && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-destructive/10 text-xs">
-                  <AlertTriangle className="h-3 w-3 text-destructive" />
-                  <span className="font-medium text-destructive">{monthStats.conflicts}</span>
-                  <span className="text-muted-foreground hidden sm:inline">conflicts</span>
-                </div>
-              )}
+            {/* Phone only: export is a desk job, so it waits in the Filters panel. */}
+            <Button type="button" variant="ghost" className="mb-3 h-10 px-2 sm:hidden" onClick={handleExportCalendar}>
+              <Download className="h-4 w-4 mr-1.5" aria-hidden="true" />
+              Export calendar (.ics)
+            </Button>
             </div>
+
+            {/* Row 4: Month summary. Plain figures; only the overlap warning carries colour. */}
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 text-xs text-muted-foreground tabular-nums">
+              <span>
+                <span className="font-medium text-foreground">{monthStats.totalBookings}</span>{' '}
+                {monthStats.totalBookings === 1 ? 'booking' : 'bookings'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-foreground">{formatCurrency(monthStats.totalRevenue)}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                <span className="font-medium text-foreground">{monthStats.activeVehicles}</span>{' '}
+                {monthStats.activeVehicles === 1 ? 'vehicle' : 'vehicles'}
+              </span>
+              {showCancelled && monthStats.cancelledCount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {monthStats.cancelledCount} cancelled shown, not counted
+                  </span>
+                </>
+              )}
+              {monthStats.conflictDays > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-destructive-text">
+                    <AlertTriangle className="h-3 w-3" aria-hidden />
+                    {monthStats.conflictDays} {monthStats.conflictDays === 1 ? 'day with an overlap' : 'days with an overlap'}
+                  </span>
+                </>
+              )}
+            </p>
 
             {viewMode === 'month' ? (
               <>
@@ -743,25 +841,38 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                     else if (info.offset.x < -80) navigateNext();
                   }}
                 >
-                  {dayHeaders.map((day, i) => (
-                    <div key={i} className="text-center font-medium text-[10px] sm:text-xs text-muted-foreground py-1.5 sm:py-2 border-r border-b border-border/40 bg-muted/20">
-                      {day}
-                    </div>
-                  ))}
-                  {Array.from({ length: monthStart.getDay() }).map((_, i) => <div key={`empty-${i}`} className="border-r border-b border-border/40" />)}
-                  {daysInMonth.map((day, dayIndex) => {
-                    const dayBookings = getBookingsForDay(day);
-                    const bookingsCount = dayBookings.length;
+                  {/* A grid of rows for assistive technology: the weekday names are the column headers and each
+                      week is a row. The rows draw no box (display: contents), so the cells stay on the seven columns. */}
+                  <div role="row" className="contents">
+                    {dayHeaders.map((day, i) => (
+                      <div key={i} role="columnheader" aria-label={WEEKDAY_NAMES[i]} className="text-center font-medium text-xs text-muted-foreground py-1.5 sm:py-2 border-r border-b border-border/40 bg-muted/20">
+                        {day}
+                      </div>
+                    ))}
+                  </div>
+                  {(() => {
+                  // Empty cells before day 1 and after the last day, so the first and the last week are full rows
+                  // of seven with the same edges (the grid draws only its top and left; each cell its right and bottom).
+                  const leadingBlanks = monthStart.getDay();
+                  const trailingBlanks = (7 - ((leadingBlanks + daysInMonth.length) % 7)) % 7;
+                  const blank = (key: string) => <div key={key} role="gridcell" className="border-r border-b border-border/40" />;
+                  const cells = [
+                  ...Array.from({ length: leadingBlanks }, (_, i) => blank(`empty-${i}`)),
+                  ...daysInMonth.map((day, dayIndex) => {
+                    // Live bookings first; cancelled ones (only present with "Show cancelled") follow,
+                    // struck through, and never add to the day's count or its tint.
+                    const allDayBookings = getBookingsForDay(day);
+                    const liveDayBookings = allDayBookings.filter(isLiveCalendarBooking);
+                    const dayBookings = [...liveDayBookings, ...allDayBookings.filter((b) => !isLiveCalendarBooking(b))];
+                    const bookingsCount = liveDayBookings.length;
+                    const shownCount = dayBookings.length;
                     const hasConflict = hasConflicts(day);
                     const isSelected = selectedDate && isSameDay(day, selectedDate);
                     const isToday = isSameDay(day, new Date());
-                    
-                    const getDensityClass = () => {
-                      if (bookingsCount === 0) return 'hover:bg-muted/30';
-                      if (bookingsCount >= 5) return 'bg-success/10 hover:bg-success/15';
-                      if (bookingsCount >= 3) return 'bg-warning/8 hover:bg-warning/12';
-                      return 'bg-primary/5 hover:bg-primary/8';
-                    };
+
+                    // One tint, one meaning (and it is in the legend): a busy day.
+                    const getDensityClass = () =>
+                      isBusyCalendarDay(bookingsCount) ? 'bg-primary/10 hover:bg-primary/15' : 'hover:bg-muted/30';
 
                     return (
                       <div 
@@ -774,29 +885,27 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                         aria-selected={isSelected}
                         className={`relative p-1 sm:p-1.5 min-h-[56px] sm:min-h-[72px] lg:min-h-[84px] border-r border-b border-border/40 cursor-pointer transition-colors
                           ${isSelected 
-                            ? 'bg-primary text-primary-foreground ring-2 ring-inset ring-primary' 
+                            ? 'bg-primary/10 ring-2 ring-inset ring-primary' 
                             : `${getDensityClass()}`}
                           ${hasConflict && !isSelected ? `bg-destructive/5 ${statusFilters.has('conflicts') ? 'ring-2 ring-inset ring-destructive/50' : ''}` : ''}
-                          ${isToday && !isSelected ? 'border-b-2 border-b-primary' : ''}
                           focus:outline-none focus:ring-2 focus:ring-primary focus:ring-inset`}
                       >
+                        {/* Today is marked once: the filled circle the legend names. */}
                         <div className="flex items-center justify-between mb-0.5">
-                          {isToday && !isSelected ? (
-                            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary text-primary-foreground text-xs sm:text-sm font-bold">
+                          {isToday ? (
+                            <span className="inline-flex items-center justify-center w-6 h-6 lg:w-7 lg:h-7 rounded-full bg-primary text-primary-foreground text-xs sm:text-sm font-bold tabular-nums">
                               {format(day, 'd')}
                             </span>
                           ) : (
-                            <span className={`text-xs sm:text-sm ${isToday ? 'font-bold' : 'font-semibold'} ${isSelected ? 'text-primary-foreground' : ''}`}>
+                            <span className={`text-xs sm:text-sm font-semibold tabular-nums ${isSelected ? 'text-primary' : ''}`}>
                               {format(day, 'd')}
                             </span>
                           )}
                           {hasConflict && (
-                            <AlertTriangle className={`h-3 w-3 flex-shrink-0 ${isSelected ? 'text-primary-foreground' : 'text-destructive'}`} />
+                            <AlertTriangle aria-label="Overlapping bookings" className="h-3 w-3 flex-shrink-0 text-destructive-text" />
                           )}
                           {bookingsCount > 0 && !isMobile && (
-                            <span className={`text-[9px] font-medium px-1 rounded-full ${
-                              isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
-                            }`}>
+                            <span className="text-xs font-medium px-1 rounded-full tabular-nums bg-muted text-muted-foreground">
                               {bookingsCount}
                             </span>
                           )}
@@ -804,26 +913,29 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                         
                         {isMobile && bookingsCount > 0 && (
                           <div className="flex items-center gap-0.5 mt-0.5">
-                            {dayBookings.slice(0, 3).map(b => (
+                            {liveDayBookings.slice(0, 3).map(b => (
                               <div 
                                 key={b.id} 
                                 className="w-1.5 h-1.5 rounded-full" 
-                                style={{ backgroundColor: isSelected ? 'currentColor' : vehicleColors[b.vehicle_id] || '#888' }} 
+                                style={{ backgroundColor: (b.vehicle_id && vehicleColors[b.vehicle_id]) || '#888' }} 
                               />
                             ))}
                             {bookingsCount > 3 && (
-                              <span className={`text-[8px] ${isSelected ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+                              <span className="text-xs leading-none text-muted-foreground tabular-nums">
                                 +{bookingsCount - 3}
                               </span>
                             )}
                           </div>
                         )}
 
-                        {!isMobile && bookingsCount > 0 && (
+                        {!isMobile && shownCount > 0 && (
                           <div className="space-y-0.5 mt-0.5">
                             {dayBookings.slice(0, 2).map((booking) => {
                               const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
-                              const vehicleColor = vehicleColors[booking.vehicle_id];
+                              const isCancelled = !isLiveCalendarBooking(booking);
+                              const vehicleColor = isCancelled
+                                ? 'hsl(var(--muted-foreground))'
+                                : booking.vehicle_id ? vehicleColors[booking.vehicle_id] : undefined;
                               const customerFirst = booking.customer_name?.split(' ')[0] || '';
                               const vehicleModel = vehicle?.model || vehicle?.name?.split(' ').slice(-1)[0] || booking.vehicle_name?.split(' ').slice(-1)[0] || '';
                               const pillText = customerFirst && vehicleModel 
@@ -834,17 +946,13 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                 <HoverCard key={booking.id} openDelay={300} closeDelay={100}>
                                   <HoverCardTrigger asChild>
                                     <div 
-                                      className={`text-[10px] lg:text-[11px] px-1 py-0.5 rounded truncate cursor-pointer transition-all leading-tight ${
-                                        isSelected ? 'bg-primary-foreground/20 text-primary-foreground' : ''
-                                      }`}
-                                      style={!isSelected ? { 
-                                        backgroundColor: `${vehicleColor || '#888'}15`, 
-                                        color: vehicleColor || '#888', 
-                                        borderLeft: `3px solid ${vehicleColor || '#888'}` 
-                                      } : { borderLeft: '3px solid currentColor' }}
+                                      className={`flex items-center gap-1 text-xs px-1 py-0.5 rounded bg-background/70 cursor-pointer transition-colors hover:bg-background leading-tight ${isCancelled ? CANCELLED_TEXT : 'text-foreground'}`}
+                                      title={isCancelled ? getBookingStatusLabel(booking.status) : undefined}
                                       onClick={(e) => { e.stopPropagation(); handleBookingClick(booking.id); }}
                                     >
-                                      {pillText}
+                                      {/* The car's colour is a dot, not a stripe down one side of the chip. */}
+                                      <span className="h-1.5 w-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: vehicleColor || '#888' }} aria-hidden="true" />
+                                      <span className="truncate">{pillText}</span>
                                     </div>
                                   </HoverCardTrigger>
                                   <HoverCardContent side="right" align="start" className="p-4 z-50 bg-popover border border-border shadow-lg"
@@ -858,106 +966,120 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                 </HoverCard>
                               );
                             })}
-                            {bookingsCount > 2 && (
-                              <div className={`text-[9px] text-center ${isSelected ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                                +{bookingsCount - 2} more
+                            {shownCount > 2 && (
+                              <div className="text-xs text-center text-muted-foreground tabular-nums">
+                                +{shownCount - 2} more
                               </div>
                             )}
                           </div>
                         )}
                       </div>
                     );
-                  })}
+                  }),
+                  ...Array.from({ length: trailingBlanks }, (_, i) => blank(`trailing-${i}`)),
+                  ];
+                  return Array.from({ length: cells.length / 7 }, (_, week) => (
+                    <div key={`week-${week}`} role="row" className="contents">
+                      {cells.slice(week * 7, week * 7 + 7)}
+                    </div>
+                  ));
+                  })()}
                 </motion.div>
 
                 {/* Legend */}
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 pt-3 border-t text-[10px] sm:text-xs">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-3 pt-3 border-t text-xs">
                   <div className="flex items-center gap-1.5">
-                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary text-primary-foreground text-[8px] font-bold">1</span>
+                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary text-primary-foreground text-[10px] font-bold" aria-hidden="true">1</span>
                     <span className="text-muted-foreground">Today</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-3.5 h-3.5 rounded-lg bg-primary border border-primary" />
+                    <div className="w-3.5 h-3.5 rounded bg-primary/10 ring-2 ring-inset ring-primary" />
                     <span className="text-muted-foreground">Selected</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <div className="w-3.5 h-3.5 rounded-lg border border-success/40 bg-success/20" />
-                    <span className="text-muted-foreground">5+ bookings</span>
+                    <div className="w-3.5 h-3.5 rounded border border-primary/30 bg-primary/10" />
+                    <span className="text-muted-foreground">{CALENDAR_BUSY_DAY}+ bookings</span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <AlertTriangle className="h-3 w-3 text-destructive" />
-                    <span className="text-muted-foreground">Conflict</span>
+                    <AlertTriangle className="h-3 w-3 text-destructive-text" />
+                    <span className="text-muted-foreground">Overlapping bookings</span>
                   </div>
                 </div>
               </>
             ) : (
               /* Week View — 7-day vertical list */
               <div className="space-y-3">
-                {weekDays.map((day, dayIdx) => {
+                {weekDays.map((day) => {
                   const dayBookings = getBookingsForDay(day);
+                  const dayLive = calendarSummary(dayBookings);
                   const isToday = isSameDay(day, new Date());
                   
                   return (
-                    <div key={day.toISOString()} className={`rounded-xl border ${isToday ? 'border-primary/50 bg-primary/5' : 'border-border/40'}`}>
-                      <div className={`flex items-center justify-between px-4 py-2.5 ${isToday ? 'bg-primary/10' : 'bg-muted/20'} rounded-t-xl`}>
+                    // Today is marked once, by the "Today" badge; the day's box looks like the others.
+                    <div key={day.toISOString()} className="rounded-xl border border-border/60 overflow-hidden">
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-muted/20">
                         <div className="flex items-center gap-2">
-                          <span className={`text-sm font-bold ${isToday ? 'text-primary' : ''}`}>
+                          <span className="text-sm font-semibold">
                             {format(day, 'EEEE')}
                           </span>
                           <span className="text-xs text-muted-foreground">{format(day, 'MMM d')}</span>
-                          {isToday && <Badge variant="default" className="text-[10px] h-5 px-1.5">Today</Badge>}
+                          {isToday && <Badge variant="default" className="text-xs h-5 px-1.5">Today</Badge>}
                         </div>
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="font-medium">{dayBookings.length} booking{dayBookings.length !== 1 ? 's' : ''}</span>
-                          {dayBookings.length > 0 && (
-                            <span className="text-success font-semibold">
-                              {formatCurrency(dayBookings.reduce((sum, b) => sum + Number(b.total_value || 0), 0))}
+                        <div className="flex items-center gap-2 text-xs tabular-nums">
+                          <span className="font-medium">{dayLive.totalBookings} booking{dayLive.totalBookings !== 1 ? 's' : ''}</span>
+                          {dayLive.totalBookings > 0 && (
+                            <span className="font-semibold tabular-nums">
+                              {formatCurrency(dayLive.totalRevenue)}
                             </span>
                           )}
                         </div>
                       </div>
-                      <div className="p-3">
+                      <div>
                         {dayBookings.length === 0 ? (
-                          <p className="text-xs text-muted-foreground text-center py-3">No bookings</p>
+                          <p className="text-xs text-muted-foreground text-center py-4">No bookings</p>
                         ) : (
-                          <div className="space-y-2">
-                            {dayBookings.map((booking, index) => {
+                          <div className="divide-y divide-border/60">
+                            {dayBookings.map((booking) => {
                               const vehicle = vehicles.find(v => v.id === booking.vehicle_id);
-                              const vehicleColor = vehicleColors[booking.vehicle_id];
+                              const isCancelled = !isLiveCalendarBooking(booking);
+                              const vehicleColor = isCancelled
+                                ? 'hsl(var(--muted-foreground))'
+                                : booking.vehicle_id ? vehicleColors[booking.vehicle_id] : undefined;
                               const vehicleImage = vehicle ? resolveVehicleImage(vehicle, allowStockImages) : null;
 
                               return (
-                                <motion.div
+                                <div
                                   key={booking.id}
-                                  initial={{ opacity: 0, y: 8 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{ delay: dayIdx * 0.02 + index * 0.03 }}
                                   onClick={() => handleBookingClick(booking.id)}
-                                  className="relative p-3 rounded-xl border cursor-pointer hover:shadow-md hover:border-primary/40 transition-all group overflow-hidden"
-                                  style={{ borderLeftWidth: '3px', borderLeftColor: vehicleColor }}
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label={`Open booking: ${vehicle?.name || booking.vehicle_name || 'Unknown'}, ${booking.customer_name}`}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      handleBookingClick(booking.id);
+                                    }
+                                  }}
+                                  className="relative px-4 py-3 cursor-pointer transition-colors hover:bg-muted/40 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                                 >
-                                  {vehicleImage && (
-                                    <div className="absolute right-0 top-0 w-20 h-full opacity-[0.07] group-hover:opacity-[0.14] transition-opacity">
-                                      <img src={vehicleImage} alt="" className="w-full h-full object-cover" />
-                                    </div>
-                                  )}
                                   <div className="relative flex items-start justify-between gap-3">
                                     <div className="flex items-center gap-2.5 min-w-0">
                                       {vehicleImage && (
-                                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 shadow-sm">
+                                        <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0">
                                           <img src={vehicleImage} alt={vehicle?.name} className="w-full h-full object-cover" />
                                         </div>
                                       )}
                                       <div className="min-w-0">
-                                        <h5 className="font-semibold text-sm group-hover:text-primary transition-colors truncate">
+                                        <p className={`row-title text-sm group-hover:text-primary-text transition-colors truncate ${isCancelled ? CANCELLED_TEXT : ''}`}>
+                                          <span className="inline-block h-2 w-2 rounded-full mr-1.5 align-middle" style={{ backgroundColor: vehicleColor || '#888' }} aria-hidden="true" />
                                           {vehicle?.name || booking.vehicle_name || 'Unknown'}
-                                        </h5>
+                                        </p>
                                         <p className="text-xs text-muted-foreground truncate">{booking.customer_name}</p>
                                       </div>
                                     </div>
                                     <div className="flex items-center gap-2 flex-shrink-0">
-                                      <span className="font-bold text-success text-sm">{formatCurrency(Number(booking.total_value))}</span>
-                                      <Badge variant="outline" className={`text-[10px] ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
+                                      <span className={`font-semibold text-sm tabular-nums ${isCancelled ? CANCELLED_TEXT : ''}`}>{formatCurrency(Number(booking.total_value))}</span>
+                                      <Badge variant="outline" className={`text-xs ${getBookingStatusBadgeClass(booking.status)}`}>{getBookingStatusLabel(booking.status)}</Badge>
                                     </div>
                                   </div>
                                   <div className="relative flex items-center gap-4 mt-2 text-xs text-muted-foreground">
@@ -970,7 +1092,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
                                       <span className="truncate max-w-[150px]">{booking.pickup_location}</span>
                                     </div>
                                   </div>
-                                </motion.div>
+                                </div>
                               );
                             })}
                           </div>
@@ -995,13 +1117,13 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className="lg:w-[40%]"
             >
-              <Card className="p-4 sm:p-5 h-full border shadow-sm">
+              <Card variant="flat" className="p-4 sm:p-5 h-full">
                 <div className="flex items-center justify-between mb-3">
                   <div>
-                    <h4 className="text-base sm:text-lg font-bold">{format(selectedDate, 'EEEE')}</h4>
+                    <h3 className="text-base sm:text-lg font-bold">{format(selectedDate, 'EEEE')}</h3>
                     <p className="text-xs text-muted-foreground">{format(selectedDate, 'MMMM d, yyyy')}</p>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={clearSelection} className="h-8 w-8">
+                  <Button variant="ghost" size="icon" onClick={clearSelection} className={ICON_BUTTON} aria-label="Close day details">
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
@@ -1026,10 +1148,10 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
         <DrawerContent className="flex flex-col max-h-[85vh]">
           <DrawerHeader className="pb-2 flex-shrink-0">
             <DrawerTitle>
-              {selectedDate ? format(selectedDate, 'EEEE, MMMM d') : 'Day Details'}
+              {selectedDate ? format(selectedDate, 'EEEE, MMMM d') : 'Day details'}
             </DrawerTitle>
             <DrawerDescription>
-              {selectedDayBookings.length} booking{selectedDayBookings.length !== 1 ? 's' : ''} on this date
+              {selectedDayLiveCount} booking{selectedDayLiveCount !== 1 ? 's' : ''} on this date
             </DrawerDescription>
           </DrawerHeader>
           <ScrollArea className="flex-1 min-h-0 px-4 pb-6">
@@ -1051,7 +1173,7 @@ export const BookingCalendar = ({ onNavigateToModule }: BookingCalendarProps) =>
 };
 
 // Static helper to avoid closure issues in useMemo
-function getBookingsForDayStatic(filteredBookings: any[], day: Date) {
+function getBookingsForDayStatic(filteredBookings: Booking[], day: Date): Booking[] {
   const dayStart = startOfDay(day);
   return filteredBookings.filter(booking => {
     const bookingStart = startOfDay(new Date(booking.start_date));

@@ -1,19 +1,15 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
-import { 
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
@@ -41,13 +37,13 @@ import { OnlineIndicator } from './OnlineIndicator';
 import { ReadReceipts } from './ReadReceipts';
 import { PinnedMessagesBar } from './PinnedMessagesBar';
 import { MessageSearchBar } from './MessageSearchBar';
-import { formatDistanceToNow, format, isToday, isYesterday } from 'date-fns';
+import { format, isToday, isYesterday } from 'date-fns';
+import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Send,
+  Loader2,
   Paperclip,
-  Smile,
-  Image as ImageIcon,
   Reply,
   MoreHorizontal,
   Pin,
@@ -60,21 +56,40 @@ import {
   X,
   Download,
   FileText,
-  AtSign,
   Search,
   Check,
-  CheckCheck
+  CheckCheck,
+  AlertCircle,
+  MessageSquare,
+  ArrowDown,
 } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
+import { ConfirmationDialog } from '@/components/ui/confirmation-dialog';
 import { cn } from '@/lib/utils';
+import { chatInitials, directConversationName, isInactiveMember } from '@/lib/teamChatDisplay';
+import { followsNewest, isNearBottom } from '@/lib/teamChatThread';
+import { composerAfterSend, draftAfterSend, isEmptyDraft, type ThreadDraft } from '@/lib/teamChatDraft';
 
 interface MessageThreadProps {
   conversation: Conversation;
   messages: TeamMessage[];
   loading?: boolean;
-  onSendMessage: (content: string, attachments?: Attachment[], mentions?: string[], replyTo?: string) => void;
+  /** A load that failed, in words (describeError). Shown with Retry instead of the empty state. */
+  error?: string | null;
+  onRetry?: () => void;
+  /** Older messages exist above the loaded ones (the newest page came back full). */
+  hasOlder?: boolean;
+  loadingOlder?: boolean;
+  onLoadOlder?: () => void;
+  /** Resolves false when the message was not sent (the composer then keeps it); anything else counts as sent. */
+  onSendMessage: (content: string, attachments?: Attachment[], mentions?: string[], replyTo?: string) => unknown;
   onReaction: (messageId: string, emoji: string) => void;
   onUploadAttachment: (file: File) => Promise<Attachment | null>;
   teamMembers: MentionableMember[];
+  /** The draft this conversation had when its thread was last on screen (Minimize, closing the panel). */
+  initialDraft?: ThreadDraft;
+  /** Told of every change to the draft, so it can be handed back when the thread mounts again. */
+  onDraftChange?: (draft: ThreadDraft) => void;
 }
 
 const EMOJI_LIST = ['👍', '❤️', '😂', '😮', '😢', '🎉', '🔥', '✅'];
@@ -103,15 +118,8 @@ const renderMessageWithMentions = (
         ctx.teamMembers.find((m) => m.id === token.userIds[0])?.is_active === false;
 
       const tint =
-        token.kind === 'all'
-          ? 'bg-destructive/15 text-destructive'
-          : token.kind === 'role'
-            ? 'bg-warning/15 text-warning'
-            : token.kind === 'group'
-              ? 'bg-primary/15 text-primary'
-              : isOwn
-                ? 'bg-primary-foreground/20 text-primary-foreground'
-                : 'bg-primary/20 text-primary';
+        // One mention tint, whatever the kind: on your own (primary) bubble it is the light-on-primary pair.
+        isOwn ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-primary/15 text-primary-text';
 
       parts.push(
         <span
@@ -141,7 +149,7 @@ const renderMessageWithMentions = (
 };
 
 const DateDivider = ({ date }: { date: Date }) => {
-  let label = format(date, 'MMMM d, yyyy');
+  let label = format(date, 'MMM d, yyyy');
   if (isToday(date)) label = 'Today';
   else if (isYesterday(date)) label = 'Yesterday';
 
@@ -165,6 +173,10 @@ interface MessageBubbleProps {
   onEdit: () => void;
   onDelete: () => void;
   isPinned: boolean;
+  /** Briefly marked after a jump from a pinned message, a search result or a reply. */
+  highlighted?: boolean;
+  /** Takes the operator to another message in the thread (the one a reply answers). */
+  onJumpTo?: (messageId: string) => void;
   mentionContext: MentionContext;
   readers: { user_id: string; read_at: string }[];
   currentUserId?: string;
@@ -181,11 +193,12 @@ const MessageBubble = ({
   onEdit,
   onDelete,
   isPinned,
+  highlighted = false,
+  onJumpTo,
   mentionContext,
   readers,
   currentUserId
 }: MessageBubbleProps) => {
-  const [showActions, setShowActions] = useState(false);
   const initials = message.sender_name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2) || '??';
 
   const renderAttachment = (attachment: Attachment, index: number) => {
@@ -230,21 +243,20 @@ const MessageBubble = ({
   const hasBeenRead = otherReaders.length > 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+    <div
+      id={`message-${message.id}`}
+      data-highlighted={highlighted ? '' : undefined}
       className={cn(
-        "group flex gap-2",
-        isOwn ? "flex-row-reverse" : "flex-row"
+        "group flex gap-2 rounded-lg transition-colors duration-500",
+        isOwn ? "flex-row-reverse" : "flex-row",
+        highlighted && "bg-primary/10"
       )}
-      onMouseEnter={() => setShowActions(true)}
-      onMouseLeave={() => setShowActions(false)}
     >
       {/* Avatar */}
       <div className={cn("w-8 flex-shrink-0", !showAvatar && "invisible")}>
         {showAvatar && (
           <Avatar className="h-8 w-8">
-            <AvatarImage src={message.sender_avatar || undefined} />
+            <AvatarImage src={message.sender_avatar || undefined} alt="" />
             <AvatarFallback className="text-xs">{initials}</AvatarFallback>
           </Avatar>
         )}
@@ -255,21 +267,29 @@ const MessageBubble = ({
         {showAvatar && (
           <div className={cn("flex items-center gap-2 mb-1", isOwn && "flex-row-reverse")}>
             <span className="text-xs font-medium">{message.sender_name}</span>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {format(new Date(message.created_at), 'h:mm a')}
             </span>
           </div>
         )}
 
-        {/* Reply Reference */}
+        {/* What this message replies to: the sender and the start of their message; a tap goes to it. */}
         {message.reply_message && (
-          <div className={cn(
-            "flex items-center gap-2 text-xs text-muted-foreground mb-1 px-2 py-1 rounded bg-muted/50 border-l-2 border-primary/50",
-            isOwn && "flex-row-reverse"
-          )}>
-            <Reply className="h-3 w-3" />
-            <span className="truncate max-w-[200px]">{message.reply_message.content}</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => onJumpTo?.(message.reply_message!.id)}
+            aria-label={`Replying to ${message.reply_message.sender_name ?? 'a message'}: ${message.reply_message.content}. Go to that message`}
+            className={cn(
+              "mb-1 flex min-h-10 max-w-full items-center gap-2 rounded border-l-2 border-primary/50 bg-muted/50 px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-muted lg:min-h-0",
+              isOwn && "flex-row-reverse text-right"
+            )}
+          >
+            <Reply className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate max-w-[220px]">
+              <span className="font-medium text-foreground">{message.reply_message.sender_name}</span>{' '}
+              {message.reply_message.content}
+            </span>
+          </button>
         )}
 
         {/* Bubble */}
@@ -278,7 +298,7 @@ const MessageBubble = ({
           isOwn 
             ? "bg-primary text-primary-foreground rounded-tr-sm" 
             : "bg-muted rounded-tl-sm",
-          isPinned && "ring-2 ring-warning/50"
+          isPinned && "ring-2 ring-primary/40"
         )}>
           {message.content && (
             <p className="text-sm whitespace-pre-wrap break-words">
@@ -294,11 +314,14 @@ const MessageBubble = ({
           )}
 
           {message.is_edited && (
-            <span className="text-[10px] opacity-60 ml-1">(edited)</span>
+            <span className="text-xs opacity-70 ml-1">(edited)</span>
           )}
 
           {isPinned && (
-            <Pin className="absolute -top-1 -right-1 h-3 w-3 text-warning fill-warning" />
+            <>
+              <Pin className="absolute -top-1 -right-1 h-3 w-3 text-primary fill-primary" aria-hidden="true" />
+              <span className="sr-only">Pinned</span>
+            </>
           )}
         </div>
 
@@ -323,7 +346,7 @@ const MessageBubble = ({
                   key={emoji}
                   variant="outline"
                   size="sm"
-                  className="h-5 px-1.5 text-xs hover:scale-105 transition-transform"
+                  className="h-10 px-2.5 text-xs tabular-nums lg:h-6 lg:px-1.5"
                   onClick={() => onReaction(emoji)}
                 >
                   {emoji} {userIds.length}
@@ -332,80 +355,71 @@ const MessageBubble = ({
             </div>
           )}
         </div>
-
-        {/* Actions */}
-        <AnimatePresence>
-          {showActions && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.9 }}
-              className={cn(
-                "flex items-center gap-0.5 mt-1 bg-background border border-border rounded-lg p-0.5 shadow-sm",
-                isOwn && "flex-row-reverse"
-              )}
-            >
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-6 w-6">
-                    <Smile className="h-3 w-3" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-2" side="top">
-                  <div className="flex gap-1">
-                    {EMOJI_LIST.map(emoji => (
-                      <button
-                        key={emoji}
-                        onClick={() => onReaction(emoji)}
-                        className="text-lg hover:scale-125 transition-transform p-1"
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                </PopoverContent>
-              </Popover>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onReply}>
-                <Reply className="h-3 w-3" />
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-6 w-6">
-                    <MoreHorizontal className="h-3 w-3" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align={isOwn ? "end" : "start"} className="w-40">
-                  {isPinned ? (
-                    <DropdownMenuItem onClick={onUnpin}>
-                      <PinOff className="h-3 w-3 mr-2" />
-                      Unpin message
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem onClick={onPin}>
-                      <Pin className="h-3 w-3 mr-2" />
-                      Pin message
-                    </DropdownMenuItem>
-                  )}
-                  {isOwn && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={onEdit}>
-                        <Edit className="h-3 w-3 mr-2" />
-                        Edit message
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={onDelete} className="text-destructive">
-                        <Trash2 className="h-3 w-3 mr-2" />
-                        Delete message
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
-    </motion.div>
+
+      {/* Actions: one "Message actions" button beside every message, always in place, so nothing in the thread
+          moves and Tab reaches it. 40 px on touch widths; from lg (a pointer) it fades in on hover or focus. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "h-10 w-10 shrink-0 self-center text-muted-foreground lg:h-7 lg:w-7",
+              "lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:focus-visible:opacity-100",
+              "data-[state=open]:opacity-100",
+            )}
+            aria-label={`Message actions${message.sender_name ? `, message from ${message.sender_name}` : ''}`}
+          >
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align={isOwn ? "end" : "start"} className="w-56">
+          <DropdownMenuItem onSelect={onReply}>
+            <Reply className="h-4 w-4 mr-2" aria-hidden="true" />
+            Reply
+          </DropdownMenuItem>
+          {isPinned ? (
+            <DropdownMenuItem onSelect={onUnpin}>
+              <PinOff className="h-4 w-4 mr-2" aria-hidden="true" />
+              Unpin message
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={onPin}>
+              <Pin className="h-4 w-4 mr-2" aria-hidden="true" />
+              Pin message
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="py-1 text-xs font-normal text-muted-foreground">React</DropdownMenuLabel>
+          <div className="flex flex-wrap gap-1 px-1 pb-1">
+            {EMOJI_LIST.map((emoji) => (
+              <DropdownMenuItem
+                key={emoji}
+                onSelect={() => onReaction(emoji)}
+                aria-label={`React with ${emoji}`}
+                className="h-10 w-10 justify-center p-0 text-lg lg:h-8 lg:w-8"
+              >
+                {emoji}
+              </DropdownMenuItem>
+            ))}
+          </div>
+          {isOwn && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onEdit}>
+                <Edit className="h-4 w-4 mr-2" aria-hidden="true" />
+                Edit message
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onDelete} className="text-destructive-text focus:text-destructive-text">
+                <Trash2 className="h-4 w-4 mr-2" aria-hidden="true" />
+                Delete message
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 };
 
@@ -413,22 +427,41 @@ export const MessageThread = ({
   conversation,
   messages,
   loading,
+  error = null,
+  onRetry,
+  hasOlder = false,
+  loadingOlder = false,
+  onLoadOlder,
   onSendMessage,
   onReaction,
   onUploadAttachment,
-  teamMembers
+  teamMembers,
+  initialDraft,
+  onDraftChange,
 }: MessageThreadProps) => {
   const { user } = useAuth();
-  const [newMessage, setNewMessage] = useState('');
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [replyTo, setReplyTo] = useState<TeamMessage | null>(null);
+  const [newMessage, setNewMessage] = useState(initialDraft?.text ?? '');
+  const [attachments, setAttachments] = useState<Attachment[]>(initialDraft?.attachments ?? []);
+  const [replyTo, setReplyTo] = useState<TeamMessage | null>(initialDraft?.replyTo ?? null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  // One send at a time: checked at the top of every path that sends (Enter, the Send button, the mention
+  // confirmation), set before the request and cleared when it answers. State alone is a render late.
+  const sendingRef = useRef(false);
+  // The last send failed: what was typed, the attachments and the reply target are still in the composer.
+  const [sendFailed, setSendFailed] = useState(false);
+  // Newer messages arrived below while the operator was reading older ones.
+  const [newBelow, setNewBelow] = useState(false);
   const [showMentionPopup, setShowMentionPopup] = useState(false);
   const [mentionSearch, setMentionSearch] = useState('');
   const [mentionIndex, setMentionIndex] = useState(0);
   const [cursorPosition, setCursorPosition] = useState(0);
   const [showSearch, setShowSearch] = useState(false);
   const [editingMessage, setEditingMessage] = useState<TeamMessage | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<TeamMessage | null>(null);
+  // A jump waits for the thread to be on screen (a search result closes the search first), then marks the message.
+  const [pendingJumpId, setPendingJumpId] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -437,7 +470,7 @@ export const MessageThread = ({
   const { setTyping, getTypingUsers, onlineUsers } = usePresence(conversation.id);
   const { getReaders, markAsRead } = useReadReceipts(conversation.id);
   const { pinnedMessages, pinMessage, unpinMessage } = usePinnedMessages(conversation.id);
-  const { searchResults, isSearching, searchQuery, searchMessages, clearSearch } = useMessageSearch(conversation.id);
+  const { searchResults, isSearching, searchQuery, searchError, searchMessages, retrySearch, clearSearch } = useMessageSearch(conversation.id);
   const { editMessage, deleteMessage, isEditing, isDeleting } = useMessageActions();
   const { groups } = useTeamGroups();
   const { role: currentUserRole } = useUserRole();
@@ -480,12 +513,101 @@ export const MessageThread = ({
 
 
 
-  // Auto-scroll to bottom on new messages
+  // The element that scrolls is the scroll area's viewport, not its root.
+  const viewport = () =>
+    scrollRef.current?.querySelector<HTMLElement>('[data-radix-scroll-area-viewport]') ?? scrollRef.current;
+
+  // Whether the operator is at the newest message, kept as they scroll (read before new content changes it).
+  const nearBottomRef = useRef(true);
   useEffect(() => {
-    if (scrollRef.current && !showSearch) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    const el = viewport();
+    if (!el) return;
+    const onScroll = () => {
+      nearBottomRef.current = isNearBottom(el);
+      if (nearBottomRef.current) setNewBelow(false);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+    // The scroller exists once the thread has loaded (the loading state draws skeletons instead).
+  }, [loading]);
+
+  // The thread opens on the newest message, and follows a new one only when the operator was already there (or
+  // sent it). Reading older messages, they stay where they are and a "New messages" jump appears. When older
+  // messages are added above, the operator stays where they were.
+  const lastShownRef = useRef<{ first?: string; last?: string; fromBottom: number }>({ fromBottom: 0 });
+  useLayoutEffect(() => {
+    const el = viewport();
+    if (!el || showSearch) return;
+    const first = messages[0]?.id;
+    const last = messages[messages.length - 1]?.id;
+    const previous = lastShownRef.current;
+    if (last === previous.last && first !== previous.first && previous.last !== undefined) {
+      el.scrollTop = el.scrollHeight - previous.fromBottom;
+    } else if (last !== previous.last && last !== undefined) {
+      const follow = followsNewest({
+        firstShow: previous.last === undefined,
+        nearBottom: nearBottomRef.current,
+        newestIsOwn: messages[messages.length - 1]?.sender_id === user?.id,
+      });
+      if (follow) {
+        el.scrollTop = el.scrollHeight;
+        nearBottomRef.current = true;
+        setNewBelow(false);
+      } else {
+        setNewBelow(true);
+      }
     }
-  }, [messages, showSearch]);
+    lastShownRef.current = { first, last, fromBottom: el.scrollHeight - el.scrollTop };
+  }, [messages, showSearch, user?.id, loading]);
+
+  // The composer grows with its text up to 120 px (about five lines), then scrolls inside; it shrinks back when
+  // the text is deleted or sent. A restored draft or an edit opens at its own height: the composer is drawn after
+  // the thread's loading state, so it is sized again when loading ends, and again when its width changes (a turned
+  // phone, a resized panel). scrollHeight leaves out the border, so it is added back (a one-line box stays 42 px
+  // at 16 px type). If the thread was at its newest message, it stays there while the composer takes the room.
+  useLayoutEffect(() => {
+    const box = textareaRef.current;
+    if (!box) return;
+    const fit = () => {
+      const before = box.style.height;
+      box.style.height = 'auto';
+      const border = box.offsetHeight - box.clientHeight;
+      box.style.height = `${Math.min(box.scrollHeight + border, 120)}px`;
+      if (box.style.height !== before && nearBottomRef.current) {
+        const el = viewport();
+        if (el) el.scrollTop = el.scrollHeight;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    let width = box.clientWidth;
+    let frame = 0;
+    // Sized in the next frame, so changing the box inside the observer's own callback never loops.
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth === width) return; // its own growth changes the height only
+      width = box.clientWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [newMessage, loading]);
+
+  const jumpToNewest = () => {
+    const el = viewport();
+    if (el) el.scrollTop = el.scrollHeight;
+    nearBottomRef.current = true;
+    setNewBelow(false);
+  };
+
+  const loadOlder = () => {
+    const el = viewport();
+    if (el) lastShownRef.current = { ...lastShownRef.current, fromBottom: el.scrollHeight - el.scrollTop };
+    onLoadOlder?.();
+  };
 
   // Mark messages as read when viewing
   useEffect(() => {
@@ -506,23 +628,117 @@ export const MessageThread = ({
     }
   }, [newMessage, setTyping]);
 
-  const performSend = (recipientIds: string[]) => {
-    onSendMessage(newMessage.trim(), attachments, recipientIds, replyTo?.id);
-    setNewMessage('');
-    setAttachments([]);
-    setReplyTo(null);
+  // The draft is kept above the thread (per conversation), so Minimize or closing the panel does not lose it. An
+  // edit in progress is not a draft.
+  const onDraftChangeRef = useRef(onDraftChange);
+  onDraftChangeRef.current = onDraftChange;
+  // Edit puts the old message in the composer: the half-written reply is set aside here and put back when the
+  // edit is saved or cancelled. While an edit is open, the set-aside text is the draft.
+  const draftAsideRef = useRef('');
+  const draftReady = useRef(false);
+  useEffect(() => {
+    // The first run is the draft the thread was handed: nothing changed yet.
+    if (!draftReady.current) {
+      draftReady.current = true;
+      return;
+    }
+    onDraftChangeRef.current?.({ text: editingMessage ? draftAsideRef.current : newMessage, attachments, replyTo });
+  }, [newMessage, attachments, replyTo, editingMessage]);
+
+  // The composer as last drawn, and whether the thread is still on screen: a send can answer after the operator
+  // left the thread (Back, another conversation, Minimize), and what it sent must still leave the stored draft.
+  const latestRef = useRef({ text: newMessage, attachments, replyTo, editing: editingMessage !== null });
+  latestRef.current = { text: newMessage, attachments, replyTo, editing: editingMessage !== null };
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // The composer is cleared only once the message was sent. A refused or offline send keeps the text, the
+  // attachments and the reply target, and says so beside the composer (the hook's toast says why).
+  // The composer stays editable while a send is in flight; once it worked, only what was sent is taken out of it
+  // (text typed meanwhile, an attachment added or another reply target chosen stay).
+  // Focus back in the composer after a send: only when it was lost to nothing or to the Send button (which is
+  // disabled while sending), never taken from a field or dialog the operator chose meanwhile.
+  const sendButtonRef = useRef<HTMLButtonElement>(null);
+  const refocusComposer = () => {
+    const box = textareaRef.current;
+    if (!box || !mountedRef.current) return;
+    const active = document.activeElement;
+    if (active === box) return;
+    if (active && active !== document.body && active !== sendButtonRef.current) return;
+    box.focus();
+  };
+
+  const performSend = async (recipientIds: string[]) => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    const sentText = newMessage;
+    const sentAttachments = attachments;
+    const sentReplyId = replyTo?.id;
+    setIsSending(true);
+    setSendFailed(false);
     setShowMentionPopup(false);
-    setTyping(false);
+    let sent: unknown;
+    try {
+      sent = await onSendMessage(sentText.trim(), sentAttachments, recipientIds, sentReplyId);
+    } catch {
+      sent = false;
+    } finally {
+      sendingRef.current = false;
+      setIsSending(false);
+    }
+    if (sent === false) {
+      // A thread that was left keeps the text in the stored draft (the hook's toast says it was not sent).
+      setSendFailed(true);
+      refocusComposer();
+      return;
+    }
+    const sentDraft = { text: sentText, attachments: sentAttachments, replyToId: sentReplyId };
+    if (!mountedRef.current) {
+      // The thread was left before the send answered: take what was sent out of the stored draft directly.
+      const latest = latestRef.current;
+      onDraftChangeRef.current?.(
+        draftAfterSend(
+          { text: latest.editing ? draftAsideRef.current : latest.text, attachments: latest.attachments, replyTo: latest.replyTo },
+          sentDraft,
+        ),
+      );
+      return;
+    }
+    const sentUrls = new Set(sentAttachments.map((a) => a.url));
+    // An edit opened meanwhile holds the old message in the composer: the sent text comes out of the set-aside draft.
+    if (latestRef.current.editing) draftAsideRef.current = composerAfterSend(draftAsideRef.current, sentText);
+    else setNewMessage((current) => composerAfterSend(current, sentText));
+    setAttachments((current) => current.filter((a) => !sentUrls.has(a.url)));
+    setReplyTo((current) => (current?.id === sentReplyId ? null : current));
+    refocusComposer();
+  };
+
+  // Saving or cancelling an edit puts the set-aside draft back in the composer.
+  const endEdit = () => {
+    setEditingMessage(null);
+    setNewMessage(draftAsideRef.current);
+    draftAsideRef.current = '';
   };
 
   const handleSend = async () => {
+    if (sendingRef.current) return;
     if (!newMessage.trim() && attachments.length === 0) return;
 
     // Handle edit mode
     if (editingMessage) {
-      await editMessage(editingMessage.id, newMessage.trim());
-      setEditingMessage(null);
-      setNewMessage('');
+      // A refused or offline save keeps what was typed, so the operator can try again.
+      sendingRef.current = true;
+      try {
+        const saved = await editMessage(editingMessage.id, newMessage.trim());
+        if (saved) endEdit();
+      } finally {
+        sendingRef.current = false;
+      }
       return;
     }
 
@@ -549,13 +765,14 @@ export const MessageThread = ({
       return;
     }
 
-    performSend(recipientIds);
+    void performSend(recipientIds);
   };
 
   const handleMessageChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value;
     const cursor = e.target.selectionStart || 0;
     setNewMessage(value);
+    setSendFailed(false);
     setCursorPosition(cursor);
 
     const textBeforeCursor = value.slice(0, cursor);
@@ -612,6 +829,8 @@ export const MessageThread = ({
         return;
       }
       if (e.key === 'Escape') {
+        // Handled here: the chat panel's own Escape (close the panel) must not also fire.
+        e.preventDefault();
         setShowMentionPopup(false);
         return;
       }
@@ -623,8 +842,16 @@ export const MessageThread = ({
     }
 
     if (e.key === 'Escape' && editingMessage) {
-      setEditingMessage(null);
-      setNewMessage('');
+      // Cancels the edit only; the panel stays open.
+      e.preventDefault();
+      endEdit();
+      return;
+    }
+
+    if (e.key === 'Escape' && !isEmptyDraft({ text: newMessage, attachments, replyTo })) {
+      // A half-written message is not thrown away by Escape: the panel stays open (Close still closes it, and
+      // the draft is kept for when it opens again).
+      e.preventDefault();
     }
   };
 
@@ -654,13 +881,18 @@ export const MessageThread = ({
   };
 
   const handleEditMessage = (message: TeamMessage) => {
+    // Set the half-written reply aside (once: moving from one edit to another keeps the first one's draft).
+    if (!editingMessage) draftAsideRef.current = newMessage;
     setEditingMessage(message);
     setNewMessage(message.content);
     textareaRef.current?.focus();
   };
 
-  const handleDeleteMessage = async (messageId: string) => {
-    await deleteMessage(messageId);
+  // Deleting removes the message for everyone, so it asks first.
+  const confirmDelete = async () => {
+    const target = pendingDelete;
+    setPendingDelete(null);
+    if (target) await deleteMessage(target.id);
   };
 
   const handlePinMessage = async (messageId: string) => {
@@ -671,8 +903,38 @@ export const MessageThread = ({
     await unpinMessage(messageId);
   };
 
-  // Get pinned message IDs for quick lookup
-  const pinnedMessageIds = new Set(pinnedMessages.map(m => m.id));
+  // The messages that are pinned (a pin row's own id is not the message's).
+  const pinnedMessageIds = new Set(pinnedMessages.map(m => m.message_id));
+
+  // Go to a message: from a pinned message, a search result or a reply. One that is not loaded says so.
+  const jumpToMessage = (messageId: string) => {
+    if (showSearch) {
+      setShowSearch(false);
+      clearSearch();
+    }
+    setPendingJumpId(messageId);
+  };
+  useEffect(() => {
+    if (!pendingJumpId || showSearch) return;
+    setPendingJumpId(null);
+    const element = messages.some((m) => m.id === pendingJumpId)
+      ? document.getElementById(`message-${pendingJumpId}`)
+      : null;
+    if (!element) {
+      toast.info(
+        hasOlder ? 'That message is further back' : 'That message is no longer in this conversation',
+        hasOlder ? { description: 'Use "Load older messages" at the top of the thread to reach it.' } : undefined,
+      );
+      return;
+    }
+    element.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    setHighlightedId(pendingJumpId);
+  }, [pendingJumpId, showSearch, messages, hasOlder]);
+  useEffect(() => {
+    if (!highlightedId) return;
+    const timer = setTimeout(() => setHighlightedId(null), 2000);
+    return () => clearTimeout(timer);
+  }, [highlightedId]);
 
   // Decide which messages to display
   const displayMessages = showSearch && searchQuery ? searchResults : messages;
@@ -704,6 +966,10 @@ export const MessageThread = ({
   const isOtherUserOnline = conversation.type === 'direct' && 
     conversation.other_user?.id && 
     onlineUsers.has(conversation.other_user.id);
+  // A direct chat with a teammate whose access was removed: the history stays readable, but they will not see
+  // anything new, so the thread says so instead of "Offline".
+  const otherDeactivated =
+    conversation.type === 'direct' && isInactiveMember(teamMembers, conversation.other_user?.id);
 
   if (loading) {
     return (
@@ -730,12 +996,12 @@ export const MessageThread = ({
         <div className="flex items-center gap-3">
           <div className="relative">
             <Avatar className="h-9 w-9">
-              <AvatarImage src={conversation.type === 'direct' ? conversation.other_user?.avatar_url || undefined : conversation.avatar_url || undefined} />
+              <AvatarImage src={conversation.type === 'direct' ? conversation.other_user?.avatar_url || undefined : conversation.avatar_url || undefined} alt="" />
               <AvatarFallback>
-                {Icon ? <Icon className="h-4 w-4" /> : conversation.other_user?.name?.charAt(0) || 'C'}
+                {Icon ? <Icon className="h-4 w-4" aria-hidden="true" /> : chatInitials(directConversationName(conversation)) || 'C'}
               </AvatarFallback>
             </Avatar>
-            {conversation.type === 'direct' && (
+            {conversation.type === 'direct' && !otherDeactivated && (
               <OnlineIndicator 
                 isOnline={isOtherUserOnline}
                 size="sm"
@@ -745,11 +1011,11 @@ export const MessageThread = ({
           </div>
           <div>
             <h3 className="font-semibold text-sm flex items-center gap-2">
-              {conversation.type === 'direct' 
-                ? conversation.other_user?.name 
+              {conversation.type === 'direct'
+                ? directConversationName(conversation)
                 : conversation.name}
               {conversation.is_company_wide && (
-                <Badge variant="outline" className="text-[10px] px-1 py-0 bg-warning/10 text-warning border-warning/30">
+                <Badge variant="neutral" className="px-1.5 py-0 text-xs font-medium">
                   Company-wide
                 </Badge>
               )}
@@ -761,25 +1027,24 @@ export const MessageThread = ({
             )}
             {conversation.type === 'direct' && (
               <p className="text-xs text-muted-foreground">
-                {isOtherUserOnline ? 'Online' : 'Offline'}
+                {otherDeactivated ? 'Deactivated' : isOtherUserOnline ? 'Online' : 'Offline'}
               </p>
             )}
           </div>
         </div>
         <div className="flex items-center gap-1">
           <Button 
-            variant={showSearch ? "secondary" : "ghost"} 
-            size="icon" 
-            className="h-8 w-8"
+            variant="ghost"
+            size="icon"
+            className={cn("h-10 w-10 lg:h-8 lg:w-8", showSearch && "bg-muted text-foreground")}
+            aria-label={showSearch ? "Close message search" : "Search messages"}
+            aria-pressed={showSearch}
             onClick={() => {
               setShowSearch(!showSearch);
               if (showSearch) clearSearch();
             }}
           >
-            <Search className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8">
-            <MoreHorizontal className="h-4 w-4" />
+            <Search className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -791,16 +1056,11 @@ export const MessageThread = ({
             searchQuery={searchQuery}
             searchResults={searchResults}
             isSearching={isSearching}
+            searchError={searchError}
+            onRetry={() => void retrySearch()}
             onSearch={searchMessages}
             onClear={clearSearch}
-            onResultClick={(messageId) => {
-              const element = document.getElementById(`message-${messageId}`);
-              if (element) {
-                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                element.classList.add('bg-primary/20');
-                setTimeout(() => element.classList.remove('bg-primary/20'), 2000);
-              }
-            }}
+            onResultClick={jumpToMessage}
           />
         )}
       </AnimatePresence>
@@ -810,20 +1070,28 @@ export const MessageThread = ({
         <PinnedMessagesBar 
           pinnedMessages={pinnedMessages}
           onUnpin={handleUnpinMessage}
-          onMessageClick={(messageId) => {
-            const element = document.getElementById(`message-${messageId}`);
-            if (element) {
-              element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              element.classList.add('bg-primary/20');
-              setTimeout(() => element.classList.remove('bg-primary/20'), 2000);
-            }
-          }}
+          onMessageClick={jumpToMessage}
         />
       )}
 
       {/* Messages */}
       <ScrollArea className="flex-1" ref={scrollRef}>
         <div className="p-4 space-y-4">
+          {/* The thread loads its newest page; when there is more, the top says so and loads the page before. */}
+          {hasOlder && onLoadOlder && displayMessages.length > 0 && !(showSearch && searchQuery) && (
+            <div className="flex justify-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-10 text-primary-text lg:h-8"
+                onClick={loadOlder}
+                disabled={loadingOlder}
+                aria-busy={loadingOlder || undefined}
+              >
+                {loadingOlder ? 'Loading older messages…' : 'Load older messages'}
+              </Button>
+            </div>
+          )}
           {groupedMessages.map((group, groupIndex) => (
             <div key={groupIndex}>
               <DateDivider date={group.date} />
@@ -844,8 +1112,10 @@ export const MessageThread = ({
                       onPin={() => handlePinMessage(msg.id)}
                       onUnpin={() => handleUnpinMessage(msg.id)}
                       onEdit={() => handleEditMessage(msg)}
-                      onDelete={() => handleDeleteMessage(msg.id)}
+                      onDelete={() => setPendingDelete(msg)}
                       isPinned={pinnedMessageIds.has(msg.id)}
+                      highlighted={highlightedId === msg.id}
+                      onJumpTo={jumpToMessage}
                       mentionContext={mentionContext}
                       readers={readers}
                       currentUserId={user?.id}
@@ -857,24 +1127,51 @@ export const MessageThread = ({
           ))}
           
           {displayMessages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-[300px] text-muted-foreground">
-              {showSearch && searchQuery ? (
-                <>
-                  <Search className="h-10 w-10 mb-3 opacity-50" />
-                  <p className="text-sm">No messages found</p>
-                  <p className="text-xs">Try a different search term</p>
-                </>
-              ) : (
-                <>
-                  <Send className="h-10 w-10 mb-3 opacity-50" />
-                  <p className="text-sm">No messages yet</p>
-                  <p className="text-xs">Start the conversation!</p>
-                </>
-              )}
-            </div>
+            // The house empty state; a load that failed says so with Retry, never "No messages yet".
+            error && !(showSearch && searchQuery) ? (
+              <div role="alert">
+                <EmptyState
+                  icon={AlertCircle}
+                  title="Couldn't load messages"
+                  description={error}
+                  action={onRetry ? { label: 'Retry', onClick: onRetry, variant: 'outline' } : undefined}
+                  variant="inline"
+                />
+              </div>
+            ) : showSearch && searchQuery && searchError ? (
+              // A search that failed says so with Retry; it never reads as "No messages found".
+              <div role="alert">
+                <EmptyState
+                  icon={AlertCircle}
+                  title="Couldn't search messages"
+                  description={searchError}
+                  action={{ label: 'Retry', onClick: () => void retrySearch(), variant: 'outline' }}
+                  variant="inline"
+                />
+              </div>
+            ) : showSearch && searchQuery ? (
+              <EmptyState icon={Search} title="No messages found" description="Try a different word." variant="inline" />
+            ) : (
+              <EmptyState icon={MessageSquare} title="No messages yet" description="Write the first one below." variant="inline" />
+            )
           )}
         </div>
       </ScrollArea>
+
+      {/* Newer messages arrived while the operator was reading older ones: one tap goes to them. */}
+      {newBelow && !showSearch && (
+        <div className="relative h-0 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            className="absolute bottom-3 left-1/2 h-10 -translate-x-1/2 gap-1.5 rounded-full bg-background shadow-md lg:h-8"
+            onClick={jumpToNewest}
+          >
+            <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            New messages
+          </Button>
+        </div>
+      )}
 
       {/* Typing Indicator */}
       <AnimatePresence>
@@ -898,8 +1195,8 @@ export const MessageThread = ({
                 <span className="text-muted-foreground">Replying to</span>
                 <span className="font-medium">{replyTo.sender_name}</span>
               </div>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyTo(null)}>
-                <X className="h-3 w-3" />
+              <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-6 lg:w-6" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
+                <X className="h-3 w-3" aria-hidden="true" />
               </Button>
             </div>
             <p className="text-xs text-muted-foreground truncate ml-6">{replyTo.content}</p>
@@ -914,18 +1211,15 @@ export const MessageThread = ({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="px-4 py-2 bg-warning/10 border-t border-warning/30"
+            className="px-4 py-2 bg-muted/60 border-t border-border"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm">
-                <Edit className="h-4 w-4 text-warning" />
-                <span className="text-warning font-medium">Editing message</span>
+                <Edit className="h-4 w-4 text-primary" aria-hidden="true" />
+                <span className="text-primary-text font-medium">Editing message</span>
               </div>
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => {
-                setEditingMessage(null);
-                setNewMessage('');
-              }}>
-                <X className="h-3 w-3" />
+              <Button variant="ghost" size="icon" className="h-10 w-10 lg:h-6 lg:w-6" aria-label="Cancel editing" onClick={endEdit}>
+                <X className="h-3 w-3" aria-hidden="true" />
               </Button>
             </div>
           </motion.div>
@@ -957,10 +1251,12 @@ export const MessageThread = ({
                   <Button
                     variant="destructive"
                     size="icon"
-                    className="h-5 w-5 absolute -top-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                    // Always shown on touch widths (no hover there); `.link-hit` gives it a 40 px touch area.
+                    className="link-hit h-6 w-6 absolute -top-1 -right-1 transition-opacity lg:h-5 lg:w-5 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
                     onClick={() => removeAttachment(index)}
+                    aria-label={`Remove ${att.name}`}
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3 w-3" aria-hidden="true" />
                   </Button>
                 </div>
               ))}
@@ -994,9 +1290,10 @@ export const MessageThread = ({
           <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 flex-shrink-0"
+            className="h-10 w-10 lg:h-9 lg:w-9 flex-shrink-0"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
+            aria-label="Attach a file"
           >
             {isUploading ? (
               <div className="h-4 w-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -1009,23 +1306,66 @@ export const MessageThread = ({
             value={newMessage}
             onChange={handleMessageChange}
             onKeyDown={handleKeyDown}
-            placeholder={editingMessage ? "Edit your message..." : "Type a message... (use @ to mention)"}
-            className={cn(
-              "min-h-[40px] max-h-[120px] resize-none",
-              editingMessage && "border-warning focus-visible:ring-warning"
-            )}
+            aria-label={editingMessage ? "Edit your message" : "Message"}
+            // Short enough for one line in the narrowest composer (about 250 px on a phone).
+            placeholder={editingMessage ? "Edit your message" : "Message — @ to mention"}
+            // Editing keeps the composer's own colours: the blue "Editing message" line above and the "Save edit"
+            // name mark the state (amber is for status, and a white check on it is about 2:1).
+            className="min-h-[40px] max-h-[120px] resize-none"
             rows={1}
           />
           <Button
             size="icon"
-            className={cn("h-9 w-9 flex-shrink-0", editingMessage && "bg-warning hover:bg-warning/90")}
-            onClick={handleSend}
-            disabled={(!newMessage.trim() && attachments.length === 0) || isEditing || isDeleting}
+            className="h-10 w-10 lg:h-9 lg:w-9 flex-shrink-0"
+            ref={sendButtonRef}
+            aria-label={editingMessage ? "Save edit" : "Send message"}
+            // Pressing Send does not take focus out of the composer, so a phone keyboard stays up.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              refocusComposer();
+              void handleSend();
+            }}
+            disabled={(!newMessage.trim() && attachments.length === 0) || isEditing || isDeleting || isSending}
+            aria-busy={isSending || undefined}
           >
-            {editingMessage ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+            {editingMessage ? (
+              <Check className="h-4 w-4" />
+            ) : isSending ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
           </Button>
+          {/* A send in flight shows in the Send button: no line is added under the composer, so the box and the
+              button do not move on every send. Screen readers hear it from this status, always present. */}
+          <span role="status" className="sr-only">
+            {isSending ? 'Sending…' : ''}
+          </span>
         </div>
+        {sendFailed ? (
+          <p role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-destructive-text">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Not sent. Your message is still here, so you can try again.
+          </p>
+        ) : otherDeactivated ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {directConversationName(conversation)} was deactivated and won't see new messages.
+          </p>
+        ) : null}
       </div>
+
+      <ConfirmationDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title="Delete this message?"
+        description="It is removed for everyone in this conversation. This can't be undone."
+        confirmText="Delete message"
+        cancelText="Keep message"
+        onConfirm={() => void confirmDelete()}
+        variant="destructive"
+      />
 
       {/* Mention confirmation */}
       <MentionConfirmDialog
@@ -1036,7 +1376,7 @@ export const MessageThread = ({
           const ids = (pendingSendRecipients || []).map((r) => r.id);
           setPendingSendRecipients(null);
           setPendingHasGroupMention(false);
-          performSend(ids);
+          void performSend(ids);
         }}
         onCancel={() => {
           setPendingSendRecipients(null);

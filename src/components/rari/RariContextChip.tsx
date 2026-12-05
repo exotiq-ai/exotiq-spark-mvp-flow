@@ -12,17 +12,17 @@ interface RariContextChipProps {
 const typeConfig = {
   booking: {
     icon: Calendar,
-    color: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
+    color: 'bg-muted text-foreground border-border',
     label: 'Booking',
   },
   customer: {
     icon: User,
-    color: 'bg-green-500/10 text-green-600 border-green-500/20',
+    color: 'bg-muted text-foreground border-border',
     label: 'Customer',
   },
   vehicle: {
     icon: Car,
-    color: 'bg-purple-500/10 text-purple-600 border-purple-500/20',
+    color: 'bg-muted text-foreground border-border',
     label: 'Vehicle',
   },
 };

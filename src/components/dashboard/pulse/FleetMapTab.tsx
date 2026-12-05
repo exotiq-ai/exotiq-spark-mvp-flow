@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { FleetMapPlaceholder } from '@/components/maps/FleetMapPlaceholder';
 import { VehicleMapData } from '@/components/maps/VehicleMarker';
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
+import { lateReturnsAt, onRentBookingsAt } from '@/lib/fleetMetrics';
 import { differenceInHours } from 'date-fns';
 
 export const FleetMapTab = () => {
@@ -9,38 +10,32 @@ export const FleetMapTab = () => {
 
   const vehicleMapData: VehicleMapData[] = useMemo(() => {
     const now = new Date();
-    
-    return vehicles.map((vehicle) => {
-      // Find active booking for this vehicle
-      const activeBooking = bookings.find(
-        b => b.vehicle_id === vehicle.id &&
-        (b.status === 'confirmed' || b.status === 'active') &&
-        new Date(b.start_date) <= now &&
-        new Date(b.end_date) >= now
-      );
+    // "On rent" and "late return" are the shared definitions (src/lib/fleetMetrics.ts), so the counts
+    // here match Happening Now and Attention Required.
+    const onRent = onRentBookingsAt(bookings, now);
+    const late = lateReturnsAt(bookings, now);
 
-      // Determine status based on ops_status and booking
+    return vehicles.map((vehicle) => {
+      const activeBooking = onRent.find((b) => b.vehicle_id === vehicle.id);
+      const lateBooking = activeBooking ? undefined : late.find((b) => b.vehicle_id === vehicle.id);
+
       let status: VehicleMapData['status'] = 'available';
       let customerName: string | undefined;
       let returnTime: string | undefined;
 
-      if (vehicle.ops_status === 'renter_has' || activeBooking) {
+      if (activeBooking) {
         status = 'rented';
-        customerName = activeBooking?.customer_name;
-        
-        if (activeBooking) {
-          const endDate = new Date(activeBooking.end_date);
-          const hoursUntilReturn = differenceInHours(endDate, now);
-          
-          if (hoursUntilReturn < 0) {
-            status = 'attention'; // Overdue
-            returnTime = `${Math.abs(hoursUntilReturn)}h overdue`;
-          } else if (hoursUntilReturn <= 24) {
-            returnTime = `${hoursUntilReturn}h left`;
-          } else {
-            returnTime = `${Math.floor(hoursUntilReturn / 24)}d left`;
-          }
-        }
+        customerName = activeBooking.customer_name;
+        const hoursUntilReturn = differenceInHours(new Date(activeBooking.end_date), now);
+        returnTime = hoursUntilReturn <= 24 ? `${hoursUntilReturn}h left` : `${Math.floor(hoursUntilReturn / 24)}d left`;
+      } else if (lateBooking) {
+        status = 'attention';
+        customerName = lateBooking.customer_name;
+        const hoursOverdue = Math.abs(differenceInHours(new Date(lateBooking.end_date), now));
+        returnTime = hoursOverdue >= 48 ? `${Math.floor(hoursOverdue / 24)}d overdue` : `${hoursOverdue}h overdue`;
+      } else if (vehicle.ops_status === 'renter_has') {
+        // Marked as with a renter, but no open booking covers it: worth a look.
+        status = 'attention';
       } else if (vehicle.ops_status === 'check_in_required' || vehicle.ops_status === 'check_out_ready') {
         status = 'transit';
       } else if (vehicle.ops_status === 'needs_wash' || vehicle.ops_status === 'needs_fuel' || vehicle.ops_status === 'pending_inspection') {
@@ -51,14 +46,15 @@ export const FleetMapTab = () => {
         id: vehicle.id,
         name: `${vehicle.make} ${vehicle.model}`,
         status,
-        lat: 33.4942 + (Math.random() - 0.5) * 0.1, // Placeholder coords
-        lng: -111.9261 + (Math.random() - 0.5) * 0.1,
+        // No position data yet: the placeholder draws sample positions and ignores these.
+        lat: 0,
+        lng: 0,
         customerName,
         returnTime,
       };
     });
   }, [vehicles, bookings]);
 
-  // Use the placeholder map component for demo purposes
+  // Sample-position panel until a telematics provider supplies real locations.
   return <FleetMapPlaceholder vehicles={vehicleMapData} />;
 };

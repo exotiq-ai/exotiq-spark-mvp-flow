@@ -8,14 +8,17 @@
 // admin/owner role.
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsBlock, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
-import { Loader2, Trash2, FileDown, FileSearch } from "lucide-react";
+import { SettingSwitchRow } from "./SettingSwitchRow";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useTeam } from "@/contexts/TeamContext";
+import { describeError } from "@/lib/describeError";
+import { describeFunctionError } from "@/lib/functionError";
+import { formatTeamDateTime } from "@/lib/teamDateTime";
 
 interface SweepRow {
   id: string;
@@ -92,7 +95,7 @@ export const RetentionSweepsPanel = () => {
       .eq("id", row.id);
     setSavingId(null);
     if (error) {
-      toast({ title: "Could not update policy", description: error.message, variant: "destructive" });
+      toast({ title: "Could not update policy", description: describeError(error), variant: "destructive" });
       return;
     }
     toast({
@@ -103,76 +106,60 @@ export const RetentionSweepsPanel = () => {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <Trash2 className="h-4 w-4 text-primary" />
-          Retention sweeps
-        </CardTitle>
-        <CardDescription>
-          Daily sweep reports what would be deleted under each retention rule.
-          Switch a rule to enforce only after reviewing its dry-run.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SettingsSection
+      title="Retention sweeps"
+      description="Daily sweep reports what would be deleted under each retention rule. Switch a rule to enforce only after reviewing its dry-run."
+    >
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             Loading…
-          </div>
+          </SettingsBlock>
         ) : (
           <>
-            <div className="space-y-2">
               {policies.length === 0 && (
-                <p className="text-sm text-muted-foreground">
+                <SettingsBlock className="py-4 text-sm text-muted-foreground">
                   No retention rules configured yet.
-                </p>
+                </SettingsBlock>
               )}
               {policies.map((p) => {
                 const latest = sweeps.find((s) => s.entity_type === p.entity_type);
+                // One switch row like every other setting: the whole row is the target on touch widths.
                 return (
-                  <div
+                  <SettingSwitchRow
                     key={p.id}
-                    className="flex items-center justify-between gap-3 rounded-md border border-border/60 p-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="font-medium text-sm">{p.entity_type}</p>
-                        <Badge variant="outline" className="text-[10px]">
+                    id={`retention-${p.id}`}
+                    className="py-3"
+                    checked={p.enabled}
+                    disabled={savingId === p.id}
+                    onCheckedChange={(v) => togglePolicy(p, v)}
+                    label={
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span>{p.entity_type}</span>
+                        <Badge variant="neutral" className="text-xs tabular-nums">
                           {p.retention_days}d
                         </Badge>
-                        <Badge
-                          variant={p.enabled ? "default" : "secondary"}
-                          className="text-[10px]"
-                        >
-                          {p.enabled ? "enforcing" : "dry-run"}
+                        <Badge variant={p.enabled ? "success" : "neutral"} className="text-xs">
+                          {p.enabled ? "Enforcing" : "Dry run"}
                         </Badge>
-                      </div>
-                      {latest && (
-                        <p className="text-[11px] text-muted-foreground mt-1">
-                          Last sweep {new Date(latest.ran_at).toLocaleString()}:{" "}
+                      </span>
+                    }
+                    description={
+                      latest ? (
+                        <span className="block text-xs tabular-nums">
+                          Last sweep {formatTeamDateTime(latest.ran_at)}:{" "}
                           {latest.would_delete_count} rows past window
-                          {latest.deleted_count > 0
-                            ? ` · ${latest.deleted_count} deleted`
-                            : ""}
+                          {latest.deleted_count > 0 ? ` · ${latest.deleted_count} deleted` : ""}
                           {latest.error ? ` · error: ${latest.error}` : ""}
-                        </p>
-                      )}
-                    </div>
-                    <Switch
-                      checked={p.enabled}
-                      disabled={savingId === p.id}
-                      onCheckedChange={(v) => togglePolicy(p, v)}
-                      aria-label={`Toggle enforcement for ${p.entity_type}`}
-                    />
-                  </div>
+                        </span>
+                      ) : undefined
+                    }
+                  />
                 );
               })}
-            </div>
           </>
         )}
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 };
 
@@ -203,7 +190,7 @@ export const DsrRequestsPanel = () => {
     });
     setBusyId(null);
     if (error) {
-      toast({ title: "Export failed", description: error.message, variant: "destructive" });
+      toast({ title: "Export failed", description: await describeFunctionError(error), variant: "destructive" });
       return;
     }
     toast({
@@ -214,48 +201,40 @@ export const DsrRequestsPanel = () => {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <FileDown className="h-4 w-4 text-primary" />
-          Data subject requests
-        </CardTitle>
-        <CardDescription>
-          Generate a machine-readable export of everything held about a
-          renter or operator user. Link is signed for 7 days.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <SettingsSection
+      title="Data subject requests"
+      description="Generate a machine-readable export of everything held about a renter or operator user. Link is signed for 7 days."
+    >
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             Loading…
-          </div>
+          </SettingsBlock>
         ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No requests yet.</p>
+          <SettingsBlock className="py-4 text-sm text-muted-foreground">No requests yet.</SettingsBlock>
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((r) => (
-              <li key={r.id} className="py-3 flex items-center justify-between gap-3">
+              <li key={r.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium break-all">
                       {r.subject_email ?? r.subject_user_id ?? r.subject_customer_id ?? "—"}
                     </p>
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="neutral" className="text-xs">
                       {r.request_type}
                     </Badge>
                     <Badge
-                      variant={r.status === "fulfilled" ? "default" : "secondary"}
-                      className="text-[10px]"
+                      variant={r.status === "fulfilled" ? "success" : "neutral"}
+                      className="text-xs"
                     >
                       {r.status}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Opened {new Date(r.created_at).toLocaleString()}
+                  <p className="text-xs text-muted-foreground mt-1 tabular-nums">
+                    Opened {formatTeamDateTime(r.created_at)}
                     {r.fulfilled_at
-                      ? ` · fulfilled ${new Date(r.fulfilled_at).toLocaleString()}`
+                      ? ` · fulfilled ${formatTeamDateTime(r.fulfilled_at)}`
                       : ""}
                   </p>
                 </div>
@@ -265,7 +244,7 @@ export const DsrRequestsPanel = () => {
                       href={r.export_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs underline text-muted-foreground hover:text-foreground"
+                      className="link-hit text-xs underline text-muted-foreground hover:text-foreground"
                     >
                       Download
                     </a>
@@ -286,8 +265,7 @@ export const DsrRequestsPanel = () => {
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 };
 
@@ -313,32 +291,25 @@ export const AccessLogPanel = () => {
   }, [currentTeam?.id]);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <FileSearch className="h-4 w-4 text-primary" />
-          Access log
-        </CardTitle>
-        <CardDescription>
-          Last 90 days of personal-data reads and changes by your team.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <SettingsSection
+      title="Access log"
+      description="Last 90 days of personal-data reads and changes by your team."
+    >
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             Loading…
-          </div>
+          </SettingsBlock>
         ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No entries yet.</p>
+          <SettingsBlock className="py-4 text-sm text-muted-foreground">No entries yet.</SettingsBlock>
         ) : (
-          <ul className="space-y-1 max-h-96 overflow-y-auto text-xs font-mono">
+          <ul className="max-h-96 divide-y divide-border overflow-y-auto text-xs">
             {rows.map((r) => (
-              <li key={r.id} className="flex items-center gap-2 py-1 border-b border-border/40">
-                <span className="text-muted-foreground shrink-0 w-36">
-                  {new Date(r.created_at).toLocaleString()}
+              <li key={r.id} className="flex items-center gap-2 py-2">
+                <span className="text-muted-foreground shrink-0 w-36 tabular-nums">
+                  {formatTeamDateTime(r.created_at)}
                 </span>
-                <span className="shrink-0 w-12 uppercase text-[10px] text-muted-foreground">
+                <span className="shrink-0 w-12 uppercase text-xs text-muted-foreground">
                   {r.action}
                 </span>
                 <span className="shrink-0 w-40 truncate">{r.entity}</span>
@@ -347,7 +318,6 @@ export const AccessLogPanel = () => {
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 };

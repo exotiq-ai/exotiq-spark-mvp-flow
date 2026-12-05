@@ -3,37 +3,31 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { VehicleThumbnail } from '@/components/common/VehicleThumbnail';
 import { EmptyState } from '@/components/common/EmptyState';
-import { SkeletonVehicleCard } from '@/components/ui/skeleton-specialized';
-import { useWorkOrders, WorkOrder, WORK_ORDER_STATUSES, type CreateWorkOrderInput } from '@/hooks/useWorkOrders';
+import { FilterChips, type FilterChipOption } from '@/components/dashboard/settings/FilterChips';
+import { useWorkOrders, WorkOrder, type CreateWorkOrderInput } from '@/hooks/useWorkOrders';
 import { useLocationFilteredFleet } from '@/hooks/useLocationFilteredFleet';
 import { useSearchParams } from 'react-router-dom';
 import { WorkOrderDetailSheet } from './WorkOrderDetailSheet';
 import { CreateWorkOrderDialog } from './CreateWorkOrderDialog';
 import {
-  Plus, Search, Wrench, Clock, Ban, ChevronRight,
+  Plus, Search, Wrench, Clock, ChevronRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatDistanceToNow, isPast } from 'date-fns';
+import { isPast } from 'date-fns';
+import { workOrderDueLabel, workOrderPriorityLabel, workOrderStatusLabel } from '@/lib/workOrderLabels';
+import { InlineList } from '@/components/common/InlineList';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useMoney } from '@/hooks/useMoney';
 
-const STATUS_COLORS: Record<string, string> = {
-  new: 'bg-blue-500/10 text-blue-600 border-blue-500/30',
-  triaged: 'bg-amber-500/10 text-amber-600 border-amber-500/30',
-  scheduled: 'bg-primary/10 text-primary border-primary/30',
-  in_progress: 'bg-primary/10 text-primary border-primary/30',
-  blocked_parts: 'bg-destructive/10 text-destructive border-destructive/30',
-  blocked_vendor: 'bg-destructive/10 text-destructive border-destructive/30',
-  qa_review: 'bg-amber-500/10 text-amber-600 border-amber-500/30',
-  completed: 'bg-success/10 text-success border-success/30',
-  cancelled: 'bg-muted text-muted-foreground border-border',
-};
-
-const PRIORITY_COLORS: Record<string, string> = {
-  low: 'bg-muted text-muted-foreground',
-  normal: 'bg-secondary text-secondary-foreground',
-  urgent: 'bg-destructive/10 text-destructive',
+// One emphasis per row (the red "N overdue" when a job is late): the status is plain text, coloured only
+// when the job is stuck (blocked) or done; priority shows only when it is Urgent; "Out of service" is
+// a muted fact in the meta line (the Fleet card already carries it as the car's status).
+const STATUS_TEXT: Record<string, string> = {
+  blocked_parts: 'text-warning-text',
+  blocked_vendor: 'text-warning-text',
+  completed: 'text-success-text',
 };
 
 type StatusFilter = 'active' | 'blocked' | 'completed' | 'all';
@@ -41,6 +35,7 @@ type StatusFilter = 'active' | 'blocked' | 'completed' | 'all';
 export const MaintenanceHub = () => {
   const { workOrders, activeOrders, blockedOrders, loading } = useWorkOrders();
   const { vehicles } = useLocationFilteredFleet();
+  const { money } = useMoney();
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
@@ -52,7 +47,7 @@ export const MaintenanceHub = () => {
     return vehicles.reduce((acc, v) => {
       acc[v.id] = v;
       return acc;
-    }, {} as Record<string, any>);
+    }, {} as Record<string, (typeof vehicles)[number]>);
   }, [vehicles]);
 
   // Deep-link: open specific work order
@@ -126,8 +121,18 @@ export const MaintenanceHub = () => {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        {[1, 2, 3].map(i => <SkeletonVehicleCard key={i} />)}
+      // Flat rows on hairlines, the shape of the list that replaces them (the page header and tab bar
+      // are already on screen above this tab).
+      <div aria-hidden="true" className="divide-y divide-border/60 border-y border-border/60">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className="flex items-center gap-4 py-4">
+            <Skeleton className="h-14 w-14 sm:h-16 sm:w-24 rounded-md" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-4 w-48 max-w-full" />
+              <Skeleton className="h-3 w-32 max-w-full" />
+            </div>
+          </div>
+        ))}
       </div>
     );
   }
@@ -135,47 +140,33 @@ export const MaintenanceHub = () => {
   const filterTabs: { key: StatusFilter; label: string; count: number }[] = [
     { key: 'active', label: 'Active', count: activeOrders.length },
     { key: 'blocked', label: 'Blocked', count: blockedOrders.length },
-    { key: 'completed', label: 'Completed', count: workOrders.filter(wo => wo.status === 'completed').length },
+    { key: 'completed', label: 'Done', count: workOrders.filter(wo => wo.status === 'completed').length },
     { key: 'all', label: 'All', count: workOrders.length },
   ];
 
+  const filterOptions: FilterChipOption<StatusFilter>[] = filterTabs.map(tab => ({
+    value: tab.key,
+    label: tab.label,
+    count: tab.count > 0 ? tab.count : undefined,
+  }));
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
-            <Wrench className="h-5 w-5 text-primary" />
-            Maintenance Hub
-          </h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Track and manage work orders across your fleet
-          </p>
-        </div>
+      {/* Filters on the left, the tab's one primary action on the right. The tab bar already names
+          the page, so there is no second title here. */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* The shared filter chips. "Done", not "Completed": the four fit one line at 375 px instead of
+            leaving the last chip alone on a second line. A count shows only when there is something. */}
+        <FilterChips
+          label="Filter work orders"
+          options={filterOptions}
+          value={statusFilter}
+          onChange={(value) => setStatusFilter(value)}
+        />
         <Button onClick={() => { setCreatePrefill(undefined); setShowCreate(true); }}>
           <Plus className="h-4 w-4 mr-2" />
-          New Work Order
+          New work order
         </Button>
-      </div>
-
-      {/* Status Filter Chips */}
-      <div className="flex flex-wrap gap-2">
-        {filterTabs.map(tab => (
-          <Button
-            key={tab.key}
-            variant={statusFilter === tab.key ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setStatusFilter(tab.key)}
-            className="gap-1.5"
-          >
-            {tab.label}
-            {tab.count > 0 && (
-              <Badge variant="secondary" className="h-5 px-1.5 text-xs">
-                {tab.count}
-              </Badge>
-            )}
-          </Button>
-        ))}
       </div>
 
       {/* Search */}
@@ -196,85 +187,83 @@ export const MaintenanceHub = () => {
           icon={Wrench}
           title={search ? 'No matching work orders' : 'No work orders yet'}
           description={search ? 'Try adjusting your search' : 'Create your first work order to start tracking maintenance'}
-          action={!search ? { label: 'Create Work Order', onClick: () => setShowCreate(true) } : undefined}
+          action={!search ? { label: 'Create work order', onClick: () => setShowCreate(true) } : undefined}
         />
       ) : (
-        <ScrollArea className="max-h-[calc(100vh-380px)]">
-          <div className="space-y-2 pr-2">
+        // One surface, flat rows. The list scrolls with the page: the old fixed-height box clipped
+        // orders it could not scroll to.
+        <Card variant="flat" className="overflow-hidden divide-y divide-border/60">
             {filteredOrders.map(order => {
               const vehicle = vehicleMap[order.vehicle_id];
-              const isOverdue = order.due_at && isPast(new Date(order.due_at)) && !['completed', 'cancelled'].includes(order.status);
-              const statusLabel = WORK_ORDER_STATUSES.find(s => s.value === order.status)?.label || order.status;
-              const isBlocked = order.status === 'blocked_parts' || order.status === 'blocked_vendor';
+              const isOverdue = !!order.due_at && isPast(new Date(order.due_at)) && !['completed', 'cancelled'].includes(order.status);
+              const statusLabel = workOrderStatusLabel(order.status);
+
+              const isUrgent = order.priority === 'urgent';
+              const tags = (
+                <>
+                  <span className={cn('text-xs whitespace-nowrap', STATUS_TEXT[order.status] ?? 'text-muted-foreground')}>
+                    {statusLabel}
+                  </span>
+                  {isUrgent && (
+                    <Badge variant="destructive" className="text-xs">{workOrderPriorityLabel(order.priority)}</Badge>
+                  )}
+                </>
+              );
 
               return (
-                <Card
+                <div
                   key={order.id}
-                  className={cn(
-                    'p-4 cursor-pointer transition-all hover:shadow-md hover:border-primary/20',
-                    isOverdue && 'border-l-4 border-l-destructive',
-                    isBlocked && !isOverdue && 'border-l-4 border-l-amber-500'
-                  )}
+                  className="p-4 cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                   onClick={() => setSelectedOrder(order)}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={(e) => e.key === 'Enter' && setSelectedOrder(order)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedOrder(order);
+                    }
+                  }}
                   aria-label={`Work order: ${order.title}`}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-start sm:items-center gap-3 sm:gap-4">
                     <VehicleThumbnail
                       vehicleName={vehicle?.name || 'Unknown'}
                       imageUrl={vehicle?.image_url}
                       size="md"
+                      className="w-14 h-14 sm:w-24 sm:h-16"
                     />
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-medium text-foreground truncate">{order.title}</h4>
-                        {order.out_of_rotation && (
-                          <Badge variant="outline" className="text-xs border-amber-500/50 text-amber-600 flex-shrink-0">
-                            <Ban className="h-3 w-3 mr-1" />
-                            Out of Service
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-                        <span className="truncate">{vehicle?.name || 'Unknown Vehicle'}</span>
-                        {order.due_at && (
-                          <>
-                            <span>•</span>
-                            <span className={cn('flex items-center gap-1', isOverdue && 'text-destructive font-medium')}>
-                              <Clock className="h-3 w-3" />
-                              {isOverdue ? 'Overdue' : 'Due'} {formatDistanceToNow(new Date(order.due_at), { addSuffix: true })}
+                      {/* A row title in the body face, like every other list's row title; not a heading. */}
+                      <p className="row-title text-sm text-foreground line-clamp-2 sm:line-clamp-1">{order.title}</p>
+                      <InlineList
+                        className="mt-1 text-xs text-muted-foreground"
+                        items={[
+                          <span className="break-words">{vehicle?.name || 'Unknown vehicle'}</span>,
+                          order.due_at && (
+                            <span className={cn('inline-flex items-center gap-1 whitespace-nowrap', isOverdue && 'text-destructive-text font-medium')}>
+                              <Clock className="h-3 w-3" aria-hidden="true" />
+                              {workOrderDueLabel(order.due_at, isOverdue)}
                             </span>
-                          </>
-                        )}
-                      </div>
+                          ),
+                          order.out_of_rotation && <span className="whitespace-nowrap">Out of service</span>,
+                          order.estimate_cost && <span className="whitespace-nowrap tabular-nums">Est. {money(order.estimate_cost)}</span>,
+                          order.actual_cost && <span className="whitespace-nowrap tabular-nums">Actual {money(order.actual_cost)}</span>,
+                        ]}
+                      />
+
+                      {/* Phone: status (and Urgent) under the text instead of squeezing the title out. */}
+                      <div className="flex flex-wrap items-center gap-2 mt-2 sm:hidden">{tags}</div>
                     </div>
 
-                    <div className="flex flex-col items-end gap-1.5 flex-shrink-0">
-                      <Badge variant="outline" className={cn('text-xs', STATUS_COLORS[order.status] || '')}>
-                        {statusLabel}
-                      </Badge>
-                      <Badge variant="outline" className={cn('text-xs', PRIORITY_COLORS[order.priority] || '')}>
-                        {order.priority}
-                      </Badge>
-                    </div>
+                    <div className="hidden sm:flex flex-col items-end gap-1.5 flex-shrink-0">{tags}</div>
 
                     <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0 hidden sm:block" />
                   </div>
-
-                  {(order.estimate_cost || order.actual_cost) && (
-                    <div className="flex gap-4 mt-2 text-xs text-muted-foreground ml-16">
-                      {order.estimate_cost && <span>Est: ${Number(order.estimate_cost).toLocaleString()}</span>}
-                      {order.actual_cost && <span>Actual: ${Number(order.actual_cost).toLocaleString()}</span>}
-                    </div>
-                  )}
-                </Card>
+                </div>
               );
             })}
-          </div>
-        </ScrollArea>
+        </Card>
       )}
 
       {/* Work Order Detail Sheet */}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useId } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +44,7 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
   const { selectedLocationId, locations } = useTeam();
   const { currency } = useMoney();
   
+  const fieldId = useId();
   const [vehicleId, setVehicleId] = useState("");
   const [maintenanceType, setMaintenanceType] = useState("");
   const [scheduledDate, setScheduledDate] = useState<Date | undefined>();
@@ -118,13 +119,13 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[520px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Schedule Maintenance</DialogTitle>
+          <DialogTitle>Schedule maintenance</DialogTitle>
         </DialogHeader>
 
         {/* Quick Templates */}
         <div className="space-y-2">
-          <Label className="text-xs text-muted-foreground">Quick Templates</Label>
-          <div className="flex flex-wrap gap-2">
+          <Label id={`${fieldId}-templates`} className="text-xs text-muted-foreground">Quick templates</Label>
+          <div role="group" aria-labelledby={`${fieldId}-templates`} className="flex flex-wrap gap-2">
             {TEMPLATES.map(t => (
               <Badge
                 key={t.name}
@@ -143,9 +144,9 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label>Vehicle *</Label>
+            <Label htmlFor={`${fieldId}-vehicle`}>Vehicle *</Label>
             <Select value={vehicleId} onValueChange={setVehicleId}>
-              <SelectTrigger><SelectValue placeholder="Select vehicle" /></SelectTrigger>
+              <SelectTrigger id={`${fieldId}-vehicle`}><SelectValue placeholder="Select vehicle" /></SelectTrigger>
               <SelectContent>
                 {vehicles.map((vehicle) => (
                   <SelectItem key={vehicle.id} value={vehicle.id}>
@@ -157,9 +158,9 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
           </div>
 
           <div className="space-y-2">
-            <Label>Maintenance Type *</Label>
+            <Label htmlFor={`${fieldId}-type`}>Maintenance type *</Label>
             <Select value={maintenanceType} onValueChange={setMaintenanceType}>
-              <SelectTrigger><SelectValue placeholder="Select type" /></SelectTrigger>
+              <SelectTrigger id={`${fieldId}-type`}><SelectValue placeholder="Select type" /></SelectTrigger>
               <SelectContent>
                 {MAINTENANCE_TYPES.map((type) => (
                   <SelectItem key={type} value={type}>{type}</SelectItem>
@@ -169,11 +170,12 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
           </div>
 
           <div className="space-y-2">
-            <Label>Scheduled Date & Time *</Label>
+            <Label htmlFor={`${fieldId}-date`}>Scheduled date & time *</Label>
             <div className="grid grid-cols-2 gap-2">
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
+                    id={`${fieldId}-date`}
                     variant="outline"
                     className={cn(
                       "w-full justify-start text-left font-normal",
@@ -194,22 +196,22 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
                   />
                 </PopoverContent>
               </Popover>
-              <TimeInput value={scheduledTime} onValueChange={setScheduledTime} />
+              <TimeInput value={scheduledTime} onValueChange={setScheduledTime} aria-label="Scheduled time" />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label>Estimated Cost ({currency})</Label>
-            <Input type="number" placeholder="500" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} min="0" step="0.01" />
+            <Label htmlFor={`${fieldId}-cost`}>Estimated cost ({currency})</Label>
+            <Input id={`${fieldId}-cost`} type="number" placeholder="500" value={estimatedCost} onChange={(e) => setEstimatedCost(e.target.value)} min="0" step="0.01" />
           </div>
 
           {/* Recurrence Section */}
           <div className="space-y-3 p-3 rounded-lg border bg-muted/10">
             <div className="flex items-center gap-2">
               <RotateCcw className="h-4 w-4 text-muted-foreground" />
-              <Label className="text-sm font-medium">Recurrence</Label>
+              <Label id={`${fieldId}-recurrence`} className="text-sm font-medium">Recurrence</Label>
             </div>
-            <div className="flex gap-1">
+            <div role="group" aria-labelledby={`${fieldId}-recurrence`} className="flex gap-1">
               {([
                 { key: 'once' as const, label: 'One-time' },
                 { key: 'interval' as const, label: 'Every X days' },
@@ -229,28 +231,28 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
             </div>
             {recurrenceType === 'interval' && (
               <div className="space-y-1">
-                <Label className="text-xs">Repeat every (days)</Label>
-                <Input type="number" placeholder="90" value={intervalDays} onChange={(e) => setIntervalDays(e.target.value)} min="1" />
+                <Label htmlFor={`${fieldId}-interval`} className="text-xs">Repeat every (days)</Label>
+                <Input id={`${fieldId}-interval`} type="number" placeholder="90" value={intervalDays} onChange={(e) => setIntervalDays(e.target.value)} min="1" />
               </div>
             )}
             {recurrenceType === 'mileage' && (
               <div className="space-y-1">
-                <Label className="text-xs">Repeat every (miles)</Label>
-                <Input type="number" placeholder="5000" value={mileageInterval} onChange={(e) => setMileageInterval(e.target.value)} min="100" />
+                <Label htmlFor={`${fieldId}-mileage`} className="text-xs">Repeat every (miles)</Label>
+                <Input id={`${fieldId}-mileage`} type="number" placeholder="5000" value={mileageInterval} onChange={(e) => setMileageInterval(e.target.value)} min="100" />
               </div>
             )}
           </div>
 
           <div className="space-y-2">
-            <Label>Service Provider</Label>
-            <Input placeholder="e.g., Premium Auto Care" value={serviceProvider} onChange={(e) => setServiceProvider(e.target.value)} />
+            <Label htmlFor={`${fieldId}-provider`}>Service provider</Label>
+            <Input id={`${fieldId}-provider`} placeholder="e.g., Premium Auto Care" value={serviceProvider} onChange={(e) => setServiceProvider(e.target.value)} />
           </div>
 
           {locations.length > 1 && (
             <div className="space-y-2">
-              <Label className="flex items-center gap-2"><MapPin className="h-4 w-4" />Location</Label>
+              <Label htmlFor={`${fieldId}-location`} className="flex items-center gap-2"><MapPin className="h-4 w-4" />Location</Label>
               <Select value={effectiveLocationId} onValueChange={setLocationId}>
-                <SelectTrigger><SelectValue placeholder="Select location" /></SelectTrigger>
+                <SelectTrigger id={`${fieldId}-location`}><SelectValue placeholder="Select location" /></SelectTrigger>
                 <SelectContent>
                   {locations.map((loc) => (
                     <SelectItem key={loc.id} value={loc.id}>
@@ -263,14 +265,14 @@ export const ScheduleMaintenanceDialog = ({ open, onOpenChange, vehicles, onSubm
           )}
 
           <div className="space-y-2">
-            <Label>Notes</Label>
-            <Textarea placeholder="Additional details about the maintenance..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+            <Label htmlFor={`${fieldId}-notes`}>Notes</Label>
+            <Textarea id={`${fieldId}-notes`} placeholder="Additional details about the maintenance..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={loading}>
-              {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Scheduling...</> : "Schedule Maintenance"}
+              {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Scheduling...</> : "Schedule maintenance"}
             </Button>
           </DialogFooter>
         </form>

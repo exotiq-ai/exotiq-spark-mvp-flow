@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsBlock, SettingsSection } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, Globe, Download, AlertTriangle, Shield } from "lucide-react";
+import { Loader2, Download, AlertTriangle } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -148,24 +147,17 @@ export const ComplianceSection = () => {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Jurisdiction */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Globe className="h-4 w-4 text-primary" />
-            Operating jurisdiction
-          </CardTitle>
-          <CardDescription>
-            Determines which privacy regime applies to your operation and which
-            agreements we surface for execution.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <SettingsSection
+        title="Operating jurisdiction"
+        description="Determines which privacy regime applies to your operation and which agreements we surface for execution."
+      >
+        <SettingsBlock className="space-y-3 py-4">
           {canEdit ? (
             <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
               <Select value={jurisdiction} onValueChange={setJurisdiction}>
-                <SelectTrigger className="sm:w-72">
+                <SelectTrigger className="sm:w-72" aria-label="Primary jurisdiction">
                   <SelectValue placeholder="Select primary jurisdiction" />
                 </SelectTrigger>
                 <SelectContent>
@@ -177,6 +169,7 @@ export const ComplianceSection = () => {
                 </SelectContent>
               </Select>
               <Button
+                variant="outline"
                 onClick={handleSaveJurisdiction}
                 disabled={
                   savingJurisdiction ||
@@ -184,7 +177,7 @@ export const ComplianceSection = () => {
                   jurisdiction === ((currentTeam as any)?.primary_jurisdiction ?? "")
                 }
               >
-                {savingJurisdiction && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                {savingJurisdiction && <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />}
                 Save
               </Button>
             </div>
@@ -195,138 +188,121 @@ export const ComplianceSection = () => {
           )}
 
           {isEuUk && (
-            <Alert>
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>
+            <p className="flex items-start gap-2 text-sm text-muted-foreground">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-text" aria-hidden="true" />
+              <span>
                 EU/UK posture is active. Personal data sent to AI providers is
                 automatically minimized; the Data Processing Agreement must be
                 executed by an authorized representative; renter-facing privacy
                 notices in this region are pending attorney review.
-              </AlertDescription>
-            </Alert>
+              </span>
+            </p>
           )}
-        </CardContent>
-      </Card>
+        </SettingsBlock>
+      </SettingsSection>
 
       {/* Sub-processors */}
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-3">
-          <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Shield className="h-4 w-4 text-primary" />
-              Sub-processors
-            </CardTitle>
-            <CardDescription>
-              Third parties that may process personal data on our behalf. This
-              list is mirrored into the Data Processing Agreement.
-            </CardDescription>
-          </div>
+      <SettingsSection
+        title="Sub-processors"
+        description="Third parties that may process personal data on our behalf. This list is mirrored into the Data Processing Agreement."
+        action={
           <Button variant="outline" size="sm" onClick={handleExportRopa} disabled={loading}>
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="h-4 w-4 mr-2" aria-hidden="true" />
             Export ROPA
           </Button>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading…
-            </div>
-          ) : (
-            <ul className="divide-y divide-border">
-              {subProcessors.map((sp) => (
-                <li key={sp.id} className="py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium">{sp.name}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{sp.purpose}</p>
-                      <p className="text-[11px] text-muted-foreground mt-1">
-                        {sp.region}
-                        {sp.transfer_mechanism ? ` · ${sp.transfer_mechanism}` : ""}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0">
-                      {sp.dpa_url && (
-                        <a
-                          href={sp.dpa_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs underline text-muted-foreground hover:text-foreground"
-                        >
-                          DPA
-                        </a>
-                      )}
-                      {sp.privacy_policy_url && (
-                        <a
-                          href={sp.privacy_policy_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs underline text-muted-foreground hover:text-foreground"
-                        >
-                          Privacy
-                        </a>
-                      )}
-                    </div>
+        }
+      >
+        {loading ? (
+          <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Loading…
+          </SettingsBlock>
+        ) : (
+          <ul className="divide-y divide-border">
+            {subProcessors.map((sp) => (
+              <li key={sp.id} className="py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{sp.name}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{sp.purpose}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {sp.region}
+                      {sp.transfer_mechanism ? ` · ${sp.transfer_mechanism}` : ""}
+                    </p>
                   </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+                  {/* Side by side, so the two links' 40 px touch areas do not overlap. */}
+                  <div className="flex items-center gap-4 shrink-0">
+                    {sp.dpa_url && (
+                      <a
+                        href={sp.dpa_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="link-hit text-xs underline text-muted-foreground hover:text-foreground"
+                      >
+                        DPA
+                      </a>
+                    )}
+                    {sp.privacy_policy_url && (
+                      <a
+                        href={sp.privacy_policy_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="link-hit text-xs underline text-muted-foreground hover:text-foreground"
+                      >
+                        Privacy
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SettingsSection>
 
       {/* Data inventory */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Personal-data inventory</CardTitle>
-          <CardDescription>
-            Records of Processing Activity (GDPR Article 30). Use Export ROPA
-            above to download the full machine-readable register.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading…
-            </div>
-          ) : (
-            <ul className="space-y-2 max-h-96 overflow-y-auto">
-              {inventory.map((row) => (
-                <li
-                  key={row.id}
-                  className="rounded-md border border-border/60 p-3 text-sm"
-                >
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="font-medium">
-                      {row.entity}.{row.field}
-                    </span>
-                    <div className="flex gap-1">
-                      <Badge variant="outline" className="text-[10px] capitalize">
-                        {row.category.replace(/_/g, " ")}
+      <SettingsSection
+        title="Personal-data inventory"
+        description="Records of Processing Activity (GDPR Article 30). Use Export ROPA above to download the full machine-readable register."
+      >
+        {loading ? (
+          <SettingsBlock className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Loading…
+          </SettingsBlock>
+        ) : (
+          <ul className="max-h-96 divide-y divide-border overflow-y-auto">
+            {inventory.map((row) => (
+              <li key={row.id} className="py-3 text-sm">
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="font-medium break-all">
+                    {row.entity}.{row.field}
+                  </span>
+                  <div className="flex gap-1 shrink-0">
+                    <Badge variant="neutral" className="text-xs capitalize">
+                      {row.category.replace(/_/g, " ")}
+                    </Badge>
+                    {row.never_transfer && (
+                      <Badge variant="warning" className="text-xs">
+                        never transfer
                       </Badge>
-                      {row.never_transfer && (
-                        <Badge variant="destructive" className="text-[10px]">
-                          never transfer
-                        </Badge>
-                      )}
-                    </div>
+                    )}
                   </div>
-                  {row.description && (
-                    <p className="text-xs text-muted-foreground">{row.description}</p>
-                  )}
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Lawful basis: {row.lawful_basis.replace(/_/g, " ")}
-                    {row.retention_days
-                      ? ` · Retention ${row.retention_days} days`
-                      : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+                </div>
+                {row.description && (
+                  <p className="text-xs text-muted-foreground">{row.description}</p>
+                )}
+                <p className="text-xs text-muted-foreground mt-1">
+                  Lawful basis: {row.lawful_basis.replace(/_/g, " ")}
+                  {row.retention_days
+                    ? ` · Retention ${row.retention_days} days`
+                    : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SettingsSection>
 
       {/* Owner/admin-only operational compliance panels */}
       {canEdit && (

@@ -81,7 +81,8 @@ export const touchTooltipStyle = {
 export const getMobileLegendProps = (isMobile: boolean) => ({
   wrapperStyle: {
     paddingTop: isMobile ? '8px' : '16px',
-    fontSize: isMobile ? '11px' : '12px',
+    // 12 px at every width: nothing in page content is smaller.
+    fontSize: '12px',
   },
   iconSize: isMobile ? 8 : 10,
   layout: isMobile ? 'horizontal' as const : 'horizontal' as const,

@@ -19,9 +19,9 @@ import {
 
 const SOURCE_LABEL = {
   team: { text: "Team default", className: "border-border text-muted-foreground" },
-  custom: { text: "Custom", className: "border-primary/40 text-primary" },
-  unlimited: { text: "Unlimited", className: "border-success/40 text-success" },
-  none: { text: "No rule", className: "border-warning/40 text-warning" },
+  custom: { text: "Custom", className: "border-primary/40 text-primary-text" },
+  unlimited: { text: "Unlimited", className: "border-transparent bg-success/10 text-success-text" },
+  none: { text: "No rule", className: "border-transparent bg-warning/10 text-warning-text" },
 } as const;
 
 /**
@@ -197,7 +197,7 @@ export const MileageRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: s
                   {[v.year, v.make, v.model].filter(Boolean).join(" ")}
                   {v.license_plate ? ` · ${v.license_plate}` : ""}
                 </p>
-                {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+                {error && <p className="text-xs text-destructive-text mt-1">{error}</p>}
               </div>
 
               <label className="space-y-1 md:space-y-0">
@@ -230,15 +230,17 @@ export const MileageRulesTable = ({ currencySymbol = "$" }: { currencySymbol?: s
                 </div>
               </label>
 
-              <div className="flex items-center gap-2">
+              {/* A label around the switch and its phone caption: on touch widths the 44 px cell is the target,
+                  not the 24 px switch alone. */}
+              <label className={cn("flex min-h-[44px] items-center gap-2 lg:min-h-0", canEdit && "cursor-pointer")}>
                 <Switch
                   checked={row.unlimited}
                   disabled={!canEdit}
                   onCheckedChange={(checked) => setRow(v.id, { unlimited: checked })}
                   aria-label={`Unlimited miles for ${v.name}`}
                 />
-                <span className="text-xs text-muted-foreground md:hidden">Unlimited miles</span>
-              </div>
+                <span className="text-xs text-muted-foreground md:hidden" aria-hidden="true">Unlimited miles</span>
+              </label>
 
               <div className="flex justify-end md:justify-start">
                 <Badge variant="outline" className={cn("whitespace-nowrap", label.className)}>

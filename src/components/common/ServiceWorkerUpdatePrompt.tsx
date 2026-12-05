@@ -107,7 +107,7 @@ export const ServiceWorkerUpdatePrompt = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-4 z-50 flex items-center gap-3 rounded-full border border-border/60 bg-background/95 px-4 py-2 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80"
+      className="fixed bottom-4 left-4 z-50 flex items-center gap-3 rounded-full border border-border bg-background px-4 py-2 shadow-md"
     >
       <RefreshCw className="h-4 w-4 text-primary" />
       <span className="text-sm font-medium text-foreground">Update available</span>

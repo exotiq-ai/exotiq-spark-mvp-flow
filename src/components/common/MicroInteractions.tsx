@@ -88,62 +88,17 @@ export const Celebration = ({
           exit={{ opacity: 0, scale: 0.5, transition: { duration: 0.2 } }}
           className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-none"
         >
-          <div className="bg-gradient-to-r from-gulf-blue to-performance-orange p-1 rounded-2xl shadow-2xl">
-            <div className="bg-background rounded-xl px-6 py-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-gulf-blue/20 to-performance-orange/20 flex items-center justify-center">
-                <Icon className="h-5 w-5 text-gulf-blue" />
-              </div>
-              <p className="font-dfaalt font-semibold text-lg">{message}</p>
+          {/* A plain card: the confetti is the celebration, the message does not need a
+              gradient frame as well. */}
+          <div className="bg-card border border-border rounded-2xl shadow-md px-6 py-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+              <Icon className="h-5 w-5 text-primary-text" />
             </div>
+            <p className="font-brand font-semibold text-lg">{message}</p>
           </div>
         </motion.div>
       )}
     </AnimatePresence>
-  );
-};
-
-/**
- * PulseEffect Component
- * 
- * Adds a subtle pulse animation to draw attention to important elements.
- * 
- * @example
- * <PulseEffect active={hasNewNotification}>
- *   <NotificationBell />
- * </PulseEffect>
- */
-interface PulseEffectProps {
-  children: React.ReactNode;
-  active: boolean;
-  color?: 'gulf-blue' | 'performance-orange' | 'success';
-  intensity?: 'subtle' | 'medium' | 'strong';
-}
-
-export const PulseEffect = ({ 
-  children, 
-  active, 
-  color = 'gulf-blue',
-  intensity = 'medium' 
-}: PulseEffectProps) => {
-  const colorClasses = {
-    'gulf-blue': 'shadow-gulf-blue/50',
-    'performance-orange': 'shadow-performance-orange/50',
-    'success': 'shadow-success/50',
-  };
-
-  const intensityClasses = {
-    subtle: 'animate-pulse-subtle',
-    medium: 'animate-pulse',
-    strong: 'animate-pulse-strong',
-  };
-
-  return (
-    <div className={cn(
-      active && intensityClasses[intensity],
-      active && colorClasses[color]
-    )}>
-      {children}
-    </div>
   );
 };
 
@@ -208,92 +163,6 @@ export const CountUp = ({
 };
 
 /**
- * ShimmerEffect Component
- * 
- * Adds a subtle shimmer animation to cards and elements.
- * Perfect for highlighting premium features or new content.
- * 
- * @example
- * <Card className="relative overflow-hidden">
- *   <ShimmerEffect />
- *   <CardContent>...</CardContent>
- * </Card>
- */
-export const ShimmerEffect = ({ className }: { className?: string }) => {
-  return (
-    <div className={cn("absolute inset-0 pointer-events-none overflow-hidden", className)}>
-      <motion.div
-        className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent"
-        initial={{ x: '-100%' }}
-        animate={{ x: '100%' }}
-        transition={{
-          duration: 2,
-          repeat: Infinity,
-          repeatDelay: 5,
-          ease: 'easeInOut',
-        }}
-      />
-    </div>
-  );
-};
-
-/**
- * GlowEffect Component
- * 
- * Adds an animated glow effect to buttons and interactive elements.
- * 
- * @example
- * <Button className="relative">
- *   <GlowEffect color="gulf-blue" />
- *   Click me
- * </Button>
- */
-interface GlowEffectProps {
-  color?: 'gulf-blue' | 'performance-orange' | 'accent';
-  intensity?: 'subtle' | 'medium' | 'strong';
-  className?: string;
-}
-
-export const GlowEffect = ({ 
-  color = 'gulf-blue', 
-  intensity = 'medium',
-  className 
-}: GlowEffectProps) => {
-  const colorClasses = {
-    'gulf-blue': 'from-gulf-blue/0 via-gulf-blue/30 to-gulf-blue/0',
-    'performance-orange': 'from-performance-orange/0 via-performance-orange/30 to-performance-orange/0',
-    'accent': 'from-accent/0 via-accent/30 to-accent/0',
-  };
-
-  const intensityClasses = {
-    subtle: 'opacity-30',
-    medium: 'opacity-50',
-    strong: 'opacity-70',
-  };
-
-  return (
-    <motion.div
-      className={cn(
-        "absolute inset-0 pointer-events-none",
-        "bg-gradient-to-r",
-        colorClasses[color],
-        intensityClasses[intensity],
-        "blur-xl",
-        className
-      )}
-      animate={{
-        opacity: [0.3, 0.6, 0.3],
-      }}
-      transition={{
-        duration: 2,
-        repeat: Infinity,
-        ease: 'easeInOut',
-      }}
-    />
-  );
-};
-
-/**
  * SuccessCheckmark Component
  * 
  * Animated checkmark for successful actions.
@@ -332,14 +201,14 @@ export const SuccessCheckmark = ({
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0, opacity: 0 }}
-          className="fixed inset-0 flex items-center justify-center z-50 bg-background/80 backdrop-blur-sm"
+          className="fixed inset-0 flex items-center justify-center z-50 bg-background/80"
         >
           <motion.div
             initial={{ scale: 0 }}
             animate={{ scale: [0, 1.2, 1] }}
             transition={{ duration: 0.5, times: [0, 0.6, 1] }}
             className={cn(
-              "rounded-full bg-gradient-to-br from-success/20 to-success/40 flex items-center justify-center",
+              "rounded-full bg-success/20 flex items-center justify-center",
               sizeClasses[size]
             )}
           >
@@ -371,7 +240,7 @@ export const LoadingDots = ({ className }: { className?: string }) => {
       {[0, 1, 2].map((i) => (
         <motion.div
           key={i}
-          className="w-2 h-2 rounded-full bg-gulf-blue"
+          className="w-2 h-2 rounded-full bg-primary"
           animate={{
             y: [0, -8, 0],
             opacity: [0.3, 1, 0.3],

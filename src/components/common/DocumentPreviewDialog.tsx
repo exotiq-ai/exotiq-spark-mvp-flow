@@ -71,28 +71,31 @@ export const DocumentPreviewDialog = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl w-[95vw] h-[85vh] flex flex-col p-0 gap-0">
-        <DialogHeader className="px-4 py-3 border-b flex-row items-center justify-between space-y-0">
-          <DialogTitle className="text-sm font-medium truncate pr-4">
+        {/* pr-12 keeps the dialog's own close button (absolute, right-4) clear of these two (R12-6). */}
+        <DialogHeader className="pl-4 pr-12 py-3 border-b flex-row items-center justify-between space-y-0">
+          <DialogTitle className="text-sm font-medium truncate pr-4" title={documentName}>
             {documentName}
           </DialogTitle>
           <div className="flex items-center gap-1 flex-shrink-0">
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-10 w-10 lg:h-8 lg:w-8"
               onClick={handleDownload}
+              aria-label="Download"
               title="Download"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4" aria-hidden="true" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-10 w-10 lg:h-8 lg:w-8"
               onClick={() => documentUrl && window.open(documentUrl, "_blank")}
+              aria-label="Open in new tab"
               title="Open in new tab"
             >
-              <ExternalLink className="h-4 w-4" />
+              <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </Button>
           </div>
         </DialogHeader>

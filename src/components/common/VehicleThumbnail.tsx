@@ -21,7 +21,10 @@ interface VehicleThumbnailProps {
   size?: ThumbnailSize;
   className?: string;
   showFallback?: boolean;
+  /** Makes the thumbnail a control. Leave it out when a named control beside it does the same thing. */
   onClick?: () => void;
+  /** Accessible name when it is a control. Default: "Open <vehicle name>". */
+  actionLabel?: string;
   badge?: React.ReactNode;
   loading?: 'lazy' | 'eager';
   /**
@@ -96,6 +99,7 @@ export const VehicleThumbnail = ({
   className,
   showFallback = true,
   onClick,
+  actionLabel,
   badge,
   loading = 'lazy',
   allowStaticFallback,
@@ -132,76 +136,83 @@ export const VehicleThumbnail = ({
     }
   };
 
+  // The outer box takes the size, the corner radius and (when it opens something) the button role.
+  // It does not clip: the badge overhangs its corner. The image is clipped by the inner layer.
+  const interactive = typeof onClick === 'function';
   const containerClasses = cn(
-    'relative overflow-hidden bg-muted flex-shrink-0',
+    'relative flex-shrink-0',
     config.width,
     config.height,
     config.rounded,
-    onClick && 'cursor-pointer group',
+    interactive &&
+      'cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
     className
   );
+  const clipClasses = 'absolute inset-0 overflow-hidden rounded-[inherit] bg-muted';
+
+  // With an onClick it is a named control that answers Enter and Space, like a button. Without one it is
+  // a plain picture: no role, no tab stop. (A real <button> is not used because callers place the
+  // thumbnail inside rows that are themselves buttons or links.)
+  const interactiveProps = interactive
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        'aria-label': actionLabel ?? `Open ${vehicleName}`,
+        onClick,
+        onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick();
+          }
+        },
+      }
+    : {};
+
+  const badgeNode = badge ? <div className="absolute -top-1 -right-1 z-10">{badge}</div> : null;
 
   // No image or error - show fallback
   if (!resolvedImageUrl || imageError) {
     if (!showFallback) return null;
-    
+
     return (
-      <div 
-        className={cn(containerClasses, 'flex items-center justify-center')}
-        onClick={onClick}
-        role={onClick ? 'button' : undefined}
-        tabIndex={onClick ? 0 : undefined}
-        onKeyDown={onClick ? (e) => e.key === 'Enter' && onClick() : undefined}
-      >
-        <Car className={cn(config.iconSize, 'text-muted-foreground')} />
-        {badge && (
-          <div className="absolute -top-1 -right-1">
-            {badge}
-          </div>
-        )}
+      <div className={containerClasses} {...interactiveProps}>
+        <div className={cn(clipClasses, 'flex items-center justify-center')}>
+          <Car className={cn(config.iconSize, 'text-muted-foreground')} aria-hidden="true" />
+        </div>
+        {badgeNode}
       </div>
     );
   }
 
   return (
-    <div 
-      className={containerClasses}
-      onClick={onClick}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onKeyDown={onClick ? (e) => e.key === 'Enter' && onClick() : undefined}
-    >
-      {/* Loading skeleton */}
-      {!imageLoaded && (
-        <div className="absolute inset-0 bg-muted animate-pulse" />
-      )}
-      
-      {/* Image */}
-      <img
-        src={resolvedImageUrl}
-        alt={vehicleName}
-        loading={loading}
-        onLoad={() => setImageLoaded(true)}
-        onError={handleImageError}
-        className={cn(
-          'w-full h-full object-cover transition-all duration-300',
-          !imageLoaded && 'opacity-0',
-          imageLoaded && 'opacity-100',
-          onClick && 'group-hover:scale-110'
+    <div className={containerClasses} {...interactiveProps}>
+      <div className={clipClasses}>
+        {/* Loading skeleton */}
+        {!imageLoaded && (
+          <div className="absolute inset-0 bg-muted animate-pulse" />
         )}
-      />
 
-      {/* Hover overlay */}
-      {onClick && (
-        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-200" />
-      )}
+        {/* Image. Inside a named control the name already says which car, so the picture is decorative. */}
+        <img
+          src={resolvedImageUrl}
+          alt={interactive ? '' : vehicleName}
+          loading={loading}
+          onLoad={() => setImageLoaded(true)}
+          onError={handleImageError}
+          className={cn(
+            'w-full h-full object-cover transition-opacity duration-300',
+            !imageLoaded && 'opacity-0',
+            imageLoaded && 'opacity-100',
+          )}
+        />
 
-      {/* Badge */}
-      {badge && (
-        <div className="absolute -top-1 -right-1 z-10">
-          {badge}
-        </div>
-      )}
+        {/* Hover: a light dim, colour only (no zoom). */}
+        {interactive && (
+          <div className="absolute inset-0 bg-foreground/0 group-hover:bg-foreground/15 transition-colors duration-200" />
+        )}
+      </div>
+
+      {badgeNode}
     </div>
   );
 };

@@ -32,7 +32,7 @@ export const LocationBadge = ({
       variant="outline" 
       className={cn(
         "font-normal",
-        size === "sm" ? "text-[10px] px-1.5 py-0" : "text-xs px-2 py-0.5",
+        size === "sm" ? "text-xs px-1.5 py-0" : "text-xs px-2 py-0.5",
         className
       )}
     >

@@ -50,17 +50,17 @@ export const QuickPriceEditorDialog = ({
           <DialogTitle className="flex items-center gap-3">
             <div className={cn(
               "p-2 rounded-lg",
-              hasAIContext ? "bg-gradient-to-br from-primary/20 to-accent/20" : "bg-primary/10"
+              hasAIContext ? "bg-accent/15" : "bg-primary/10"
             )}>
               {hasAIContext ? (
-                <Sparkles className="h-5 w-5 text-primary" />
+                <Sparkles className="h-5 w-5 text-accent-text" />
               ) : (
                 <DollarSign className="h-5 w-5 text-primary" />
               )}
             </div>
             <div>
               <span className="block">
-                {hasAIContext ? "MotorIQ rate suggestion" : "Edit Pricing"}
+                {hasAIContext ? "MotorIQ rate suggestion" : "Edit pricing"}
               </span>
               <span className="text-sm font-normal text-muted-foreground">
                 {vehicle.name}

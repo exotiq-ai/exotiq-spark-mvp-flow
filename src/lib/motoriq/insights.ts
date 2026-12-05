@@ -3,10 +3,11 @@
  * came from, how sure we are, and what to do. Built only from facts and recommendations (see facts.ts, pricingEngine.ts).
  * If nothing deserves attention the list says so instead of padding.
  */
-import { SEGMENT_PHRASE, evidenceOf, pctRange, pct as impactPct, type ImpactEvent, type SegmentKey } from "../eventImpact";
+import { SEGMENT_PHRASE, agreeOnAttendance, compactNumber, evidenceOf, formatAttendance, upliftText, pct as impactPct, type ImpactEvent, type SegmentKey } from "../eventImpact";
 import { addDays } from "./facts";
 import { niceRange } from "./format";
-import type { FleetFacts, Insight, MotorIQSnapshot, OutcomeReport, PriceRecommendation, Provenance } from "./types";
+import { formatDayRange } from "@/lib/statusLabels";
+import type { CohortPace, FleetFacts, Insight, MotorIQSnapshot, OutcomeReport, PriceRecommendation, Provenance } from "./types";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const pc = (x: number | null | undefined) => (x == null ? "n/a" : `${Math.round(x * 100)}%`);
@@ -21,6 +22,17 @@ const MARKET_LABEL: Record<string, string> = {
 const SEG_NOUN: Record<SegmentKey, string> = { exotic: "exotics", sports: "sports cars", luxury: "luxury cars", suv: "SUVs" };
 
 export const MAX_INSIGHTS = 6;
+
+/**
+ * "Boat Show in Miami", but "Art Basel Miami" alone: the place is left out when the event's name already
+ * carries it ("Art Basel Miami in Miami" stuttered; round 6, sonnet-B R6-3). Whole words, any case.
+ */
+export function eventWithPlace(name: string, where: string): string {
+  const place = where.trim();
+  if (!place) return name;
+  const escaped = place.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, "iu").test(name) ? name : `${name} in ${place}`;
+}
 
 export function buildInsights(input: {
   facts: FleetFacts;
@@ -79,36 +91,25 @@ export function buildInsights(input: {
     });
   }
 
+  // When nothing at all is booked for the next 7 days the summary says so, in words, once (buildSummary). The
+  // "nothing booked in N groups" pace insight and the "N of N cars are free" open-days insight would only say
+  // it a second and a third time (round 3, F14), so they are left out in that state.
+  const fleetEmpty7 = facts.fleet.forward7.share != null && Math.round(facts.fleet.forward7.share * 100) === 0;
+
   // 2. PACE by group of cars ------------------------------------------------------------------------------------
-  for (const c of facts.cohorts) {
-    if (c.pace == null || c.provenance.n < 20 || c.vehicles < 3) continue;
-    const delta = c.pace - 1;
-    if (Math.abs(delta) < 0.15) continue;
-    const where = MARKET_LABEL[c.market] ?? c.market;
-    const faster = delta > 0;
-    out.push({
-      id: `pace-${c.key}`,
-      kind: "pace",
-      priority: 50 + Math.min(Math.abs(delta) * 60, 30) + Math.min(c.vehicles, 10),
-      headline: `Your ${SEG_NOUN[c.segment]} in ${where} are filling ${Math.round(Math.abs(delta) * 100)}% ${faster ? "faster" : "slower"} than usual`,
-      body: `The next 7 days are ${pc(c.forwardShare)} booked across ${plural(c.vehicles, "car")}. At this point in the week you are normally ${pc(c.historicalShare)} booked.`,
-      metrics: [
-        { label: "Booked now", value: pc(c.forwardShare) },
-        { label: "Usually by now", value: pc(c.historicalShare) },
-      ],
-      provenance: [c.provenance],
-      confidence: c.provenance.n >= 40 ? "high" : "medium",
-      actions: [{ kind: "open-pricing", label: faster ? "See rate suggestions" : "Review rates" }],
-      speakable: `Your ${SEG_NOUN[c.segment]} in ${where} are filling ${Math.round(Math.abs(delta) * 100)} percent ${faster ? "faster" : "slower"} than usual. The next seven days are ${pc(c.forwardShare)} booked, and you are normally ${pc(c.historicalShare)} booked by now.`,
-    });
-  }
+  out.push(
+    ...buildPaceInsights(facts.cohorts, { rateChangeSuggested: raises.length + lowers.length > 0 }).filter(
+      (i) => !(fleetEmpty7 && i.headline.startsWith("Nothing is booked")),
+    ),
+  );
 
   // 3. EVENTS in the next 14 days (confirmed only) ----------------------------------------------------------------
   const horizonEnd = addDays(today, 13);
   const seen = new Set<string>();
   const upcoming: Array<{ e: ImpactEvent; market: string }> = [];
   for (const [market, evs] of Object.entries(eventsByMarket)) {
-    for (const e of evs) {
+    // The same crowd figure the Calendar and the Demand forecast show for this event.
+    for (const e of agreeOnAttendance(evs)) {
       const ev = evidenceOf(e);
       if (ev !== "curated" && ev !== "verified") continue;
       if ((e.endDate ?? e.date) < today || e.date > horizonEnd) continue;
@@ -135,31 +136,34 @@ export function buildInsights(input: {
       id: `event-${market}-${e.id}`,
       kind: "event",
       priority: 60 + peak(e) * 100,
-      headline: `${e.name} in ${where}: ${evidenceOf(e) === "verified" ? "confirmed" : "on the calendar"} (${when})`,
-      body: `${attendance ? `${attendance[0].toUpperCase()}${attendance.slice(1)} expected. ` : ""}Modeled to lift ${list(segs.slice(0, 3).map((s) => `${SEGMENT_PHRASE[s.k]} +${pctRange(s.p)}`), 3)}. These are modeled ranges, not yet measured on your results.${quoteLine}`,
+      // On screen the house range ("Dec 1 – 8, 2026"); the spoken line keeps "Dec 1 to 8".
+      headline: `${eventWithPlace(e.name, where)}: ${evidenceOf(e) === "verified" ? "confirmed" : "on the calendar"} (${formatDayRange(e.date, e.endDate ?? e.date)})`,
+      // On screen the shared wording ("180K expected", "Up to 9.6K"); the spoken line keeps the full number.
+      body: `${e.attendance > 0 ? `${formatAttendance(e).charAt(0).toUpperCase()}${formatAttendance(e).slice(1)}. ` : ""}Modeled to lift ${list(segs.slice(0, 3).map((s) => `${SEGMENT_PHRASE[s.k]} ${upliftText(s.p)}`), 3)}. These are modeled ranges, not yet measured on your results.${quoteLine}`,
       metrics: [
-        ...(attendance ? [{ label: "People", value: e.attendance.toLocaleString("en-US") }] : []),
-        { label: "Strongest effect", value: `${SEGMENT_PHRASE[segs[0].k]} +${pctRange(segs[0].p)}` },
+        ...(attendance ? [{ label: "People", value: compactNumber(e.attendance) }] : []),
+        { label: "Strongest effect", value: `${SEGMENT_PHRASE[segs[0].k]} ${upliftText(segs[0].p)}` },
         ...(quoted.length ? [{ label: "Suggested quote", value: `+${quoteAvg}% on ${quoted.length} cars` }] : []),
       ],
       provenance: [{ source: evidenceOf(e) === "verified" ? "the event's own cited page, checked by us" : "our curated event calendar", n: 1, asOf: today }],
       confidence: evidenceOf(e) === "verified" ? "high" : "medium",
       actions: [{ kind: "open-pricing", label: "See rates for these dates" }, { kind: "open-forecast", label: "See the forecast" }],
-      speakable: `${e.name} in ${where} runs ${when}${attendance ? `, with ${attendance}` : ""}. It is modeled to lift ${segs[0].k === "suv" ? "SUVs" : SEGMENT_PHRASE[segs[0].k]} the most.${quoted.length ? ` I suggest quoting about ${quoteAvg} percent more on ${plural(quoted.length, "car")} for those dates, without changing the base rates.` : ""}`,
+      speakable: `${eventWithPlace(e.name, where)} runs ${when}${attendance ? `, with ${attendance}` : ""}. It is modeled to lift ${segs[0].k === "suv" ? "SUVs" : SEGMENT_PHRASE[segs[0].k]} the most.${quoted.length ? ` I suggest quoting about ${quoteAvg} percent more on ${plural(quoted.length, "car")} for those dates, without changing the base rates.` : ""}`,
     });
   }
 
   // 4. OPEN DAYS soon ------------------------------------------------------------------------------------------------
   const live = facts.vehicles.filter((v) => !v.outOfService);
   const free3 = live.filter((v) => v.openDates14.filter((d) => d <= addDays(today, 2)).length >= 3);
-  if (live.length >= 5 && free3.length / live.length >= 0.4) {
+  if (!fleetEmpty7 && live.length >= 5 && free3.length / live.length >= 0.4) {
     out.push({
       id: "gap-soon",
       kind: "gap",
       priority: 45,
       headline: `${plural(free3.length, "car")} of ${live.length} are free for the next 3 days`,
-      body: `Fleet booked share for the next 7 days is ${pc(facts.fleet.forward7.share)}. Open days this close in are hardest to fill at full price.`,
-      metrics: [{ label: "Free all 3 days", value: String(free3.length) }, { label: "Next 7 days booked", value: pc(facts.fleet.forward7.share) }],
+      // The fleet's booked share is the first figure of the summary row; it is not repeated here.
+      body: "Open days this close in are hardest to fill at full price.",
+      metrics: [{ label: "Free all 3 days", value: String(free3.length) }],
       provenance: [{ source: "your bookings and blocked dates", n: live.length, asOf: today }],
       confidence: "high",
       actions: [{ kind: "open-calendar", label: "Open the calendar" }],
@@ -261,6 +265,95 @@ export function buildInsights(input: {
 }
 
 // ---------------------------------------------------------------------------
+// Booking pace
+// ---------------------------------------------------------------------------
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Pace insights, one per group of cars (segment and market) whose next 7 days are filling clearly faster or
+ * slower than usual. A group with nothing booked says exactly that ("100% slower than usual" is an awkward way
+ * to say 0% booked), and several such groups fold into one card with a row per group instead of repeating the
+ * same card and the same button for each.
+ *
+ * The card's button leads to the rate suggestions, so it is offered only when there is one
+ * (`rateChangeSuggested`): "Review rates" beside "Rate changes suggested: 0" was a dead end.
+ */
+export function buildPaceInsights(cohorts: CohortPace[], options: { rateChangeSuggested?: boolean } = {}): Insight[] {
+  const out: Insight[] = [];
+  const toRates = (label: string): Insight["actions"] =>
+    options.rateChangeSuggested === false ? [] : [{ kind: "open-pricing", label }];
+  const empty: Array<{ c: CohortPace; where: string; priority: number }> = [];
+
+  for (const c of cohorts) {
+    if (c.pace == null || c.provenance.n < 20 || c.vehicles < 3) continue;
+    const delta = c.pace - 1;
+    if (Math.abs(delta) < 0.15) continue;
+    const where = MARKET_LABEL[c.market] ?? c.market;
+    const faster = delta > 0;
+    const priority = 50 + Math.min(Math.abs(delta) * 60, 30) + Math.min(c.vehicles, 10);
+
+    if (!faster && Math.round((c.forwardShare ?? 0) * 100) === 0) {
+      empty.push({ c, where, priority });
+      continue;
+    }
+
+    out.push({
+      id: `pace-${c.key}`,
+      kind: "pace",
+      priority,
+      headline: `Your ${SEG_NOUN[c.segment]} in ${where} are filling ${Math.round(Math.abs(delta) * 100)}% ${faster ? "faster" : "slower"} than usual`,
+      body: `The next 7 days are ${pc(c.forwardShare)} booked across ${plural(c.vehicles, "car")}. At this point in the week you are normally ${pc(c.historicalShare)} booked.`,
+      metrics: [
+        { label: "Booked now", value: pc(c.forwardShare) },
+        { label: "Usually by now", value: pc(c.historicalShare) },
+      ],
+      provenance: [c.provenance],
+      confidence: c.provenance.n >= 40 ? "high" : "medium",
+      actions: toRates(faster ? "See rate suggestions" : "Review rates"),
+      speakable: `Your ${SEG_NOUN[c.segment]} in ${where} are filling ${Math.round(Math.abs(delta) * 100)} percent ${faster ? "faster" : "slower"} than usual. The next seven days are ${pc(c.forwardShare)} booked, and you are normally ${pc(c.historicalShare)} booked by now.`,
+    });
+  }
+
+  if (empty.length === 1) {
+    const { c, where, priority } = empty[0];
+    out.push({
+      id: `pace-${c.key}`,
+      kind: "pace",
+      priority,
+      headline: `Nothing is booked yet for your ${SEG_NOUN[c.segment]} in ${where} in the next 7 days`,
+      body: `That is ${plural(c.vehicles, "car")}. At this point in the week you are normally ${pc(c.historicalShare)} booked.`,
+      // The headline already says nothing is booked; the metric is what it is compared with.
+      metrics: [{ label: "Usually by now", value: pc(c.historicalShare) }],
+      provenance: [c.provenance],
+      confidence: c.provenance.n >= 40 ? "high" : "medium",
+      actions: toRates("Review rates"),
+      speakable: `Nothing is booked yet for your ${SEG_NOUN[c.segment]} in ${where} in the next seven days. You are normally ${pc(c.historicalShare)} booked by now.`,
+    });
+  } else if (empty.length > 1) {
+    const groups = empty.map(({ c, where }) => `${SEG_NOUN[c.segment]} in ${where}`);
+    const first = empty[0].c.provenance;
+    out.push({
+      id: "pace-nothing-booked",
+      kind: "pace",
+      priority: Math.max(...empty.map((e) => e.priority)),
+      headline: `Nothing is booked for the next 7 days in ${empty.length} groups of cars`,
+      body: `${capitalize(list(groups, 4))}. By this point in the week each of them is normally part booked.`,
+      metrics: empty.map(({ c, where }) => ({
+        label: `${capitalize(SEG_NOUN[c.segment])}, ${where}`,
+        value: `usually ${pc(c.historicalShare)} by now`,
+      })),
+      provenance: [{ source: first.source, n: empty.reduce((sum, e) => sum + e.c.provenance.n, 0), asOf: first.asOf }],
+      confidence: empty.every((e) => e.c.provenance.n >= 40) ? "high" : "medium",
+      actions: toRates("Review rates"),
+      speakable: `Nothing is booked for the next seven days for your ${list(groups, 4)}. By this point in the week each of them is normally part booked.`,
+    });
+  }
+
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 
 function peak(e: ImpactEvent): number {
   const v = e.segmentImpact ?? {};
@@ -293,10 +386,16 @@ function dedupe(p: Provenance[]): Provenance[] {
 
 export function buildSummary(facts: FleetFacts, recommendations: PriceRecommendation[], scope: string): string {
   const live = facts.fleet.vehicles;
+  // Pulse and Insights count every car in the fleet; MotorIQ prices only the ones that can be rented. Say
+  // what is left out, so "52 cars" beside "54 vehicles" elsewhere does not read as two cars missing.
+  const leftOut = facts.vehicles.filter((v) => v.outOfService).length;
   const changes = recommendations.filter((r) => r.action !== "hold" && r.confidence !== "low").length;
   const parts = [
-    `${plural(live, "car")} ${scope === "all locations" ? "across all locations" : `in ${scope}`}.`,
-    `The next 7 days are ${pc(facts.fleet.forward7.share)} booked; the last 30 days were ${pc(facts.fleet.trailing30.share)} utilized.`,
+    `${plural(live, "car")} ${scope === "all locations" ? "across all locations" : `in ${scope}`}${leftOut > 0 ? ` (${leftOut} in maintenance ${leftOut === 1 ? "is" : "are"} left out)` : ""}.`,
+    // The exact share is the first figure of the summary row; an empty week is said in words, once.
+    Math.round((facts.fleet.forward7.share ?? 0) * 100) === 0 && facts.fleet.forward7.share != null
+      ? `Nothing is booked for the next 7 days; the last 30 days were ${pc(facts.fleet.trailing30.share)} utilized.`
+      : `The next 7 days are ${pc(facts.fleet.forward7.share)} booked; the last 30 days were ${pc(facts.fleet.trailing30.share)} utilized.`,
     changes > 0
       ? `${plural(changes, "rate change")} ${changes === 1 ? "is" : "are"} suggested for this week.`
       : "No rate changes are suggested right now.",

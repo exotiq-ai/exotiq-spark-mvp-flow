@@ -9,6 +9,8 @@ import { useModuleNavigation } from "@/hooks/useModuleNavigation";
 import { cn } from "@/lib/utils";
 import type { FilteredBooking, FilteredExpense, FilteredPayout } from "./useMarginData";
 import { countsForRevenue } from "./useMarginData";
+import { formatDay, payoutStatusBadge, sentenceCase } from "@/lib/statusLabels";
+import { localDayOf } from "@/lib/marginDates";
 
 interface Props {
   vehicleId: string;
@@ -24,28 +26,14 @@ interface Props {
   };
 }
 
-const fmtDate = (d: string | null | undefined) => {
-  if (!d) return "—";
-  try {
-    return new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "2-digit" });
-  } catch {
-    return "—";
-  }
-};
+// The house day format ("MMM d, yyyy"); a date-only value is read as that calendar day.
+const fmtDate = (d: string | null | undefined) => formatDay(d);
 
 const sourceLabel = (s: string | null) => {
   const v = (s || "direct").toLowerCase();
   if (v === "drive_exotiq" || v === "marketplace") return "Marketplace";
   if (v === "direct") return "Direct";
   return s || "Direct";
-};
-
-const statusTone: Record<string, string> = {
-  paid: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-  pending: "bg-amber-500/10 text-amber-600 border-amber-500/20",
-  scheduled: "bg-blue-500/10 text-blue-600 border-blue-500/20",
-  voided: "bg-muted text-muted-foreground",
-  cancelled: "bg-muted text-muted-foreground",
 };
 
 export function VehiclePnLRowDetail({
@@ -87,7 +75,7 @@ export function VehiclePnLRowDetail({
     const rows = [
       ...vBookings.map((b) => ({
         section: "Booking",
-        date: b.start_date?.slice(0, 10) || "",
+        date: localDayOf(b.start_date),
         ref: b.booking_ref || b.id.slice(0, 8),
         detail: b.customer_name,
         source: sourceLabel(b.booking_source),
@@ -105,7 +93,7 @@ export function VehiclePnLRowDetail({
       })),
       ...vPayouts.map((p) => ({
         section: "Partner Payout",
-        date: (p.paid_at || p.created_at || "").slice(0, 10),
+        date: localDayOf(p.paid_at || p.created_at),
         ref: p.id.slice(0, 8),
         detail: p.status,
         source: "partners",
@@ -127,12 +115,12 @@ export function VehiclePnLRowDetail({
 
   const marginTone =
     totals.operator_net < 0
-      ? "text-destructive"
+      ? "text-destructive-text"
       : totals.margin_pct < 10
-        ? "text-amber-500"
+        ? "text-warning-text"
         : totals.margin_pct < 30
           ? "text-foreground"
-          : "text-emerald-500";
+          : "text-success-text";
 
   return (
     <div className="bg-muted/30 border-t border-b border-border/60 px-4 py-4 space-y-4">
@@ -141,15 +129,15 @@ export function VehiclePnLRowDetail({
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-1 text-sm">
           <Stat label="Gross" value={formatCurrency(totals.gross)} />
           <Stat label="Net after fees" value={formatCurrency(totals.net)} />
-          <Stat label="Operator Net" value={formatCurrency(totals.operator_net)} tone={totals.operator_net < 0 ? "text-destructive font-semibold" : "font-semibold"} />
-          <Stat label="Margin" value={formatPercent(totals.margin_pct)} tone={cn("font-semibold", marginTone)} />
+          <Stat label="Operator net" value={formatCurrency(totals.operator_net)} tone={totals.operator_net < 0 ? "text-destructive-text font-semibold" : "font-semibold"} />
+          <Stat label="Margin" value={totals.gross > 0 ? formatPercent(totals.margin_pct) : "—"} tone={cn("font-semibold", marginTone)} />
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={exportVehicleCsv}>
-            <Download className="h-3.5 w-3.5 mr-1.5" /> CSV
+          <Button size="sm" variant="outline" className="min-h-10 lg:min-h-9" onClick={exportVehicleCsv}>
+            <Download className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" /> CSV
           </Button>
-          <Button size="sm" variant="outline" onClick={openInFleet}>
-            <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open in Fleet
+          <Button size="sm" variant="outline" className="min-h-10 lg:min-h-9" onClick={openInFleet}>
+            <ExternalLink className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" /> Open in Fleet
           </Button>
         </div>
       </div>
@@ -167,10 +155,10 @@ export function VehiclePnLRowDetail({
                 key: b.id,
                 onClick: () => goToBookingDetails(b.id),
                 cells: [
-                  <span className="font-mono text-xs">{b.booking_ref || b.id.slice(0, 8)}</span>,
-                  <span className="text-xs">{fmtDate(b.start_date)}<span className="text-muted-foreground"> → </span>{fmtDate(b.end_date)}</span>,
+                  <span className="whitespace-nowrap font-mono text-xs">{b.booking_ref || b.id.slice(0, 8)}</span>,
+                  <span className="whitespace-nowrap text-xs tabular-nums">{fmtDate(b.start_date)}<span className="text-muted-foreground"> to </span>{fmtDate(b.end_date)}</span>,
                   <span className="truncate max-w-[140px] inline-block align-bottom">{b.customer_name || "—"}</span>,
-                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4">{sourceLabel(b.booking_source)}</Badge>,
+                  <span className="text-xs text-muted-foreground">{sourceLabel(b.booking_source)}</span>,
                   <span className="tabular-nums">{formatCurrency(Number(b.total_value || 0))}</span>,
                   <span className="tabular-nums text-muted-foreground">{Number(b.platform_fee_amount || 0) === 0 ? "—" : formatCurrency(Number(b.platform_fee_amount || 0))}</span>,
                 ],
@@ -192,9 +180,9 @@ export function VehiclePnLRowDetail({
                 return {
                   key: e.id,
                   cells: [
-                    <span className="text-xs">{fmtDate(e.expense_date)}</span>,
-                    <span className="truncate max-w-[160px] inline-block align-bottom capitalize">{e.expense_type.replace(/_/g, " ")}</span>,
-                    <span className="text-xs text-muted-foreground capitalize">{e.source_module.replace(/_/g, " ")}</span>,
+                    <span className="whitespace-nowrap text-xs tabular-nums">{fmtDate(e.expense_date)}</span>,
+                    <span className="truncate max-w-[160px] inline-block align-bottom">{sentenceCase(e.expense_type)}</span>,
+                    <span className="text-xs text-muted-foreground">{sentenceCase(e.source_module)}</span>,
                     <span className="tabular-nums">{formatCurrency(net)}</span>,
                   ],
                 };
@@ -205,15 +193,15 @@ export function VehiclePnLRowDetail({
       </div>
 
       {vPayouts.length > 0 && (
-        <Section title="Partner Payouts" count={vPayouts.length}>
+        <Section title="Partner payouts" count={vPayouts.length}>
           <MiniTable
-            headers={["Date", "Status", "Net to Partner"]}
+            headers={["Date", "Status", "Net to partner"]}
             aligns={["left", "left", "right"]}
             rows={vPayouts.map((p) => ({
               key: p.id,
               cells: [
-                <span className="text-xs">{fmtDate(p.paid_at || p.created_at)}</span>,
-                <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 h-4 capitalize", statusTone[p.status] || "")}>{p.status}</Badge>,
+                <span className="whitespace-nowrap text-xs tabular-nums">{fmtDate(p.paid_at || p.created_at)}</span>,
+                <Badge variant={payoutStatusBadge(p.status).variant} className="px-1.5 py-0">{payoutStatusBadge(p.status).label}</Badge>,
                 <span className="tabular-nums">{formatCurrency(Number(p.net_to_partner || 0))}</span>,
               ],
             }))}
@@ -227,7 +215,7 @@ export function VehiclePnLRowDetail({
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className="flex flex-col">
-      <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span className={cn("tabular-nums", tone)}>{value}</span>
     </div>
   );
@@ -238,7 +226,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
     <div className="rounded-md border border-border/60 bg-background overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2 border-b border-border/60">
         <span className="text-xs font-semibold">{title}</span>
-        <span className="text-[11px] text-muted-foreground tabular-nums">{count}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
       </div>
       <div className="max-h-64 overflow-auto">{children}</div>
     </div>
@@ -261,7 +249,7 @@ function MiniTable({
   return (
     <table className="w-full text-xs">
       <thead>
-        <tr className="text-[10px] uppercase tracking-wide text-muted-foreground">
+        <tr className="text-xs text-muted-foreground">
           {headers.map((h, i) => (
             <th key={h} className={cn("px-3 py-1.5 font-medium", aligns[i] === "right" ? "text-right" : "text-left")}>
               {h}

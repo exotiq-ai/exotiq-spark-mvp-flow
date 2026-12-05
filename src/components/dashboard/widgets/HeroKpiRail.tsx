@@ -1,11 +1,11 @@
 import { useMemo } from "react";
-import { motion } from "framer-motion";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
+import { KpiMoney } from "@/components/common/KpiRail";
+import { joinPresent } from "@/components/common/InlineList";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import {
-  isSameDay,
-  onRentVehicleIdsAt,
+  fleetStatusCounts,
   pickupsOnDay,
   returnsOnDay,
   sumCollectedOnDay,
@@ -13,7 +13,11 @@ import {
 import { DeltaChip } from "./DeltaChip";
 
 /**
- * HeroKpiRail — editorial 4-cell KPI rail for the Daily Brief hero.
+ * HeroKpiRail — the 4-cell KPI rail for the Daily Brief hero.
+ *
+ * Same look as the shared <KpiRail> (src/components/common/KpiRail.tsx): tabular figures,
+ * sentence-case 12 px labels, hairline dividers. It is its own component only because it also
+ * counts up, shows a change chip beside each figure and a faint sparkline behind "Collected".
  *
  * Every filter/status decision routes through src/lib/fleetMetrics so today's
  * and yesterday's numbers use identical definitions. "Collected" reads from
@@ -21,7 +25,8 @@ import { DeltaChip } from "./DeltaChip";
  */
 
 interface HeroKpiRailProps {
-  onRent: number;
+  /** Cars off the lot now: on rent plus late returns (`fleetStatusCounts().out`, the same as Pulse). */
+  out: number;
   pickupsToday: number;
   returnsToday: number;
   /** Cash collected today. Passed in from useDailyBrief so the whole dashboard agrees. */
@@ -29,15 +34,24 @@ interface HeroKpiRailProps {
   utilization: number;
 }
 
-const formatMoney = (n: number) => {
-  if (n >= 1000) return `$${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
-  return `$${Math.round(n).toLocaleString()}`;
-};
-
 const identity = (n: number) => n.toLocaleString();
 
+interface RailCell {
+  key: string;
+  label: string;
+  value: number;
+  delta: number;
+  format: (n: number) => string;
+  /** A money figure: drawn with the shared KpiMoney (the team's currency, whole unless the cell is too narrow). */
+  money?: boolean;
+  /** 7-day collections, drawn faintly behind the "Collected" cell. */
+  spark?: number[];
+  /** Small second line under the label. */
+  subline?: string;
+}
+
 export const HeroKpiRail = ({
-  onRent,
+  out,
   pickupsToday,
   returnsToday,
   collectedToday,
@@ -46,14 +60,14 @@ export const HeroKpiRail = ({
   const { bookings, payments, vehicles } = useLocationFilteredFleet();
 
   // Yesterday's same-day metrics + 7-day utilization avg using the exact same helpers.
-  const { yOnRent, yPickups, yReturns, yCollected, collectedSeries, utilization7dAvg } = useMemo(() => {
+  const { yOut, yPickups, yReturns, yCollected, collectedSeries, utilization7dAvg } = useMemo(() => {
     const now = new Date();
     const yesterday = new Date(now);
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayDay = new Date(yesterday);
     yesterdayDay.setHours(12, 0, 0, 0);
 
-    const yOnRent = onRentVehicleIdsAt(bookings || [], yesterday).size;
+    const yOut = fleetStatusCounts(vehicles || [], bookings || [], yesterday).out;
     const yPickups = pickupsOnDay(bookings || [], yesterdayDay).length;
     const yReturns = returnsOnDay(bookings || [], yesterdayDay).length;
     const yCollected = sumCollectedOnDay(payments || [], yesterday);
@@ -66,29 +80,25 @@ export const HeroKpiRail = ({
       days.push(sumCollectedOnDay(payments || [], day));
     }
 
-    // 7-day rolling utilization avg (distinct on-rent vehicles / fleet size, per day)
-    const fleetSize = (vehicles || []).filter((v: { status?: string }) => v.status !== 'retired').length;
+    // 7-day rolling utilization avg: cars out ÷ operational fleet at midday, per day (same rule as today's).
     let utilization7dAvg = 0;
-    if (fleetSize > 0) {
-      let sum = 0;
-      for (let i = 0; i < 7; i++) {
-        const day = new Date(now);
-        day.setDate(day.getDate() - i);
-        day.setHours(12, 0, 0, 0);
-        sum += onRentVehicleIdsAt(bookings || [], day).size / fleetSize;
-      }
-      utilization7dAvg = Math.round((sum / 7) * 100);
+    let sum = 0;
+    let fleetSize = 0;
+    for (let i = 0; i < 7; i++) {
+      const day = new Date(now);
+      day.setDate(day.getDate() - i);
+      day.setHours(12, 0, 0, 0);
+      const counts = fleetStatusCounts(vehicles || [], bookings || [], day);
+      fleetSize = counts.total;
+      if (counts.total > 0) sum += counts.out / counts.total;
     }
+    if (fleetSize > 0) utilization7dAvg = Math.round((sum / 7) * 100);
 
-    return { yOnRent, yPickups, yReturns, yCollected, collectedSeries: days, utilization7dAvg };
+    return { yOut, yPickups, yReturns, yCollected, collectedSeries: days, utilization7dAvg };
   }, [bookings, payments, vehicles]);
 
-  // Suppress noise from silent-void days (avoid endless red 0→0 chips)
-  const _ = isSameDay; // keep import if unused later
-  void _;
-
-  const cells = [
-    { key: "out", label: "Out", value: onRent, delta: onRent - yOnRent, format: identity },
+  const cells: RailCell[] = [
+    { key: "out", label: "Out", value: out, delta: out - yOut, format: identity },
     { key: "pickups", label: "Pickups", value: pickupsToday, delta: pickupsToday - yPickups, format: identity },
     { key: "returns", label: "Returns", value: returnsToday, delta: returnsToday - yReturns, format: identity },
     collectedToday > 0 || yCollected > 0
@@ -97,7 +107,8 @@ export const HeroKpiRail = ({
           label: "Collected",
           value: collectedToday,
           delta: collectedToday - yCollected,
-          format: formatMoney,
+          format: (n: number) => formatCurrency(n),
+          money: true,
           spark: collectedSeries,
         }
       : {
@@ -106,47 +117,45 @@ export const HeroKpiRail = ({
           value: utilization,
           delta: 0,
           format: (n: number) => `${n}%`,
-          subline: `7-day avg: ${utilization7dAvg}%`,
+          subline: `7-day avg ${utilization7dAvg}%`,
         },
   ];
+
+  // When the fourth cell is already Utilization, a line below repeating it adds nothing; it is
+  // only printed when that cell shows Collected instead.
+  const fourthIsUtilization = cells[3].key === "utilization";
 
   return (
     <div className="space-y-2">
     <dl
-      className={cn(
-        "grid grid-cols-2 sm:grid-cols-4 gap-y-4",
-        "divide-y sm:divide-y-0 sm:divide-x divide-border/50",
-      )}
+      className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4 sm:gap-x-0 sm:divide-x sm:divide-border/60"
       aria-label="Today's fleet KPIs"
     >
       {cells.map((cell, i) => (
-        <motion.div
+        <KpiCell
           key={cell.key}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, delay: i * 0.05, ease: "easeOut" }}
+          label={cell.label}
+          value={cell.value}
+          delta={cell.delta}
+          format={cell.format}
+          money={cell.money}
+          subline={cell.subline}
+          spark={cell.spark}
           className={cn(
             "relative px-0 sm:px-5 first:sm:pl-0 last:sm:pr-0 py-2 sm:py-0",
             "min-w-0",
+            // Phone (two columns): one rule across the top of the second row. `divide-y` drew it
+            // above three of the four cells, so the first row was half-ruled.
+            i >= 2 && "border-t border-border/60 sm:border-t-0",
           )}
-        >
-          {"spark" in cell && cell.spark && (
-            <MiniSparkline values={cell.spark} className="absolute inset-x-0 bottom-1 h-6 opacity-[0.18]" />
-          )}
-          <KpiCell
-            label={cell.label}
-            value={cell.value}
-            delta={cell.delta}
-            unit={cell.key === "collected" ? undefined : ""}
-            format={cell.format}
-            delay={i * 0.05}
-          />
-        </motion.div>
+        />
       ))}
     </dl>
-      <p className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground px-0 sm:px-5">
-        Utilization today {utilization}% · 7-day avg {utilization7dAvg}%
-      </p>
+      {!fourthIsUtilization && (
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {joinPresent([`Utilization today ${utilization}%`, `7-day avg ${utilization7dAvg}%`])}
+        </p>
+      )}
     </div>
   );
 };
@@ -155,34 +164,45 @@ interface KpiCellProps {
   label: string;
   value: number;
   delta: number;
-  unit?: string;
   format: (n: number) => string;
-  delay: number;
+  money?: boolean;
+  subline?: string;
+  spark?: number[];
+  className?: string;
 }
 
-const KpiCell = ({ label, value, delta, format, delay }: KpiCellProps) => {
+/**
+ * One group of the description list: `div > dt, dd, dd`. The label comes first in the DOM (so it is
+ * read before its figure); CSS `order` draws the figure on top, as in the shared KpiRail.
+ */
+const KpiCell = ({ label, value, delta, format, money, subline, spark, className }: KpiCellProps) => {
   const { value: animated } = useCountUp({
     end: value,
     duration: 700,
-    delay: delay * 1000 + 80,
+    delay: 80,
     decimals: 0,
   });
   const animatedNum = Number(animated.replace(/,/g, ""));
-  const display = format(Number.isFinite(animatedNum) ? animatedNum : value);
+  const shown = Number.isFinite(animatedNum) ? animatedNum : value;
 
   return (
-    <div className="relative flex flex-col gap-1">
-      <div className="flex items-baseline gap-2">
-        <dd className="text-[2rem] sm:text-[2.125rem] leading-none font-semibold tracking-tight tabular-nums text-foreground m-0">
-          {display}
-        </dd>
-        {delta !== 0 && (
-          <DeltaChip delta={delta} title="vs yesterday" />
+    // data-kpi-cell: the room KpiMoney measures before it shortens a figure.
+    <div className={cn("flex flex-col", className)} data-kpi-cell="">
+      <dt className="order-2 mt-1.5 text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="order-1 m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        {/* Positioned against the cell (which is `relative`), faintly behind the figure. */}
+        {spark && (
+          <MiniSparkline values={spark} className="pointer-events-none absolute inset-x-0 bottom-1 h-6 opacity-[0.18]" />
         )}
-      </div>
-      <dt className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-        {label}
-      </dt>
+        {/* Steps up at lg, not sm: four columns beside the sidebar on a tablet are about 120 px each. */}
+        <span className="relative text-[1.75rem] lg:text-[2.125rem] leading-none font-semibold tracking-tight tabular-nums text-foreground">
+          {money ? <KpiMoney amount={shown} /> : format(shown)}
+        </span>
+        {delta !== 0 && <DeltaChip delta={delta} format={money ? format : undefined} title="vs yesterday" />}
+      </dd>
+      {subline && (
+        <dd className="order-3 m-0 mt-1 text-xs text-muted-foreground tabular-nums">{subline}</dd>
+      )}
     </div>
   );
 };

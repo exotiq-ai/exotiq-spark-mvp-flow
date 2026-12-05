@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
 import { usePartners, type VehiclePartner } from "@/hooks/usePartners";
 
 interface Props {
@@ -17,7 +18,7 @@ interface Props {
 }
 
 const PAYOUT_METHODS = [
-  { value: "ach", label: "ACH / Bank Transfer" },
+  { value: "ach", label: "ACH / bank transfer" },
   { value: "wire", label: "Wire" },
   { value: "check", label: "Check" },
   { value: "stripe", label: "Stripe Connect" },
@@ -68,8 +69,8 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
         toast.success("Partner created");
       }
       onOpenChange(false);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to save partner");
+    } catch (err: unknown) {
+      toast.error(describeError(err, "Could not save the partner"));
     } finally {
       setSaving(false);
     }
@@ -79,7 +80,7 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>{partner ? "Edit Partner" : "New Partner"}</DialogTitle>
+          <DialogTitle>{partner ? "Edit partner" : "New partner"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} id="partner-form" className="space-y-4 py-2">
           <div className="space-y-2">
@@ -97,9 +98,9 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Payout Method</Label>
+            <Label id="p-method">Payout method</Label>
             <Select value={payoutMethod} onValueChange={setPayoutMethod}>
-              <SelectTrigger><SelectValue placeholder="Select method" /></SelectTrigger>
+              <SelectTrigger aria-labelledby="p-method"><SelectValue placeholder="Select method" /></SelectTrigger>
               <SelectContent>
                 {PAYOUT_METHODS.map((m) => (
                   <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
@@ -113,10 +114,10 @@ export function PartnerDialog({ open, onOpenChange, partner }: Props) {
           </div>
           <div className="flex items-center justify-between rounded-md border p-3">
             <div>
-              <div className="text-sm font-medium">Active</div>
+              <div id="p-active" className="text-sm font-medium">Active</div>
               <div className="text-xs text-muted-foreground">Inactive partners won't appear in vehicle assignment.</div>
             </div>
-            <Switch checked={isActive} onCheckedChange={setIsActive} />
+            <Switch checked={isActive} onCheckedChange={setIsActive} aria-labelledby="p-active" />
           </div>
         </form>
         <DialogFooter>

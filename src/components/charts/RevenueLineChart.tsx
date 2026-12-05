@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Area, AreaChart, Line, ReferenceArea } from "recharts";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
-import { useChartData, getRangeBounds, type ChartRange } from "@/hooks/useChartData";
+import { useChartData, type ChartRange } from "@/hooks/useChartData";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
 import { RevenueBreakdownDialog } from "@/components/dialogs/RevenueBreakdownDialog";
 import { exportToCSV } from "@/utils/chartExport";
 import { Download, TrendingUp, TrendingDown } from "lucide-react";
@@ -89,7 +90,9 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
   };
 
   const activeData = viewMode === 'booked' ? revenueData : collectedData;
-  const chartColor = viewMode === 'booked' ? 'hsl(var(--success))' : 'hsl(var(--primary))';
+  // One series, so it is the first chart colour (Gulf Blue) in either view. Green is a status
+  // colour; "booked" used to be drawn in it although nothing about it is a state.
+  const chartColor = 'hsl(var(--chart-1))';
   const chartLabel = viewMode === 'booked' ? 'Booked Revenue' : 'Collected Revenue';
 
   const totalRevenue = activeData.reduce((sum, d) => sum + d.revenue, 0);
@@ -129,19 +132,21 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
     return money(v);
   };
 
+  // Payments is a tab of Bookings. This used to go to /dashboard/payments, which is not a page
+  // (it drew the dashboard under that address); the from/to dates it sent were read by nothing.
   const jumpToPayments = () => {
-    const { start, end } = getRangeBounds(range);
-    const fmt = (d: Date) => d.toISOString().slice(0, 10);
-    navigate(`/dashboard/payments?from=${fmt(start)}&to=${fmt(end)}`);
+    navigate(moduleIdToPath('book', { tab: 'payments' }));
   };
 
   // Compact mode: bare chart for embedding in another tile. No card, no toolbar, no tiles.
+  // It is a picture inside a named control (Home's Revenue card is a button): no accessibility layer, so the
+  // chart is no tab stop and no unnamed "application" inside the button, and hidden from assistive tech.
   if (compact) {
     return (
-      <div className="w-full" style={{ height: compactHeight }} aria-label={`${chartLabel} sparkline`}>
+      <div className="w-full" style={{ height: compactHeight }} aria-hidden="true">
         {hasData ? (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={animatedData} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
+            <AreaChart accessibilityLayer={false} data={animatedData} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
               <defs>
                 <linearGradient id="revenueGradientCompact" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor={chartColor} stopOpacity={0.28} />
@@ -217,7 +222,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
         transition={{ duration: 0.5, ease: "easeOut" }}
       >
         <Card
-          className="p-6 border-2 border-border shadow-sm overflow-hidden"
+          className="p-6 border border-border overflow-hidden"
           role="region"
           aria-label={`Revenue trend chart for ${range}`}
         >
@@ -233,7 +238,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
                 {deltaPct !== null && (
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      deltaPct >= 0 ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'
+                      deltaPct >= 0 ? 'bg-success/10 text-success-text' : 'bg-destructive/10 text-destructive-text'
                     }`}
                     title={`${chartLabel} vs prior ${range}`}
                   >
@@ -254,7 +259,7 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
                     key={r.key}
                     onClick={() => setRange(r.key)}
                     className={`px-2 py-1 text-xs rounded-sm transition-colors ${
-                      range === r.key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                      range === r.key ? 'bg-primary/10 text-primary-text font-medium' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {r.label}
@@ -324,9 +329,9 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
             transition={{ duration: 0.4, delay: 0.2 }}
           >
             <div className="p-2 sm:p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-              <p className="text-[10px] sm:text-xs text-muted-foreground mb-1">Range Total ({range})</p>
+              <p className="text-xs text-muted-foreground mb-1">Range Total ({range})</p>
               <motion.p
-                className="text-lg sm:text-2xl font-bold text-primary"
+                className="text-lg sm:text-2xl font-bold text-foreground tabular-nums"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.5 }}
@@ -335,9 +340,9 @@ export const RevenueLineChart = ({ compact = false, compactRange = "30D", compac
               </motion.p>
             </div>
             <div className="p-2 sm:p-3 rounded-lg bg-muted/30 hover:bg-muted/50 transition-colors">
-              <p className="text-[10px] sm:text-xs text-muted-foreground mb-1">Avg/Day</p>
+              <p className="text-xs text-muted-foreground mb-1">Avg/Day</p>
               <motion.p
-                className="text-lg sm:text-2xl font-bold"
+                className="text-lg sm:text-2xl font-bold tabular-nums"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.6 }}

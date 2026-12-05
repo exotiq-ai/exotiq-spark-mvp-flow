@@ -389,7 +389,7 @@ export const InteractiveModuleTour = ({ onModuleChange }: InteractiveModuleTourP
               >
                 {/* Icon + Title row */}
                 <div className="flex items-center gap-4 mb-4">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-accent">
+                  <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary">
                     <Icon className="h-6 w-6 text-white" />
                   </div>
                   <div className="flex-1">

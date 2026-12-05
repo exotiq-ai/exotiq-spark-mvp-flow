@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { vehicleDisplayName } from '@/lib/vehicleDisplayName';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTeam } from '@/contexts/TeamContext';
@@ -24,19 +25,30 @@ import {
   Search,
   Camera,
   AlertTriangle,
-  Timer,
-  CheckCircle2,
   Calendar,
   Car,
 } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Tables } from '@/integrations/supabase/types';
+import { INSPECTION_COPY, inspectionKindLabel } from '@/lib/inspectionLabels';
+import { KpiRail } from '@/components/common/KpiRail';
+import { averageInspectionMs, formatAverageInspectionTime, inspectionKpis, NO_INSPECTION_TIME } from '@/lib/fleetTabKpis';
+import { vehicleSubtitle } from '@/lib/fleetCardStatus';
 
 type Vehicle = Tables<'vehicles'>;
 
 interface InspectionsTabProps {
   vehicles: Vehicle[];
 }
+
+/** Sentence-case words for the vehicle status in the picker, never the database key. */
+const VEHICLE_STATUS_LABEL: Record<string, string> = {
+  available: 'Available',
+  rented: 'On rental',
+  booked: 'Booked',
+  maintenance: 'In maintenance',
+  retired: 'Retired',
+};
 
 export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
   const { currentTeam } = useTeam();
@@ -104,7 +116,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
   // Compute stats
   const inspectionStats = useMemo(() => {
     if (!recentInspections?.length) {
-      return { total: 0, pendingReview: 0, damageCount: 0, avgTime: '-' };
+      return { total: 0, pendingReview: 0, damageCount: 0, avgTime: NO_INSPECTION_TIME };
     }
 
     const thisMonth = new Date();
@@ -124,21 +136,8 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
       0
     );
 
-    // Calculate average completion time
-    const completedWithTime = recentInspections.filter(
-      i => i.started_at && i.completed_at
-    );
-    let avgTime = '-';
-    if (completedWithTime.length > 0) {
-      const totalMs = completedWithTime.reduce((acc, i) => {
-        const start = new Date(i.started_at!).getTime();
-        const end = new Date(i.completed_at!).getTime();
-        return acc + (end - start);
-      }, 0);
-      const avgMs = totalMs / completedWithTime.length;
-      const avgMinutes = Math.round(avgMs / 60000);
-      avgTime = `~${avgMinutes} min`;
-    }
+    // Average completion time: "—" with nothing timed, "< 1 min" under a minute, never "~0 min".
+    const avgTime = formatAverageInspectionTime(averageInspectionMs(recentInspections));
 
     return {
       total: monthlyInspections.length,
@@ -192,10 +191,9 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
     refetchInspections();
   };
 
-  const getVehicleDisplayName = (vehicle: { name?: string; make?: string; model?: string; year?: number } | null) => {
-    if (!vehicle) return 'Unknown Vehicle';
-    return vehicle.name || [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ');
-  };
+  // One name per car on every screen (src/lib/vehicleDisplayName.ts).
+  const getVehicleDisplayName = (vehicle: { name?: string; make?: string; model?: string; year?: number } | null) =>
+    vehicleDisplayName(vehicle);
 
   // If a vehicle is selected, show the InspectionWidget
   if (selectedInspectionVehicle) {
@@ -205,9 +203,9 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
           <div className="flex items-center gap-3">
             <VehicleThumbnail vehicleName={selectedInspectionVehicle.name} imageUrl={selectedInspectionVehicle.image_url} size="lg" />
             <div>
-              <h3 className="font-semibold">{selectedInspectionVehicle.name}</h3>
+              <h2 className="font-semibold">{selectedInspectionVehicle.name}</h2>
               <p className="text-sm text-muted-foreground">
-                {inspectionDirection === 'check_in' ? 'Check-In' : 'Check-Out'} Inspection
+                {INSPECTION_COPY[inspectionDirection].title}
               </p>
             </div>
           </div>
@@ -227,114 +225,70 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
 
   return (
     <div className="space-y-6">
-      {/* Stats Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="p-4 bg-muted/30">
-          <div className="flex items-center gap-2 mb-1">
-            <ClipboardCheck className="h-4 w-4 text-primary" />
-            <span className="text-xs text-muted-foreground">This Month</span>
-          </div>
-          <div className="text-2xl font-bold">{inspectionStats.total}</div>
-        </Card>
-        
-        <Card className="p-4 bg-muted/30">
-          <div className="flex items-center gap-2 mb-1">
-            <CheckCircle2 className="h-4 w-4 text-warning" />
-            <span className="text-xs text-muted-foreground">Pending Review</span>
-          </div>
-          <div className="text-2xl font-bold">{inspectionStats.pendingReview}</div>
-        </Card>
-        
-        <Card className="p-4 bg-muted/30">
-          <div className="flex items-center gap-2 mb-1">
-            <AlertTriangle className="h-4 w-4 text-destructive" />
-            <span className="text-xs text-muted-foreground">Damage Items</span>
-          </div>
-          <div className="text-2xl font-bold">{inspectionStats.damageCount}</div>
-        </Card>
-        
-        <Card className="p-4 bg-muted/30">
-          <div className="flex items-center gap-2 mb-1">
-            <Timer className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xs text-muted-foreground">Avg Time</span>
-          </div>
-          <div className="text-2xl font-bold">{inspectionStats.avgTime}</div>
-        </Card>
+      {/* Summary: drawn only once there is something to count */}
+      <KpiRail label="Inspection totals" items={inspectionKpis(inspectionStats)} />
+
+      {/* The two start actions: equal outline buttons, named by the job. On this tab "check_in" is the
+          inspection before the renter takes the car (saved as pre_rental, available cars listed first)
+          and "check_out" is the one on return (post_rental, rented cars first). */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-11 justify-start"
+            onClick={() => handleStartInspection('check_in')}
+          >
+            <ArrowUpFromLine className="h-4 w-4 mr-2" />
+            {INSPECTION_COPY.check_in.start}
+          </Button>
+          <p className="mt-1.5 text-xs text-muted-foreground">{INSPECTION_COPY.check_in.description}</p>
+        </div>
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full h-11 justify-start"
+            onClick={() => handleStartInspection('check_out')}
+          >
+            <ArrowDownToLine className="h-4 w-4 mr-2" />
+            {INSPECTION_COPY.check_out.start}
+          </Button>
+          <p className="mt-1.5 text-xs text-muted-foreground">{INSPECTION_COPY.check_out.description}</p>
+        </div>
       </div>
 
-      {/* Quick Action Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card 
-          className="card-premium p-6 border-success/30 hover:border-success/50 cursor-pointer transition-colors"
-          onClick={() => handleStartInspection('check_in')}
-        >
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-success/10">
-              <ArrowDownToLine className="h-6 w-6 text-success" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-lg mb-1">Check-In Inspection</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Vehicle arriving - document condition before handoff
-              </p>
-              <Button className="bg-success hover:bg-success/90 text-success-foreground">
-                <Camera className="h-4 w-4 mr-2" />
-                Start Check-In
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        <Card 
-          className="card-premium p-6 border-primary/30 hover:border-primary/50 cursor-pointer transition-colors"
-          onClick={() => handleStartInspection('check_out')}
-        >
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-primary/10">
-              <ArrowUpFromLine className="h-6 w-6 text-primary" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-lg mb-1">Check-Out Inspection</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                Vehicle departing - document condition at return
-              </p>
-              <Button className="btn-premium">
-                <Camera className="h-4 w-4 mr-2" />
-                Start Check-Out
-              </Button>
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* Recent Inspections */}
-      <Card className="card-module p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-primary" />
-            Recent Inspections
-          </h3>
+      {/* Recent inspections: flat rows in one surface */}
+      <Card variant="flat" className="p-4 sm:p-6">
+        <div className="flex items-baseline gap-2 mb-2">
+          {/* The count sits beside the heading, not inside it (it used to be read as "Recent inspections3"). */}
+          <h2 className="section-title">Recent inspections</h2>
           {recentInspections && recentInspections.length > 0 && (
-            <Badge variant="secondary">{recentInspections.length}</Badge>
+            <span
+              className="text-sm text-muted-foreground tabular-nums"
+              aria-label={`${recentInspections.length} ${recentInspections.length === 1 ? 'inspection' : 'inspections'}`}
+            >
+              {recentInspections.length}
+            </span>
           )}
         </div>
 
         {!recentInspections || recentInspections.length === 0 ? (
           <EmptyState
-            icon={<ClipboardCheck className="h-16 w-16" />}
-            title="No Inspections Yet"
+            icon={ClipboardCheck}
+            title="No inspections yet"
             description="Start documenting vehicle conditions with guided photo capture"
             action={{
-              label: "Start First Inspection",
+              label: "Start first inspection",
               onClick: () => handleStartInspection('check_in'),
             }}
           />
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-border/60">
             {recentInspections.map((inspection) => (
               <div
                 key={inspection.id}
-                className="p-3 sm:p-4 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors"
+                className="py-3 last:pb-0"
               >
                 <div className="flex items-center gap-3">
                   <VehicleThumbnail
@@ -345,26 +299,19 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium truncate">
+                      <span className="row-title text-sm truncate">
                         {getVehicleDisplayName(inspection.vehicles)}
                       </span>
-                      <Badge
-                        variant="outline"
-                        className={
-                          inspection.inspection_direction === 'check_in'
-                            ? 'border-success/50 text-success'
-                            : 'border-primary/50 text-primary'
-                        }
-                      >
-                        {inspection.inspection_direction === 'check_in' ? 'Check-In' : 'Check-Out'}
+                      <Badge variant="outline" className="border-border text-foreground">
+                        {inspectionKindLabel(inspection.inspection_type)}
                       </Badge>
                       {inspection.status === 'completed' && !inspection.reviewed_at && (
-                        <Badge variant="outline" className="border-warning/50 text-warning">
-                          Pending Review
+                        <Badge variant="outline" className="border-warning/50 text-warning-text">
+                          Pending review
                         </Badge>
                       )}
                     </div>
-                    <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 mt-1 text-sm text-muted-foreground tabular-nums">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
                         {inspection.created_at
@@ -376,7 +323,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                         {inspection.photoCount} photos
                       </span>
                       {inspection.damageCount > 0 && (
-                        <span className="flex items-center gap-1 text-destructive">
+                        <span className="flex items-center gap-1 text-destructive-text">
                           <AlertTriangle className="h-3 w-3" />
                           {inspection.damageCount} damage
                         </span>
@@ -395,7 +342,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Select Vehicle for {inspectionDirection === 'check_in' ? 'Check-In' : 'Check-Out'}
+              Select vehicle: {INSPECTION_COPY[inspectionDirection].title.toLowerCase()}
             </DialogTitle>
           </DialogHeader>
           
@@ -403,6 +350,7 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search vehicles..."
+              aria-label="Search vehicles"
               value={vehicleSearchTerm}
               onChange={(e) => setVehicleSearchTerm(e.target.value)}
               className="pl-9"
@@ -416,35 +364,38 @@ export const InspectionsTab = ({ vehicles }: InspectionsTabProps) => {
                 <p className="text-muted-foreground">No vehicles found</p>
               </div>
             ) : (
-              <div className="space-y-2">
-                {sortedVehicles.map((vehicle) => (
-                  <div
-                    key={vehicle.id}
-                    onClick={() => handleVehicleSelect(vehicle)}
-                    className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
-                  >
-                    <VehicleThumbnail vehicleName={vehicle.name} imageUrl={vehicle.image_url} size="avatar" />
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium truncate">{vehicle.name}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {vehicle.year} {vehicle.make} {vehicle.model}
-                      </div>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={
-                        vehicle.status === 'available'
-                          ? 'border-success/50 text-success'
-                          : vehicle.status === 'rented'
-                          ? 'border-primary/50 text-primary'
-                          : 'border-muted-foreground/50 text-muted-foreground'
-                      }
+              <ul className="divide-y divide-border/60">
+                {sortedVehicles.map((vehicle) => {
+                  const subtitle = vehicleSubtitle(vehicle.name, vehicle);
+                  return (
+                  <li key={vehicle.id}>
+                    <button
+                      type="button"
+                      onClick={() => handleVehicleSelect(vehicle)}
+                      className="flex w-full items-center gap-3 py-3 text-left hover:bg-muted/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                     >
-                      {vehicle.status}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
+                      <VehicleThumbnail vehicleName={vehicle.name} imageUrl={vehicle.image_url} size="avatar" />
+                      <span className="flex-1 min-w-0">
+                        <span className="row-title block text-sm truncate">{vehicle.name}</span>
+                        {subtitle && <span className="block text-sm text-muted-foreground truncate">{subtitle}</span>}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={
+                          vehicle.status === 'available'
+                            ? 'border-success/50 text-success-text'
+                            : vehicle.status === 'rented'
+                            ? 'border-primary/50 text-primary-text'
+                            : 'border-muted-foreground/50 text-muted-foreground'
+                        }
+                      >
+                        {VEHICLE_STATUS_LABEL[vehicle.status] ?? 'Unavailable'}
+                      </Badge>
+                    </button>
+                  </li>
+                  );
+                })}
+              </ul>
             )}
           </ScrollArea>
 

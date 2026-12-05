@@ -146,7 +146,7 @@ export const FloatingLabelInput = React.forwardRef<HTMLInputElement, FloatingLab
           className={cn(
             "absolute left-4 transition-all duration-200 pointer-events-none text-muted-foreground",
             (isFocused || hasValue || props.value)
-              ? "top-2 text-xs text-primary"
+              ? "top-2 text-xs text-primary-text"
               : "top-1/2 -translate-y-1/2 text-sm"
           )}
         >

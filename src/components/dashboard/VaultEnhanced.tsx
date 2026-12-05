@@ -19,20 +19,16 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { AskRariQuickAction } from "@/components/common/AskRariQuickAction";
 import { useToast } from "@/hooks/use-toast";
 import { DocumentPreviewDialog } from "@/components/common/DocumentPreviewDialog";
-import { SkeletonCard, SkeletonMetric } from "@/components/ui/skeleton-card";
-import { EmptyState } from "@/components/common/EmptyState";
+import { SkeletonModuleBody } from "@/components/ui/skeleton-specialized";
 import { AwaitingSignatureBanner } from "@/components/dashboard/AwaitingSignatureBanner";
+import { ModuleHeader } from "@/components/dashboard/ModuleHeader";
 import { TenantDocumentSigner } from "@/components/signing/TenantDocumentSigner";
 import { 
-  Shield, 
   FileText, 
   AlertTriangle, 
-  CheckCircle,
   Upload,
   Eye,
   Download,
-  Calendar,
-  ArrowRight,
   CreditCard,
   UserCheck,
   ChevronDown,
@@ -41,8 +37,14 @@ import {
   Search
 } from "lucide-react";
 
-const EXPIRING_SOON_DAYS = 30;
-const CATEGORY_TYPES = ['Insurance', 'Registration', 'Inspection', 'License'];
+import { EXPIRING_SOON_DAYS, documentRowStatus } from "@/lib/vaultCompliance";
+import { formatDay, sentenceCase } from "@/lib/statusLabels";
+import { InlineList } from "@/components/common/InlineList";
+import { SECTION_CARD, SECTION_CARD_EMPTY, SECTION_CARD_HEADER, SECTION_CARD_INSET, SECTION_CARD_LIST } from "@/lib/homeSurface";
+import { cn } from "@/lib/utils";
+
+/** Documents mounted per step; "Show more" adds the next step. */
+const DOCUMENT_PAGE_SIZE = 20;
 
 export const VaultEnhanced = () => {
   const { documents, vehicles, uploadDocument, deleteDocument, loading } = useLocationFilteredFleet();
@@ -64,6 +66,9 @@ export const VaultEnhanced = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [previewDoc, setPreviewDoc] = useState<{ url: string; name: string } | null>(null);
   const [signDocId, setSignDocId] = useState<string | null>(null);
+  const [docsShown, setDocsShown] = useState(DOCUMENT_PAGE_SIZE);
+  // While a signature request is waiting, "Review and sign" is the one filled button; Upload steps down.
+  const [signaturePending, setSignaturePending] = useState(false);
 
   // Deep-link: ?sign=<tenantDocId> opens the signing ceremony
   useEffect(() => {
@@ -76,25 +81,15 @@ export const VaultEnhanced = () => {
     }
   }, [searchParams, setSearchParams]);
 
-  // Deep-link: read view param to auto-select tab
+  // The open tab lives in the address as ?tab=<id>; the shared tab bar reads and writes it, and still
+  // honours the older ?view=<id> links (`urlAliases` below). The one thing left to do here is the
+  // legacy name ?view=damage, which is the Claims tab.
   useEffect(() => {
-    const view = searchParams.get('view');
-    if (view === 'claims' || view === 'damage') {
-      setActiveTab('claims');
-      const newParams = new URLSearchParams(searchParams);
-      newParams.delete('view');
-      setSearchParams(newParams, { replace: true });
-    } else if (view === 'payments') {
-      setActiveTab('payments');
-      const newParams = new URLSearchParams(searchParams);
-      newParams.delete('view');
-      setSearchParams(newParams, { replace: true });
-    } else if (view === 'verification') {
-      setActiveTab('verification');
-      const newParams = new URLSearchParams(searchParams);
-      newParams.delete('view');
-      setSearchParams(newParams, { replace: true });
-    }
+    if (searchParams.get('view') !== 'damage') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('view');
+    next.set('tab', 'claims');
+    setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
   // Calculate urgent alert from real documents
@@ -119,7 +114,7 @@ export const VaultEnhanced = () => {
     const vehicleName = vehicle ? `${vehicle.year || ''} ${vehicle.make || ''} ${vehicle.model || ''}`.trim() : null;
 
     return {
-      title: `${doc.type || 'Document'} Expiring Soon`,
+      title: `${sentenceCase(doc.type) || 'Document'} expiring soon`,
       document: doc.name,
       vehicle: vehicleName,
       daysLeft,
@@ -127,79 +122,11 @@ export const VaultEnhanced = () => {
     };
   }, [documents, vehicles]);
 
-  // Compliance score
-  const complianceScore = useMemo(() => {
-    const now = new Date();
-    const docs = documents || [];
-    
-    if (docs.length === 0) {
-      return { percentage: 0, status: "empty", itemsCompliant: 0, itemsTotal: 0 };
-    }
-
-    const compliantDocs = docs.filter(d => {
-      if (!d.expires_at) return true;
-      return new Date(d.expires_at) > now;
-    }).length;
-
-    const percentage = Math.round((compliantDocs / docs.length) * 100);
-    
-    return {
-      percentage,
-      status: percentage >= 80 ? "good" : percentage >= 50 ? "warning" : "critical",
-      itemsCompliant: compliantDocs,
-      itemsTotal: docs.length
-    };
-  }, [documents]);
-
-  // Categories
-  const categories = useMemo(() => {
-    const now = new Date();
-    const docs = documents || [];
-    
-    return CATEGORY_TYPES.map(categoryName => {
-      const categoryDocs = docs.filter(d => 
-        d.type?.toLowerCase().includes(categoryName.toLowerCase()) ||
-        d.type?.toLowerCase().includes(categoryName.slice(0, -1).toLowerCase())
-      );
-      
-      const expired = categoryDocs.filter(d => 
-        d.expires_at && new Date(d.expires_at) < now
-      ).length;
-      
-      const expiring = categoryDocs.filter(d => {
-        if (!d.expires_at) return false;
-        const expiry = new Date(d.expires_at);
-        const daysUntil = (expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
-        return daysUntil > 0 && daysUntil <= EXPIRING_SOON_DAYS;
-      }).length;
-      
-      const compliant = categoryDocs.length - expired - expiring;
-      
-      let status: "compliant" | "warning" | "urgent" = "compliant";
-      if (expired > 0) status = "urgent";
-      else if (expiring > 0) status = "warning";
-      
-      const iconMap: Record<string, any> = {
-        'Insurance': Shield,
-        'Registration': FileText,
-        'Inspection': CheckCircle,
-        'License': AlertTriangle
-      };
-      
-      return {
-        name: categoryName,
-        status,
-        items: categoryDocs.length,
-        expiring: expiring + expired,
-        icon: iconMap[categoryName] || FileText
-      };
-    });
-  }, [documents]);
-
   // Filter documents by search
+  // Every matching document; the list mounts DOCUMENT_PAGE_SIZE at a time and says how many there are.
   const filteredDocuments = useMemo(() => {
     const docs = Array.isArray(documents) ? documents : [];
-    if (!searchQuery.trim()) return docs.slice(0, 20);
+    if (!searchQuery.trim()) return docs;
     
     const q = searchQuery.toLowerCase();
     return docs.filter(d =>
@@ -208,8 +135,13 @@ export const VaultEnhanced = () => {
       (d as any).doc_ref?.toLowerCase().includes(q) ||
       (d as any).signed_by_name?.toLowerCase().includes(q) ||
       (d as any).booking_id?.toLowerCase().includes(q)
-    ).slice(0, 20);
+    );
   }, [documents, searchQuery]);
+
+  useEffect(() => { setDocsShown(DOCUMENT_PAGE_SIZE); }, [searchQuery]);
+  const shownDocuments = filteredDocuments.slice(0, docsShown);
+  const now = new Date();
+  const documentsLeft = filteredDocuments.length - shownDocuments.length;
 
   const handleDownload = async (doc: any) => {
     if (!doc.file_url) {
@@ -240,23 +172,12 @@ export const VaultEnhanced = () => {
     }
   };
 
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  };
-
   if (loading) {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <div className="h-12 bg-muted/50 rounded-lg animate-pulse" />
-        <SkeletonCard />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-          <SkeletonMetric />
-        </div>
+      <div className="space-y-4" aria-busy="true">
+        <ModuleHeader title="Vault" />
+        {/* The loaded Documents tab has no summary figures: tab bar, then rows. */}
+        <SkeletonModuleBody figures={0} rows={6} />
       </div>
     );
   }
@@ -285,58 +206,64 @@ export const VaultEnhanced = () => {
         />
       )}
 
+      <div className="space-y-4">
+      {/* One visible page title, the same in every module. */}
+      <ModuleHeader title="Vault" />
+
       <ModuleTabs
         tabs={[
-          { id: "documents", label: "Documents", shortLabel: "Docs", icon: FileText },
-          { id: "payments", label: "Payments", shortLabel: "Pay", icon: CreditCard },
-          { id: "verification", label: "Verification", shortLabel: "ID", icon: UserCheck },
+          // Phone labels are the desktop names, shortened but never renamed.
+          { id: "documents", label: "Documents", shortLabel: "Documents", icon: FileText },
+          { id: "payments", label: "Payments", shortLabel: "Payments", icon: CreditCard },
+          { id: "verification", label: "Verification", shortLabel: "Verify", icon: UserCheck },
           { id: "claims", label: "Claims", shortLabel: "Claims", icon: AlertTriangle },
         ]}
         defaultValue="documents"
         value={activeTab}
         onValueChange={setActiveTab}
+        urlAliases={["view"]}
         data-tour="vault-tabs"
       >
         <TabsContent value="documents" className="space-y-4 sm:space-y-6">
-      <AwaitingSignatureBanner />
+      <AwaitingSignatureBanner onPendingChange={setSignaturePending} />
 
       {/* Compact Urgent Alert */}
       {urgentAlert && !alertDismissed && (
         <Collapsible open={alertExpanded} onOpenChange={setAlertExpanded}>
-          <Card className="border-l-4 border-l-warning bg-warning/5 overflow-hidden">
-            <CollapsibleTrigger asChild>
-              <div className="flex items-center justify-between p-3 cursor-pointer hover:bg-muted/30 transition-colors">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="p-1.5 bg-warning/20 rounded-lg flex-shrink-0">
-                    <AlertTriangle className="h-4 w-4 text-warning" />
-                  </div>
+          <Card variant="flat" className="border-warning/40 bg-warning/5 overflow-hidden">
+            <div className="flex items-center justify-between gap-1 pr-2">
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 p-3 text-left hover:bg-muted/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <AlertTriangle className="h-4 w-4 flex-shrink-0 text-warning-text" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-sm truncate">{urgentAlert.title}</span>
-                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                      <span className={`text-xs font-semibold tabular-nums whitespace-nowrap ${urgentAlert.priority === "high" ? "text-destructive-text" : "text-warning-text"}`}>
                         {urgentAlert.daysLeft}d left
-                      </Badge>
+                      </span>
                     </div>
                     <p className="text-xs text-muted-foreground truncate">{urgentAlert.document}</p>
                   </div>
-                </div>
-                <div className="flex items-center gap-1 flex-shrink-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7"
-                    onClick={(e) => { e.stopPropagation(); setAlertDismissed(true); }}
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
                   {alertExpanded ? (
-                    <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                    <ChevronUp className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
                   ) : (
-                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                    <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
                   )}
-                </div>
-              </div>
-            </CollapsibleTrigger>
+                </button>
+              </CollapsibleTrigger>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 flex-shrink-0 lg:h-8 lg:w-8"
+                aria-label="Dismiss this alert"
+                onClick={() => setAlertDismissed(true)}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </div>
             <CollapsibleContent>
               <div className="px-3 pb-3 pt-0 space-y-3">
                 {urgentAlert.vehicle && (
@@ -344,198 +271,144 @@ export const VaultEnhanced = () => {
                     Vehicle: {urgentAlert.vehicle}
                   </div>
                 )}
-                <div className="flex gap-2">
-                  <Button 
-                    size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => setShowUploadDialog(true)}
-                  >
-                    <Upload className="w-3 h-3 mr-1.5" />
-                    Renew Now
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    className="h-8 text-xs"
-                  >
-                    View Details
-                    <ArrowRight className="w-3 h-3 ml-1.5" />
-                  </Button>
-                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-10 text-xs lg:min-h-8"
+                  onClick={() => setShowUploadDialog(true)}
+                >
+                  <Upload className="w-3 h-3 mr-1.5" aria-hidden="true" />
+                  Upload the renewal
+                </Button>
               </div>
             </CollapsibleContent>
           </Card>
         </Collapsible>
       )}
 
-      {/* Compliance Score */}
-      <Card className="card-premium p-4 sm:p-6" data-tour="compliance-overview">
-        <div className="flex items-center justify-between mb-4 sm:mb-6">
-          <h3 className="text-lg sm:text-xl font-semibold">Compliance Overview</h3>
-          {complianceScore.itemsTotal > 0 && (
-            <Badge className={
-              complianceScore.status === 'good' ? 'bg-success/10 text-success' : 
-              complianceScore.status === 'warning' ? 'bg-warning/10 text-warning' : 
-              'bg-destructive/10 text-destructive'
-            }>
-              {complianceScore.status === 'good' ? 'GOOD' : complianceScore.status === 'warning' ? 'NEEDS ATTENTION' : 'CRITICAL'}
-            </Badge>
-          )}
-        </div>
+      {/* Compliance: one block, one score (src/lib/vaultCompliance.ts) */}
+      <div data-tour="compliance-overview">
+        <ComplianceStackedBar onUpload={() => setShowUploadDialog(true)} />
+      </div>
 
-        {complianceScore.itemsTotal === 0 ? (
-          <div className="flex flex-col items-center justify-center py-8 text-center">
-            <div className="p-4 rounded-full bg-muted/50 mb-4">
-              <Shield className="w-10 h-10 text-muted-foreground" />
-            </div>
-            <h4 className="text-lg font-semibold mb-2">No Documents Tracked</h4>
-            <p className="text-sm text-muted-foreground max-w-md mb-4">
-              Upload documents to start tracking compliance for your fleet.
-            </p>
-            <Button onClick={() => setShowUploadDialog(true)}>
-              <Upload className="w-4 h-4 mr-2" />
-              Upload Document
-            </Button>
+      {/* Documents: one card. Its header holds the title, the count, Upload and the search; the documents are
+          hairline rows on the card's inset (round 16, cards). */}
+      <section aria-labelledby="vault-documents-heading" className={SECTION_CARD}>
+        <div className={cn(SECTION_CARD_HEADER, "items-center justify-between gap-3")}>
+          {/* The count beside the heading, not inside it. */}
+          <div className="flex items-baseline gap-2">
+            <h2 id="vault-documents-heading" className="text-lg font-semibold">Documents</h2>
+            {filteredDocuments.length > 0 && (
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {documentsLeft > 0 ? `${shownDocuments.length} of ${filteredDocuments.length}` : filteredDocuments.length}
+              </span>
+            )}
           </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-center mb-4 sm:mb-6">
-              <div className="relative text-center">
-                <div className="text-4xl sm:text-6xl font-bold text-primary">{complianceScore.percentage}%</div>
-                <div className="text-xs sm:text-sm text-muted-foreground mt-1 sm:mt-2">
-                  {complianceScore.itemsCompliant} of {complianceScore.itemsTotal} items compliant
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4">
-              {categories.map((category) => (
-                <div key={category.name} className="p-3 sm:p-4 rounded-lg sm:rounded-xl bg-muted/30 text-center hover-scale cursor-pointer">
-                  <category.icon className={`h-5 w-5 sm:h-6 sm:w-6 mx-auto mb-1 sm:mb-2 ${
-                    category.items === 0 ? 'text-muted-foreground' :
-                    category.status === 'compliant' ? 'text-success' :
-                    category.status === 'warning' ? 'text-warning' : 'text-destructive'
-                  }`} />
-                  <div className="font-semibold text-xs sm:text-sm mb-0.5 sm:mb-1">{category.name}</div>
-                  <div className="text-[10px] sm:text-xs text-muted-foreground">
-                    {category.items > 0 ? `${category.items} items` : 'No docs'}
-                  </div>
-                  {category.expiring > 0 && (
-                    <div className="text-[10px] sm:text-xs text-warning mt-0.5 sm:mt-1">{category.expiring} expiring</div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </Card>
-
-      {/* Compliance Distribution Chart */}
-      <ComplianceStackedBar />
-
-      {/* Documents List */}
-      <Card className="card-premium p-4 sm:p-6">
-        <div className="flex items-center justify-between mb-4 sm:mb-6 gap-2">
-          <h3 className="text-lg sm:text-xl font-semibold">Documents</h3>
-          <Button 
-            className="btn-premium hover-scale text-xs sm:text-sm px-3 sm:px-4"
+          <Button
+            variant={signaturePending ? "outline" : "default"}
+            className="min-h-10 lg:min-h-9"
             onClick={() => setShowUploadDialog(true)}
           >
-            <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4 mr-1.5 sm:mr-2" />
+            <Upload className="w-4 h-4 mr-2" aria-hidden="true" />
             Upload
           </Button>
+
+          {/* Search: the header's second line, the full width of the card. */}
+          <div className="relative basis-full">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <Input
+              aria-label="Search documents by name, type, doc ref or signer"
+              placeholder="Search documents"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
         </div>
 
-        {/* Search */}
-        <div className="relative mb-4">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search by name, type, doc ref, signer..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-        
-        <div className="space-y-3 sm:space-y-4">
-          {filteredDocuments.length === 0 ? (
-            <EmptyState
-              icon={<FileText className="h-12 w-12 sm:h-16 sm:w-16" />}
-              title={searchQuery ? "No documents match your search" : "No documents yet"}
-              description={searchQuery ? "Try a different search term." : "Upload your first document to track insurance, registration, inspections, and compliance."}
-              action={!searchQuery ? {
-                label: "Upload Document",
-                onClick: () => setShowUploadDialog(true)
-              } : undefined}
-            />
-          ) : (
-            filteredDocuments.map((doc, index) => (
-            <div key={index} className="p-3 sm:p-4 rounded-lg sm:rounded-xl bg-muted/30 border border-primary/10 hover-scale cursor-pointer">
-              <div className="flex items-start justify-between gap-2 mb-2 sm:mb-3">
-                <div className="flex items-start gap-2 sm:gap-3 min-w-0 flex-1">
-                  <div className="p-1.5 sm:p-2 bg-primary/10 rounded-lg flex-shrink-0">
-                    <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-semibold text-sm sm:text-base truncate">{doc.name}</h4>
-                      {(doc as any).is_default && (
-                        <Badge variant="secondary" className="text-[10px] px-1.5 py-0 flex-shrink-0">Default</Badge>
-                      )}
-                    </div>
-                    <p className="text-[10px] sm:text-xs text-muted-foreground">
-                      {(doc as any).doc_ref && <span className="font-mono">{(doc as any).doc_ref} • </span>}
-                      {doc.type?.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())} • {formatDate(doc.created_at)}
-                      {(doc as any).signed_by_name && ` • Signed by ${(doc as any).signed_by_name}`}
+        {filteredDocuments.length === 0 ? (
+          // An empty card keeps its header; one muted line says why (Upload is in the header).
+          <p className={SECTION_CARD_EMPTY}>
+            {searchQuery
+              ? "No documents match your search. Try a different search term."
+              : "No documents yet. Upload your first document to track insurance, registration, inspections, and compliance."}
+          </p>
+        ) : (
+          <>
+          <ul className={SECTION_CARD_LIST}>
+            {shownDocuments.map((row) => {
+              // Signing fields are on the row but not yet in the generated document type.
+              const doc = row as typeof row & {
+                signed_at?: string | null;
+                signed_by_name?: string | null;
+                doc_ref?: string | null;
+                is_default?: boolean | null;
+              };
+              // Badge and date line from one dated rule, the one the compliance block above counts with.
+              const { badge: status, dateLine } = documentRowStatus(doc, now);
+              return (
+                // Phone: the name gets the full width and two lines; the status and the two actions sit on
+                // their own row underneath. From sm they move back beside the name.
+                <li key={doc.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 py-3 sm:flex-nowrap", SECTION_CARD_INSET)}>
+                  <FileText className="hidden h-4 w-4 shrink-0 text-muted-foreground sm:block" aria-hidden="true" />
+                  <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                    {/* The name has the full width: "Default" is on the detail line, so a long file name with no
+                        spaces no longer breaks one letter from its end beside it (round 5, sonnet-B R5-5). */}
+                    <p className="row-title line-clamp-2 min-w-0 text-sm [overflow-wrap:anywhere] sm:line-clamp-1">{doc.name}</p>
+                    <InlineList
+                      className="text-xs text-muted-foreground"
+                      items={[
+                        doc.is_default && <span className="font-medium text-foreground">Default</span>,
+                        doc.doc_ref && <span className="font-mono">{doc.doc_ref}</span>,
+                        doc.type && sentenceCase(doc.type),
+                        <span className="tabular-nums">{formatDay(doc.created_at, "No date")}</span>,
+                        doc.signed_by_name && `Signed by ${doc.signed_by_name}`,
+                      ]}
+                    />
+                    <p
+                      className={`mt-0.5 text-xs tabular-nums ${status.variant === "destructive" ? "text-destructive-text" : "text-muted-foreground"}`}
+                    >
+                      {dateLine}
                     </p>
                   </div>
-                </div>
-                <Badge className={`text-[10px] sm:text-xs flex-shrink-0 ${
-                  (doc as any).signed_at ? 'bg-primary/10 text-primary' :
-                  doc.status === 'active' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'
-                }`}>
-                  {(doc as any).signed_at ? 'Signed' : doc.status}
-                </Badge>
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div className="flex items-center text-[10px] sm:text-xs text-muted-foreground">
-                  {(doc as any).signed_at ? (
-                    <>
-                      <Calendar className="w-3 h-3 mr-1" />
-                      Signed: {formatDate((doc as any).signed_at)}
-                    </>
-                  ) : (
-                    <>
-                      <Calendar className="w-3 h-3 mr-1" />
-                      Expires: {formatDate(doc.expires_at)}
-                    </>
-                  )}
-                </div>
-                <div className="flex">
-                  <Button 
-                    size="sm" 
-                    variant="ghost"
-                    className="h-7 w-7 sm:h-8 sm:w-8 p-0"
-                    onClick={() => handleView(doc)}
-                  >
-                    <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  </Button>
-                  <Button 
-                    size="sm" 
-                    variant="ghost"
-                    className="h-7 w-7 sm:h-8 sm:w-8 p-0"
-                    onClick={() => handleDownload(doc)}
-                  >
-                    <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  </Button>
-                </div>
-              </div>
+                  <Badge variant={status.variant} className="flex-shrink-0 whitespace-nowrap text-xs">
+                    {status.label}
+                  </Badge>
+                  <div className="ml-auto flex shrink-0 sm:ml-0">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-10 w-10 lg:h-8 lg:w-8 p-0"
+                      aria-label={`View ${doc.name || "document"}`}
+                      onClick={() => handleView(doc)}
+                    >
+                      <Eye className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-10 w-10 lg:h-8 lg:w-8 p-0"
+                      aria-label={`Download ${doc.name || "document"}`}
+                      onClick={() => handleDownload(doc)}
+                    >
+                      <Download className="w-4 h-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {documentsLeft > 0 && (
+            <div className={cn("flex justify-center border-t border-border/60 py-3", SECTION_CARD_INSET)}>
+              <Button variant="outline" className="min-h-10" onClick={() => setDocsShown((n) => n + DOCUMENT_PAGE_SIZE)}>
+                Show {Math.min(DOCUMENT_PAGE_SIZE, documentsLeft)} more
+                <span className="ml-1 font-normal text-muted-foreground tabular-nums">({documentsLeft} left)</span>
+              </Button>
             </div>
-          ))
           )}
-        </div>
-      </Card>
+          </>
+        )}
+      </section>
         </TabsContent>
 
         <TabsContent value="payments">
@@ -550,6 +423,7 @@ export const VaultEnhanced = () => {
           <DamageClaimsSection />
         </TabsContent>
       </ModuleTabs>
+      </div>
     </>
   );
 };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,6 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useTeam } from "@/contexts/TeamContext";
 import { toast } from "sonner";
+import { describeError } from "@/lib/describeError";
+import { sentenceCase } from "@/lib/statusLabels";
+import { localDay } from "@/lib/marginDates";
 
 const TYPES = [
   "fuel","insurance","maintenance","cleaning","storage","registration","detailing",
@@ -30,7 +33,7 @@ type Template = {
 const empty = (): Template => ({
   name: "", expense_type: "insurance", amount: 0, vendor: "", notes: "",
   cadence: "monthly", day_of_month: 1,
-  next_run_at: new Date().toISOString().slice(0, 10),
+  next_run_at: localDay(new Date()),
   vehicle_id: null, is_active: true,
 });
 
@@ -46,6 +49,8 @@ export function RecurringTemplateDialog({
   const [form, setForm] = useState<Template>(empty());
   const [vehicles, setVehicles] = useState<{ id: string; label: string }[]>([]);
   const [saving, setSaving] = useState(false);
+  // Every field is named by its visible label (round 11, fable-B R11-1); a Select trigger by aria-labelledby.
+  const id = useId();
 
   useEffect(() => {
     setForm(initial ? { ...initial } : empty());
@@ -79,7 +84,7 @@ export function RecurringTemplateDialog({
       ? await supabase.from("recurring_expense_templates").update(payload).eq("id", initial.id)
       : await supabase.from("recurring_expense_templates").insert(payload);
     setSaving(false);
-    if (res.error) return toast.error(res.error.message);
+    if (res.error) return toast.error(describeError(res.error, "Could not save the template"));
     toast.success(initial?.id ? "Template updated" : "Recurring expense added");
     onSaved();
     onOpenChange(false);
@@ -93,33 +98,33 @@ export function RecurringTemplateDialog({
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
-            <Label className="text-xs">Name</Label>
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Garage rent" />
+            <Label htmlFor={`${id}-name`} className="text-xs">Name</Label>
+            <Input id={`${id}-name`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Garage rent" />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label className="text-xs">Type</Label>
+              <Label id={`${id}-type`} className="text-xs">Type</Label>
               <Select value={form.expense_type} onValueChange={(v) => setForm({ ...form, expense_type: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-labelledby={`${id}-type`}><SelectValue /></SelectTrigger>
                 <SelectContent className="z-[60]">
-                  {TYPES.map((t) => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}
+                  {TYPES.map((t) => <SelectItem key={t} value={t}>{sentenceCase(t)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Amount</Label>
-              <Input type="number" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} />
+              <Label htmlFor={`${id}-amount`} className="text-xs">Amount</Label>
+              <Input id={`${id}-amount`} type="number" step="0.01" value={form.amount} onChange={(e) => setForm({ ...form, amount: Number(e.target.value) })} />
             </div>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Vendor (optional)</Label>
-            <Input value={form.vendor || ""} onChange={(e) => setForm({ ...form, vendor: e.target.value })} />
+            <Label htmlFor={`${id}-vendor`} className="text-xs">Vendor (optional)</Label>
+            <Input id={`${id}-vendor`} value={form.vendor || ""} onChange={(e) => setForm({ ...form, vendor: e.target.value })} />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label className="text-xs">Cadence</Label>
+              <Label id={`${id}-cadence`} className="text-xs">Cadence</Label>
               <Select value={form.cadence} onValueChange={(v: any) => setForm({ ...form, cadence: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-labelledby={`${id}-cadence`}><SelectValue /></SelectTrigger>
                 <SelectContent className="z-[60]">
                   <SelectItem value="monthly">Monthly</SelectItem>
                   <SelectItem value="quarterly">Quarterly</SelectItem>
@@ -128,14 +133,14 @@ export function RecurringTemplateDialog({
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Next run</Label>
-              <Input type="date" value={form.next_run_at} onChange={(e) => setForm({ ...form, next_run_at: e.target.value })} />
+              <Label htmlFor={`${id}-next-run`} className="text-xs">Next run</Label>
+              <Input id={`${id}-next-run`} type="date" value={form.next_run_at} onChange={(e) => setForm({ ...form, next_run_at: e.target.value })} />
             </div>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Vehicle (optional — overhead if blank)</Label>
+            <Label id={`${id}-vehicle`} className="text-xs">Vehicle (optional — overhead if blank)</Label>
             <Select value={form.vehicle_id || "none"} onValueChange={(v) => setForm({ ...form, vehicle_id: v === "none" ? null : v })}>
-              <SelectTrigger><SelectValue placeholder="Overhead" /></SelectTrigger>
+              <SelectTrigger aria-labelledby={`${id}-vehicle`}><SelectValue placeholder="Overhead" /></SelectTrigger>
               <SelectContent className="z-[60]">
                 <SelectItem value="none">Overhead (no vehicle)</SelectItem>
                 {vehicles.map((v) => <SelectItem key={v.id} value={v.id}>{v.label}</SelectItem>)}

@@ -46,9 +46,9 @@ const FleetExpandedContent = () => {
     return {
       utilization: util,
       statusItems: [
-        { label: "Available", count: availableCount, icon: CheckCircle, color: "text-green-500" },
-        { label: "Booked", count: bookedCount, icon: Car, color: "text-primary" },
-        { label: "Maintenance", count: maintenanceCount, icon: Wrench, color: "text-yellow-500" },
+        { label: "Available", count: availableCount, icon: CheckCircle, color: "text-success-text" },
+        { label: "Booked", count: bookedCount, icon: Car, color: "text-primary-text" },
+        { label: "Maintenance", count: maintenanceCount, icon: Wrench, color: "text-warning-text" },
         { label: "Retired", count: retiredCount, icon: XCircle, color: "text-muted-foreground" },
       ],
     };

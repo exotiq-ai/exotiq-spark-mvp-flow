@@ -96,7 +96,7 @@ const ActionItemRow = ({
           {item.text}
         </p>
         <div className="flex items-center gap-2 mt-1">
-          <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
+          <Badge variant="outline" className="text-xs px-1.5 py-0 font-normal">
             <Sparkles className="h-2.5 w-2.5 mr-1" />
             {item.insightTitle}
           </Badge>
@@ -124,7 +124,7 @@ const ActionItemRow = ({
           <Button 
             variant="ghost" 
             size="icon" 
-            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+            className="h-7 w-7 text-muted-foreground hover:text-destructive-text"
             onClick={() => onDismiss(item.id)}
           >
             <X className="h-3.5 w-3.5" />
@@ -169,7 +169,7 @@ export const RariActionItems = ({
     if (isLoading) {
       return (
         <div className="flex items-center justify-center py-4">
-          <div className="h-5 w-5 border-2 border-gulf-blue border-t-transparent rounded-full animate-spin" />
+          <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
         </div>
       );
     }
@@ -210,12 +210,12 @@ export const RariActionItems = ({
         <CardHeader className="p-4 pb-2">
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <ListTodo className="h-4 w-4 text-gulf-blue" />
+              <ListTodo className="h-4 w-4 text-primary" />
               Action Items
             </CardTitle>
             <div className="flex items-center gap-2">
               {pendingCount > 0 && (
-                <Badge className="bg-gulf-blue/10 text-gulf-blue border-0">
+                <Badge className="bg-primary/10 text-primary border-0">
                   {pendingCount}
                 </Badge>
               )}
@@ -247,15 +247,15 @@ export const RariActionItems = ({
   }
 
   return (
-    <Card>
+    <Card variant="flat">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <ListTodo className="h-5 w-5 text-gulf-blue" />
+            <ListTodo className="h-5 w-5 text-primary" />
             Rari Action Items
           </CardTitle>
           {pendingCount > 0 && (
-            <Badge className="bg-gulf-blue/10 text-gulf-blue border-0">
+            <Badge className="bg-primary/10 text-primary border-0">
               {pendingCount} pending
             </Badge>
           )}
@@ -265,7 +265,7 @@ export const RariActionItems = ({
       <CardContent className="p-2">
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
-            <div className="h-6 w-6 border-2 border-gulf-blue border-t-transparent rounded-full animate-spin" />
+            <div className="h-6 w-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           </div>
         ) : displayItems.length === 0 ? (
           <EmptyState />

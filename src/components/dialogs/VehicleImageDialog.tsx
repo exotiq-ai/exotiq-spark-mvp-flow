@@ -41,17 +41,23 @@ import {
 import { cn, formatCurrency } from "@/lib/utils";
 import { formatDistanceToNow, format } from "date-fns";
 import type { VehicleTask } from "@/hooks/useFleetTasks";
-import type { OpsStatus } from "@/hooks/useVehicleOpsStatus";
+import { OPS_STATUS_CONFIG, type OpsStatus } from "@/hooks/useVehicleOpsStatus";
+import { opsStatusChoices, vehicleSubtitle } from "@/lib/fleetCardStatus";
 
-// Ops status config
-const OPS_STATUS_OPTIONS: { value: OpsStatus; label: string; color: string }[] = [
-  { value: "clean_ready", label: "Clean & Ready", color: "bg-success/15 text-success border-success/20" },
-  { value: "needs_wash", label: "Needs Wash", color: "bg-warning/15 text-warning border-warning/20" },
-  { value: "needs_fuel", label: "Needs Fuel", color: "bg-accent/15 text-accent border-accent/20" },
-  { value: "pending_inspection", label: "Pending Inspection", color: "bg-destructive/15 text-destructive border-destructive/20" },
-  { value: "renter_has", label: "With Renter", color: "bg-primary/15 text-primary border-primary/20" },
-  { value: "check_in_required", label: "Check-In Required", color: "bg-muted text-muted-foreground border-border" },
+// The quick-status choices, in the order a car moves through the lot. Labels and colours come from
+// the one ops-status config, so this dialog and the fleet cards never disagree.
+const QUICK_OPS_STATUSES: OpsStatus[] = [
+  "clean_ready",
+  "needs_wash",
+  "needs_fuel",
+  "pending_inspection",
+  "renter_has",
+  "check_in_required",
 ];
+const OPS_STATUS_OPTIONS: { value: OpsStatus; label: string; color: string }[] = QUICK_OPS_STATUSES.map((value) => {
+  const c = OPS_STATUS_CONFIG[value];
+  return { value, label: c.label, color: `${c.bgColor} ${c.color} ${c.borderColor}` };
+});
 
 // Rental status block — clickable when a booking target is available
 function RentalBlock({
@@ -62,21 +68,21 @@ function RentalBlock({
   onClick,
 }: {
   label: string;
-  tone: 'primary' | 'accent' | 'destructive';
+  tone: 'primary' | 'neutral' | 'destructive';
   customerName?: string;
   detail: string;
   onClick?: () => void;
 }) {
   const toneClasses = {
     primary: 'bg-primary/5 border-primary/15 text-primary',
-    accent: 'bg-accent/5 border-accent/15 text-accent',
-    destructive: 'bg-destructive/5 border-destructive/20 text-destructive',
+    neutral: 'bg-muted/50 border-border text-foreground',
+    destructive: 'bg-destructive/5 border-destructive/20 text-destructive-text',
   }[tone];
 
   const content = (
     <>
       <div className="flex items-center gap-2 mb-1.5">
-        <Calendar className={cn('h-4 w-4', tone === 'primary' ? 'text-primary' : tone === 'accent' ? 'text-accent' : 'text-destructive')} />
+        <Calendar className={cn('h-4 w-4', tone === 'primary' ? 'text-primary' : tone === 'neutral' ? 'text-muted-foreground' : 'text-destructive-text')} />
         <span className="text-sm font-medium text-foreground">{label}</span>
         {onClick && <ArrowRight className="h-3.5 w-3.5 ml-auto text-muted-foreground" />}
       </div>
@@ -112,16 +118,16 @@ const MeasuredPerformance = ({ vehicleId }: { vehicleId: string }) => {
   const pct = f.trailing30.share == null ? null : Math.round(f.trailing30.share * 100);
   return (
     <div className="grid grid-cols-2 gap-3">
-      <div className="p-3 rounded-lg bg-gradient-to-br from-primary/5 to-primary/10 border border-primary/15">
+      <div className="p-3 rounded-lg bg-primary/5 border border-primary/15">
         <div className="flex items-center gap-1.5 mb-1">
           <TrendingUp className="h-3.5 w-3.5 text-primary" />
           <span className="text-xs text-muted-foreground">Utilization (30 days)</span>
         </div>
         <div className="text-2xl font-bold">{pct == null ? "Not enough data" : `${pct}%`}</div>
       </div>
-      <div className="p-3 rounded-lg bg-gradient-to-br from-success/5 to-success/10 border border-success/15">
+      <div className="p-3 rounded-lg bg-success/5 border border-success/15">
         <div className="flex items-center gap-1.5 mb-1">
-          <DollarSign className="h-3.5 w-3.5 text-success" />
+          <DollarSign className="h-3.5 w-3.5 text-success-text" />
           <span className="text-xs text-muted-foreground">Booked (30 days)</span>
         </div>
         <div className="text-2xl font-bold">{f.earnedLast30 == null ? "No booked days" : formatCurrency(f.earnedLast30)}</div>
@@ -180,6 +186,8 @@ interface VehicleImageDialogProps {
   onApplyRate?: (vehicleId: string, newRate: number) => Promise<void>;
   onCreateTask?: (vehicle: any) => void;
   onStatusChange?: (vehicle: any, newStatus: OpsStatus) => void;
+  /** An open out-of-service work order: the quick status then leaves out the handover statuses. */
+  outOfService?: boolean;
   onEdit?: (vehicle: any) => void;
   vehicleTasks?: VehicleTask[];
   onCompleteTask?: (taskId: string) => void;
@@ -202,6 +210,7 @@ export function VehicleImageDialog({
   onApplyRate,
   onCreateTask,
   onStatusChange,
+  outOfService = false,
   onEdit,
   vehicleTasks = [],
   onCompleteTask,
@@ -265,6 +274,17 @@ export function VehicleImageDialog({
     : { id: vehicleId, name: vehicleName, ...vehicleDetails };
   const activeTaskCount = vehicleTasks.filter(t => t.status !== 'completed' && t.status !== 'cancelled').length;
   const currentOpsStatus = vehicleDetails?.ops_status || null;
+  // Only the statuses this car may take now: a car in the shop is never marked "With renter".
+  const allowedOpsValues = opsStatusChoices(OPS_STATUS_OPTIONS.map((o) => o.value), {
+    isRetired: vehicleDetails?.status === 'retired',
+    isOutOfService: outOfService || vehicleDetails?.status === 'maintenance',
+  });
+  const opsStatusOptions = OPS_STATUS_OPTIONS.filter(
+    (o) => allowedOpsValues.includes(o.value) || o.value === currentOpsStatus,
+  );
+  const currentOpsConfig = currentOpsStatus && currentOpsStatus in OPS_STATUS_CONFIG
+    ? OPS_STATUS_CONFIG[currentOpsStatus as OpsStatus]
+    : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -293,9 +313,9 @@ export function VehicleImageDialog({
             </div>
             <div className="flex-1 min-w-0">
               <DialogTitle className="text-xl truncate">{vehicleName}</DialogTitle>
-              {vehicleDetails && (
+              {vehicleDetails && vehicleSubtitle(vehicleName, vehicleDetails) && (
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  {vehicleDetails.year} {vehicleDetails.make} {vehicleDetails.model}
+                  {vehicleSubtitle(vehicleName, vehicleDetails)}
                 </p>
               )}
               <div className="flex items-center gap-2 mt-2">
@@ -305,14 +325,12 @@ export function VehicleImageDialog({
                   </Badge>
                 )}
                 {currentOpsStatus && currentOpsStatus !== 'not_set' && (
-                  <Badge variant="outline" className={cn("text-xs",
-                    OPS_STATUS_OPTIONS.find(o => o.value === currentOpsStatus)?.color
-                  )}>
-                    {OPS_STATUS_OPTIONS.find(o => o.value === currentOpsStatus)?.label || currentOpsStatus}
+                  <Badge variant="outline" className={cn("text-xs", currentOpsConfig && `${currentOpsConfig.bgColor} ${currentOpsConfig.color} ${currentOpsConfig.borderColor}`)}>
+                    {currentOpsConfig?.label ?? "Not set"}
                   </Badge>
                 )}
                 {!currentOpsStatus && (
-                  <Badge variant="outline" className="text-xs text-muted-foreground">Not Set</Badge>
+                  <Badge variant="outline" className="text-xs text-muted-foreground">Not set</Badge>
                 )}
               </div>
             </div>
@@ -404,19 +422,19 @@ export function VehicleImageDialog({
                 </div>
 
                 {/* Ops Status Quick Change */}
-                {onStatusChange && (
+                {onStatusChange && opsStatusOptions.length > 0 && (
                   <>
                     <Separator />
                     <div className="space-y-2">
-                      <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Quick Status</div>
+                      <div className="text-xs font-medium text-muted-foreground">Quick status</div>
                       <div className="flex flex-wrap gap-1.5">
-                        {OPS_STATUS_OPTIONS.map((opt) => (
+                        {opsStatusOptions.map((opt) => (
                           <Button
                             key={opt.value}
                             variant="outline"
                             size="sm"
                             className={cn(
-                              "text-xs h-7 px-2.5",
+                              "text-xs h-10 lg:h-7 px-2.5",
                               currentOpsStatus === opt.value && opt.color
                             )}
                             onClick={() => onStatusChange(handoffVehicle, opt.value)}
@@ -437,7 +455,7 @@ export function VehicleImageDialog({
                   if (end) end.setHours(0, 0, 0, 0);
                   const overdue = !!end && end.getTime() < today.getTime();
                   const dueToday = !!end && end.getTime() === today.getTime();
-                  const label = overdue ? 'Overdue Return' : dueToday ? 'Returning Today' : 'On Rental Now';
+                  const label = overdue ? 'Overdue return' : dueToday ? 'Returning today' : 'On rental now';
                   return (
                     <>
                       <Separator />
@@ -457,8 +475,8 @@ export function VehicleImageDialog({
                   <>
                     <Separator />
                     <RentalBlock
-                      label="Upcoming Rental"
-                      tone="accent"
+                      label="Upcoming rental"
+                      tone="neutral"
                       customerName={nextBooking.customer_name}
                       detail={`Starts ${formatDistanceToNow(new Date(nextBooking.start_date), { addSuffix: true })} · ${formatDate(nextBooking.start_date)} — ${formatDate(nextBooking.end_date)}`}
                       onClick={onOpenBooking && nextBooking.id ? () => onOpenBooking(nextBooking.id) : undefined}
@@ -492,7 +510,7 @@ export function VehicleImageDialog({
                         >
                           <AlertTriangle className={cn(
                             "h-4 w-4 flex-shrink-0",
-                            alert.severity === 'high' ? "text-destructive" : "text-warning"
+                            alert.severity === 'high' ? "text-destructive-text" : "text-warning-text"
                           )} />
                           <span className="text-sm">{alert.description}</span>
                         </div>
@@ -514,7 +532,7 @@ export function VehicleImageDialog({
                       }}
                     >
                       <Edit className="h-4 w-4 mr-2" />
-                      Edit Vehicle Details
+                      Edit vehicle details
                     </Button>
                   </>
                 )}
@@ -525,7 +543,7 @@ export function VehicleImageDialog({
                   <details className="group">
                     <summary className="flex items-center gap-2 cursor-pointer text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
                       <History className="h-4 w-4" />
-                      Change History
+                      Change history
                       <ArrowRight className="h-3 w-3 ml-auto group-open:rotate-90 transition-transform" />
                     </summary>
                     <div className="mt-3">
@@ -548,7 +566,7 @@ export function VehicleImageDialog({
 
                   {/* Link to MotorIQ for advanced pricing */}
                   <div className="mt-4 p-3 rounded-lg bg-muted/30 border flex items-center gap-3">
-                    <Sparkles className="h-4 w-4 text-primary flex-shrink-0" />
+                    <Sparkles className="h-4 w-4 text-accent-text flex-shrink-0" />
                     <div className="flex-1">
                       <p className="text-xs font-medium">Need date-specific pricing?</p>
                       <p className="text-[10px] text-muted-foreground">Use MotorIQ for demand-based pricing calendars</p>
@@ -590,7 +608,7 @@ export function VehicleImageDialog({
             {vehicleDetails && (
               <div className="grid grid-cols-2 gap-4 pb-4 border-b">
                 <div>
-                  <p className="text-sm text-muted-foreground">Make & Model</p>
+                  <p className="text-sm text-muted-foreground">Make & model</p>
                   <p className="font-medium">{vehicleDetails.make} {vehicleDetails.model}</p>
                 </div>
                 <div>
@@ -598,7 +616,7 @@ export function VehicleImageDialog({
                   <p className="font-medium">{vehicleDetails.year}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-muted-foreground">Daily Rate</p>
+                  <p className="text-sm text-muted-foreground">Daily rate</p>
                   <p className="font-medium">{formatCurrency(vehicleDetails.dailyRate)}</p>
                 </div>
               </div>

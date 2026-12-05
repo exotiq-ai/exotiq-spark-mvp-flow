@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { SettingSwitchRow } from "./SettingSwitchRow";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/integrations/supabase/client";
@@ -221,7 +221,7 @@ export const BannerCustomizationSection = () => {
                 {isUploadingLogo ? 'Uploading...' : logoUrl ? 'Change Logo' : 'Upload Logo'}
               </Button>
               {logoUrl && (
-                <Button variant="ghost" size="sm" onClick={handleRemoveLogo} className="text-destructive hover:text-destructive">
+                <Button variant="ghost" size="sm" onClick={handleRemoveLogo} className="text-destructive-text hover:text-destructive-text">
                   <X className="h-4 w-4 mr-2" />
                   Remove
                 </Button>
@@ -238,21 +238,14 @@ export const BannerCustomizationSection = () => {
         </div>
 
         {/* Company Branding Toggle */}
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label htmlFor="show-branding">Show Company Branding</Label>
-            <p className="text-sm text-muted-foreground">
-              Display your company name instead of generic welcome message
-            </p>
-          </div>
-          <Switch
-            id="show-branding"
-            checked={settings.show_company_branding}
-            onCheckedChange={(checked) =>
-              setSettings({ ...settings, show_company_branding: checked })
-            }
-          />
-        </div>
+        <SettingSwitchRow
+          id="show-branding"
+          className="py-0"
+          label="Show company branding"
+          description="Display your company name instead of generic welcome message"
+          checked={settings.show_company_branding}
+          onCheckedChange={(checked) => setSettings({ ...settings, show_company_branding: checked })}
+        />
 
         {/* Company Name */}
         <div className="space-y-2">
@@ -337,21 +330,14 @@ export const BannerCustomizationSection = () => {
         </div>
 
         {/* Carbon Fiber Effect */}
-        <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
-            <Label htmlFor="carbon-fiber">Carbon Fiber Texture</Label>
-            <p className="text-sm text-muted-foreground">
-              Add subtle automotive texture overlay
-            </p>
-          </div>
-          <Switch
-            id="carbon-fiber"
-            checked={settings.show_carbon_fiber}
-            onCheckedChange={(checked) =>
-              setSettings({ ...settings, show_carbon_fiber: checked })
-            }
-          />
-        </div>
+        <SettingSwitchRow
+          id="carbon-fiber"
+          className="py-0"
+          label="Carbon fiber texture"
+          description="Add subtle automotive texture overlay"
+          checked={settings.show_carbon_fiber}
+          onCheckedChange={(checked) => setSettings({ ...settings, show_carbon_fiber: checked })}
+        />
 
         {/* Save Button */}
         <div className="pt-4">

@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { format } from "date-fns";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
+import { getBookingStatusLabel } from "@/lib/bookingStatus";
+import { OPEN_GLOBAL_SEARCH_EVENT, requestTeamChat } from "@/lib/shellEvents";
 import {
   CommandDialog,
   CommandEmpty,
@@ -42,7 +45,10 @@ interface SearchResult {
   subtitle?: string;
   icon: React.ElementType;
   action: () => void;
+  /** The stored status key; it picks the badge colour. */
   badge?: string;
+  /** The status in words; this is what the badge shows. */
+  badgeLabel?: string;
 }
 
 interface EnhancedGlobalSearchProps {
@@ -63,6 +69,12 @@ export const useGlobalSearchShortcut = (onOpen: () => void) => {
   }, [onOpen]);
 };
 
+/** A stored status key in words: "out_of_service" → "Out of service". */
+const statusWords = (status: string | null | undefined): string => {
+  const words = (status ?? "").replace(/[_-]+/g, " ").trim().toLowerCase();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
+};
+
 export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) => {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -73,6 +85,14 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
 
   // ⌘K opens this search
   useGlobalSearchShortcut(() => setOpen(true));
+
+  // So does a search button elsewhere in the shell (tablet header, phone "More" sheet), where
+  // this component's own trigger is hidden. One dialog, several ways in.
+  useEffect(() => {
+    const openSearch = () => setOpen(true);
+    window.addEventListener(OPEN_GLOBAL_SEARCH_EVENT, openSearch);
+    return () => window.removeEventListener(OPEN_GLOBAL_SEARCH_EVENT, openSearch);
+  }, []);
 
   // Load recent searches from localStorage
   useEffect(() => {
@@ -243,7 +263,8 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
       title: "Team Messages",
       subtitle: "Internal communications",
       icon: MessageSquare,
-      action: () => navigate(moduleIdToPath("messages"))
+      // Team chat is a panel, not a page: open it over whatever the user is looking at.
+      action: () => requestTeamChat()
     },
     {
       id: "settings",
@@ -290,10 +311,11 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
           id: v.id,
           type: "vehicle",
           title: `${v.make} ${v.model}`,
-          subtitle: `${plate}${v.status || 'Unknown'}`,
+          subtitle: `${plate}${statusWords(v.status) || 'Unknown'}`,
           icon: Car,
           action: () => navigate(moduleIdToPath("fleet", { vehicle: v.id })),
-          badge: v.status
+          badge: v.status,
+          badgeLabel: statusWords(v.status),
         });
       });
 
@@ -335,10 +357,12 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
           id: b.id,
           type: "booking",
           title: `${(b as any).booking_ref ? (b as any).booking_ref + ' — ' : ''}${b.customer_name || "Unknown Customer"}`,
-          subtitle: `${new Date(b.start_date).toLocaleDateString()} · ${b.vehicle_name || 'No vehicle'} · ${b.status}`,
+          // House date format and the status in words, never the stored key ("pending_approval").
+          subtitle: `${format(new Date(b.start_date), "MMM d, yyyy")} · ${b.vehicle_name || 'No vehicle'} · ${statusWords(getBookingStatusLabel(b.status))}`,
           icon: Calendar,
           action: () => navigate(moduleIdToPath("book", { bookingId: b.id })),
-          badge: b.status
+          badge: b.status,
+          badgeLabel: statusWords(getBookingStatusLabel(b.status)),
         });
       });
 
@@ -363,12 +387,12 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
 
   const getStatusColor = (status?: string) => {
     switch (status?.toLowerCase()) {
-      case "available": return "bg-success/10 text-success";
-      case "rented": return "bg-primary/10 text-primary";
-      case "maintenance": return "bg-warning/10 text-warning";
-      case "confirmed": return "bg-success/10 text-success";
-      case "pending": return "bg-warning/10 text-warning";
-      default: return "bg-muted text-muted-foreground";
+      case "available": return "bg-success/10 text-success-text";
+      case "rented": return "bg-primary/10 text-primary-text";
+      case "maintenance": return "bg-warning/10 text-warning-text";
+      case "confirmed": return "bg-success/10 text-success-text";
+      case "pending": return "bg-warning/10 text-warning-text";
+      default: return "bg-muted text-foreground/70";
     }
   };
 
@@ -377,11 +401,11 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
       <button
         onClick={() => setOpen(true)}
         data-testid="global-search-trigger"
-        className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-smooth text-sm text-muted-foreground w-full md:w-64 group"
+        className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-muted/30 hover:bg-muted/50 transition-smooth text-sm text-muted-foreground w-full md:w-64 min-w-0 max-w-full group"
       >
         <Search className="w-4 h-4" />
-        <span className="flex-1 text-left">Search...</span>
-        <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-semibold bg-muted rounded">⌘K</kbd>
+        <span className="flex-1 min-w-0 truncate text-left">Search...</span>
+        <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs font-medium bg-muted rounded">⌘K</kbd>
       </button>
 
       <CommandDialog open={open} onOpenChange={setOpen}>
@@ -421,7 +445,7 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
                   </div>
                   {result.badge && (
                     <Badge variant="secondary" className={`text-xs ${getStatusColor(result.badge)}`}>
-                      {result.badge}
+                      {result.badgeLabel || result.badge}
                     </Badge>
                   )}
                 </CommandItem>
@@ -527,9 +551,9 @@ export const EnhancedGlobalSearch = ({ onOpenRari }: EnhancedGlobalSearchProps) 
                       navigate(moduleIdToPath("core"));
                     }
                   }, searchQuery)}
-                  className="flex items-center gap-3 bg-primary/5"
+                  className="flex items-center gap-3"
                 >
-                  <Sparkles className="w-4 h-4 text-primary" />
+                  <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
                   <div>
                     <p className="font-medium">Ask Rari</p>
                     <p className="text-xs text-muted-foreground">

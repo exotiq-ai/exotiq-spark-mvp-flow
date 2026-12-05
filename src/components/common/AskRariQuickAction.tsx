@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RariVoiceInterface } from "@/components/rari/RariVoiceInterface";
-import { MessageSquare, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface AskRariQuickActionProps {
@@ -29,17 +29,21 @@ export const AskRariQuickAction = ({
           size="sm"
           variant="ghost"
           onClick={() => setShowRari(true)}
-          className={cn("h-8 w-8 p-0", className)}
-          title={prompt}
+          // 40 px on touch widths (a 768 px tablet is a touch device); the compact size starts at lg.
+          className={cn("h-10 w-10 p-0 lg:h-8 lg:w-8", className)}
+          // The name and tooltip are the short label. They used to be the whole prompt, so a
+          // screen reader read a paragraph as the button's name.
+          aria-label={label}
+          title={label}
         >
-          <Sparkles className="h-4 w-4 text-primary" />
+          <Sparkles className="h-4 w-4 text-accent-text" aria-hidden />
         </Button>
 
         <Dialog open={showRari} onOpenChange={setShowRari}>
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" />
+                <Sparkles className="h-5 w-5 text-accent-text" aria-hidden />
                 Rari FleetCopilot™
               </DialogTitle>
             </DialogHeader>
@@ -57,14 +61,16 @@ export const AskRariQuickAction = ({
     return (
       <>
         <button
+          type="button"
           onClick={() => setShowRari(true)}
           className={cn(
-            "inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium",
-            "bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer",
+            "inline-flex min-h-10 items-center gap-1 px-3 py-1 rounded-full text-xs font-medium lg:min-h-0 lg:px-2",
+            // Neutral chip, orange sparkle: orange marks Rari, the words stay the text colour.
+            "bg-muted text-foreground hover:bg-foreground/10 transition-colors cursor-pointer",
             className
           )}
         >
-          <Sparkles className="h-3 w-3" />
+          <Sparkles className="h-3 w-3 text-accent-text" aria-hidden />
           {label}
         </button>
 
@@ -72,7 +78,7 @@ export const AskRariQuickAction = ({
           <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" />
+                <Sparkles className="h-5 w-5 text-accent-text" aria-hidden />
                 Rari FleetCopilot™
               </DialogTitle>
             </DialogHeader>
@@ -92,9 +98,9 @@ export const AskRariQuickAction = ({
         size="sm"
         variant="outline"
         onClick={() => setShowRari(true)}
-        className={cn("gap-2", className)}
+        className={cn("min-h-10 gap-2 lg:min-h-0", className)}
       >
-        <MessageSquare className="h-4 w-4" />
+        <Sparkles className="h-4 w-4 text-accent-text" aria-hidden />
         {label}
       </Button>
 
@@ -102,7 +108,7 @@ export const AskRariQuickAction = ({
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
+              <Sparkles className="h-5 w-5 text-accent-text" aria-hidden />
               Rari FleetCopilot™
             </DialogTitle>
           </DialogHeader>

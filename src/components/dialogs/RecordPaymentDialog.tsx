@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useId } from "react";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +38,7 @@ import { useTeamGasFeeSettings } from '@/hooks/useTeamGasFeeSettings';
 import { useMoney } from '@/hooks/useMoney';
 import { operatorPayments } from "@/lib/paymentLegs";
 import { computeMileageOverage } from "@/lib/mileage";
+import { depositStatusBadge } from "@/lib/statusLabels";
 
 type Booking = Database['public']['Tables']['bookings']['Row'];
 type Payment = Database['public']['Tables']['payments']['Row'];
@@ -59,21 +60,21 @@ interface RecordPaymentDialogProps {
 }
 
 const ADJUSTMENT_TYPES = [
-  { value: "toll_fee", label: "Toll Fee" },
-  { value: "fuel_charge", label: "Fuel Charge" },
-  { value: "late_return", label: "Late Return Fee" },
-  { value: "mileage_overage", label: "Mileage Overage" },
-  { value: "cleaning_fee", label: "Cleaning Fee" },
+  { value: "toll_fee", label: "Toll fee" },
+  { value: "fuel_charge", label: "Fuel charge" },
+  { value: "late_return", label: "Late return fee" },
+  { value: "mileage_overage", label: "Mileage overage" },
+  { value: "cleaning_fee", label: "Cleaning fee" },
   { value: "custom", label: "Custom / Other" },
 ];
 
 const DISCOUNT_REASONS = [
   { value: "promotional", label: "Promotional" },
-  { value: "military", label: "Military Discount" },
+  { value: "military", label: "Military discount" },
   { value: "employee", label: "Employee" },
-  { value: "friends_family", label: "Friends and Family" },
+  { value: "friends_family", label: "Friends and family" },
   { value: "loyalty", label: "Loyalty / Repeat Customer" },
-  { value: "manager_override", label: "Manager Override" },
+  { value: "manager_override", label: "Manager override" },
   { value: "custom", label: "Custom" },
 ];
 
@@ -90,6 +91,7 @@ export const RecordPaymentDialog = ({
   const gasFeeSettings = useTeamGasFeeSettings();
   const teamGasFee = getGasFeeForTeam(gasFeeSettings.gasFeeAmount);
   const [loading, setLoading] = useState(false);
+  const fieldId = useId();
   const [existingPayments, setExistingPayments] = useState<Payment[]>([]);
   const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
   const [adjustments, setAdjustments] = useState<Adjustment[]>([]);
@@ -308,7 +310,7 @@ export const RecordPaymentDialog = ({
       }
     } catch (error) {
       console.error("Stripe checkout error:", error);
-      toast({ title: "Payment Error", description: error instanceof Error ? error.message : "Failed to create checkout session", variant: "destructive" });
+      toast({ title: "Payment error", description: error instanceof Error ? error.message : "Failed to create checkout session", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -354,7 +356,7 @@ export const RecordPaymentDialog = ({
       onOpenChange(false);
     } catch (error) {
       console.error("Manual payment error:", error);
-      toast({ title: "Payment Error", description: error instanceof Error ? error.message : "Failed to record payment", variant: "destructive" });
+      toast({ title: "Payment error", description: error instanceof Error ? error.message : "Failed to record payment", variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -365,12 +367,12 @@ export const RecordPaymentDialog = ({
   const PAYMENT_METHOD_LABELS: Record<string, string> = {
     stripe: "Stripe Checkout",
     cash: "Cash",
-    bank_transfer: "Bank Transfer",
+    bank_transfer: "Bank transfer",
     credit_card: "Credit/Debit Card (Manual)",
     zelle: "Zelle",
     venmo: "Venmo",
     paypal: "PayPal",
-    wire: "Wire Transfer",
+    wire: "Wire transfer",
     card: "Credit/Debit Card (Manual)",
     other: "Other",
   };
@@ -392,7 +394,7 @@ export const RecordPaymentDialog = ({
         <DialogHeader className="flex-shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <Receipt className="h-5 w-5 text-primary" />
-            Collect Payment
+            Collect payment
           </DialogTitle>
           <DialogDescription>
             {isStripePayment
@@ -408,7 +410,7 @@ export const RecordPaymentDialog = ({
               <div className="px-4 py-3 bg-muted/40 border-b border-border">
                 <h4 className="text-sm font-semibold flex items-center gap-2">
                   <DollarSign className="h-4 w-4 text-primary" />
-                  Booking Financial Summary
+                  Booking financial summary
                 </h4>
               </div>
               <div className="px-4 py-3 space-y-2 text-sm">
@@ -417,7 +419,7 @@ export const RecordPaymentDialog = ({
                   <span className="font-medium">{money(financials.rentalSubtotal)}</span>
                 </div>
                 {financials.discountAmount > 0 && (
-                  <div className="flex justify-between text-success">
+                  <div className="flex justify-between text-success-text">
                     <span>Discount {booking.discount_reason && `(${booking.discount_reason})`}</span>
                     <span>-{money(financials.discountAmount)}</span>
                   </div>
@@ -426,14 +428,15 @@ export const RecordPaymentDialog = ({
                 {gasFeeApplies && (
                 <div className="flex justify-between items-center">
                   <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground">Gas/Re-fueling Fee</span>
+                    <span id={`${fieldId}-gas`} className="text-muted-foreground">Gas/re-fueling fee</span>
                     <Switch
+                      aria-labelledby={`${fieldId}-gas`}
                       checked={!gasFeeWaived}
                       onCheckedChange={(checked) => {
                         setGasFeeWaived(!checked);
                         setManualOverride(false);
                       }}
-                      className="h-4 w-8 data-[state=checked]:bg-primary data-[state=unchecked]:bg-input [&>span]:h-3 [&>span]:w-3 [&>span]:data-[state=checked]:translate-x-4"
+                      className="h-4 w-8 data-[state=checked]:bg-primary [&>span]:h-3 [&>span]:w-3 [&>span]:data-[state=checked]:translate-x-4"
                     />
                   </div>
                   <span className={cn("font-medium", gasFeeWaived && "line-through text-muted-foreground")}>
@@ -444,13 +447,13 @@ export const RecordPaymentDialog = ({
                 )}
                 {financials.deliveryFee > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Delivery Fee</span>
+                    <span className="text-muted-foreground">Delivery fee</span>
                     <span className="font-medium">{money(financials.deliveryFee)}</span>
                   </div>
                 )}
                 <Separator />
                 <div className="flex justify-between font-semibold">
-                  <span>Booking Total</span>
+                  <span>Booking total</span>
                   <span>{money(financials.grandTotal)}</span>
                 </div>
 
@@ -459,14 +462,14 @@ export const RecordPaymentDialog = ({
                   <>
                     <Separator />
                     {financials.depositsPaid > 0 && (
-                      <div className="flex justify-between text-success">
-                        <span>Deposits Received</span>
+                      <div className="flex justify-between text-success-text">
+                        <span>Deposits received</span>
                         <span>-{money(financials.depositsPaid)}</span>
                       </div>
                     )}
                     {financials.balancePayments > 0 && (
-                      <div className="flex justify-between text-success">
-                        <span>Balance Payments</span>
+                      <div className="flex justify-between text-success-text">
+                        <span>Balance payments</span>
                         <span>-{money(financials.balancePayments)}</span>
                       </div>
                     )}
@@ -477,8 +480,8 @@ export const RecordPaymentDialog = ({
                 {financials.securityDeposit > 0 && (
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground flex items-center gap-1">
-                      Security Deposit
-                      <Badge variant="outline" className="text-[10px] capitalize">{financials.securityStatus}</Badge>
+                      Security deposit
+                      <Badge variant="outline">{depositStatusBadge(financials.securityStatus).label}</Badge>
                     </span>
                     <span className="font-medium">{money(financials.securityDeposit)}</span>
                   </div>
@@ -491,14 +494,14 @@ export const RecordPaymentDialog = ({
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground flex items-center gap-1">
                         <Gauge className="h-3 w-3" />
-                        Miles Driven
+                        Miles driven
                       </span>
                       <span>{financials.milesDriven.toLocaleString()} mi</span>
                     </div>
                     {financials.mileageHasRule ? (
                       <div className="flex justify-between items-center gap-3">
                         <span className="text-muted-foreground">
-                          Included Miles
+                          Included miles
                           <span className="block text-xs">
                             {financials.mileagePerDay.toLocaleString()} mi/day × {financials.mileageDays} day{financials.mileageDays === 1 ? '' : 's'}
                           </span>
@@ -513,7 +516,7 @@ export const RecordPaymentDialog = ({
                       </p>
                     )}
                     {financials.mileageOverage > 0 && (
-                      <div className="flex justify-between items-center text-warning font-medium">
+                      <div className="flex justify-between items-center text-warning-text font-medium">
                         <span>Overage ({financials.mileageOverage.toLocaleString()} mi × {money(financials.mileageRate)}/mi)</span>
                         <span>{money(financials.mileageCharge)}</span>
                       </div>
@@ -524,19 +527,19 @@ export const RecordPaymentDialog = ({
                 <Separator />
                 <div className={cn(
                   "flex justify-between font-bold text-base",
-                  financials.balanceRemaining > 0 ? "text-warning" : "text-success"
+                  financials.balanceRemaining > 0 ? "text-warning-text" : "text-success-text"
                 )}>
-                  <span>Balance Remaining</span>
+                  <span>Balance remaining</span>
                   <span>{money(Math.max(0, financials.balanceRemaining))}</span>
                 </div>
               </div>
             </div>
 
-            {/* Payment Method */}
+            {/* Payment method */}
             <div className="space-y-2">
-              <Label>Payment Method *</Label>
+              <Label htmlFor={`${fieldId}-method`}>Payment method *</Label>
               <Select value={formData.payment_method} onValueChange={(value) => setFormData({ ...formData, payment_method: value })}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-method`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -568,20 +571,20 @@ export const RecordPaymentDialog = ({
               </div>
             )}
 
-            {/* Payment Type */}
+            {/* Payment type */}
             <div className="space-y-2">
-              <Label>Payment Type *</Label>
+              <Label htmlFor={`${fieldId}-type`}>Payment type *</Label>
               <Select value={formData.payment_type} onValueChange={handlePaymentTypeChange}>
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-type`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="deposit">Deposit</SelectItem>
                   <SelectItem value="balance">Balance</SelectItem>
-                  <SelectItem value="security_deposit">Security Deposit</SelectItem>
-                  <SelectItem value="security_deposit_hold">Place Authorization Hold</SelectItem>
-                  <SelectItem value="overage_fee">Overage Fee</SelectItem>
-                  <SelectItem value="damage_fee">Damage Fee</SelectItem>
+                  <SelectItem value="security_deposit">Security deposit</SelectItem>
+                  <SelectItem value="security_deposit_hold">Place authorization hold</SelectItem>
+                  <SelectItem value="overage_fee">Overage fee</SelectItem>
+                  <SelectItem value="damage_fee">Damage fee</SelectItem>
                 </SelectContent>
               </Select>
               {formData.payment_type === "security_deposit_hold" && (
@@ -600,7 +603,7 @@ export const RecordPaymentDialog = ({
                     <Plus className="h-4 w-4 text-primary" />
                     <span className="text-sm font-medium">Add Charges / Adjustments</span>
                     {adjustmentsTotal > 0 && (
-                      <Badge variant="secondary" className="text-xs">+${adjustmentsTotal.toFixed(2)}</Badge>
+                      <Badge variant="neutral" className="text-xs">+${adjustmentsTotal.toFixed(2)}</Badge>
                     )}
                   </div>
                   <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", adjustmentsOpen && "rotate-180")} />
@@ -612,7 +615,7 @@ export const RecordPaymentDialog = ({
                     <div key={adj.id} className="flex gap-2 items-start p-3 rounded-lg bg-muted/20 border border-border">
                       <div className="flex-1 space-y-2">
                         <Select value={adj.type} onValueChange={(v) => updateAdjustment(adj.id, "type", v)}>
-                          <SelectTrigger className="h-8 text-xs">
+                          <SelectTrigger aria-label="Adjustment type" className="h-8 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -622,25 +625,27 @@ export const RecordPaymentDialog = ({
                           </SelectContent>
                         </Select>
                         <Input
+                          aria-label="Adjustment description"
                           placeholder="Description..."
                           value={adj.description}
                           onChange={(e) => updateAdjustment(adj.id, "description", e.target.value)}
-                          className="h-8 text-xs"
+                          className="h-8 text-base md:text-xs"
                         />
                       </div>
                       <div className="flex items-center gap-1">
                         <span className="text-xs text-muted-foreground">$</span>
                         <Input
+                          aria-label="Adjustment amount"
                           type="number"
                           min="0"
                           step="0.01"
                           value={adj.amount || ""}
                           onChange={(e) => updateAdjustment(adj.id, "amount", parseFloat(e.target.value) || 0)}
                           onWheel={(e) => e.currentTarget.blur()}
-                          className="h-8 w-20 text-xs"
+                          className="h-8 w-20 text-base md:text-xs"
                         />
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeAdjustment(adj.id)}>
-                          <Trash2 className="h-3 w-3 text-destructive" />
+                          <Trash2 className="h-3 w-3 text-destructive-text" />
                         </Button>
                       </div>
                     </div>
@@ -656,29 +661,30 @@ export const RecordPaymentDialog = ({
             <div className="rounded-lg border border-border bg-muted/10 p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <Tag className="h-4 w-4 text-primary" />
-                <span className="text-sm font-medium">Payment Discount</span>
+                <span className="text-sm font-medium">Payment discount</span>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Discount Amount ($)</Label>
+                  <Label htmlFor={`${fieldId}-discount`} className="text-xs">Discount amount ($)</Label>
                   <div className="relative">
                     <DollarSign className="absolute left-2.5 top-1/2 transform -translate-y-1/2 h-3 w-3 text-muted-foreground" />
                     <Input
+                      id={`${fieldId}-discount`}
                       type="number"
                       min="0"
                       step="0.01"
                       value={discountAmount || ""}
                       onChange={(e) => handleDiscountChange(parseFloat(e.target.value) || 0)}
                       onWheel={(e) => e.currentTarget.blur()}
-                      className="h-8 pl-7 text-xs"
+                      className="h-8 pl-7 text-base md:text-xs"
                       placeholder="0.00"
                     />
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Reason</Label>
+                  <Label htmlFor={`${fieldId}-reason`} className="text-xs">Reason</Label>
                   <Select value={discountReason} onValueChange={setDiscountReason}>
-                    <SelectTrigger className="h-8 text-xs">
+                    <SelectTrigger id={`${fieldId}-reason`} className="h-8 text-xs">
                       <SelectValue placeholder="Select reason..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -690,7 +696,7 @@ export const RecordPaymentDialog = ({
                 </div>
               </div>
               {discountAmount > 0 && (
-                <p className="text-xs text-success">
+                <p className="text-xs text-success-text">
                   -${discountAmount.toFixed(2)} discount applied
                 </p>
               )}
@@ -701,7 +707,7 @@ export const RecordPaymentDialog = ({
             {/* Amount */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label>Amount *</Label>
+                <Label htmlFor={`${fieldId}-amount`}>Amount *</Label>
                 {manualOverride && (
                   <button
                     type="button"
@@ -715,6 +721,7 @@ export const RecordPaymentDialog = ({
               <div className="relative">
                 <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
+                  id={`${fieldId}-amount`}
                   type="number"
                   min="0"
                   step="0.01"
@@ -733,14 +740,15 @@ export const RecordPaymentDialog = ({
                 </p>
               )}
               {manualOverride && (
-                <p className="text-xs text-warning">Manual override — amount won't auto-update</p>
+                <p className="text-xs text-warning-text">Manual override — amount won't auto-update</p>
               )}
             </div>
 
             {/* Notes */}
             <div className="space-y-2">
-              <Label>Notes / Description</Label>
+              <Label htmlFor={`${fieldId}-notes`}>Notes / description</Label>
               <Textarea
+                id={`${fieldId}-notes`}
                 value={formData.notes}
                 onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                 placeholder="Add any additional notes..."

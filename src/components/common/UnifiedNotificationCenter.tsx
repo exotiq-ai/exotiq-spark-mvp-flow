@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { motion, PanInfo, useMotionValue, useTransform } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { UnreadBadge } from "./UnreadBadge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Popover,
@@ -41,6 +42,18 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { NotificationPreferences, useNotificationPreferences } from "./NotificationPreferences";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useSearchParams } from "react-router-dom";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { formatMoneyInText } from "@/lib/alertText";
+import { AI_LEVEL_LABEL, clearAllDescription, notificationRoute } from "@/lib/notificationPanel";
 
 interface SystemNotification {
   id: string;
@@ -70,6 +83,9 @@ type UnifiedNotification = SystemNotification | AIAlert;
 const isAIAlert = (notification: UnifiedNotification): notification is AIAlert => {
   return 'category' in notification && notification.category !== 'system';
 };
+
+// The header's actions: a 40 px icon square below sm, a text button from sm, 40 px until lg, compact from lg.
+const HEADER_ACTION = "h-10 w-10 px-0 sm:w-auto sm:px-3 lg:h-8 text-xs";
 
 export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module: string) => void }) => {
   const { toast } = useToast();
@@ -101,10 +117,14 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
   }, [dbNotifications]);
 
 
+  // AI insights are worked out here from fleet data, never stored: dismissing one or marking it read is held for
+  // this session only and never reaches the database.
   const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set());
+  const [readAlerts, setReadAlerts] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<string>("all");
   const [open, setOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   // Haptic feedback when opening/closing
   useEffect(() => {
@@ -148,51 +168,53 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     // High: Unresolved damage claims
     const unresolvedClaims = damageClaims.filter(c => c.claim_status !== 'resolved').length;
     if (unresolvedClaims > 0) {
+      const id = 'unresolved-claims';
       alerts.push({
-        id: 'unresolved-claims',
+        id,
         type: 'high',
         category: 'damage',
-        title: 'Unresolved Damage Claims',
+        title: 'Unresolved damage claims',
         description: `${unresolvedClaims} damage claim${unresolvedClaims > 1 ? 's' : ''} require attention`,
         action: 'vault',
         timestamp: now,
-        read: false
+        read: readAlerts.has(id)
       });
     }
 
-    // High: Pricing opportunities
+    // High: Pricing opportunities (no amount: nothing here knows what a better rate would earn)
     const highValueVehicles = vehicles.filter(v => v.current_rate && v.current_rate > 1000);
     if (highValueVehicles.length > 0) {
-      const potentialRevenue = Math.floor(highValueVehicles.length * 150);
+      const id = 'pricing-opportunity';
       alerts.push({
-        id: 'pricing-opportunity',
+        id,
         type: 'high',
         category: 'pricing',
-        title: 'Dynamic Pricing Opportunity',
-        description: `${highValueVehicles.length} premium vehicles could benefit from AI pricing optimization (+$${potentialRevenue}/week)`,
+        title: 'Dynamic pricing opportunity',
+        description: `${highValueVehicles.length} premium vehicles could benefit from AI pricing optimization`,
         action: 'motoriq',
         timestamp: now,
-        read: false
+        read: readAlerts.has(id)
       });
     }
 
     // Medium: Low utilization
     const availableVehicles = vehicles.filter(v => v.status === 'available');
     if (availableVehicles.length > vehicles.length * 0.4) {
+      const id = 'low-utilization';
       alerts.push({
-        id: 'low-utilization',
+        id,
         type: 'medium',
         category: 'utilization',
-        title: 'Fleet Utilization Below Target',
+        title: 'Fleet utilization below target',
         description: `${availableVehicles.length} vehicles available - consider promotional pricing`,
         action: 'pulse',
         timestamp: now,
-        read: false
+        read: readAlerts.has(id)
       });
     }
 
     return alerts.filter(a => !dismissedAlerts.has(a.id));
-  }, [vehicles, damageClaims, dismissedAlerts]);
+  }, [vehicles, damageClaims, dismissedAlerts, readAlerts]);
 
   // Combine all notifications
   const allNotifications = useMemo(() => {
@@ -234,98 +256,86 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
   };
 
 
+  // Orange marks an AI insight (the darker text orange: the icon stands alone).
   const getAIIcon = (category: string) => {
     switch (category) {
       case 'pricing':
-        return <DollarSign className="w-4 h-4 text-gulf-blue" />;
+        return <DollarSign className="w-4 h-4 text-accent-text" />;
       case 'utilization':
-        return <TrendingUp className="w-4 h-4 text-gulf-blue" />;
+        return <TrendingUp className="w-4 h-4 text-accent-text" />;
       case 'maintenance':
-        return <Wrench className="w-4 h-4 text-gulf-blue" />;
+        return <Wrench className="w-4 h-4 text-accent-text" />;
       case 'compliance':
-        return <Shield className="w-4 h-4 text-gulf-blue" />;
+        return <Shield className="w-4 h-4 text-accent-text" />;
       case 'demand':
-        return <Calendar className="w-4 h-4 text-gulf-blue" />;
+        return <Calendar className="w-4 h-4 text-accent-text" />;
       case 'damage':
-        return <AlertCircle className="w-4 h-4 text-rari-teal" />;
+        return <AlertCircle className="w-4 h-4 text-accent-text" />;
       default:
-        return <Sparkles className="w-4 h-4 text-rari-teal" />;
+        return <Sparkles className="w-4 h-4 text-accent-text" />;
     }
   };
 
   const getTypeColor = (type: string) => {
     switch (type) {
       case 'critical':
-        return 'bg-destructive/10 text-destructive border-destructive/30';
+        return 'bg-destructive/10 text-destructive-text border-destructive/30';
       case 'high':
-        return 'bg-warning/10 text-warning border-warning/30';
+        return 'bg-warning/10 text-warning-text border-warning/30';
       case 'medium':
-        return 'bg-gulf-blue/10 text-gulf-blue border-gulf-blue/30';
+        return 'bg-primary/10 text-primary-text border-primary/30';
       default:
         return 'bg-muted text-muted-foreground border-border';
     }
   };
 
-  const markAsRead = (id: string) => {
-    markDbRead(id);
+  // Decided by the item's kind: an insight changes local state only; a stored notification goes to the
+  // database, and the insights change only once a mixed action ("Mark all read", "Clear all") has worked there.
+  const markAsRead = (notification: UnifiedNotification) => {
+    if (isAIAlert(notification)) {
+      setReadAlerts(prev => new Set([...prev, notification.id]));
+      return;
+    }
+    void markDbRead(notification.id);
   };
 
-  const markAllAsRead = () => {
+  const markAllAsRead = async () => {
     if (navigator.vibrate) navigator.vibrate(5);
-    markAllDbRead();
+    if (systemNotifications.some(n => !n.read) && !(await markAllDbRead())) return;
+    setReadAlerts(prev => new Set([...prev, ...aiAlerts.map(a => a.id)]));
   };
 
-  const deleteNotification = (id: string) => {
-    deleteDbNotification(id);
-    setDismissedAlerts(prev => new Set([...prev, id]));
+  const deleteNotification = (notification: UnifiedNotification) => {
+    if (isAIAlert(notification)) {
+      setDismissedAlerts(prev => new Set([...prev, notification.id]));
+      return;
+    }
+    void deleteDbNotification(notification.id);
   };
 
-  const clearAll = () => {
+  const clearAll = async () => {
     if (navigator.vibrate) navigator.vibrate([10, 50, 10]);
-    clearAllDb();
-    setDismissedAlerts(new Set(aiAlerts.map(a => a.id)));
+    if (systemNotifications.length > 0 && !(await clearAllDb())) return;
+    setDismissedAlerts(prev => new Set([...prev, ...aiAlerts.map(a => a.id)]));
   };
 
+  // Opening an insight counts as reading it, as for a stored notification below (local, for this session).
   const handleAlertAction = (alert: AIAlert) => {
     if (alert.action && onNavigate) {
+      if (!alert.read) markAsRead(alert);
       onNavigate(alert.action);
       setOpen(false);
       if (navigator.vibrate) navigator.vibrate(10);
     }
   };
 
+  // Where each stored type lands is decided in notificationRoute (src/lib/notificationPanel.ts); a type with
+  // nowhere to land gets no details button. Opening it counts as reading it, as on FleetCopilot's alerts.
   const handleSystemAction = (notification: SystemNotification) => {
-    const data = notification.data;
-    if (!data) return;
-    const nType = notification.notificationType;
-    const params: Record<string, string> = {};
+    const params = notificationRoute(notification.notificationType, notification.data);
+    if (!params) return;
 
-    if (nType === 'booking' || nType === 'booking_update') {
-      params.module = 'book';
-      if (data.booking_id) params.bookingId = data.booking_id;
-    } else if (nType === 'payment') {
-      params.module = 'book';
-      params.view = 'payments';
-      if (data.booking_id) params.bookingId = data.booking_id;
-    } else if (nType === 'damage' || nType === 'damage_claim') {
-      params.module = 'vault';
-      params.view = 'claims';
-      if (data.claim_id) params.damageClaimId = data.claim_id;
-    } else if (nType === 'maintenance') {
-      params.module = 'fleet';
-      params.tab = 'maintenance';
-    } else if (nType === 'tenant_document_sent' || nType === 'tenant_document_signed') {
-      params.module = 'vault';
-      if (data.tenant_document_id) params.sign = String(data.tenant_document_id);
-    } else if (nType === 'identity_manual_review' || nType === 'identity_verified' || nType === 'identity_requires_input') {
-      params.module = 'vault';
-      params.view = 'verification';
-      if (data.customer_id) params.customerId = String(data.customer_id);
-    } else {
-
-      return;
-    }
-
+    if (!notification.read) markAsRead(notification);
     setNotifSearchParams(params);
     setOpen(false);
     if (navigator.vibrate) navigator.vibrate(10);
@@ -346,18 +356,20 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     return `${days}d ago`;
   };
 
-  const handleSwipeDismiss = (notificationId: string, info: PanInfo) => {
+  const handleSwipeDismiss = (notification: UnifiedNotification, info: PanInfo) => {
     const swipeThreshold = 100;
     const velocity = info.velocity.x;
     const offset = info.offset.x;
 
-    // Dismiss if swiped more than threshold or with high velocity
+    // A swipe past the threshold (or a fast one) marks a stored notification read and hides an AI insight; it
+    // never deletes a stored row (that is the named X button, and "Clear all" asks first).
     if (Math.abs(offset) > swipeThreshold || Math.abs(velocity) > 500) {
       // Haptic feedback
       if (navigator.vibrate) {
         navigator.vibrate(10);
       }
-      deleteNotification(notificationId);
+      if (isAIAlert(notification)) setDismissedAlerts(prev => new Set([...prev, notification.id]));
+      else if (!notification.read) markAsRead(notification);
     }
   };
 
@@ -387,11 +399,11 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
               drag={isMobile ? "x" : false}
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={0.2}
-              onDragEnd={isMobile ? (_: any, info: PanInfo) => handleSwipeDismiss(notification.id, info) : undefined}
+              onDragEnd={isMobile ? (_: any, info: PanInfo) => handleSwipeDismiss(notification, info) : undefined}
               whileDrag={isMobile ? { cursor: "grabbing", scale: 0.98 } : undefined}
               className={`p-4 hover:bg-muted/30 transition-smooth ${
                 isMobile ? "cursor-grab active:cursor-grabbing touch-manipulation" : ""
-              } ${!notification.read ? "bg-gulf-blue/5" : ""}`}
+              } ${!notification.read ? "bg-primary/5" : ""}`}
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-start space-x-3 flex-1">
@@ -401,19 +413,19 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center space-x-2">
                       <h4 className="text-sm font-medium">
-                        {notification.title}
+                        {formatMoneyInText(notification.title)}
                       </h4>
                       {isAI && (
-                        <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${getTypeColor(notification.type)}`}>
-                          {notification.type.toUpperCase()}
+                        <Badge variant="outline" className={`text-xs px-1.5 py-0 ${getTypeColor(notification.type)}`}>
+                          {AI_LEVEL_LABEL[notification.type]}
                         </Badge>
                       )}
                       {!notification.read && (
-                        <div className="w-2 h-2 rounded-full bg-gulf-blue flex-shrink-0" />
+                        <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {isAI ? notification.description : notification.message}
+                      {formatMoneyInText(isAI ? notification.description : notification.message)}
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
                       {formatTimestamp(isAI ? notification.timestamp : notification.timestamp)}
@@ -422,39 +434,40 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                       <Button
                         variant="outline"
                         size="sm"
-                        className="mt-2 h-7 text-xs"
+                        className="mt-2 h-10 lg:h-7 text-xs"
                         onClick={() => {
                           if (navigator.vibrate) navigator.vibrate(5);
                           handleAlertAction(notification);
                         }}
                       >
-                        View Details
+                        View details
                       </Button>
                     )}
-                    {!isAI && (notification as SystemNotification).data && (
+                    {!isAI && notificationRoute((notification as SystemNotification).notificationType, (notification as SystemNotification).data) && (
                       <Button
                         variant="outline"
                         size="sm"
-                        className="mt-2 h-7 text-xs"
+                        className="mt-2 h-10 lg:h-7 text-xs"
                         onClick={() => {
                           if (navigator.vibrate) navigator.vibrate(5);
                           handleSystemAction(notification as SystemNotification);
                         }}
                       >
-                        View Details
+                        View details
                       </Button>
                     )}
                   </div>
                 </div>
                 <div className="flex items-center space-x-1 ml-2">
-                  {!notification.read && !isAI && (
+                  {!notification.read && (
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6"
+                      className="h-10 w-10 lg:h-7 lg:w-7"
+                      aria-label={`Mark as read: ${notification.title}`}
                       onClick={() => {
                         if (navigator.vibrate) navigator.vibrate(5);
-                        markAsRead(notification.id);
+                        markAsRead(notification);
                       }}
                     >
                       <Check className="h-3 w-3" />
@@ -463,10 +476,11 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6"
+                    className="h-10 w-10 lg:h-7 lg:w-7"
+                    aria-label={`Delete notification: ${notification.title}`}
                     onClick={() => {
                       if (navigator.vibrate) navigator.vibrate(10);
-                      deleteNotification(notification.id);
+                      deleteNotification(notification);
                     }}
                   >
                     <X className="h-3 w-3" />
@@ -482,72 +496,65 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
 
   const contentComponent = (
     <div className="flex flex-col h-full">
+      {/* Below sm the three actions are 40 px icon buttons (the label stays as their name), so the row fits a
+          320 px phone; from sm they are text buttons, 40 px until lg. */}
       <div className="flex items-center justify-between p-4 border-b">
-        <h3 className="font-semibold">Notifications</h3>
+        <h3 className="shrink-0 font-semibold">Notifications</h3>
         <div className="flex items-center space-x-2">
           <Button
             variant="ghost"
             size="sm"
+            title="Settings"
             onClick={() => {
               if (navigator.vibrate) navigator.vibrate(5);
               setPrefsOpen(true);
             }}
-            className="text-xs"
+            className={HEADER_ACTION}
           >
-            <Settings className="w-3 h-3 mr-1" />
-            Settings
+            <Settings className="w-3 h-3 sm:mr-1" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Settings</span>
           </Button>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
               size="sm"
+              title="Mark all read"
               onClick={markAllAsRead}
-              className="text-xs"
+              className={HEADER_ACTION}
             >
-              <Check className="w-3 h-3 mr-1" />
-              Mark all read
+              <Check className="w-3 h-3 sm:mr-1" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Mark all read</span>
             </Button>
           )}
           {allNotifications.filter(shouldShowNotification).length > 0 && (
             <Button
               variant="ghost"
               size="sm"
-              onClick={clearAll}
-              className="text-xs"
+              title="Clear all"
+              onClick={() => setConfirmClearOpen(true)}
+              className={HEADER_ACTION}
             >
-              <Trash2 className="w-3 h-3 mr-1" />
-              Clear all
+              <Trash2 className="w-3 h-3 sm:mr-1" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Clear all</span>
             </Button>
           )}
         </div>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-        <TabsList className="mx-4 mt-4">
-          <TabsTrigger value="all" className="flex-1">
+        <TabsList className="mx-4 mt-4 h-12 lg:h-10">
+          <TabsTrigger value="all" className="flex-1 min-h-[40px] lg:min-h-0">
             All
-            {unreadCount > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-gulf-blue text-white text-[10px]">
-                {unreadCount}
-              </Badge>
-            )}
+            <UnreadBadge count={unreadCount} placement="inline" />
           </TabsTrigger>
-          <TabsTrigger value="ai" className="flex-1">
+          <TabsTrigger value="ai" className="flex-1 min-h-[40px] lg:min-h-0">
             <Sparkles className="w-3 h-3 mr-1" />
-            AI Insights
-            {aiAlerts.filter(a => !a.read && shouldShowNotification(a)).length > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-gulf-blue text-white text-[10px]">
-                {aiAlerts.filter(a => !a.read && shouldShowNotification(a)).length}
-              </Badge>
-            )}
+            AI insights
+            <UnreadBadge count={aiAlerts.filter(a => !a.read && shouldShowNotification(a)).length} placement="inline" />
           </TabsTrigger>
-          <TabsTrigger value="system" className="flex-1">
+          <TabsTrigger value="system" className="flex-1 min-h-[40px] lg:min-h-0">
             System
-            {systemNotifications.filter(n => !n.read && shouldShowNotification(n)).length > 0 && (
-              <Badge className="ml-2 h-5 w-5 rounded-full p-0 flex items-center justify-center bg-gulf-blue text-white text-[10px]">
-                {systemNotifications.filter(n => !n.read && shouldShowNotification(n)).length}
-              </Badge>
-            )}
+            <UnreadBadge count={systemNotifications.filter(n => !n.read && shouldShowNotification(n)).length} placement="inline" />
           </TabsTrigger>
         </TabsList>
 
@@ -572,6 +579,34 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
     </div>
   );
 
+  // "Clear all" deletes every stored notification (useNotifications.clearAll) and only hides the AI insights,
+  // so it asks first and says which.
+  const clearConfirm = (
+    <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Clear all notifications?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {clearAllDescription({
+              stored: systemNotifications.length,
+              storedUnread: systemNotifications.filter((n) => !n.read).length,
+              insights: aiAlerts.filter(shouldShowNotification).length,
+            })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={clearAll}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
+            Clear all
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
   const triggerButton = (
     <Button
       variant="ghost"
@@ -580,15 +615,7 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
       aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
     >
       <Bell className="h-5 w-5" />
-      {unreadCount > 0 && (
-        <Badge
-          className={`absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-white ${
-            criticalCount > 0 ? 'bg-destructive' : 'bg-gulf-blue'
-          }`}
-        >
-          {unreadCount > 9 ? '9+' : unreadCount}
-        </Badge>
-      )}
+      <UnreadBadge count={unreadCount} tone={criticalCount > 0 ? 'destructive' : 'primary'} />
     </Button>
   );
 
@@ -600,13 +627,15 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
             {triggerButton}
           </DrawerTrigger>
           <DrawerContent className="max-h-[85vh]">
-            <DrawerHeader>
-              <DrawerTitle>Notifications & AI Insights</DrawerTitle>
+            {/* The panel has its own "Notifications" heading; this title is for assistive tech only. */}
+            <DrawerHeader className="sr-only">
+              <DrawerTitle>Notifications</DrawerTitle>
             </DrawerHeader>
             {contentComponent}
           </DrawerContent>
         </Drawer>
         <NotificationPreferences open={prefsOpen} onOpenChange={setPrefsOpen} />
+        {clearConfirm}
       </>
     );
   }
@@ -617,11 +646,19 @@ export const UnifiedNotificationCenter = ({ onNavigate }: { onNavigate?: (module
         <PopoverTrigger asChild>
           {triggerButton}
         </PopoverTrigger>
-        <PopoverContent className="w-[480px] p-0" align="end">
+        <PopoverContent
+          className="w-[480px] p-0"
+          align="end"
+          // The confirm step opens over the panel; moving focus into it must not close the panel behind it.
+          onFocusOutside={(e) => {
+            if (confirmClearOpen) e.preventDefault();
+          }}
+        >
           {contentComponent}
         </PopoverContent>
       </Popover>
       <NotificationPreferences open={prefsOpen} onOpenChange={setPrefsOpen} />
+      {clearConfirm}
     </>
   );
 };

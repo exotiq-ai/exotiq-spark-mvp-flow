@@ -1,32 +1,21 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Card } from "@/components/ui/card";
+import { SettingsBlock, SettingsRow, SettingsSection, SettingsNotice } from "./SettingsSection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  CreditCard,
-  Crown,
-  Calendar,
-  Download,
-  Loader2,
-  Car,
-  AlertTriangle,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { CreditCard, Download, Loader2, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBillingStatus, TIER_BOUNDS, ENTERPRISE_THRESHOLD } from "@/hooks/useBillingStatus";
+import { formatTeamDate } from "@/lib/teamDateTime";
 import { ActivateSubscriptionDialog } from "@/components/billing/ActivateSubscriptionDialog";
 import { Celebration } from "@/components/common/MicroInteractions";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
 
-const formatDate = (d: Date | null) =>
-  d
-    ? d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
-    : "—";
+// "Nov 12, 2026", the one date format of Settings and Team Hub (src/lib/teamDateTime.ts).
+const formatDate = (d: Date | null) => (d ? formatTeamDate(d) : "—");
 
 export const SubscriptionSection = () => {
   const { toast } = useToast();
@@ -68,33 +57,44 @@ export const SubscriptionSection = () => {
   const monthly = bounds ? bounds.perVehicle.month * billing.fleetCount : null;
   const annual = bounds ? bounds.perVehicle.year * billing.fleetCount : null;
 
-  const statusBadge = (() => {
+  // Quiet state badges: green for a good standing, amber for a payment to fix, red for a stopped account,
+  // the primary tint for the trial, neutral before activation.
+  const TINT_PRIMARY = "border-transparent bg-primary/10 text-primary-text";
+  const TINT_DESTRUCTIVE = "border-transparent bg-destructive/10 text-destructive-text";
+  const statusBadge = ((): { label: string; variant: "success" | "warning" | "neutral" | "outline"; className?: string } => {
     switch (billing.state) {
       case "grandfathered":
-        return { label: "Included", className: "bg-success text-success-foreground" };
+        return { label: "Included", variant: "success" };
       case "trialing":
         return {
           label:
             billing.daysLeftInTrial !== null
               ? `Free trial — ${billing.daysLeftInTrial} ${billing.daysLeftInTrial === 1 ? "day" : "days"} left`
               : "Free trial",
-          className: "bg-primary text-primary-foreground",
+          variant: "outline",
+          className: TINT_PRIMARY,
         };
       case "active":
-        return { label: "Active", className: "bg-success text-success-foreground" };
+        return { label: "Active", variant: "success" };
       case "past_due":
-        return { label: "Payment failed", className: "bg-warning text-warning-foreground" };
+        return { label: "Payment failed", variant: "warning" };
       case "unpaid":
-        return { label: "Paused", className: "bg-destructive text-destructive-foreground" };
+        return { label: "Paused", variant: "outline", className: TINT_DESTRUCTIVE };
       case "canceled":
-        return { label: "Cancelled", className: "bg-destructive text-destructive-foreground" };
+        return { label: "Cancelled", variant: "outline", className: TINT_DESTRUCTIVE };
       default:
-        return { label: "Not activated", className: "bg-muted text-muted-foreground" };
+        return { label: "Not activated", variant: "neutral" };
     }
   })();
 
+  const paymentTrouble = billing.state === "past_due" || billing.state === "unpaid";
+  // One filled button on the page: when a notice above carries the next step, the plan's own buttons are outlined.
+  const noticeHasPrimary = billing.needsActivation || paymentTrouble;
+  const VALUE = "text-sm font-semibold text-foreground tabular-nums text-right";
+  const showsPrice = !billing.isGrandfathered && monthly !== null && annual !== null;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <Celebration
         trigger={showCelebration}
         message="You're all set 🚀"
@@ -104,159 +104,151 @@ export const SubscriptionSection = () => {
 
       {/* Needs a card */}
       {billing.needsActivation && (
-        <Card className="p-6 border-primary/30 bg-gradient-to-br from-primary/10 to-transparent">
-          <div className="flex items-start gap-3">
-            <div className="rounded-lg bg-primary/10 p-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-            </div>
-            <div className="flex-1 space-y-3">
-              <div>
-                <h3 className="text-lg font-semibold">Add a card to finish setting up</h3>
-                <p className="text-sm text-muted-foreground">
-                  Your first 30 days are free. Until a card is on file you can build out your fleet
-                  and settings, but you can't take bookings or payments.
-                </p>
-              </div>
-              <Button onClick={() => setActivateOpen(true)}>Activate account</Button>
-            </div>
+        <SettingsNotice className="space-y-3 border-primary/30">
+          <div>
+            <h2 className="text-base font-semibold">Add a card to finish setting up</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Your first 30 days are free. Until a card is on file you can build out your fleet
+              and settings, but you can't take bookings or payments.
+            </p>
           </div>
-        </Card>
+          <Button onClick={() => setActivateOpen(true)}>Activate account</Button>
+        </SettingsNotice>
       )}
 
       {/* Payment trouble */}
-      {(billing.state === "past_due" || billing.state === "unpaid") && (
-        <Card className="p-6 border-destructive/30 bg-destructive/5">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 text-destructive" />
-            <div className="flex-1 space-y-3">
-              <div>
-                <h3 className="text-lg font-semibold">
-                  {billing.state === "past_due" ? "Your last payment didn't go through" : "Your account is paused"}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {billing.state === "past_due"
-                    ? "We'll try again shortly. Updating your card now avoids any interruption."
-                    : "New bookings and payments are on hold until the balance is settled."}
-                </p>
-              </div>
-              <Button onClick={handleManageBilling} disabled={isLoading}>
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
-                Update payment method
-              </Button>
+      {paymentTrouble && (
+        <SettingsNotice className="flex items-start gap-3 border-destructive/40">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive-text" aria-hidden="true" />
+          <div className="flex-1 space-y-3">
+            <div>
+              <h2 className="text-base font-semibold">
+                {billing.state === "past_due" ? "Your last payment didn't go through" : "Your account is paused"}
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {billing.state === "past_due"
+                  ? "We'll try again shortly. Updating your card now avoids any interruption."
+                  : "New bookings and payments are on hold until the balance is settled."}
+              </p>
             </div>
+            <Button onClick={handleManageBilling} disabled={isLoading}>
+              {isLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" />
+              )}
+              Update payment method
+            </Button>
           </div>
-        </Card>
+        </SettingsNotice>
       )}
 
-      {/* Plan summary */}
-      <Card className="card-premium border-primary/20 bg-gradient-to-br from-primary/5 to-transparent p-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center space-x-3">
-            <div className="rounded-lg bg-primary/10 p-2">
-              <Crown className="h-6 w-6 text-primary" />
-            </div>
-            <div>
-              <h3 className="text-xl font-semibold">Your plan</h3>
-              <p className="text-sm text-muted-foreground">
-                Priced on the vehicles in your fleet — it adjusts on its own.
-              </p>
-            </div>
-          </div>
-          <Badge className={statusBadge.className}>{statusBadge.label}</Badge>
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">Plan</p>
-            <p className="text-2xl font-bold">{billing.tierLabel}</p>
-            {bounds && (
-              <p className="text-xs text-muted-foreground">
+      {/* Plan summary: three facts as rows, the figure at the right */}
+      <SettingsSection
+        title="Your plan"
+        description="Priced on the vehicles in your fleet — it adjusts on its own."
+        action={
+          <Badge variant={statusBadge.variant} className={statusBadge.className}>
+            {statusBadge.label}
+          </Badge>
+        }
+      >
+        <SettingsRow
+          inline
+          label="Plan"
+          description={
+            bounds && (
+              <span className="tabular-nums">
                 {bounds.min}–{bounds.max} vehicles · {money(bounds.perVehicle.month)} per vehicle
                 monthly
-              </p>
-            )}
-          </div>
+              </span>
+            )
+          }
+        >
+          <span className={VALUE}>{billing.tierLabel}</span>
+        </SettingsRow>
 
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">Vehicles</p>
-            <div className="flex items-center gap-2">
-              <Car className="h-4 w-4 text-muted-foreground" />
-              <p className="text-2xl font-bold">{billing.fleetCount}</p>
-            </div>
-            {billing.billedQuantity !== null && billing.billedQuantity !== billing.fleetCount && (
-              <p className="text-xs text-muted-foreground">
+        <SettingsRow
+          inline
+          label="Vehicles"
+          description={
+            billing.billedQuantity !== null &&
+            billing.billedQuantity !== billing.fleetCount && (
+              <span className="tabular-nums">
                 Billing {billing.billedQuantity} today — the change applies on your next bill.
-              </p>
-            )}
-          </div>
+              </span>
+            )
+          }
+        >
+          <span className={VALUE}>{billing.fleetCount}</span>
+        </SettingsRow>
 
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">
-              {billing.onTrial ? "First charge" : "Next charge"}
-            </p>
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-muted-foreground" />
-              <p className="font-medium">
-                {billing.isGrandfathered
-                  ? "Not billed"
-                  : formatDate(billing.onTrial ? billing.trialEnd : billing.nextChargeAt)}
-              </p>
-            </div>
-            {!billing.isGrandfathered && monthly !== null && annual !== null && (
-              <p className="text-xs text-muted-foreground">
-                {billing.billingInterval === "year"
-                  ? `${money(annual)} per year`
-                  : `${money(monthly)} per month`}
-              </p>
-            )}
-            {billing.cancelAtPeriodEnd && (
-              <p className="text-xs text-destructive">Cancels at the end of this period.</p>
-            )}
-          </div>
-        </div>
+        <SettingsRow
+          inline
+          label={billing.onTrial ? "First charge" : "Next charge"}
+          description={
+            (showsPrice || billing.cancelAtPeriodEnd) && (
+              <>
+                {showsPrice && (
+                  <span className="block tabular-nums">
+                    {billing.billingInterval === "year"
+                      ? `${money(annual)} per year`
+                      : `${money(monthly)} per month`}
+                  </span>
+                )}
+                {billing.cancelAtPeriodEnd && (
+                  <span className="block text-destructive-text">Cancels at the end of this period.</span>
+                )}
+              </>
+            )
+          }
+        >
+          <span className={VALUE}>
+            {billing.isGrandfathered
+              ? "Not billed"
+              : formatDate(billing.onTrial ? billing.trialEnd : billing.nextChargeAt)}
+          </span>
+        </SettingsRow>
 
         {billing.isGrandfathered ? (
-          <div className="mt-6 flex items-start gap-2 border-t pt-6 text-sm text-muted-foreground">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-            <span>
-              Your workspace is on our founding-operator terms — nothing to pay and nothing to set
-              up. We'll always tell you first if that changes.
-            </span>
-          </div>
+          <SettingsBlock className="py-4 text-sm text-muted-foreground">
+            Your workspace is on our founding-operator terms — nothing to pay and nothing to set
+            up. We'll always tell you first if that changes.
+          </SettingsBlock>
         ) : (
-          <div className="mt-6 flex flex-col gap-3 border-t pt-6 sm:flex-row">
+          <SettingsBlock className="flex flex-col gap-3 py-4 sm:flex-row">
             {billing.needsActivation ? (
-              <Button className="btn-premium w-full sm:w-auto" onClick={() => setActivateOpen(true)}>
-                <Sparkles className="mr-2 h-4 w-4" />
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => setActivateOpen(true)}>
                 Activate account
               </Button>
             ) : (
               <>
                 <Button
+                  variant={noticeHasPrimary ? "outline" : "default"}
                   onClick={handleManageBilling}
                   disabled={isLoading}
-                  className="btn-premium w-full sm:w-auto"
+                  className="w-full sm:w-auto"
                 >
                   {isLoading ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
-                    <CreditCard className="mr-2 h-4 w-4" />
+                    <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" />
                   )}
                   Manage billing
                 </Button>
                 <Button variant="outline" className="w-full sm:w-auto" onClick={handleManageBilling}>
-                  <Download className="mr-2 h-4 w-4" />
+                  <Download className="mr-2 h-4 w-4" aria-hidden="true" />
                   Invoices &amp; receipts
                 </Button>
               </>
             )}
-          </div>
+          </SettingsBlock>
         )}
-      </Card>
+      </SettingsSection>
 
       {/* How pricing works */}
-      <Card className="p-6">
-        <h3 className="mb-3 text-lg font-semibold">How your price is worked out</h3>
+      <SettingsSection title="How your price is worked out">
+        <SettingsBlock>
         <ul className="space-y-2 text-sm text-muted-foreground">
           <li>
             Up to {TIER_BOUNDS.pro.max} vehicles: {money(TIER_BOUNDS.pro.perVehicle.month)} per
@@ -276,7 +268,8 @@ export const SubscriptionSection = () => {
             charged automatically at that size.
           </li>
         </ul>
-      </Card>
+        </SettingsBlock>
+      </SettingsSection>
 
       <ActivateSubscriptionDialog open={activateOpen} onOpenChange={setActivateOpen} />
     </div>

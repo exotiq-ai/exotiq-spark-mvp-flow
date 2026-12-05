@@ -202,7 +202,7 @@ export const VehiclePhotoManager = ({
             {onUploadClick && (
               <Button onClick={onUploadClick} size="sm">
                 <Upload className="h-4 w-4 mr-2" />
-                Upload Photos
+                Upload photos
               </Button>
             )}
           </div>
@@ -236,9 +236,9 @@ export const VehiclePhotoManager = ({
               }}
             />
             <div className="absolute top-2 left-2">
-              <Badge className="bg-amber-500 text-white gap-1">
+              <Badge className="bg-primary text-primary-foreground gap-1">
                 <Star className="h-3 w-3 fill-current" />
-                Hero Photo
+                Hero photo
               </Badge>
             </div>
             
@@ -269,7 +269,7 @@ export const VehiclePhotoManager = ({
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
+                    className="text-destructive-text focus:text-destructive-text"
                     onClick={async () => {
                       if (!heroPhoto?.id) return;
                       try {
@@ -285,7 +285,7 @@ export const VehiclePhotoManager = ({
 
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
-                    Delete Hero Photo
+                    Delete hero photo
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -295,7 +295,7 @@ export const VehiclePhotoManager = ({
           {/* Quality indicator */}
           {heroPhoto.quality_score < 70 && (
             <div className="absolute bottom-2 right-2">
-              <Badge variant="outline" className="bg-background/90 text-amber-600 border-amber-500/50 gap-1">
+              <Badge variant="outline" className="bg-background/90 text-warning-text border-warning/50 gap-1">
                 <AlertTriangle className="h-3 w-3" />
                 Quality: {heroPhoto.quality_score}%
               </Badge>
@@ -303,13 +303,13 @@ export const VehiclePhotoManager = ({
           )}
         </div>
       ) : (
-        <Card className="border-dashed border-amber-500/50 bg-amber-500/5">
+        <Card className="border-dashed border-warning/50 bg-warning/5">
           <CardContent className="py-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <Star className="h-8 w-8 text-amber-500" />
+                <Star className="h-8 w-8 text-warning-text" />
                 <div>
-                  <p className="text-sm font-medium text-amber-600">No hero photo selected</p>
+                  <p className="text-sm font-medium text-warning-text">No hero photo selected</p>
                   {suggestedHero ? (
                     <p className="text-xs text-muted-foreground mt-0.5">
                       AI suggests: {ANGLE_LABELS[suggestedHero.detected_angle as DetectedAngle] || 'Best available shot'}
@@ -326,10 +326,10 @@ export const VehiclePhotoManager = ({
                   size="sm" 
                   variant="outline"
                   onClick={() => handleSetAsHero(suggestedHero.id)}
-                  className="border-amber-500/50 text-amber-600 hover:bg-amber-500/10"
+                  className="border-warning/50 text-warning-text hover:bg-warning/10"
                 >
                   <Star className="h-3 w-3 mr-1" />
-                  Use Suggested
+                  Use suggested
                 </Button>
               )}
             </div>
@@ -343,7 +343,7 @@ export const VehiclePhotoManager = ({
           <CardContent className="py-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <Sparkles className="h-5 w-5 text-primary shrink-0" />
+                <Sparkles className="h-5 w-5 text-accent-text shrink-0" />
                 <div className="min-w-0">
                   <p className="text-sm font-medium">Studio photo</p>
                   <p className="text-xs text-muted-foreground truncate">
@@ -399,11 +399,11 @@ export const VehiclePhotoManager = ({
       {/* Coverage Indicator */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">Photo Coverage</span>
+          <span className="text-muted-foreground">Photo coverage</span>
           <span className={cn(
             'font-medium',
-            coverage.percentage >= 70 ? 'text-success' :
-            coverage.percentage >= 40 ? 'text-amber-600' :
+            coverage.percentage >= 70 ? 'text-success-text' :
+            coverage.percentage >= 40 ? 'text-warning-text' :
             'text-muted-foreground'
           )}>
             {coverage.uniqueAngles}/{coverage.total} angles
@@ -417,7 +417,7 @@ export const VehiclePhotoManager = ({
           className={cn(
             'h-2',
             coverage.percentage >= 70 && '[&>div]:bg-success',
-            coverage.percentage >= 40 && coverage.percentage < 70 && '[&>div]:bg-amber-500'
+            coverage.percentage >= 40 && coverage.percentage < 70 && '[&>div]:bg-warning'
           )}
         />
         {coverage.missing.length > 0 && !compact && (
@@ -495,7 +495,7 @@ export const VehiclePhotoManager = ({
             )}
           >
             <Upload className={cn('h-5 w-5', compact && 'h-4 w-4')} />
-            {!compact && <span className="text-xs">Add More</span>}
+            {!compact && <span className="text-xs">Add more</span>}
           </motion.button>
         )}
       </div>
@@ -504,7 +504,7 @@ export const VehiclePhotoManager = ({
       <AlertDialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Photo</AlertDialogTitle>
+            <AlertDialogTitle>Delete photo</AlertDialogTitle>
             <AlertDialogDescription>
               Are you sure you want to delete this photo? This action cannot be undone.
             </AlertDialogDescription>
@@ -555,9 +555,8 @@ const PhotoThumbnail = forwardRef<HTMLDivElement, PhotoThumbnailProps>(
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
+      initial={false}
+      exit={{ opacity: 0 }}
       className="relative aspect-square group"
     >
       <div className="w-full h-full rounded-lg overflow-hidden bg-muted border">
@@ -586,7 +585,7 @@ const PhotoThumbnail = forwardRef<HTMLDivElement, PhotoThumbnailProps>(
         
         {/* Type Badge */}
         <Badge 
-          variant="secondary" 
+          variant="neutral" 
           className={cn(
             'absolute top-1 left-1 text-[10px] px-1.5 py-0',
             compact && 'hidden'
@@ -602,7 +601,8 @@ const PhotoThumbnail = forwardRef<HTMLDivElement, PhotoThumbnailProps>(
             compact && 'top-0.5 right-0.5'
           )}>
             <AlertTriangle className={cn(
-              'h-4 w-4 text-amber-500',
+              // Drawn over the photo: the bright fill colour, not the darker text token.
+              'h-4 w-4 text-warning',
               compact && 'h-3 w-3'
             )} />
           </div>
@@ -620,7 +620,7 @@ const PhotoThumbnail = forwardRef<HTMLDivElement, PhotoThumbnailProps>(
               {onView && (
                 <DropdownMenuItem onClick={onView}>
                   <ZoomIn className="h-4 w-4 mr-2" />
-                  View Full Size
+                  View full size
                 </DropdownMenuItem>
               )}
               {onEdit && (
@@ -631,10 +631,10 @@ const PhotoThumbnail = forwardRef<HTMLDivElement, PhotoThumbnailProps>(
               )}
               <DropdownMenuItem onClick={onSetHero}>
                 <Star className="h-4 w-4 mr-2" />
-                Set as Hero
+                Set as hero
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onDelete} className="text-destructive">
+              <DropdownMenuItem onClick={onDelete} className="text-destructive-text">
                 <Trash2 className="h-4 w-4 mr-2" />
                 Delete
               </DropdownMenuItem>

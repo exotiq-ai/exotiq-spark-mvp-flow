@@ -1,9 +1,10 @@
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { HOME_CARD } from "@/lib/homeSurface";
 import { formatDistanceToNow } from "date-fns";
 import {
   CalendarPlus,
+  CalendarCheck,
   Calendar,
   CalendarX,
   DollarSign,
@@ -13,14 +14,22 @@ import {
   MessageCircle,
   LogIn,
   Settings,
+  Globe,
   Activity as ActivityIcon,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useTeamActivity } from "@/hooks/useTeamActivity";
+import { useModuleNavigation } from "@/hooks/useModuleNavigation";
+import { activitySystemText } from "@/lib/teamHubLabels";
+import { activityRefsText, groupActivities } from "@/lib/activityGroups";
+import { moduleIdToPath } from "@/lib/moduleRoutes";
 
 /**
- * LiveActivityStrip — last 6 team events as a quiet vertical timeline.
- * Reuses useTeamActivity; no new queries. Fills the lower dashboard void
- * with a sense of "this place is alive".
+ * LiveActivityStrip: the last team events as hairline rows in one Home card, the same form as the brief's
+ * "needs you" card above it (no timeline rail). A run of the same event is one line with its references
+ * ("BK-03634 and 5 more"). Icons are drawn only when the events differ in kind, and an event from the
+ * booking site has the same globe mark as in Team Hub's activity feed.
+ * Reuses useTeamActivity; no new queries.
  */
 
 const iconMap: Record<string, typeof ActivityIcon> = {
@@ -36,113 +45,97 @@ const iconMap: Record<string, typeof ActivityIcon> = {
   message_sent: MessageCircle,
   login: LogIn,
   settings_updated: Settings,
+  marketplace_booking_approved: CalendarCheck,
 };
 
-const labelMap: Record<string, string> = {
-  booking_created: "created a booking",
-  booking_updated: "updated a booking",
-  booking_cancelled: "cancelled a booking",
-  payment_recorded: "recorded a payment",
-  vehicle_added: "added a vehicle",
-  vehicle_updated: "updated a vehicle",
-  customer_added: "added a customer",
-  customer_updated: "updated a customer",
-  comment_added: "left a comment",
-  message_sent: "sent a message",
-  login: "signed in",
-  settings_updated: "updated settings",
-};
+// The wording for each event lives in src/lib/dashboardActivity.ts (describeActivity).
 
 const toneMap: Record<string, string> = {
-  booking_created: "text-primary",
-  payment_recorded: "text-success",
-  booking_cancelled: "text-destructive",
-  vehicle_added: "text-primary",
-  customer_added: "text-primary",
+  booking_created: "text-primary-text",
+  marketplace_booking_approved: "text-success-text",
+  payment_recorded: "text-success-text",
+  booking_cancelled: "text-destructive-text",
+  vehicle_added: "text-primary-text",
+  customer_added: "text-primary-text",
   comment_added: "text-foreground/70",
 };
 
 export const LiveActivityStrip = () => {
   const { activities, loading } = useTeamActivity({ limit: 6 });
+  const nav = useModuleNavigation();
+  const navigate = useNavigate();
 
-  const items = useMemo(() => activities.slice(0, 6), [activities]);
+  const groups = useMemo(() => groupActivities(activities.slice(0, 6)), [activities]);
+  // An icon says something only when the rows are of different kinds.
+  const kindOf = (type: string) => (activitySystemText(type) !== null ? "system" : type);
+  const showIcons = new Set(groups.map((g) => kindOf(g.activityType))).size > 1;
 
   return (
-    <section className="space-y-3" aria-label="Recent team activity">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Recent activity
-          {items.length > 0 && (
-            <span className="ml-2 text-foreground/80 tracking-normal normal-case font-medium">
-              {items.length}
-            </span>
-          )}
-        </h2>
-      </div>
+    <section className="space-y-2" aria-label="Recent team activity">
+      <h2 className="section-title text-foreground">Recent activity</h2>
 
-      <div className="rounded-xl border border-border/60 bg-card/40 px-4 sm:px-5 py-3">
-        {loading ? (
-          <div className="space-y-3 py-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 animate-pulse">
-                <div className="h-7 w-7 rounded-full bg-muted/70" />
-                <div className="flex-1 space-y-1.5">
-                  <div className="h-2.5 w-2/3 bg-muted/70 rounded" />
-                  <div className="h-2 w-1/3 bg-muted/50 rounded" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : items.length === 0 ? (
-          <div className="flex items-center gap-3 py-4 text-sm text-muted-foreground">
-            <ActivityIcon className="h-4 w-4" />
-            No team activity yet today.
-          </div>
-        ) : (
-          <ol className="relative space-y-3 py-1">
-            {/* hairline rail */}
-            <span
-              aria-hidden
-              className="absolute left-[13px] top-2 bottom-2 w-px bg-border/60"
-            />
-            {items.map((a, i) => {
-              const Icon = iconMap[a.activity_type] || ActivityIcon;
-              const tone = toneMap[a.activity_type] || "text-muted-foreground";
-              const label = labelMap[a.activity_type] || a.activity_type.replace(/_/g, " ");
-              const when = a.created_at
-                ? formatDistanceToNow(new Date(a.created_at), { addSuffix: true })
-                : "";
-              return (
-                <motion.li
-                  key={a.id}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, delay: i * 0.04 }}
-                  className="relative flex items-center gap-3 pl-0"
-                >
-                  <span
-                    className={cn(
-                      "relative z-10 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full",
-                      "bg-background border border-border/60",
-                      tone,
-                    )}
-                  >
-                    <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+      {/* The list is a card; rows run edge to edge so a row's hover fills the card's width. */}
+      <div className={cn(HOME_CARD, "overflow-hidden")}>
+      {loading ? (
+        <div className="divide-y divide-border/60" aria-hidden="true">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="flex min-h-[40px] items-center gap-3 px-4 py-2 sm:px-5">
+              <div className="h-2.5 w-2/3 rounded bg-muted/70 animate-pulse" />
+              <div className="ml-auto h-2 w-16 rounded bg-muted/50 animate-pulse" />
+            </div>
+          ))}
+        </div>
+      ) : groups.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-muted-foreground sm:px-5">No team activity yet.</p>
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {groups.map((g) => {
+            const isSystem = kindOf(g.activityType) === "system";
+            const Icon = isSystem ? Globe : iconMap[g.activityType] || ActivityIcon;
+            const tone = isSystem ? "text-muted-foreground" : toneMap[g.activityType] || "text-muted-foreground";
+            const refs = activityRefsText(g.refs, g.count);
+            const when = g.createdAt ? formatDistanceToNow(new Date(g.createdAt), { addSuffix: true }) : "";
+            const content = (
+              <>
+                {showIcons && <Icon className={cn("h-4 w-4 flex-shrink-0", tone)} aria-hidden />}
+                {/* Phone and tablet: the line wraps with the time beneath. From 1024 px: one line, time
+                    on the right. */}
+                <span className="flex-1 min-w-0 block lg:flex lg:items-baseline lg:gap-2">
+                  <span className="block text-sm text-foreground line-clamp-2 lg:line-clamp-none lg:truncate">
+                    {g.actor && <span className="font-medium">{g.actor} </span>}
+                    <span className={g.actor ? "text-muted-foreground" : "font-medium"}>{g.text}</span>
+                    {refs && <span className="text-muted-foreground tabular-nums"> · {refs}</span>}
                   </span>
-                  <div className="flex-1 min-w-0 flex items-baseline gap-2">
-                    <p className="text-sm text-foreground truncate">
-                      <span className="font-medium">{a.user_name || "Teammate"}</span>{" "}
-                      <span className="text-muted-foreground">{label}</span>
-                    </p>
-                    <span className="text-[11px] text-muted-foreground/70 tabular-nums whitespace-nowrap ml-auto">
-                      {when}
-                    </span>
-                  </div>
-                </motion.li>
-              );
-            })}
-          </ol>
-        )}
+                  <span className="block text-xs text-muted-foreground tabular-nums whitespace-nowrap lg:ml-auto">
+                    {when}
+                  </span>
+                </span>
+              </>
+            );
+            // One booking opens it; a run of several opens Bookings, which lists them.
+            const open = g.bookingId
+              ? () => nav.goToBookingDetails(g.bookingId as string)
+              : g.count > 1 && g.refs.length > 0
+                ? () => navigate(moduleIdToPath("book"))
+                : null;
+            return (
+              <li key={g.key}>
+                {open ? (
+                  <button
+                    type="button"
+                    onClick={open}
+                    className="w-full min-h-[40px] flex items-center gap-3 px-4 py-2 text-left sm:px-5 hover:bg-muted/40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div className="min-h-[40px] flex items-center gap-3 px-4 py-2 sm:px-5">{content}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       </div>
     </section>
   );

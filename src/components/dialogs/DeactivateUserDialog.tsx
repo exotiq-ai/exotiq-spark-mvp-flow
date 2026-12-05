@@ -94,9 +94,9 @@ export function DeactivateUserDialog({ open, onOpenChange, user, onSuccess }: De
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[450px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-warning">
+          <DialogTitle className="flex items-center gap-2 text-warning-text">
             <UserMinus className="h-5 w-5" />
-            Deactivate User
+            Deactivate user
           </DialogTitle>
           <DialogDescription>
             This will suspend the user's access. They can be reactivated later.
@@ -160,7 +160,7 @@ export function DeactivateUserDialog({ open, onOpenChange, user, onSuccess }: De
             ) : (
               <>
                 <UserMinus className="mr-2 h-4 w-4" />
-                Deactivate User
+                Deactivate user
               </>
             )}
           </Button>

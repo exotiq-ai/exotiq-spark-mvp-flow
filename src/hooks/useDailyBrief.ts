@@ -4,9 +4,19 @@ import { useFleetTasks, type VehicleTask } from '@/hooks/useFleetTasks';
 import { useFleetAIInsight } from '@/hooks/useFleetAIInsight';
 import { useUserRole, type AppRole } from '@/hooks/useUserRole';
 import { useProfile } from '@/hooks/useProfile';
+import { useMoney } from '@/hooks/useMoney';
+import { moduleIdToPath } from '@/lib/moduleRoutes';
+import { NEVER_PICKED_UP_VIEW } from '@/lib/todaysBookings';
+import { vehicleDisplayName } from '@/lib/vehicleDisplayName';
 import {
-  isOnRentStatus,
-  onRentVehicleIdsAt,
+  outstandingBalances,
+  type BalanceBookingInput,
+  type BalancePaymentInput,
+} from '@/lib/outstandingBalances';
+import {
+  fleetStatusCounts,
+  lateReturnsAt,
+  neverPickedUpAt,
   pickupsOnDay,
   returnsOnDay,
   sumBookedForPickupsOn,
@@ -60,10 +70,16 @@ export interface DailyBriefFacts {
   role: AppRole | null;
 
   // Operational punch-list counts (today)
+  /** On rent at this instant (the rental has started and its end has not passed). */
   onRent: number;
+  /** Off the lot: on rent plus late returns — the same "out" as Pulse (`fleetStatusCounts`). */
+  out: number;
   pickupsToday: number;
   returnsToday: number;
+  /** Checked out and past the return time (`lateReturnsAt`). */
   overdueReturns: number;
+  /** Still confirmed, dates passed, no check-out (`neverPickedUpAt`): bookings to close, not cars out. */
+  neverPickedUp: number;
   newBookings24h: number;
   pendingConfirmations: number;
   openTasks: number;
@@ -104,6 +120,7 @@ interface BriefVehicle {
   make: string | null;
   model: string | null;
   year: number | null;
+  status?: string | null;
 }
 
 interface BriefDamageClaim {
@@ -129,9 +146,108 @@ const isSameDay = (a: Date, b: Date) =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
 
-const num = (v: unknown): number => {
-  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '0'));
-  return Number.isFinite(n) ? n : 0;
+export { NEVER_PICKED_UP_VIEW };
+
+/**
+ * Where the "N bookings never picked up" row leads when there are several: Bookings filtered to them.
+ * The brief's `module` goes to the dashboard's module switch, which resolves it with `moduleIdToPath`;
+ * a path segment with its query ("bookings?view=…") resolves there as well as a bare module id.
+ */
+export const NEVER_PICKED_UP_LINK = moduleIdToPath('book', { view: NEVER_PICKED_UP_VIEW }).slice('/dashboard/'.length);
+
+/**
+ * The brief's "N balances outstanding · amount" row, from the same rule as Bookings → Payments
+ * (src/lib/outstandingBalances.ts), so its count and sum match that page's summary row. The booking it
+ * opens is the first one in that page's list.
+ */
+export const outstandingBriefIssue = (
+  bookings: readonly BalanceBookingInput[],
+  payments: readonly BalancePaymentInput[],
+  now: Date,
+  money: (value: number) => string,
+): DailyBriefIssue | null => {
+  const { owed, total } = outstandingBalances(bookings, payments, now);
+  if (owed.length === 0) return null;
+  const n = owed.length;
+  return {
+    id: 'outstanding-balance',
+    severity: 'high',
+    category: 'payment',
+    title: `${n} ${n === 1 ? 'balance' : 'balances'} outstanding · ${money(Math.round(total))}`,
+    module: 'book',
+    meta: { bookingId: owed[0]?.id, amount: Math.round(total), count: n },
+  };
+};
+
+interface FleetBriefBooking {
+  id: string;
+  status?: string | null;
+  start_date: string;
+  end_date: string;
+  vehicle_id?: string | null;
+  customer_name?: string | null;
+}
+
+/**
+ * The brief's fleet figures, from the same helpers as Pulse (src/lib/fleetMetrics.ts): the out /
+ * available / maintenance split, late returns (cars that went out and are not back) and bookings never
+ * picked up (confirmed, dates passed, no check-out). Utilization is cars out ÷ operational fleet.
+ */
+export const briefFleetFacts = <B extends FleetBriefBooking>(
+  vehicles: readonly { id: string; status?: string | null }[],
+  bookings: B[],
+  at: Date,
+) => {
+  const counts = fleetStatusCounts(vehicles, bookings, at);
+  return {
+    counts,
+    utilization: counts.outPct,
+    lateReturns: lateReturnsAt(bookings, at),
+    neverPickedUp: neverPickedUpAt(bookings, at),
+  };
+};
+
+/**
+ * The brief's rows for late returns (needs you now) and never-picked-up bookings (heads-up: no car is
+ * out, the booking needs closing or cancelling — Pulse's "Never picked up" row).
+ */
+export const fleetBriefIssues = <B extends FleetBriefBooking>(
+  lateReturns: readonly B[],
+  neverPickedUp: readonly B[],
+  vehicleLabel: (b: B) => string,
+): DailyBriefIssue[] => {
+  const names = (list: readonly B[]) =>
+    list
+      .slice(0, 3)
+      .map((b) => `${vehicleLabel(b)} (${b.customer_name ?? ''})`)
+      .join(', ');
+  const issues: DailyBriefIssue[] = [];
+  if (lateReturns.length > 0) {
+    const n = lateReturns.length;
+    issues.push({
+      id: 'overdue-returns',
+      severity: 'high',
+      category: 'booking',
+      title: `${n} ${n === 1 ? 'return' : 'returns'} overdue`,
+      detail: names(lateReturns),
+      module: 'book',
+      meta: { bookingId: lateReturns[0]?.id },
+    });
+  }
+  if (neverPickedUp.length > 0) {
+    const n = neverPickedUp.length;
+    issues.push({
+      id: 'never-picked-up',
+      severity: 'medium',
+      category: 'booking',
+      title: `${n} ${n === 1 ? 'booking' : 'bookings'} never picked up`,
+      detail: names(neverPickedUp),
+      // One booking opens it; several open Bookings filtered to them ("Needs closing").
+      module: NEVER_PICKED_UP_LINK,
+      meta: { bookingId: neverPickedUp[0]?.id, count: n },
+    });
+  }
+  return issues;
 };
 
 export const useDailyBrief = (): DailyBriefFacts => {
@@ -140,37 +256,36 @@ export const useDailyBrief = (): DailyBriefFacts => {
   const { role } = useUserRole();
   const { profile } = useProfile();
   const aiInsight = useFleetAIInsight();
+  const { money } = useMoney();
 
   const bookings = fleet.bookings as unknown as BriefBooking[];
   const vehicles = fleet.vehicles as unknown as BriefVehicle[];
-  const payments = (fleet as unknown as { payments?: Array<{ transaction_date?: string | null; amount?: number | null }> }).payments || [];
+  const payments = (fleet as unknown as {
+    payments?: Array<BalancePaymentInput & { transaction_date?: string | null }>;
+  }).payments || [];
   const damageClaims = fleet.damageClaims as unknown as BriefDamageClaim[];
   const maintenance = fleet.maintenance as unknown as BriefMaintenance[];
   const openTasksList: VehicleTask[] = tasks;
   const fleetLoading = fleet.loading;
 
+  // One name per car, as on Bookings and Fleet: the fleet's name first, the booking's stored name second
+  // (src/lib/vehicleDisplayName.ts).
   const vehicleLabel = useMemo(() => {
-    const map = new Map<string, string>();
-    vehicles.forEach((v) => {
-      map.set(v.id, v.name || [v.year, v.make, v.model].filter(Boolean).join(' ') || 'Vehicle');
-    });
+    const byId = new Map(vehicles.map((v) => [v.id, v]));
     return (booking: BriefBooking) =>
-      booking.vehicle_name || (booking.vehicle_id ? map.get(booking.vehicle_id) : undefined) || 'Vehicle';
+      vehicleDisplayName(booking.vehicle_id ? byId.get(booking.vehicle_id) : undefined, booking.vehicle_name);
   }, [vehicles]);
 
   return useMemo<DailyBriefFacts>(() => {
     const now = new Date();
     const today = startOfDay(now);
 
-    // Vehicles on rent right now — shared helper (confirmed | active)
-    const onRentVehicleIds = onRentVehicleIdsAt(bookings, now);
+    // Out / late / never picked up — the same split as Pulse.
+    const fleetFacts = briefFleetFacts(vehicles, bookings, now);
+    const { counts: fleetCounts, utilization, lateReturns, neverPickedUp } = fleetFacts;
 
     const pickupsTodayList = pickupsOnDay(bookings, today);
     const returnsTodayList = returnsOnDay(bookings, today);
-
-    const overdueReturnList = bookings.filter(
-      (b) => isOnRentStatus(b.status) && new Date(b.end_date) < today,
-    );
 
     const newBookings24hList = bookings.filter((b) => {
       if (!b.created_at) return false;
@@ -182,16 +297,17 @@ export const useDailyBrief = (): DailyBriefFacts => {
       (b) => b.status === 'pending' || b.status === 'pending_documents' || b.status === 'pending_payment',
     );
 
-    const outstandingList = bookings.filter(
-      (b) => b.status !== 'cancelled' && num(b.balance_due) > 0,
+    // What the operator is still owed: the same rule (and the same figures) as Bookings → Payments.
+    const outstandingIssue = outstandingBriefIssue(
+      bookings as unknown as BalanceBookingInput[],
+      payments,
+      now,
+      money,
     );
-    const outstandingBalance = outstandingList.reduce((sum, b) => sum + num(b.balance_due), 0);
+    const outstandingBalance = Number(outstandingIssue?.meta?.amount ?? 0);
 
     const bookedToday = sumBookedForPickupsOn(bookings, today);
     const collectedToday = sumCollectedOnDay(payments, today);
-
-    const vehicleCount = vehicles.length;
-    const utilization = vehicleCount > 0 ? Math.round((onRentVehicleIds.size / vehicleCount) * 100) : 0;
 
     // Tasks
     const openTaskList = openTasksList.filter(
@@ -225,21 +341,7 @@ export const useDailyBrief = (): DailyBriefFacts => {
       });
     }
 
-    if (overdueReturnList.length > 0) {
-      const n = overdueReturnList.length;
-      issues.push({
-        id: 'overdue-returns',
-        severity: 'high',
-        category: 'booking',
-        title: `${n} ${n === 1 ? 'return' : 'returns'} overdue`,
-        detail: overdueReturnList
-          .slice(0, 3)
-          .map((b) => `${vehicleLabel(b)} (${b.customer_name})`)
-          .join(', '),
-        module: 'book',
-        meta: { bookingId: overdueReturnList[0]?.id },
-      });
-    }
+    issues.push(...fleetBriefIssues(lateReturns, neverPickedUp, vehicleLabel));
 
     if (overdueTaskList.length > 0) {
       const n = overdueTaskList.length;
@@ -254,17 +356,7 @@ export const useDailyBrief = (): DailyBriefFacts => {
       });
     }
 
-    if (outstandingList.length > 0) {
-      const n = outstandingList.length;
-      issues.push({
-        id: 'outstanding-balance',
-        severity: 'high',
-        category: 'payment',
-        title: `${n} ${n === 1 ? 'balance' : 'balances'} outstanding · $${Math.round(outstandingBalance).toLocaleString()}`,
-        module: 'book',
-        meta: { bookingId: outstandingList[0]?.id, amount: Math.round(outstandingBalance) },
-      });
-    }
+    if (outstandingIssue) issues.push(outstandingIssue);
 
     if (pendingConfirmationList.length > 0) {
       const n = pendingConfirmationList.length;
@@ -286,7 +378,8 @@ export const useDailyBrief = (): DailyBriefFacts => {
       const n = urgentOpenTasks.length;
       issues.push({
         id: 'urgent-tasks',
-        severity: 'medium',
+        // Urgent is urgent: the same mark as overdue tasks, not the "heads-up" dot.
+        severity: 'high',
         category: 'task',
         title: `${n} urgent ${n === 1 ? 'task' : 'tasks'}`,
         detail: urgentOpenTasks.slice(0, 3).map((t) => t.title).join(', '),
@@ -323,7 +416,7 @@ export const useDailyBrief = (): DailyBriefFacts => {
         id: 'pricing-opportunity',
         severity: 'low',
         category: 'pricing',
-        title: `Raise ${aiInsight.vehicleName} rate ${aiInsight.suggestedIncreasePercent}% · about $${aiInsight.estimatedExtraRevenue.toLocaleString()} over ${aiInsight.openDays} open ${aiInsight.openDays === 1 ? 'day' : 'days'}`,
+        title: `Raise ${aiInsight.vehicleName} rate ${aiInsight.suggestedIncreasePercent}% · about ${money(aiInsight.estimatedExtraRevenue)} over ${aiInsight.openDays} open ${aiInsight.openDays === 1 ? 'day' : 'days'}`,
         module: 'motoriq',
         meta: { vehicleId: aiInsight.vehicleId },
       });
@@ -333,7 +426,7 @@ export const useDailyBrief = (): DailyBriefFacts => {
     issues.sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity]);
 
     const metrics: DailyBriefMetric[] = [
-      { key: 'onRent', label: 'On rent now', count: onRentVehicleIds.size, module: 'fleet', tone: 'default' },
+      { key: 'out', label: 'Out now', count: fleetCounts.out, module: 'fleet', tone: 'default' },
       { key: 'pickupsToday', label: 'Going out today', count: pickupsTodayList.length, amount: bookedToday, module: 'book', tone: 'success' },
       { key: 'returnsToday', label: 'Coming in today', count: returnsTodayList.length, module: 'book', tone: 'default' },
       { key: 'newBookings', label: 'New (24h)', count: newBookings24hList.length, module: 'book', tone: 'success' },
@@ -353,10 +446,12 @@ export const useDailyBrief = (): DailyBriefFacts => {
       }),
       role,
 
-      onRent: onRentVehicleIds.size,
+      onRent: fleetCounts.onRent,
+      out: fleetCounts.out,
       pickupsToday: pickupsTodayList.length,
       returnsToday: returnsTodayList.length,
-      overdueReturns: overdueReturnList.length,
+      overdueReturns: lateReturns.length,
+      neverPickedUp: neverPickedUp.length,
       newBookings24h: newBookings24hList.length,
       pendingConfirmations: pendingConfirmationList.length,
       openTasks: openTaskList.length,
@@ -376,6 +471,8 @@ export const useDailyBrief = (): DailyBriefFacts => {
   }, [
     bookings,
     vehicles,
+    payments,
+    money,
     damageClaims,
     maintenance,
     openTasksList,

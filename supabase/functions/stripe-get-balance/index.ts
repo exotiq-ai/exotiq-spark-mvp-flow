@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { resolveStripeMode } from "../_shared/stripeMode.ts";
+import { operatorPaidByBooking, stripeBalancePayload, sumOperatorCollected } from "../_shared/operatorCollected.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -114,12 +115,14 @@ serve(async (req) => {
     const { data: totalRevenue } = teamId
       ? await supabaseClient
         .from("payments")
-        .select("amount")
+        .select("amount, payment_type")
         .eq("team_id", teamId)
         .eq("payment_status", "completed")
-      : { data: [] as Array<{ amount: number | null }> };
+      : { data: [] as Array<{ amount: number | null; payment_type: string | null }> };
 
-    const totalCollected = totalRevenue?.reduce((sum, p) => sum + (p.amount || 0), 0) || 0;
+    // The operator's own money only: the Exotiq charge of marketplace bookings
+    // (payment rows of type fee / extension_fees) is Exotiq's revenue.
+    const totalCollected = sumOperatorCollected(totalRevenue);
 
     // Outstanding balance across open bookings (display only — nothing here is
     // charged). Legacy security-deposit columns are deliberately NOT read:
@@ -138,18 +141,16 @@ serve(async (req) => {
         .neq("payment_status", "paid");
 
       const openIds = (openBookings ?? []).map((b) => b.id as string);
-      const paidByBooking = new Map<string, number>();
+      let paidByBooking = new Map<string, number>();
       if (openIds.length) {
         const { data: paidRows } = await supabaseClient
           .from("payments")
-          .select("booking_id, amount")
+          .select("booking_id, amount, payment_type")
           .eq("team_id", teamId)
           .eq("payment_status", "completed")
           .in("booking_id", openIds);
-        for (const row of paidRows ?? []) {
-          const key = row.booking_id as string;
-          paidByBooking.set(key, (paidByBooking.get(key) ?? 0) + Number(row.amount || 0));
-        }
+        // The Exotiq charge is not a payment towards the operator's total.
+        paidByBooking = operatorPaidByBooking(paidRows);
       }
       for (const b of openBookings ?? []) {
         const due = Number(b.total_value || 0) - (paidByBooking.get(b.id as string) ?? 0);
@@ -186,19 +187,15 @@ serve(async (req) => {
         .eq("hold_status", "authorized")
       : { data: [] };
 
-    if (stripeError && totalCollected > 0) {
-      availableBalance = Math.round(totalCollected * 0.85);
-      pendingBalance = Math.round(totalCollected * 0.10);
-    }
-
+    // When Stripe cannot be read the balance is null and flagged unavailable.
+    // It is never estimated from what was collected.
     return new Response(JSON.stringify({
-      balance: {
+      balance: stripeBalancePayload({
         available: availableBalance,
         pending: pendingBalance,
-        currency: "USD",
-        using_fallback: !!stripeError,
-        connected_account: !!stripeAccountId,
-      },
+        stripeError,
+        connected: !!stripeAccountId,
+      }),
       payouts: formattedPayouts,
       summary: {
         total_collected: totalCollected,

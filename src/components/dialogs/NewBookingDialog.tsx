@@ -365,7 +365,7 @@ export const NewBookingDialog = ({
         <DialogHeader className="px-6 pt-6 pb-4 border-b flex-shrink-0">
           <DialogTitle className="flex items-center space-x-2">
             <CalendarIcon className="h-5 w-5 text-primary" />
-            <span>New Booking</span>
+            <span>New booking</span>
           </DialogTitle>
           <DialogDescription>
             Create a new booking for your fleet
@@ -406,8 +406,8 @@ export const NewBookingDialog = ({
                               className={cn(
                                 'text-xs font-medium',
                                 availability.reason === 'out_of_service' || availability.reason === 'maintenance_status'
-                                  ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-destructive'
+                                  ? 'text-warning-text'
+                                  : 'text-destructive-text'
                               )}
                             >
                               {availability.label}
@@ -425,8 +425,8 @@ export const NewBookingDialog = ({
             {/* Duration Selector - shown after vehicle selection */}
             {selectedVehicle && (
               <div className="space-y-2">
-                <Label>Rental Duration</Label>
-                <div className="flex flex-wrap gap-2">
+                <Label id="rental-duration-label">Rental duration</Label>
+                <div role="group" aria-labelledby="rental-duration-label" className="flex flex-wrap gap-2">
                   {getAvailableDurations(
                     (selectedVehicle as any).rate_3hr,
                     (selectedVehicle as any).rate_6hr,
@@ -490,14 +490,14 @@ export const NewBookingDialog = ({
                 <CollapsibleTrigger asChild>
                   <button type="button" className="w-full p-3 rounded-lg bg-primary/5 border border-primary/20 flex items-center justify-between hover:bg-primary/10 transition-colors">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-left">
-                      <Sparkles className="h-4 w-4 text-primary" />
+                      <Sparkles className="h-4 w-4 text-accent-text" />
                       <span className="text-sm font-medium">
                         {rateAdvice.action === 'hold'
                           ? `MotorIQ: keep ${money(rateAdvice.listedRate)}/day`
                           : `MotorIQ suggests ${money(rateAdvice.recommendedRate)}/day`}
                       </span>
                       {rateAdvice.eventQuotes.length > 0 && (
-                        <span className="text-xs text-success font-semibold">
+                        <span className="text-xs text-success-text font-semibold">
                           Event dates: {money(rateAdvice.eventQuotes[0].rate)}/day (+{Math.round(rateAdvice.eventQuotes[0].premiumPct)}%)
                         </span>
                       )}
@@ -529,16 +529,16 @@ export const NewBookingDialog = ({
 
             {/* Customer Selection */}
             <div className="space-y-2">
-              <Label>Customer</Label>
+              <Label htmlFor="customer-select">Customer</Label>
               <Select value={selectedCustomerId} onValueChange={handleCustomerSelect}>
-                <SelectTrigger>
+                <SelectTrigger id="customer-select">
                   <SelectValue placeholder={loadingCustomers ? "Loading customers..." : "Select or add customer"} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="new">
                     <span className="flex items-center gap-2">
                       <UserPlus className="h-4 w-4" />
-                      New Customer
+                      New customer
                     </span>
                   </SelectItem>
                   {customers.map((customer) => (
@@ -559,7 +559,7 @@ export const NewBookingDialog = ({
             {/* Customer Details */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2 col-span-2">
-                <Label htmlFor="customer">Customer Name</Label>
+                <Label htmlFor="customer">Customer name</Label>
                 <div className="relative">
                   <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -609,11 +609,12 @@ export const NewBookingDialog = ({
 
             {/* Start Date & Time */}
             <div className="space-y-2">
-              <Label>Pickup Date</Label>
+              <Label htmlFor="pickup-date">Pickup date</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
+                      id="pickup-date"
                       variant="outline"
                       className={cn(
                         "w-full justify-start text-left font-normal",
@@ -647,6 +648,7 @@ export const NewBookingDialog = ({
                   </PopoverContent>
                 </Popover>
                 <TimeInput
+                  aria-label="Pickup time"
                   value={startTime}
                   onValueChange={(val) => {
                     setStartTime(val);
@@ -665,11 +667,12 @@ export const NewBookingDialog = ({
 
             {/* End Date & Time */}
             <div className="space-y-2">
-              <Label>Return Date</Label>
+              <Label htmlFor="return-date">Return date</Label>
               <div className="grid grid-cols-2 gap-2">
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button
+                      id="return-date"
                       variant="outline"
                       className={cn(
                         "w-full justify-start text-left font-normal",
@@ -695,6 +698,7 @@ export const NewBookingDialog = ({
                   </PopoverContent>
                 </Popover>
                 <TimeInput
+                  aria-label="Return time"
                   value={endTime}
                   onValueChange={(val) => {
                     setEndTime(val);
@@ -716,9 +720,9 @@ export const NewBookingDialog = ({
                 <button className="w-full p-3 rounded-lg bg-muted/30 border border-border flex items-center justify-between hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-2">
                     <DollarSign className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">Apply Discount</span>
+                    <span className="text-sm font-medium">Apply discount</span>
                     {Number(discountAmount) > 0 && (
-                      <Badge variant="secondary" className="text-xs">-{money(discountAmount)}</Badge>
+                      <Badge variant="neutral" className="text-xs">-{money(discountAmount)}</Badge>
                     )}
                   </div>
                   <ChevronDown className={cn(
@@ -754,9 +758,9 @@ export const NewBookingDialog = ({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Promotional">Promotional</SelectItem>
-                          <SelectItem value="Military Discount">Military Discount</SelectItem>
+                          <SelectItem value="Military Discount">Military discount</SelectItem>
                           <SelectItem value="Employee">Employee</SelectItem>
-                          <SelectItem value="Friends and Family">Friends and Family</SelectItem>
+                          <SelectItem value="Friends and Family">Friends and family</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -786,14 +790,14 @@ export const NewBookingDialog = ({
                         <span>{money(pricing.rentalSubtotal)}</span>
                       </div>
                       {pricing.discountAmount > 0 && (
-                        <div className="flex justify-between text-success">
+                        <div className="flex justify-between text-success-text">
                           <span>Discount</span>
                           <span>-{money(pricing.discountAmount)}</span>
                         </div>
                       )}
                       {pricing.gasFee > 0 && (
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">Gas/Re-fueling Fee</span>
+                          <span className="text-muted-foreground">Gas/re-fueling fee</span>
                           <span>{money(pricing.gasFee)}</span>
                         </div>
                       )}
@@ -814,13 +818,13 @@ export const NewBookingDialog = ({
               <div className="flex items-center gap-2">
                 <DollarSign className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <span className="text-sm font-medium">Gas/Re-fueling Fee</span>
+                  <span id="gas-fee-label" className="text-sm font-medium">Gas/re-fueling fee</span>
                   <p className="text-xs text-muted-foreground">{money(teamGasFee)} standard fee</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {gasFeeWaived && <span className="text-xs text-warning">Waived</span>}
-                <Switch checked={!gasFeeWaived} onCheckedChange={(checked) => setGasFeeWaived(!checked)} />
+                {gasFeeWaived && <span className="text-xs text-warning-text">Waived</span>}
+                <Switch aria-labelledby="gas-fee-label" checked={!gasFeeWaived} onCheckedChange={(checked) => setGasFeeWaived(!checked)} />
               </div>
             </div>
             )}
@@ -828,11 +832,11 @@ export const NewBookingDialog = ({
             {/* Locations */}
             <div className="space-y-3">
               <div className="space-y-2">
-                <Label htmlFor="pickup">Pickup Location</Label>
+                <Label htmlFor="pickup">Pickup location</Label>
                 {locations.length > 0 ? (
                   <>
                     <Select value={effectivePickupLocationId} onValueChange={setPickupLocationId}>
-                      <SelectTrigger>
+                      <SelectTrigger id="pickup">
                         <SelectValue placeholder="Select pickup location" />
                       </SelectTrigger>
                       <SelectContent>
@@ -868,7 +872,7 @@ export const NewBookingDialog = ({
               </div>
               
               <div className="space-y-2">
-                <Label htmlFor="dropoff">Drop-off Location (optional)</Label>
+                <Label htmlFor="dropoff">Drop-off location (optional)</Label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -911,7 +915,7 @@ export const NewBookingDialog = ({
                 Creating...
               </>
             ) : (
-              'Create Booking'
+              'Create booking'
             )}
           </Button>
         </DialogFooter>

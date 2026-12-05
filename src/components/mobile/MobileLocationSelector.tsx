@@ -27,10 +27,10 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
   // Get display name for current selection
   const getDisplayName = () => {
     if (selectedLocationId === "all") {
-      return `All Locations (${accessibleLocations.length})`;
+      return `All locations (${accessibleLocations.length})`;
     }
     const location = locations.find((l) => l.id === selectedLocationId);
-    return location?.name || "Select Location";
+    return location?.name || "Select location";
   };
 
   const handleLocationSelect = (locationId: string) => {
@@ -52,7 +52,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
           <MapPin className="h-5 w-5 text-muted-foreground" />
         </div>
         <div className="text-left">
-          <p className="text-xs text-muted-foreground">Current Location</p>
+          <p className="text-xs text-muted-foreground">Current location</p>
           <p className="font-medium text-sm">{accessibleLocations[0].name}</p>
         </div>
       </div>
@@ -72,7 +72,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
             <MapPin className="h-5 w-5 text-primary" />
           </div>
           <div className="text-left">
-            <p className="text-xs text-muted-foreground">Current Location</p>
+            <p className="text-xs text-muted-foreground">Current location</p>
             <p className="font-medium text-sm truncate max-w-[180px]">{getDisplayName()}</p>
           </div>
         </div>
@@ -88,7 +88,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
           </div>
 
           <SheetHeader className="text-left pb-4">
-            <SheetTitle className="text-base font-semibold">Switch Location</SheetTitle>
+            <SheetTitle className="text-base font-semibold">Switch location</SheetTitle>
           </SheetHeader>
 
           <div className="space-y-2">
@@ -119,7 +119,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
                     <MapPin className="h-5 w-5" />
                   </div>
                   <div className="text-left">
-                    <p className="font-medium text-sm">All Locations</p>
+                    <p className="font-medium text-sm">All locations</p>
                     <p className="text-xs text-muted-foreground">
                       {accessibleLocations.length} locations
                     </p>
@@ -189,7 +189,7 @@ export const MobileLocationSelector = ({ onAddLocation }: MobileLocationSelector
                   onAddLocation();
                 }}
                 whileTap={{ scale: 0.98 }}
-                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-primary active:bg-primary/10 transition-colors mt-2"
+                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-primary-text active:bg-primary/10 transition-colors mt-2"
               >
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                   <span className="text-xl font-medium">+</span>

@@ -26,7 +26,7 @@ export const PullToRefreshIndicator = ({
     >
       <div
         className={cn(
-          "w-10 h-10 rounded-full bg-background shadow-lg border border-border flex items-center justify-center",
+          "w-10 h-10 rounded-full bg-background shadow-md border border-border flex items-center justify-center",
           isRefreshing && "animate-pulse"
         )}
       >

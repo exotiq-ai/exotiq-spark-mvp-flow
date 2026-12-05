@@ -1,16 +1,12 @@
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CollapsibleSection } from "./CollapsibleSection";
+import { PulseSection } from "./PulseSection";
 import { useLocationFilteredFleet } from "@/hooks/useLocationFilteredFleet";
 import { useNavigate } from "react-router-dom";
 import { moduleIdToPath } from "@/lib/moduleRoutes";
-import { 
-  Clock, 
-  ArrowUpRight, 
-  ArrowDownLeft,
-  Phone
-} from "lucide-react";
+import { ArrowUpRight, ArrowDownLeft, Phone } from "lucide-react";
 import { format, addHours, isWithinInterval } from "date-fns";
+import { cn } from "@/lib/utils";
+import { SECTION_CARD_FOOTER_BUTTON, SECTION_CARD_LIST, SECTION_CARD_ROW_BUTTON } from "@/lib/homeSurface";
 
 interface ScheduleEvent {
   id: string;
@@ -73,67 +69,68 @@ export const NextFourHours = () => {
   };
 
   return (
-    <CollapsibleSection
-      id="next-4-hours"
-      title="Next 4 Hours"
-      icon={<Clock className="h-4 w-4 text-primary" />}
-      badge={events.length}
+    <PulseSection
+      title="Next 4 hours"
+      count={events.length}
+      isEmpty={events.length === 0}
+      emptyText="Nothing due in the next 4 hours."
     >
-      {events.length === 0 ? (
-        <div className="flex items-center justify-center py-4 text-center">
-          <p className="text-sm text-muted-foreground">No scheduled events</p>
-        </div>
-      ) : (
-        <div className="space-y-2">
+        <div>
+          {/* Plain rows on hairlines in the card. Pickup or return is the arrow and the word; neither is a state, so no tint. */}
+          <ul className={SECTION_CARD_LIST}>
           {events.slice(0, 4).map((event) => {
             const isPickup = event.type === 'pickup';
             const Icon = isPickup ? ArrowUpRight : ArrowDownLeft;
-            const color = isPickup ? 'text-success' : 'text-warning';
-            const bgColor = isPickup ? 'bg-success/10' : 'bg-warning/10';
             
             return (
-              <div
+              <li
                 key={event.id}
-                className={`flex items-center justify-between p-2 rounded-lg ${bgColor} cursor-pointer hover:opacity-80 transition-opacity`}
-                onClick={() => handleEventClick(event.bookingId)}
+                className="flex items-center justify-between"
               >
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <Icon className={`h-4 w-4 ${color} flex-shrink-0`} />
-                  <span className="text-sm font-medium">{format(event.time, 'h:mm a')}</span>
+                <button
+                  type="button"
+                  onClick={() => handleEventClick(event.bookingId)}
+                  aria-label={`${isPickup ? 'Pickup' : 'Return'} at ${format(event.time, 'h:mm a')}: ${event.vehicleName}, ${event.customerName}. View booking`}
+                  // The card's row (src/lib/homeSurface.ts) as a flex item: its hover runs from the card's left edge to
+                  // the call button, or to the right edge when no call button shares the line.
+                  className={cn(
+                    "flex min-h-11 min-w-0 flex-1 items-center gap-2 py-2",
+                    SECTION_CARD_ROW_BUTTON,
+                    event.phone && "pr-2 sm:pr-2",
+                  )}
+                >
+                  <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-hidden="true" />
+                  <span className="w-[4.5rem] shrink-0 text-sm font-medium tabular-nums">{format(event.time, 'h:mm a')}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{isPickup ? 'Pickup' : 'Return'}</span>
                   <span className="text-sm truncate">{event.vehicleName}</span>
                   <span className="text-xs text-muted-foreground truncate hidden sm:inline">
-                    • {event.customerName}
+                    · {event.customerName}
                   </span>
-                </div>
+                </button>
                 {event.phone && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 flex-shrink-0"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      window.location.href = `tel:${event.phone}`;
-                    }}
-                  >
-                    <Phone className="h-3 w-3" />
+                  // The phone icon lines up with the card's inset (the 40 px target holds 12 px around it).
+                  <Button variant="ghost" size="icon" className="mr-1 h-10 w-10 flex-shrink-0 sm:mr-2" asChild>
+                    <a href={`tel:${event.phone}`} aria-label={`Call ${event.customerName}`}>
+                      <Phone className="h-4 w-4" aria-hidden="true" />
+                    </a>
                   </Button>
                 )}
-              </div>
+              </li>
             );
           })}
+          </ul>
           
           {events.length > 4 && (
             <Button 
               variant="ghost" 
               size="sm"
-              className="w-full"
+              className={cn(SECTION_CARD_FOOTER_BUTTON, "min-h-10")}
               onClick={() => navigate(moduleIdToPath("book", { tab: "calendar" }))}
             >
               +{events.length - 4} more
             </Button>
           )}
         </div>
-      )}
-    </CollapsibleSection>
+    </PulseSection>
   );
 };

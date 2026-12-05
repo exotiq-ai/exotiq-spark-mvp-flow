@@ -1,23 +1,15 @@
 import { useState } from 'react';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { VehicleListSidebar } from './VehicleListSidebar';
 import { VehicleMapData } from './VehicleMarker';
-import { 
-  MapPin, 
-  Satellite, 
-  ZoomIn, 
-  ZoomOut,
-  Maximize2,
-  Radio
-} from 'lucide-react';
+import { Radio } from 'lucide-react';
 
 interface FleetMapPlaceholderProps {
   vehicles: VehicleMapData[];
 }
 
-// Fixed Scottsdale area positions for demo vehicles
+// Fixed sample positions. They are not real locations: the panel is labelled as sample positions.
 const DEMO_POSITIONS = [
   { x: 45, y: 35 },  // Top-center area
   { x: 72, y: 28 },  // Top-right
@@ -30,6 +22,13 @@ const DEMO_POSITIONS = [
   { x: 18, y: 32 },  // Far left-top
   { x: 40, y: 78 },  // Bottom-center
 ];
+
+const STATUS_LABEL: Record<VehicleMapData['status'], string> = {
+  available: 'available',
+  rented: 'on rent',
+  attention: 'needs attention',
+  transit: 'in transit',
+};
 
 export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
   const [selectedVehicle, setSelectedVehicle] = useState<string | null>(null);
@@ -58,8 +57,10 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
   };
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-col lg:flex-row h-[500px]">
+    <Card variant="flat" className="overflow-hidden">
+      {/* Below lg the list sits above the map. A fixed 500px column gave the list all of the height
+          and the map none, so its markers and legend piled up over the list. */}
+      <div className="flex flex-col lg:flex-row lg:h-[500px]">
         {/* Vehicle List Sidebar */}
         <VehicleListSidebar 
           vehicles={vehicles}
@@ -68,26 +69,27 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
         />
 
         {/* Map Area */}
-        <div className="flex-1 relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+        <div className="flex-1 relative min-h-[320px] lg:min-h-0 bg-muted">
           {/* Fake map grid overlay */}
           <div 
-            className="absolute inset-0 opacity-10"
+            className="absolute inset-0"
             style={{
+              // A drawing grid in the theme's hairline colour, not a gradient effect.
               backgroundImage: `
-                linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)
+                linear-gradient(hsl(var(--border)) 1px, transparent 1px),
+                linear-gradient(90deg, hsl(var(--border)) 1px, transparent 1px)
               `,
               backgroundSize: '40px 40px'
             }}
           />
 
           {/* Fake roads */}
-          <svg className="absolute inset-0 w-full h-full opacity-20">
+          <svg className="absolute inset-0 w-full h-full text-background" aria-hidden="true">
             {/* Major roads */}
-            <line x1="0" y1="50%" x2="100%" y2="50%" stroke="white" strokeWidth="3" />
-            <line x1="50%" y1="0" x2="50%" y2="100%" stroke="white" strokeWidth="3" />
-            <line x1="20%" y1="0" x2="80%" y2="100%" stroke="white" strokeWidth="2" />
-            <line x1="0" y1="30%" x2="100%" y2="70%" stroke="white" strokeWidth="2" />
+            <line x1="0" y1="50%" x2="100%" y2="50%" stroke="currentColor" strokeWidth="6" />
+            <line x1="50%" y1="0" x2="50%" y2="100%" stroke="currentColor" strokeWidth="6" />
+            <line x1="20%" y1="0" x2="80%" y2="100%" stroke="currentColor" strokeWidth="4" />
+            <line x1="0" y1="30%" x2="100%" y2="70%" stroke="currentColor" strokeWidth="4" />
           </svg>
 
           {/* HQ Marker */}
@@ -95,15 +97,18 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
             className="absolute flex flex-col items-center"
             style={{ left: '50%', top: '48%', transform: 'translate(-50%, -50%)' }}
           >
-            <div className="w-4 h-4 bg-white rounded-sm border-2 border-primary shadow-lg" />
-            <span className="text-[10px] text-white/80 mt-1 font-medium">HQ</span>
+            <div className="w-4 h-4 bg-background rounded-sm border-2 border-primary" />
+            <span className="text-xs text-muted-foreground mt-1 font-medium">HQ</span>
           </div>
 
           {/* Vehicle dots */}
           {vehiclesWithPositions.map((vehicle) => (
             <button
               key={vehicle.id}
-              className={`absolute transition-all duration-300 ${
+              type="button"
+              aria-label={`${vehicle.name}, ${STATUS_LABEL[vehicle.status]}${vehicle.returnTime ? `, ${vehicle.returnTime}` : ''}`}
+              aria-pressed={selectedVehicle === vehicle.id}
+              className={`absolute grid h-10 w-10 place-items-center rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selectedVehicle === vehicle.id ? 'scale-150 z-20' : 'z-10 hover:scale-125'
               }`}
               style={{ 
@@ -115,53 +120,32 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
                 selectedVehicle === vehicle.id ? null : vehicle.id
               )}
             >
-              <div className={`w-3 h-3 rounded-full ${getStatusColor(vehicle.status)} shadow-lg`}>
-                {/* Pulse animation for rented vehicles */}
-                {vehicle.status === 'rented' && (
-                  <div className={`absolute inset-0 rounded-full ${getStatusColor(vehicle.status)} animate-ping opacity-50`} />
-                )}
-              </div>
+              <div className={`w-3 h-3 rounded-full ring-2 ring-background ${getStatusColor(vehicle.status)}`} />
               {/* Info popup on selection */}
               {selectedVehicle === vehicle.id && (
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-card border rounded-lg p-2 shadow-xl whitespace-nowrap z-30">
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-0 bg-card border rounded-lg p-2 shadow-md whitespace-nowrap z-30 text-left">
                   <p className="text-xs font-medium">{vehicle.name}</p>
                   {vehicle.customerName && (
-                    <p className="text-[10px] text-muted-foreground">{vehicle.customerName}</p>
+                    <p className="text-xs text-muted-foreground">{vehicle.customerName}</p>
                   )}
                   {vehicle.returnTime && (
-                    <p className="text-[10px] text-primary">{vehicle.returnTime}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">{vehicle.returnTime}</p>
                   )}
                 </div>
               )}
             </button>
           ))}
 
-          {/* Map Controls */}
-          <div className="absolute top-3 right-3 flex flex-col gap-1">
-            <Button variant="secondary" size="icon" className="h-8 w-8 bg-card/90 backdrop-blur">
-              <ZoomIn className="h-4 w-4" />
-            </Button>
-            <Button variant="secondary" size="icon" className="h-8 w-8 bg-card/90 backdrop-blur">
-              <ZoomOut className="h-4 w-4" />
-            </Button>
-            <Button variant="secondary" size="icon" className="h-8 w-8 bg-card/90 backdrop-blur">
-              <Maximize2 className="h-4 w-4" />
-            </Button>
-            <Button variant="secondary" size="icon" className="h-8 w-8 bg-card/90 backdrop-blur">
-              <Satellite className="h-4 w-4" />
-            </Button>
-          </div>
-
           {/* Legend */}
-          <div className="absolute bottom-3 left-3 bg-card/90 backdrop-blur rounded-lg p-2 text-xs">
-            <div className="flex items-center gap-3">
+          <div className="absolute bottom-3 left-3 right-3 sm:right-auto bg-card border border-border rounded-lg p-2 text-xs tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <div className="flex items-center gap-1">
                 <div className="w-2 h-2 rounded-full bg-success" />
                 <span className="text-muted-foreground">Available ({statusCounts.available})</span>
               </div>
               <div className="flex items-center gap-1">
                 <div className="w-2 h-2 rounded-full bg-primary" />
-                <span className="text-muted-foreground">Rented ({statusCounts.rented})</span>
+                <span className="text-muted-foreground">On rent ({statusCounts.rented})</span>
               </div>
               <div className="flex items-center gap-1">
                 <div className="w-2 h-2 rounded-full bg-warning" />
@@ -176,15 +160,10 @@ export const FleetMapPlaceholder = ({ vehicles }: FleetMapPlaceholderProps) => {
 
           {/* Integration CTA Overlay */}
           <div className="absolute top-3 left-3">
-            <Badge variant="outline" className="bg-card/90 backdrop-blur border-primary/30">
-              <Radio className="h-3 w-3 mr-1.5 text-primary animate-pulse" />
-              Demo Mode
+            <Badge variant="outline" className="bg-card">
+              <Radio className="h-3 w-3 mr-1.5 text-muted-foreground" aria-hidden="true" />
+              Sample positions, not live GPS
             </Badge>
-          </div>
-
-          {/* Scottsdale label */}
-          <div className="absolute bottom-3 right-3 text-[10px] text-white/40">
-            Scottsdale, AZ
           </div>
         </div>
       </div>

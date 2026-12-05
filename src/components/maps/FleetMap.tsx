@@ -101,9 +101,9 @@ export const FleetMap = ({ vehicles }: FleetMapProps) => {
 
   if (loadError) {
     return (
-      <Card className="h-[500px] flex items-center justify-center">
+      <Card variant="flat" className="h-[500px] flex items-center justify-center">
         <div className="text-center">
-          <AlertTriangle className="h-8 w-8 text-destructive mx-auto mb-2" />
+          <AlertTriangle className="h-8 w-8 text-destructive-text mx-auto mb-2" />
           <p className="text-sm text-muted-foreground">Failed to load map</p>
         </div>
       </Card>
@@ -112,7 +112,7 @@ export const FleetMap = ({ vehicles }: FleetMapProps) => {
 
   if (!isLoaded) {
     return (
-      <Card className="h-[500px] flex">
+      <Card variant="flat" className="h-[500px] flex">
         <div className="w-64 border-r border-border p-3 space-y-2">
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-12 w-full" />
@@ -130,7 +130,7 @@ export const FleetMap = ({ vehicles }: FleetMapProps) => {
   }
 
   return (
-    <Card className="h-[500px] lg:h-[600px] overflow-hidden flex">
+    <Card variant="flat" className="h-[500px] lg:h-[600px] overflow-hidden flex">
       {/* Sidebar */}
       <VehicleListSidebar
         vehicles={filteredVehicles}
@@ -149,7 +149,7 @@ export const FleetMap = ({ vehicles }: FleetMapProps) => {
                   <Filter className="h-4 w-4 mr-1" />
                   Filter
                   {statusFilter.size < 4 && (
-                    <Badge variant="outline" className="ml-1 text-[10px]">
+                    <Badge variant="outline" className="ml-1 text-xs">
                       {statusFilter.size}
                     </Badge>
                   )}
@@ -234,8 +234,8 @@ export const FleetMap = ({ vehicles }: FleetMapProps) => {
         </GoogleMap>
 
         {/* Legend */}
-        <div className="absolute bottom-3 right-3 bg-card/90 backdrop-blur-sm border border-border rounded-lg p-2 shadow-lg">
-          <div className="flex gap-3 text-[10px]">
+        <div className="absolute bottom-3 right-3 bg-card border border-border rounded-lg p-2">
+          <div className="flex gap-3 text-xs">
             <span className="flex items-center gap-1">
               <div className="w-2 h-2 rounded-full bg-primary" />
               Rented

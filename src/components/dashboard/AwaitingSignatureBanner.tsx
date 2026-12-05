@@ -20,7 +20,7 @@ interface PendingDoc {
  * one or more tenant_documents in 'sent' or 'viewed' status. Owners/admins
  * only — others see nothing (they can't sign anyway).
  */
-export const AwaitingSignatureBanner = () => {
+export const AwaitingSignatureBanner = ({ onPendingChange }: { onPendingChange?: (pending: boolean) => void } = {}) => {
   const { user } = useAuth();
   const { currentTeam, userRole } = useTeam();
   const [docs, setDocs] = useState<PendingDoc[]>([]);
@@ -53,6 +53,10 @@ export const AwaitingSignatureBanner = () => {
     return () => { supabase.removeChannel(channel); };
   }, [currentTeam?.id, load]);
 
+  // Tells the page whether this banner's filled "Review and sign" is showing, so the page keeps one primary.
+  const showing = featureFlags.tenantEsignature && canSign && docs.length > 0;
+  useEffect(() => { onPendingChange?.(showing); }, [showing, onPendingChange]);
+
   if (!featureFlags.tenantEsignature) return null;
   if (!canSign || docs.length === 0) return null;
 
@@ -60,12 +64,13 @@ export const AwaitingSignatureBanner = () => {
   const more = docs.length - 1;
 
   return (
-    <Alert className="border-primary/30 bg-primary/5">
-      <ShieldCheck className="h-4 w-4 text-primary" />
-      <AlertDescription className="flex items-center justify-between gap-3 w-full">
+    <Alert className="border-primary/30 bg-primary/5 shadow-none">
+      <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+      {/* Stacked under sm: beside the button the sentence was squeezed into a ~150px column. */}
+      <AlertDescription className="flex flex-col gap-3 w-full sm:flex-row sm:items-center sm:justify-between">
         <span className="text-sm">
           Exotiq sent <span className="font-medium">{first.title}</span>{" "}
-          <span className="text-muted-foreground font-mono text-[11px]">
+          <span className="text-muted-foreground font-mono text-xs">
             ({first.doc_ref})
           </span>{" "}
           for your signature
@@ -74,8 +79,8 @@ export const AwaitingSignatureBanner = () => {
           )}
           .
         </span>
-        <Button asChild size="sm">
-          <Link to={`/dashboard/vault?sign=${first.id}`}>Review and Sign</Link>
+        <Button asChild size="sm" className="min-h-10 w-full shrink-0 sm:w-auto lg:min-h-9">
+          <Link to={`/dashboard/vault?sign=${first.id}`}>Review and sign</Link>
         </Button>
       </AlertDescription>
     </Alert>
