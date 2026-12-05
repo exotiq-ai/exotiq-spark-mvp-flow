@@ -123,6 +123,8 @@ interface QcResult {
   fidelity?: number;
   studio?: number;
   checks?: Record<string, unknown>;
+  /** v2.11: polish checks that failed but do not block (recorded in review_details). */
+  polish?: string[];
 }
 
 interface SourceClass {
@@ -251,7 +253,7 @@ async function runQcV2(
   if (text === null) return { pass: false, failures: [], notes: 'Quality review is unavailable. The current hero is unchanged.', pending: true };
   const review = validateStudioReview(parseJson(text));
   if (!review) return { pass: false, failures: [], notes: 'Quality review is incomplete or invalid.', pending: true };
-  return { pass: review.pass, failures: review.failures, notes: review.notes, fidelity: review.fidelity, studio: review.studio, checks: review.checks };
+  return { pass: review.pass, failures: review.failures, notes: review.notes, fidelity: review.fidelity, studio: review.studio, checks: review.checks, polish: review.polish };
 }
 
 // Builds (or reuses) the vehicle's identity sheet. Shares the cache with studio-hero-benchmark: same revision

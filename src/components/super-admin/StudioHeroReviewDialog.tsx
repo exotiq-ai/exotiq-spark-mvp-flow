@@ -12,13 +12,14 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { Check, X, ZoomIn, Save, Sparkles, RotateCcw, Loader2 } from 'lucide-react';
 import { describeFunctionError } from '@/lib/functionError';
 import { toast } from 'sonner';
-import { renderSourcePhoto, studioVehicleLabel } from '@/lib/studioPhotoCounts';
+import { liveRenderAttempts, renderSourcePhoto, studioVehicleLabel } from '@/lib/studioPhotoCounts';
+import { describeError } from '@/lib/describeError';
 
 type Vehicle = { id: string; make: string; model: string; year: number | null; image_url: string | null };
 type Photo = { id: string; vehicle_id: string; url: string; enhanced_url: string | null; source: string | null; photo_type: string | null; original_filename: string | null; detected_angle?: string | null };
 type Sheet = { vehicle_id: string; sheet: Record<string, unknown>; reviewed_overrides: Record<string, unknown>; edited_at: string | null };
 type Benchmark = { id: string; vehicle_id: string; render_url: string | null; recipe_version: string; model: string; qc_pass: boolean | null; fidelity_score: number | null; studio_score: number | null; qc_failures: string[]; qc_notes: string | null; error: string | null; created_at: string; review_status: string; reference_kind: string; review_details: unknown; identity_snapshot: Record<string, unknown> | null; duration_ms: number | null; cost_usd: number | null; source_photo_ids?: string[] | null };
-type Job = { id: string; vehicle_id: string; status: string; attempt_number: number; created_at: string; archived_at: string | null; error: string | null };
+type Job = { id: string; vehicle_id: string; status: string; attempt_number: number; created_at: string; archived_at: string | null; error: string | null; render_photo_id?: string | null; review_details?: unknown };
 type Audit = { id: string; vehicle_id: string | null; action: string; created_at: string };
 type Workspace = { vehicles: Vehicle[]; photos: Photo[]; sheets: Sheet[]; benchmarks: Benchmark[]; jobs: Job[]; audit: Audit[] };
 
@@ -50,6 +51,9 @@ export function StudioHeroReviewDialog({ teamId, open, onClose }: { teamId: stri
   const sheet = data?.sheets.find((s) => s.vehicle_id === vehicleId);
   const jobs = data?.jobs.filter((j) => j.vehicle_id === vehicleId) ?? [];
   const used = jobs.filter((j) => !j.archived_at).length;
+  // v2.11: the car's live renders with their saved image, so support can use a good render the review rejected.
+  const liveAttempts = data ? liveRenderAttempts(jobs, data.photos, vehicleId) : [];
+  const [rescueJobId, setRescueJobId] = useState<string | null>(null);
   useEffect(() => { if (!vehicleId && data?.vehicles[0]) setVehicleId(data.vehicles[0].id); }, [data, vehicleId]);
   useEffect(() => {
     setSelectedPhotos([]); setCandidateId(''); setConfirmedVehicle(false); setUploadedExamples([]);
@@ -85,6 +89,12 @@ export function StudioHeroReviewDialog({ teamId, open, onClose }: { teamId: stri
     const { error } = await supabase.rpc('super_admin_studio_review', { _result_id: candidate.id, _decision: decision, _same_vehicle: confirmedVehicle });
     if (error) throw error;
     toast.success(decision === 'approved' ? 'Candidate approved for benchmark comparison' : 'Candidate rejected');
+  });
+  const applyRender = () => action('use', async () => {
+    if (!rescueJobId) return;
+    const { error } = await supabase.rpc('super_admin_studio_use_render', { _job_id: rescueJobId });
+    if (error) throw new Error(describeError(error));
+    setRescueJobId(null); toast.success('Render set as the hero');
   });
   const resetAttempts = () => action('reset', async () => {
     const response = reset === 'fleet'
@@ -128,12 +138,14 @@ export function StudioHeroReviewDialog({ teamId, open, onClose }: { teamId: stri
             <section className="space-y-3"><h3 className="text-sm font-semibold">Identity corrections</h3><details><summary className="cursor-pointer text-sm text-muted-foreground">Saved vehicle identity</summary><pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(sheet?.sheet ?? {}, null, 2)}</pre></details><Textarea aria-label="Identity corrections" value={overrides} onChange={(e) => setOverrides(e.target.value)} className="min-h-40 font-mono text-xs" /><Button variant="outline" disabled={!!busy || !vehicle} onClick={saveIdentity}><Save className="mr-2 h-4 w-4" />Save corrections</Button></section>
             <section className="space-y-3"><h3 className="text-sm font-semibold">Test preview</h3><Select value={model} onValueChange={setModel}><SelectTrigger aria-label="Image model"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="google/gemini-3-pro-image">Nano Banana Pro</SelectItem><SelectItem value="google/gemini-2.5-flash-image">Current baseline · legacy</SelectItem></SelectContent></Select><Textarea aria-label="Render correction" value={correction} maxLength={2000} onChange={(e) => setCorrection(e.target.value)} placeholder="Vehicle-specific correction" className="min-h-28" /><Button disabled={!!busy || !vehicle || (!photos.length && !uploadedExamples.length)} onClick={render}>{busy === 'render' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}Render test preview</Button></section>
           </div>
+          {liveAttempts.length > 0 && <section className="space-y-3"><h3 className="text-sm font-semibold">Live renders</h3><p className="text-xs text-muted-foreground">Renders made from Fleet → Photos. If the review rejected a render that looks right, you can use it as the hero.</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{liveAttempts.map((a) => <figure key={a.jobId} className="space-y-2 min-w-0 rounded-md border p-2">{a.url ? <button type="button" className="block w-full" onClick={() => setZoom(a.url ?? null)} aria-label={`Enlarge attempt ${a.attempt}`}><img src={a.url} alt={`Attempt ${a.attempt}`} className="aspect-[3/2] w-full rounded object-cover" /></button> : <div className="flex aspect-[3/2] items-center justify-center rounded bg-muted text-xs text-muted-foreground">No image saved</div>}<figcaption className="space-y-1 text-xs"><div className="flex justify-between gap-2"><span>Attempt {a.attempt} · {a.status}</span><span className="text-muted-foreground">{new Date(a.createdAt).toLocaleString()}</span></div>{a.notes && <p className="text-muted-foreground">{a.notes}</p>}</figcaption>{a.canUse && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setRescueJobId(a.jobId)}><Check className="mr-2 h-4 w-4" />Use this render</Button>}</figure>)}</div></section>}
           <section className="space-y-2"><h3 className="text-sm font-semibold">Render history</h3>{jobs.length ? jobs.map((j) => <div key={j.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-xs"><span>Attempt {j.attempt_number} · {j.status}{j.archived_at ? ' · reset' : ''}</span><span className="text-muted-foreground">{new Date(j.created_at).toLocaleString()}</span>{j.error && <p className="w-full text-muted-foreground">{j.error}</p>}</div>) : <p className="text-sm text-muted-foreground">No tenant renders yet.</p>}</section>
           <section className="space-y-2"><h3 className="text-sm font-semibold">Review activity</h3>{data?.audit.filter((a) => !a.vehicle_id || a.vehicle_id === vehicleId).map((a) => <div key={a.id} className="flex justify-between gap-2 text-xs"><span>{a.action.replace(/_/g, ' ')}</span><span className="text-muted-foreground">{new Date(a.created_at).toLocaleString()}</span></div>)}</section>
         </div>}
       </DialogContent>
     </Dialog>
     <Dialog open={!!zoom} onOpenChange={() => setZoom(null)}><DialogContent className="max-w-6xl"><DialogHeader><DialogTitle>Photo detail</DialogTitle></DialogHeader>{zoom && <img src={zoom} alt="Enlarged vehicle detail" className="max-h-[75vh] w-full object-contain" />}</DialogContent></Dialog>
+    <AlertDialog open={!!rescueJobId} onOpenChange={(v) => !v && setRescueJobId(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Use this render as the hero?</AlertDialogTitle><AlertDialogDescription>It replaces the car's current hero on the fleet and the booking site. The review's notes stay on record, and the render counter does not change.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction disabled={!!busy} onClick={(e) => { e.preventDefault(); applyRender(); }}>Use as hero</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     <AlertDialog open={!!reset} onOpenChange={(v) => !v && setReset(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Reset {reset === 'fleet' ? 'the entire fleet’s' : 'this vehicle’s'} render attempts?</AlertDialogTitle><AlertDialogDescription>Three fresh attempts will be available per vehicle. Current heroes and past renders stay saved. No new renders will start.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction disabled={!!busy} onClick={(e) => { e.preventDefault(); resetAttempts(); }}>Reset attempts</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </>;
 }

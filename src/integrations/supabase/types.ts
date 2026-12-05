@@ -7521,6 +7521,10 @@ export type Database = {
         Args: { _overrides: Json; _vehicle_id: string }
         Returns: undefined
       }
+      super_admin_studio_use_render: {
+        Args: { _job_id: string }
+        Returns: undefined
+      }
       super_admin_studio_workspace: {
         Args: { _team_id: string }
         Returns: Json

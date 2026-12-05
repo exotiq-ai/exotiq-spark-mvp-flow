@@ -28,3 +28,45 @@ export function renderSourcePhoto(
   const photo = used ? photos.find((p) => p.id === used) : undefined;
   return photo ? { url: photo.url, label: 'Photo used' } : { url: guessUrl, label: 'Original reference' };
 }
+
+export interface LiveRenderAttempt {
+  jobId: string;
+  attempt: number;
+  status: string;
+  createdAt: string;
+  url: string | undefined;
+  notes: string | null;
+  /** A rejected render with its image still saved: Exotiq support may use it as the hero. */
+  canUse: boolean;
+}
+
+/**
+ * The car's live studio renders (render-studio-hero jobs), newest first, with the saved image and the reason the
+ * review gave. Archived jobs (after a counter reset) are left out.
+ */
+export function liveRenderAttempts(
+  jobs: Array<{
+    id: string; vehicle_id: string; status: string; attempt_number: number; created_at: string; archived_at: string | null;
+    render_photo_id?: string | null; review_details?: unknown; error?: string | null;
+  }>,
+  photos: Array<{ id: string; url: string }>,
+  vehicleId: string,
+): LiveRenderAttempt[] {
+  return jobs
+    .filter((j) => j.vehicle_id === vehicleId && !j.archived_at)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((j) => {
+      const url = j.render_photo_id ? photos.find((p) => p.id === j.render_photo_id)?.url : undefined;
+      const details = j.review_details as { notes?: unknown } | null | undefined;
+      const notes = typeof details?.notes === 'string' && details.notes ? details.notes : (j.error ?? null);
+      return {
+        jobId: j.id,
+        attempt: j.attempt_number,
+        status: j.status,
+        createdAt: j.created_at,
+        url,
+        notes,
+        canUse: Boolean(url) && (j.status === 'failed' || j.status === 'escalated'),
+      };
+    });
+}

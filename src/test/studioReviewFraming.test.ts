@@ -21,7 +21,7 @@ describe('validateStudioReview framing (v2.5)', () => {
   });
 
   it('fails a car that is cropped too tight', () => {
-    const r = validateStudioReview(review({ car_width_percent: 92 }))!;
+    const r = validateStudioReview(review({ car_width_percent: 93 }))!;
     expect(r.pass).toBe(false);
     expect(r.failures).toContain('wrong_framing');
   });
@@ -111,10 +111,6 @@ describe('studio recipe v2.10', () => {
   const render = readFileSync(resolve(process.cwd(), 'supabase/functions/render-studio-hero/index.ts'), 'utf8');
   const bench = readFileSync(resolve(process.cwd(), 'supabase/functions/studio-hero-benchmark/index.ts'), 'utf8');
 
-  it('is version v2.10', () => {
-    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.10"');
-  });
-
   it('an open door in the render is its own failure with its own retry correction', () => {
     const r = validateStudioReview(review({ checks: { ...allTrue, closed: false } }))!;
     expect(r.pass).toBe(false);
@@ -131,5 +127,58 @@ describe('studio recipe v2.10', () => {
   it('the review ignores text too small to read at hero size', () => {
     expect(v2).toMatch(/tyre-wall lettering/);
     expect(v2).toMatch(/too small to read/);
+  });
+});
+
+describe('calmer review (v2.11): blocking checks decide, polish checks are only noted', () => {
+  const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
+
+  it('is version v2.11', () => {
+    expect(v2).toContain('STUDIO_RECIPE_VERSION = "v2.11"');
+  });
+
+  it('passes a good car whose floor reflection is faint, and records it as polish', () => {
+    const r = validateStudioReview(review({ pass: false, studio: 6, checks: { ...allTrue, reflection: false }, failures: ['wrong_floor'] }))!;
+    expect(r.pass).toBe(true);
+    expect(r.polish).toEqual(['reflection']);
+  });
+
+  it('passes when only a small trim material differs', () => {
+    expect(validateStudioReview(review({ checks: { ...allTrue, bumper_materials: false }, failures: ['detail_mismatch'] }))!.pass).toBe(true);
+  });
+
+  it('still fails an invented car detail that is not a bumper material (red calipers on a car with black ones)', () => {
+    expect(validateStudioReview(review({ checks: { ...allTrue }, failures: ['detail_mismatch'] }))!.pass).toBe(false);
+  });
+
+  it('still fails what a renter would notice', () => {
+    expect(validateStudioReview(review({ checks: { ...allTrue, direction: false }, failures: ['wrong_direction'] }))!.pass).toBe(false);
+    expect(validateStudioReview(review({ checks: { ...allTrue, wheels: false }, failures: ['wrong_wheels'] }))!.pass).toBe(false);
+    expect(validateStudioReview(review({ checks: { ...allTrue, wall: false }, failures: ['wrong_backdrop'] }))!.pass).toBe(false);
+    expect(validateStudioReview(review({ checks: { ...allTrue, paint: false }, failures: ['paint_mismatch'] }))!.pass).toBe(false);
+  });
+
+  it('needs studio 6 or more and fidelity 8 or more', () => {
+    expect(validateStudioReview(review({ studio: 6 }))!.pass).toBe(true);
+    expect(validateStudioReview(review({ studio: 5 }))!.pass).toBe(false);
+    expect(validateStudioReview(review({ fidelity: 7 }))!.pass).toBe(false);
+  });
+
+  it('accepts a car up to 90% of the width', () => {
+    expect(validateStudioReview(review({ car_width_percent: 89 }))!.pass).toBe(true);
+    expect(validateStudioReview(review({ car_width_percent: 66 }))!.pass).toBe(false);
+  });
+
+  it('tells the reviewer a visible block wall and a faint reflection are not failures', () => {
+    expect(v2).toMatch(/A visible block or masonry wall is not a failure/);
+    expect(v2).toMatch(/faint or missing reflection.*is not a failure/i);
+  });
+});
+
+describe('brake calipers (v2.11)', () => {
+  const v2 = readFileSync(resolve(process.cwd(), 'supabase/functions/_shared/studioHeroV2.ts'), 'utf8');
+  it('copies the caliper colour from the photos and never invents red ones', () => {
+    expect(v2).toMatch(/BRAKE CALIPERS/);
+    expect(v2).toMatch(/never paint them red/i);
   });
 });

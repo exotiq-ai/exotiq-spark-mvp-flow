@@ -115,3 +115,23 @@ describe('v2.7 setup fixes', () => {
     expect(bench).toContain('reviewImageLabels(');
   });
 });
+
+describe('support can use a rejected live render (v2.11)', () => {
+  const dialog = readFileSync(resolve(process.cwd(), 'src/components/super-admin/StudioHeroReviewDialog.tsx'), 'utf8');
+  const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261204120000_studio_use_render.sql'), 'utf8');
+
+  it('the review screen lists live renders and calls super_admin_studio_use_render', () => {
+    expect(dialog).toContain('liveRenderAttempts(');
+    expect(dialog).toContain("rpc('super_admin_studio_use_render'");
+  });
+
+  it('the migration is super-admin only, idempotent, promotes in one transaction and is audited', () => {
+    expect(migration).toMatch(/create or replace function public\.super_admin_studio_use_render/i);
+    expect(migration).toMatch(/is_super_admin\(auth\.uid\(\)\)/);
+    expect(migration).toMatch(/for update/i);
+    expect(migration).toMatch(/'support_approved'/);
+    expect(migration).toMatch(/studio_hero_audit/);
+    expect(migration).toMatch(/revoke all on function public\.super_admin_studio_use_render\(uuid\) from public, anon/i);
+    expect(migration).toMatch(/coalesce\(b\.studio_score,0\)<6/);
+  });
+});
