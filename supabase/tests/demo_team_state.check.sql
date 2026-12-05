@@ -4,6 +4,8 @@
 --   psql ... -f supabase/tests/demo_team_state.check.sql
 -- The state is checked as of now(), or as of the time in the setting demo.check_at (for testing a run at another
 -- hour: set demo.check_at to the time given to reset_demo_team / tick_demo_team).
+-- A booking request someone places on the team between resets (a staff test of the booking flow) is listed, not
+-- counted, while its pickup is still ahead: the reset leaves it alone too.
 do $$
 declare
   t record;
@@ -17,6 +19,7 @@ declare
   checked integer := 0;
   test_cars uuid[];
   kept uuid[];
+  staff_tests uuid[];
   last_run timestamptz;
 begin
   for t in select r.team_id, r.settings from public.demo_reset_teams r where r.enabled loop
@@ -59,6 +62,19 @@ begin
     if n > 0 then
       raise notice 'team %: % hands-off booking(s) still show in the app (test car or Stripe id; left as they are)', t.team_id, n;
     end if;
+    -- a booking request someone placed on the demo team (a staff test of the booking flow, not paid yet, so no
+    -- Stripe id): no reset made it and its pickup has not come, so the reset leaves it alone like any test in
+    -- progress (it cancels a request only once the pickup has passed). Not counted below; listed for the reader.
+    staff_tests := array(select b.id from public.bookings b
+                          where b.team_id = t.team_id and b.status in ('pending', 'pending_payment', 'requested', 'pending_documents')
+                            and b.start_date >= now_ts and not (b.id = any(kept))
+                            and not exists (select 1 from public.demo_refresh_log l
+                                             where l.table_name = 'bookings' and l.row_id = b.id and l.action like 'generated:%'));
+    if cardinality(staff_tests) > 0 then
+      raise notice 'team %: % booking request(s) not made by a reset and not due yet (a staff test; left as they are, not counted)',
+        t.team_id, cardinality(staff_tests);
+    end if;
+    kept := kept || staff_tests;
 
     -- the five red flags, exactly
     select count(*) into n from public.bookings where team_id = t.team_id and status = 'active' and end_date < now_ts and not (id = any(kept));
