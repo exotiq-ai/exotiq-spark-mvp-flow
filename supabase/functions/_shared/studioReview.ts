@@ -9,8 +9,13 @@ export const CAR_WIDTH_RANGE = [68, 90] as const;
  * production rejected good renders of dark and matte cars for a faint floor reflection or a slightly different mesh.
  */
 export const POLISH_ITEMS = ['reflection', 'bumper_materials'] as const;
-/** Failure codes that only describe polish when every blocking check passed. */
-const POLISH_CODES = new Set(['wrong_floor', 'detail_mismatch']);
+/**
+ * Failure codes that describe polish when every blocking check passed: a floor issue always, a detail mismatch
+ * only when the bumper-material check is what failed (any other mismatched car detail blocks, e.g. invented red calipers).
+ */
+function polishCodes(checks: Record<string, unknown>): Set<string> {
+  return new Set(['wrong_floor', ...(checks.bumper_materials === false ? ['detail_mismatch'] : [])]);
+}
 /** Minimum scores for a pass. */
 export const MIN_FIDELITY = 8;
 export const MIN_STUDIO = 6;
@@ -37,7 +42,8 @@ export function validateStudioReview(value: unknown) {
   // v2.11: blocking checks and scores decide; polish checks are only recorded.
   const blockingPassed = REVIEW_ITEMS.every((item) => (POLISH_ITEMS as readonly string[]).includes(item) || checksOut[item] === true);
   const polish = POLISH_ITEMS.filter((item) => checksOut[item] === false);
-  const hardFailures = blockingPassed ? failed.filter((f) => !POLISH_CODES.has(f)) : failed;
+  const polishOnly = polishCodes(checksOut);
+  const hardFailures = blockingPassed ? failed.filter((f) => !polishOnly.has(f)) : failed;
   const pass = v.fidelity >= MIN_FIDELITY && v.studio >= MIN_STUDIO && blockingPassed && hardFailures.length === 0;
   // A pass carries no failure codes: promotion refuses a job with failure reasons on it.
   return { pass, fidelity: v.fidelity, studio: v.studio, failures: pass ? [] : failed, polish: [...polish], notes: v.notes, checks: checksOut, ...(typeof width === 'number' ? { car_width_percent: width } : {}) };

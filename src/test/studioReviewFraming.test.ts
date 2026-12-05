@@ -147,6 +147,10 @@ describe('calmer review (v2.11): blocking checks decide, polish checks are only 
     expect(validateStudioReview(review({ checks: { ...allTrue, bumper_materials: false }, failures: ['detail_mismatch'] }))!.pass).toBe(true);
   });
 
+  it('still fails an invented car detail that is not a bumper material (red calipers on a car with black ones)', () => {
+    expect(validateStudioReview(review({ checks: { ...allTrue }, failures: ['detail_mismatch'] }))!.pass).toBe(false);
+  });
+
   it('still fails what a renter would notice', () => {
     expect(validateStudioReview(review({ checks: { ...allTrue, direction: false }, failures: ['wrong_direction'] }))!.pass).toBe(false);
     expect(validateStudioReview(review({ checks: { ...allTrue, wheels: false }, failures: ['wrong_wheels'] }))!.pass).toBe(false);
